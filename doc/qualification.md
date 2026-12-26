@@ -2,6 +2,29 @@
 
 La [préversion 1.0.0a2](../HISTORY.md) couvre les jalons 0.1 et 0.2 du [plan](v1/plan-developpement.md). Le noyau importe les journaux en lecture seule, l’interface Qt permet de vérifier les résultats et d’exporter des sélections natives.
 
+## Essai statique
+
+Le lot 0.4-E utilise [static-pt-v1](../src/pid_tune/analysis/trial.py). La référence est un étage actif modélisé. Une copie immuable reçoit le type PT1, PT2 ou PT3 et la coupure entière strictement comprise entre zéro et Nyquist. En 3.1.5, seul le PT1 jusqu’à 255 Hz est proposé. La bande initiale de 80 à 300 Hz sert à l’affichage. Elle ne constitue pas une consigne de réglage.
+
+### Théorie
+
+Le pôle réel p de chaque section doit vérifier 0 < p < 1. Pour n sections et ω = 2πf/Fs, le retard de groupe en échantillons vaut n p (cos ω − p) / (1 − 2p cos ω + p²). Le convertir en ms à la cadence de l’étage. Une valeur négative locale ne signifie pas une anticipation du signal. L’atténuation de bande vaut −10 log₁₀ de la moyenne de |H|² sur 4 096 points médians uniformément répartis. Les deux scénarios utilisent la même bande. Les écarts sont calculés avant arrondi, variante moins référence.
+
+Exemple de vérification sur le premier AOS Mini, LPF 2 D, PT3 à 4 kHz. Passer de 120 à 160 Hz fait passer l’atténuation théorique sur 80–300 Hz de 6,71 à 4,88 dB et le retard à 190 Hz de 0,899 à 0,854 ms. Il s’agit d’une hypothèse sur un étage isolé.
+
+### Rejeu
+
+- Sur les deux révisions modernes vérifiées, gyroUnfilt est admissible pour le gyro avec un diviseur PID de 1. Pour la branche D, gyroADC représente le signal avant les filtres D. Tout étage actif ou incertain entre le canal et l’entrée visée interdit le rejeu. Les unités doivent être en °/s. Le journal doit avoir la cadence nominale de l’étage et une cadence mesurée à moins de 1 % de celle-ci.
+- Utiliser tous les modes de la sélection de Courbes. Ne franchir ni interruption ni changement de segment. Écarter les valeurs manquantes, les horodatages non croissants et les écarts cumulés dépassant un demi-échantillon de la grille mesurée sur le bloc complet.
+- Appliquer le transfert discret par FFT sur chaque bloc avec prolongement périodique. Exclure en tête une amorce commune de 32 constantes de décroissance du pôle le plus lent des deux variantes, augmentée des amorces des éventuels étages aval et d’une trame pour la différence. Les états d’un bloc ne sont jamais repris sur le suivant.
+- Mesurer la puissance résiduelle moyenne sur des fenêtres de Hann d’environ 250 ms, recouvrement 50 %, moyenne retirée. Intégrer les raies dont le centre tombe dans la bande en (°/s)². Si tout le trajet aval est connu, statique et à la même cadence, propager les deux signaux jusqu’à la différence arrière négative multipliée par Fs. Sa puissance en (°/s²)² est une estimation avant gain D, sans effet du gain, de la modulation ou de la boucle fermée. Une chaîne aval inconnue masque uniquement cette estimation.
+
+### Recette T24
+
+Les [tests numériques](../tests/test_trial.py) vérifient les trois ordres sur un sinus de 200 Hz à 4 kHz, la puissance de la dérivée, le retard par différence de phase, l’intégration, l’identité et les refus. Les [tests Qt](../tests/test_desktop.py) passent par une trace Arrow synthétique à pleine cadence, puis par un extrait décimé de `8.bbl`. Vérifier le retour à l’identité, l’effacement d’une bande invalide et l’intégrité du rapport.
+
+Le corpus comporte 17 étages statiques modélisés. Les sept journaux modernes à 2 kHz sont décimés par rapport aux sept étages gyro à 8 kHz et aux sept étages D à 4 kHz. Les trois étages historiques restants n’ont pas d’entrée vérifiée. Le rejeu sur une vraie Blackbox à pleine cadence reste à qualifier.
+
 ## Branches gyro et D
 
 Le lot 0.4-D utilise la table `bf-filter-chain-v1`. Une version, un identifiant de révision ou une famille non reconnus conduisent à la liste brute des clés de filtrage identifiées. Une donnée absente, invalide ou ambiguë reste inconnue quand elle est nécessaire. Le code de type 0 désigne un PT1. Une fréquence statique nulle ne désactive pas LPF 1 si le minimum dynamique est positif.

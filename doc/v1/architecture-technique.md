@@ -327,6 +327,8 @@ Le [diagnostic de référence](../diagnostic-welch-wiener.md) et son CSV figent 
 
 #### Essai statique indépendant
 
+En 0.4-E, `analysis.trial` construit un couple immuable de `Stage` et valide la bande. La réponse analytique est calculée dans la vue. Un thread Qt charge uniquement le canal requis pour le rejeu à partir de la sélection figée. Les deux modèles reçoivent les mêmes blocs alignés, avec une amorce commune exclue des mesures. Les résultats restent dans la boîte de dialogue, sans cache persistant ni mutation du profil. La [recette T24](../qualification.md#essai-statique) précise les calculs et les refus.
+
 Réutiliser les modèles validés de F12. Comparer référence et variante sur une même grille, à fréquence de traitement connue. Vérifier paramètres, stabilité numérique des coefficients et bande admissible avant calcul. Limiter la première implémentation aux étages statiques explicitement testés, par exemple PT1. Ne pas substituer la fréquence du journal à celle de la boucle firmware.
 
 Pour le rejeu échantillonné, exiger un signal d’entrée réellement enregistré au bon endroit, sans décimation incompatible. Initialiser les états à chaque bloc, exclure le transitoire initial et utiliser les mêmes fenêtres dans les deux cas. En présence d’un étage adaptatif inconnu en amont et sans entrée intermédiaire, limiter le résultat au modèle théorique de l’étage connu. Retourner les modes « théorique », « rejeu de trace » ou « indisponible » et leurs limites. Les résultats simulés portent une provenance distincte, exclue des faits de vol et des levées de blocage. La clé de simulation comprend la variante, la cadence et la version du modèle.

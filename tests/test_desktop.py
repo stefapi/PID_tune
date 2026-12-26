@@ -1169,3 +1169,96 @@ def test_chain_without_spectrum(two_flights):
     unknown = ChainDialog(panel, dict(panel.ex.session, firmware=None))
     assert "Ordre inconnu" in unknown.title.text()
     assert "gyro_lpf2" in unknown.findChild(widgets.QPlainTextEdit).toPlainText()
+
+
+def test_trial_read_only(two_flights):
+    from copy import deepcopy
+
+    from pid_tune.desktop.chain import ChainDialog
+    from pid_tune.desktop.trial import TrialDialog
+
+    window, _ = two_flights
+    session = window.explorer.session
+    saved = deepcopy(session)
+    chain_view = ChainDialog(window, session, window.explorer)
+    chain_view.table.setCurrentCell(7, 0)
+    assert not chain_view.try_button.isEnabled()
+    chain_view.table.setCurrentCell(8, 0)
+    assert chain_view.try_button.isEnabled()
+    dialog = TrialDialog(
+        chain_view, session, chain_view.result.stages[-1], window.explorer
+    )
+    assert "Théorie seule" in dialog.status.text() and not dialog.run_button.isEnabled()
+    dialog.cutoff.setValue(110)
+    dialog.kind.setCurrentText("PT2")
+    assert dialog.test.variant.cutoff == 110 and dialog.test.variant.kind == "PT2"
+    assert not dialog.grab().isNull()
+    dialog.high.setValue(60)
+    assert not dialog.plot.lines and dialog.test is None
+    dialog.reset.click()
+    assert dialog.test.reference == dialog.test.variant
+    assert len(dialog.plot.lines) == 2
+    assert session == saved
+
+
+def test_trial_arrow_replay(app, tmp_path):
+    from types import SimpleNamespace
+
+    import numpy as np
+    import pyarrow as pa
+
+    from pid_tune.analysis.chain import chain
+    from pid_tune.analysis.explorer import Traces
+    from pid_tune.analysis.navigation import Selection
+    from pid_tune.blackbox.settings import resolve
+    from pid_tune.desktop.trial import TrialDialog
+    from pid_tune.storage.arrow import write_batches
+
+    time = np.arange(8000) * 250
+    batch = pa.record_batch(
+        {"time": time, "gyroADC[0]": np.sin(2 * np.pi * 200 * time / 1e6)}
+    )
+    write_batches([batch], tmp_path / "test.arrow", lambda b: b)
+    headers = {
+        "looptime": "125",
+        "pid_process_denom": "2",
+        "dterm_notch_hz": "0",
+        "dterm_lpf1_dyn_hz": "0,0",
+        "dterm_lpf1_type": "0",
+        "dterm_lpf1_static_hz": "120",
+        "dterm_lpf2_type": "0",
+        "dterm_lpf2_static_hz": "180",
+    }
+    s = {
+        "file": "synthetic",
+        "index": 1,
+        "sha256": "a" * 64,
+        "offset": 0,
+        "arrow": "test.arrow",
+        "interruptions": [],
+        "parameters": resolve(headers, "2025.12.x"),
+        "family": "2025.12.x",
+        "firmware": "Betaflight 2025.12.0-beta (9d3558c3f) FC",
+        "nominal_hz": 4000,
+        "measured_hz": 4000,
+        "capabilities": {"clock_valid": True, "conversions": {}},
+        "fields": {"gyroADC[0]": {"unit": "deg/s"}},
+        "frames": len(time),
+    }
+    traces = Traces(tmp_path / s["arrow"], s, ["gyroADC[0]"])
+    ref = Selection(0, int(time[-1]) + 1, (), 0, "Filtrage", ("gyroADC[0]",)).encode(
+        traces
+    )
+    ex = SimpleNamespace(
+        cache=tmp_path,
+        reference=lambda: ref,
+        axis=SimpleNamespace(currentIndex=lambda: 0),
+    )
+    dialog = TrialDialog(None, s, chain(s).stages[-2], ex)
+    dialog.cutoff.setValue(160)
+    assert dialog.run_button.isEnabled()
+    dialog.run_button.click()
+    assert dialog.worker.wait(5000)
+    app.processEvents()
+    assert "D avant gain" in dialog.status.text()
+    assert dialog.worker is None

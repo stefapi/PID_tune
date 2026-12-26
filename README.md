@@ -2,7 +2,7 @@
 
 PID Tune importe des journaux Blackbox Betaflight dans une application de bureau Qt sous Linux et Windows ou en ligne de commande. Orangebox décode les vols localement. Le rapport JSON détaille les sessions, les champs disponibles, la cadence, les lacunes temporelles et les balayages CHIRP détectés. Les conseils de réglage restent désactivés à ce stade.
 
-**Développement 1.0.0a4.dev4 · Chaînes gyro et D (0.4-D)** — [Notes de version](HISTORY.md) · [Recette de la 0.2 sur les neuf vols](doc/qualification.md#recette-de-la-préversion-100a2)
+**Développement 1.0.0a4.dev5 · Essai de filtre statique (0.4-E)** — [Notes de version](HISTORY.md) · [Recette de la 0.2 sur les neuf vols](doc/qualification.md#recette-de-la-préversion-100a2)
 
 ## Application de bureau
 
@@ -24,6 +24,14 @@ Le résultat reste celui de la dernière analyse. Relancer le calcul après avoi
 Dans **Filtres et bruit → Chaîne de filtrage…**, sélectionner un étage pour lire ses paramètres Blackbox et sa cadence nominale. Aucun calcul de spectre préalable n’est nécessaire. Sur `20250907_aosmini_00.bbl`, comparer le LPF 2 du gyro et celui de la branche D. Sur `8.bbl`, le LPF 1 de D varie de 90 à 180 Hz avec les gaz.
 
 Les flèches indiquent la position des étages, y compris ceux désactivés. La courbe théorique est disponible pour les PT1, PT2 et PT3 statiques compatibles. Les filtres adaptatifs conservent leurs réglages. Pour une révision non vérifiée, une liste brute remplace le schéma. Voir les [révisions et limites](doc/qualification.md#branches-gyro-et-d).
+
+### Essayer une variante de filtre
+
+1. Dans **Filtres et bruit → Chaîne de filtrage…**, sélectionner une ligne portant la mention **Courbe** puis **Essayer une variante…**.
+2. Choisir le type PT, la coupure et la bande d’observation. Les deux courbes sont recalculées ensemble. Le tableau de synthèse compare l’atténuation pour une entrée de densité uniforme et le retard de groupe au milieu de la bande. **Réinitialiser** rétablit le filtre de référence et la bande initiale.
+3. Si le signal exact est enregistré à pleine cadence, choisir un axe et **Rejouer la plage de Courbes**. Sinon, le motif du mode **Théorie seule** apparaît à côté du bouton. Les neuf vols du dépôt permettent uniquement la comparaison théorique.
+
+La simulation est locale et temporaire. Elle ne modifie aucun réglage et ne prédit pas la stabilité en vol. Voir les [limites du rejeu](doc/qualification.md#essai-statique).
 
 ### Mesurer l’effet de la chaîne de filtrage
 

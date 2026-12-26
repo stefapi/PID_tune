@@ -98,11 +98,20 @@ def main() -> int:
 
         def check_noise():
             from .chain import ChainDialog
+            from .trial import TrialDialog
 
             panel = window.noise
             dialog = ChainDialog(panel, panel.ex.session)
+            simulator = TrialDialog(
+                dialog, panel.ex.session, dialog.result.stages[0], panel.ex
+            )
+            simulator.cutoff.setValue(350)
             ok = (
-                panel.result is None
+                not simulator.run_button.isEnabled()
+                and "Théorie seule" in simulator.status.text()
+                and len(simulator.plot.lines) == 2
+                and simulator.test.variant.cutoff == 350
+                and panel.result is None
                 and "Aucune fenêtre complète" in panel.summary.text()
                 and not panel.jump.isEnabled()
                 and not panel.regimes.isEnabled()

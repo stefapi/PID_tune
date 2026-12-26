@@ -490,7 +490,9 @@ class NoisePanel(QWidget):
         )
 
     def open_chain(self):
-        ChainDialog(self, self.ex.session).exec()
+        dialog = ChainDialog(self, self.ex.session, self.ex)
+        dialog.exec()
+        dialog.deleteLater()
 
     def open_pair(self):
         n = self.result

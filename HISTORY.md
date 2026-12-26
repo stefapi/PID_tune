@@ -1,5 +1,9 @@
 # Notes de version
 
+## 1.0.0a4.dev5 · Jalon 0.4-E · En développement
+
+Depuis la chaîne de filtrage, comparer un étage PT statique à une variante locale. Les courbes donnent atténuation, phase et retard de groupe. Le rejeu d’une sélection exige une entrée identifiée à pleine cadence. Le premier import peut entraîner un redécodage.
+
 ## 1.0.0a4.dev4 · Jalon 0.4-D · En développement
 
 La vue Chaîne de filtrage présente les branches gyro et D de trois révisions Betaflight, les réglages source et la réponse théorique des PT statiques. Les autres révisions conservent une liste sans ordre supposé. Le dictionnaire passe en version 3 et entraîne un redécodage au premier import.

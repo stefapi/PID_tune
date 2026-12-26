@@ -7,6 +7,7 @@ from PySide6.QtWidgets import (
     QDialog,
     QHeaderView,
     QPlainTextEdit,
+    QPushButton,
     QTableWidget,
     QTableWidgetItem,
     QVBoxLayout,
@@ -15,10 +16,13 @@ from PySide6.QtWidgets import (
 from ..analysis.chain import LEGACY, chain
 from .response import label
 from .series import Curves, Series
+from .trial import TrialDialog
 
 
 class ChainDialog(QDialog):
-    def __init__(self, parent, session):
+    def __init__(self, parent, session, explorer=None):
+        self.session = session
+        self.explorer = explorer
         super().__init__(parent)
         self.setWindowTitle("Chaîne de filtrage · Configuration enregistrée")
         self.resize(960, 730)
@@ -94,10 +98,21 @@ class ChainDialog(QDialog):
             "La courbe décrit uniquement l’étage sélectionné à sa cadence nominale. « Gyro avant / après » mesure la chaîne complète sur les fenêtres communes."
         )
         layout.addWidget(note)
+        self.try_button = QPushButton("Essayer une variante…")
+        self.try_button.setObjectName("primary")
+        self.try_button.clicked.connect(self.open_trial)
+        layout.addWidget(self.try_button)
         table.currentCellChanged.connect(self.select)
         table.setCurrentCell(next((i for i, s in enumerate(stages) if s.modeled), 0), 0)
 
+    def open_trial(self):
+        stage = self.result.stages[self.table.currentRow()]
+        dialog = TrialDialog(self, self.session, stage, self.explorer)
+        dialog.exec()
+        dialog.deleteLater()
+
     def select(self, row, *_):
+        self.try_button.setEnabled(row >= 0 and self.result.stages[row].modeled)
         if row < 0:
             return
         s = self.result.stages[row]
