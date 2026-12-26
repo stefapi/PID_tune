@@ -1,10 +1,12 @@
 """Flight Explorer tab and native CSV export."""
 
+import math
 import re
 from pathlib import Path
 
 from PySide6.QtCore import QSettings, QSignalBlocker, Qt, QThread, Signal
 from PySide6.QtWidgets import (
+    QApplication,
     QComboBox,
     QDoubleSpinBox,
     QFileDialog,
@@ -19,7 +21,10 @@ from PySide6.QtWidgets import (
 )
 
 from ..analysis.explorer import Traces, catalogue, sensitive
+from ..analysis.navigation import Selection
+from .details import Coverage
 from .plot import Plot
+from .timeline import Overview
 from .views import ChannelDialog, Track, load_views, save_views, tracks
 
 PRESETS = (
@@ -89,6 +94,7 @@ class Explorer(QWidget):
         super().__init__()
         self.cache = cache
         self.session: dict = {}
+        self.reference_tracks: list[Track] = []
         self.pending = False
         self.writer: ExportThread | None = None
         self.settings = QSettings(
@@ -134,6 +140,9 @@ class Explorer(QWidget):
         self.plot = Plot()
         reset.clicked.connect(self.plot.reset)
         self.plot.changed.connect(self.update_range)
+        self.strip = Overview(compact=True)
+        self.strip.selected.connect(self.show_frames)
+        layout.addWidget(self.strip)
         layout.addWidget(self.plot, 1)
         self.readout = QLabel()
         self.readout.setObjectName("muted")
@@ -151,6 +160,21 @@ class Explorer(QWidget):
         self.between.clicked.connect(self.pin_range)
         for control in (self.begin, self.span, self.apply, self.between):
             limits.addWidget(control)
+        self.tools = QPushButton("Repères")
+        menu = QMenu(self.tools)
+        self.details_action = menu.addAction(
+            "Cadence et lacunes…", self.inspect_channels
+        )
+        menu.addAction("Segment précédent", lambda: self.step_segment(-1))
+        menu.addAction("Segment suivant", lambda: self.step_segment(1))
+        menu.addSeparator()
+        menu.addAction("Copier la référence", self.copy_reference)
+        menu.addAction(
+            "Ouvrir la référence copiée",
+            lambda: self.restore(QApplication.clipboard().text()),
+        )
+        self.tools.setMenu(menu)
+        limits.addWidget(self.tools)
         layout.addLayout(limits)
         self.message = QLabel()
         self.message.setTextFormat(Qt.TextFormat.PlainText)
@@ -158,7 +182,106 @@ class Explorer(QWidget):
         self.message.setObjectName("eyebrow")
         layout.addWidget(self.message)
 
+    def reference(self) -> str:
+        data = self.plot.traces
+        if not data or not self.session.get("sha256"):
+            return ""
+        return Selection(
+            self.plot.start,
+            self.plot.end,
+            tuple(self.plot.pins),
+            self.axis.currentIndex(),
+            self.view.currentData() or self.view.currentText(),
+            tuple(self.selection()),
+        ).encode(data)
+
+    def position_key(self):
+        return f"positions/v1/{self.session['sha256']}/{self.session['offset']}"
+
+    def remember(self):
+        if text := self.reference():
+            self.settings.setValue(self.position_key(), text)
+            self.settings.sync()
+
+    def copy_reference(self):
+        if text := self.reference():
+            QApplication.clipboard().setText(text)
+            self.message.setText(
+                "Référence copiée · fichier, session, axe, canaux et plage"
+            )
+
+    def restore(self, text: str):
+        data = self.plot.traces
+        if not data:
+            return
+        try:
+            ref = Selection.decode(text, data)
+        except ValueError as exc:
+            self.message.setText(str(exc))
+            return
+        previous = self.view.currentIndex(), self.layout_tracks()
+        with QSignalBlocker(self.axis), QSignalBlocker(self.view):
+            self.axis.setCurrentIndex(ref.axis)
+            index = self.view.findData(ref.view)
+            if index < 0 and ref.view in PRESETS:
+                index = PRESETS.index(ref.view)
+            if index >= 0:
+                self.view.setCurrentIndex(index)
+            if index < 0 or tuple(self.selection()) != ref.signals:
+                # A renamed, edited or deleted model must not change the evidence.
+                self.reference_tracks = tracks(list(ref.signals))
+                if self.view.count() == len(PRESETS) + len(self.views) - 1:
+                    self.view.addItem("Référence")
+                self.view.setCurrentIndex(self.view.count() - 1)
+        if previous != (self.view.currentIndex(), self.layout_tracks()):
+            self.refresh()
+        if not self.plot.traces:
+            return
+        self.plot.pins = list(ref.pins)
+        self.plot.set_range(ref.start, ref.end)
+        if all(name in self.plot.traces.channels for name in ref.signals):
+            self.message.setText("Plage et curseurs restaurés")
+
+    def update_actions(self):
+        named = bool(self.view.currentData())
+        self.save_action.setText("Dupliquer…" if named else "Enregistrer sous…")
+        self.rename_action.setEnabled(named)
+        self.delete_action.setEnabled(named)
+        self.axis.setEnabled(self.view.currentIndex() in (0, 1, 3, 4))
+
+    def show_frames(self, first: int, stop: int):
+        data = self.plot.traces
+        if data and 0 <= first < stop <= len(data.x):
+            self.plot.set_range(int(data.x[first]), int(data.x[stop - 1]) + 1)
+
+    def step_segment(self, direction: int):
+        data = self.plot.traces
+        if data:
+            first, _ = data.interval(self.plot.start, self.plot.end)
+            segments = self.session["flight_segments"]
+            for i, seg in enumerate(segments):
+                if seg["start"] <= first < seg["end"]:
+                    if 0 <= i + direction < len(segments):
+                        selected = segments[i + direction]
+                        self.show_frames(selected["start"], selected["end"])
+                    else:
+                        self.message.setText("Limite de la session atteinte")
+                    break
+
+    def inspect_channels(self):
+        data = self.plot.traces
+        if data and data.channels:
+            dialog = Coverage(self, data, self.plot.start, self.plot.end)
+            if dialog.exec() and dialog.target and self.plot.traces is data:
+                self.show_frames(*dialog.target)
+            dialog.deleteLater()
+
     def bind(self, session: dict):
+        self.remember()
+        self.strip.session = session
+        self.strip.selection = None
+        self.strip.drag = None
+        self.strip.update()
         self.session = session
         self.pending = bool(session)
         self.plot.traces = None
@@ -172,6 +295,8 @@ class Explorer(QWidget):
 
     def layout_tracks(self) -> list[Track]:
         index = self.view.currentIndex()
+        if index >= len(PRESETS) and not self.view.currentData():
+            return self.reference_tracks
         if index >= 6:
             return self.views[self.view.currentData() or ""]
         return tracks(preset(self.session, index, self.axis.currentIndex()))
@@ -254,11 +379,7 @@ class Explorer(QWidget):
     def refresh(self):
         if not self.session:
             return
-        named = bool(self.view.currentData())
-        self.save_action.setText("Dupliquer…" if named else "Enregistrer sous…")
-        self.rename_action.setEnabled(named)
-        self.delete_action.setEnabled(named)
-        self.axis.setEnabled(self.view.currentIndex() in (0, 1, 3, 4))
+        self.update_actions()
         layout = self.layout_tracks()
         names = [t.name for t in layout if not t.hidden]
         try:
@@ -266,9 +387,12 @@ class Explorer(QWidget):
         except (OSError, ValueError, KeyError) as exc:
             self.message.setText(f"Lecture du cache impossible · {exc}")
             self.plot.traces = None
+            self.tools.setEnabled(False)
             self.plot.update()
             self.csv.setEnabled(self.writer is not None)
             return
+        first_load = self.pending
+        self.tools.setEnabled(True)
         reset = self.pending or self.plot.traces is None
         self.pending = False
         self.begin.setDecimals(6 if data.by_time else 0)
@@ -303,6 +427,11 @@ class Explorer(QWidget):
             or "Molette pour zoomer   ·   Glisser pour cadrer   ·   Clic droit pour déplacer"
         )
 
+        if first_load and self.session.get("sha256"):
+            text = self.settings.value(self.position_key(), "")
+            if isinstance(text, str) and text:
+                self.restore(text)
+
     def apply_range(self):
         data = self.plot.traces
         if data:
@@ -329,6 +458,9 @@ class Explorer(QWidget):
             (self.plot.end - self.plot.start) / (1000 if data.by_time else 1)
         )
         a, b = data.interval(self.plot.start, self.plot.end)
+        self.strip.selection = (a, b)
+        self.strip.update()
+        self.details_action.setEnabled(bool(data.channels))
         markers = [
             f"{label}  {data.time[i] / 1e6:.6f} s"
             for label, i in zip("AB", self.plot.pins)
@@ -339,6 +471,16 @@ class Explorer(QWidget):
             markers.append(
                 f"Δ {abs(int(data.time[x]) - int(data.time[y])) / 1000:.3f} ms"
             )
+            deltas = []
+            for name, v in data.values.items():
+                diff = float(v[y]) - float(v[x])
+                if math.isfinite(diff):
+                    deltas.append(f"{name}  {diff:+.5g} {data.channels[name].unit}")
+            self.readout.setToolTip("B − A\n" + "\n".join(deltas))
+            if deltas:
+                markers.append("Δ " + deltas[0])
+        else:
+            self.readout.setToolTip("")
         self.readout.setText(
             f"{b - a:,} trames   ·   ".replace(",", " ")
             + (

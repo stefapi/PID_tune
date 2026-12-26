@@ -29,13 +29,36 @@ def main() -> int:
             return 2
         QTimer.singleShot(90000, lambda: window.cancel())
 
+        expected: str | None = None
+
         def check():
+            nonlocal expected
             ok = window.report.get("status") == "completed" and window.tabs.isVisible()
             if ok:
                 window.tabs.setCurrentWidget(window.explorer)
                 plot = window.explorer.plot
-                ok = plot.traces is not None and not plot.grab().isNull()
-            app.exit(0 if ok else 1)
+                ok = (
+                    plot.traces is not None
+                    and len(plot.traces.x) > 20
+                    and not plot.grab().isNull()
+                )
+            if ok and expected is None:
+                # Navigate the current log while a second import is outstanding.
+                window.load(args.files)
+                explorer = window.explorer
+                explorer.view.setCurrentIndex(2)
+                explorer.plot.pins = [2, 20]
+                explorer.pin_range()
+                expected = explorer.reference()
+                return
+            app.exit(
+                0
+                if ok
+                and expected
+                and window.explorer.reference() == expected
+                and window.explorer.strip.selection == (2, 21)
+                else 1
+            )
 
         window.loaded.connect(check)
     if args.files:

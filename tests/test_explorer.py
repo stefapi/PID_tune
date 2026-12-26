@@ -187,3 +187,59 @@ def test_derived_channels_and_export_across_cuts(tmp_path):
     assert not {"power", "acceleration[0]", "motorMargin"}.intersection(
         catalogue(session)
     )
+
+
+@pytest.mark.parametrize("broken", [False, True])
+def test_reference_checks_native_anchors_and_missing_values(tmp_path, broken):
+    import json
+
+    from pid_tune.analysis.navigation import Selection, missing_ranges
+
+    data = make_traces(tmp_path, broken=broken)
+    data.session.update(file="vol.bbl", sha256="a" * 64, index=2, offset=25)
+    ref = Selection(
+        int(data.x[10]), int(data.x[5000]) + 1, (19, 4500), 2, "Radio", ("gyroADC[0]",)
+    )
+    text = ref.encode(data)
+    obj = json.loads(text)
+    assert obj["unit"] == ("frame" if broken else "us")
+    data.session["file"] = "renamed.bbl"
+    assert Selection.decode(text, data) == ref
+    for changes in (
+        {"sha256": "b" * 64},
+        {"offset": 0},
+        {"session": 1},
+        {"end": ref.start},
+        {"version": 2},
+        {"pins": [-1]},
+        {"pins": [8200]},
+        {"axis": False},
+        {"signals": []},
+        {"anchors": []},
+        {"unit": "ms"},
+    ):
+        with pytest.raises(ValueError):
+            Selection.decode(json.dumps(obj | changes), data)
+    for invalid in ("not json", "[]", "{}", "[" * 10000):
+        with pytest.raises(ValueError):
+            Selection.decode(invalid, data)
+    assert missing_ranges(data, "flightModeFlags", ref.start, ref.end).tolist() == [
+        [19, 20]
+    ]
+    assert missing_ranges(data, "gyroADC[0]", ref.start, ref.end).size == 0
+    data.time[4500] += 1
+    with pytest.raises(ValueError):
+        Selection.decode(text, data)
+
+
+def test_channel_cadence_ignores_interruptions_and_missing_pairs(tmp_path):
+    from pid_tune.analysis.navigation import channel_hz
+
+    data = make_traces(tmp_path)
+    data.time[4500:] += 200000
+    data.values["gyroADC[0]"][4502] = np.nan
+    data.time[4502] += 250
+    start, end = int(data.x[4498]), int(data.x[4506])
+    assert channel_hz(data, "gyroADC[0]", start, end) == 2000
+    assert channel_hz(data, "gyroADC[0]", int(data.x[4499]), int(data.x[4501])) is None
+    assert channel_hz(data, "flightModeFlags", start, end) is None

@@ -168,6 +168,10 @@ Le décodeur publie un descripteur par signal : nom logique, champ natif, compo
 
 En 0.2-B, `analysis/explorer.py` évalue les canaux sur les colonnes natives projetées et concaténées avant réduction graphique. La dérivée utilise les interruptions de session pour séparer les blocs continus. `desktop/views.py` stocke dans QSettings une liste ordonnée de pistes par modèle au format JSON versionné (`views/v1`). La clé vide désigne la vue personnalisée et reprend l’ancienne sélection `channels`. Chaque piste associe identifiant logique, couleur, visibilité, regroupement et éventuelles bornes. `desktop/plot.py` applique ces bornes au rendu uniquement. L’export utilise les colonnes visibles autorisées à leur cadence native.
 
+En 0.2-C, `analysis/navigation.py` encode une sélection versionnée en JSON. Le SHA-256 du fichier et l’offset de session déterminent la clé locale `positions/v1/<sha256>/<offset>` dans `explorer.ini`. La fenêtre enrichit sa propre copie de chaque session sans modifier le rapport d’import. Le nom du fichier est informatif. La restauration vérifie l’identité, le nombre de trames, l’unité et les couples indice/horodatage des extrémités et curseurs. Les bornes sont semi-ouvertes en microsecondes natives ou, si l’horloge revient en arrière ou se répète, en indices de trames. La référence ne déclenche aucune ouverture de fichier externe. Les identifiants de signaux permettent de reconstruire une vue temporaire si le modèle d’origine a changé.
+
+Les bandeaux émettent des intervalles de trames. `Explorer.show_frames` les convertit dans le repère du tracé. En sens inverse, le signal de changement du tracé pilote le cadrage des deux bandeaux. Les statistiques de disponibilité sont calculées à la demande sur les tableaux déjà chargés. Leur coût est linéaire en nombre de trames affichées avant réduction.
+
 | Calcul | Convention de départ | Cas limite |
 |---|---|---|
 | Somme PID | Addition des termes disponibles sur le même axe et au même instant | Nommer les termes inclus, signaler si incomplet ou si les limites de mixage sont inconnues |

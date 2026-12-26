@@ -239,6 +239,12 @@ class Window(QMainWindow):
         self.tabs.addTab(summary, "Synthèse")
         self.explorer = Explorer(cache)
         self.explorer.exported.connect(self.export_finished)
+        self.overview.selected.connect(self.open_frames)
+        self.segments.cellActivated.connect(self.open_segment)
+        self.segments.setToolTip(
+            "Double-cliquez sur un segment pour le cadrer dans Courbes"
+        )
+        self.explorer.plot.changed.connect(self.sync_range)
         self.tabs.addTab(self.explorer, "Courbes")
         self.tabs.addTab(self.segments, "Segments")
         self.tabs.addTab(self.settings, "Réglages")
@@ -312,7 +318,20 @@ class Window(QMainWindow):
             self.cancel()
             event.ignore()
         else:
+            self.explorer.remember()
             event.accept()
+
+    def open_frames(self, first: int, stop: int):
+        self.tabs.setCurrentWidget(self.explorer)
+        self.explorer.show_frames(first, stop)
+
+    def open_segment(self, row: int, column: int):
+        segment = self.explorer.session["flight_segments"][row]
+        self.open_frames(segment["start"], segment["end"])
+
+    def sync_range(self):
+        self.overview.selection = self.explorer.strip.selection
+        self.overview.update()
 
     def finish(self):
         worker = self.worker
@@ -337,7 +356,9 @@ class Window(QMainWindow):
             self.entries.clear()
             for file in self.report["files"]:
                 for s in file.get("sessions") or [file]:
-                    self.entries.append(s)
+                    self.entries.append(
+                        {**s, "file": file["file"], "sha256": file.get("sha256")}
+                    )
                     name = file["file"]
                     if "sessions" in file:
                         name += f"   ·   {s['index']}"
@@ -359,6 +380,8 @@ class Window(QMainWindow):
             return
         s = self.entries[index]
         valid = bool(s.get("frames"))
+        self.overview.selection = None
+        self.overview.drag = None
         self.explorer.bind(s if valid else {})
         self.tabs.setVisible(valid)
         self.space.setVisible(not valid)

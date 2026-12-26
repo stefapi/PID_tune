@@ -252,7 +252,9 @@ def test_aos_mini_model_and_native_csv(app, tmp_path):
         / "data/blackbox/chirp/20250907_aosmini_00.bbl"
     )
     with closing(importer.Library(tmp_path, None)) as lib:
-        (session,) = lib.import_file(source)["sessions"]
+        report = lib.import_file(source)
+        (session,) = report["sessions"]
+        session = dict(session, file=source.name, sha256=report["sha256"])
     ex = Explorer(tmp_path)
     ex.resize(1080, 620)
     ex.bind(session)
@@ -291,5 +293,138 @@ def test_aos_mini_model_and_native_csv(app, tmp_path):
     print(
         f"AOS Mini {len(data.channels)} channels: {elapsed * 1000:.1f} ms, {footprint / 2**20:.1f} MiB in arrays"
     )
+    reference = ex.reference()
+    segments = session["flight_segments"]
+    ex.show_frames(segments[0]["start"], segments[0]["end"])
+    ex.step_segment(1)
+    assert ex.strip.selection == (segments[1]["start"], segments[1]["end"])
+    ex.step_segment(-1)
+    assert ex.strip.selection == (segments[0]["start"], segments[0]["end"])
+    ex.restore(reference)
+    assert ex.reference() == reference
+    ex.remember()
     ex.close()
-    assert Explorer(tmp_path).views["Moteurs AOS"] == ex.views["Moteurs AOS"]
+    reopened = Explorer(tmp_path)
+    reopened.bind(session)
+    reopened.show()
+    assert reopened.views["Moteurs AOS"] == ex.views["Moteurs AOS"]
+    assert reopened.reference() == reference
+    reopened.close()
+
+
+def test_segment_navigation_reference_and_restart(app, tmp_path):
+    from PySide6.QtCore import QPoint, Qt
+    from PySide6.QtTest import QTest
+
+    root = Path(__file__).resolve().parents[1]
+    paths = []
+    for src, size in [
+        (root / "data/blackbox/chirp/8.bbl", 15063),
+        (root / "good_tune.BBL", 10036),
+    ]:
+        path = tmp_path / src.name
+        with src.open("rb") as f:
+            path.write_bytes(f.read(size) + b"E\xffEnd of log\x00")
+        paths.append(path)
+    cache = tmp_path / "cache"
+    window = Window(cache)
+    window.show()
+    wait_import(window, paths)
+    ex = window.explorer
+    QTest.mouseClick(window.overview, Qt.MouseButton.LeftButton, pos=QPoint(1, 12))
+    assert window.tabs.currentWidget() == ex
+    segment = ex.session["flight_segments"][0]
+    assert ex.strip.selection == (segment["start"], segment["end"])
+    ex.show_frames(20, 35)
+    window.tabs.setCurrentWidget(window.segments)
+    window.segments.cellActivated.emit(0, 1)
+    assert ex.strip.selection == (segment["start"], segment["end"])
+    assert window.tabs.currentWidget() == ex
+    QTest.mousePress(ex.strip, Qt.MouseButton.LeftButton, pos=QPoint(200, 10))
+    QTest.mouseRelease(ex.strip, Qt.MouseButton.LeftButton, pos=QPoint(30, 10))
+    assert (
+        ex.strip.selection
+        == window.overview.selection
+        == (ex.strip.frame(30), ex.strip.frame(200) + 1)
+    )
+    ex.axis.setCurrentIndex(1)
+    ex.change_model("save", "Essai")
+    ex.plot.pins = [20, 32]
+    ex.pin_range()
+    assert "B − A" in ex.readout.toolTip()
+    ex.copy_reference()
+    copied = app.clipboard().text()
+    assert json.loads(copied)["file"] == paths[0].name
+    ex.change_model("delete")
+    ex.plot.reset()
+    ex.restore(copied)
+    assert ex.view.currentText() == "Référence"
+    assert ex.plot.pins == [20, 32]
+    assert ex.strip.selection == (20, 33)
+    window.sessions.setCurrentRow(1)
+    ex.restore(copied)
+    assert "incompatible" in ex.message.text()
+    assert not ex.plot.pins
+    ex.view.setCurrentIndex(2)
+    window.sessions.setCurrentRow(0)
+    assert ex.strip.selection == (20, 33)
+    assert "gyroADC[1]" in ex.plot.traces.channels
+    window.close()
+    renamed = paths[0].rename(tmp_path / "vol renommé.bbl")
+    window = Window(cache)
+    window.show()
+    wait_import(window, [renamed])
+    ex = window.explorer
+    window.tabs.setCurrentWidget(ex)
+    assert ex.strip.selection == (20, 33)
+    assert ex.plot.pins == [20, 32]
+    assert ex.axis.currentIndex() == 1
+    assert "gyroADC[1]" in ex.plot.traces.channels
+    assert not ex.plot.grab().isNull()
+    window.close()
+
+
+def test_navigation_during_second_import(app, tmp_path, monkeypatch):
+    from threading import Event
+
+    from pid_tune.desktop.details import Coverage
+    from pid_tune.desktop.window import ImportThread
+
+    path = tmp_path / "first.bbl"
+    source = Path(__file__).resolve().parents[1] / "data/blackbox/chirp/8.bbl"
+    with source.open("rb") as f:
+        path.write_bytes(f.read(15063) + b"E\xffEnd of log\x00")
+    window = Window(tmp_path / "cache")
+    window.show()
+    wait_import(window, [path])
+    ex = window.explorer
+    window.tabs.setCurrentWidget(ex)
+    entered, release = Event(), Event()
+    original = ImportThread.run
+
+    def delayed(thread):
+        entered.set()
+        release.wait(5)
+        original(thread)
+
+    monkeypatch.setattr(ImportThread, "run", delayed)
+    loop = QEventLoop()
+    window.loaded.connect(loop.quit)
+    window.load([path])
+    try:
+        assert entered.wait(2)
+        ex.view.setCurrentIndex(2)
+        ex.show_frames(5, 42)
+        assert window.worker.isRunning() and ex.strip.selection == (5, 42)
+        data = ex.plot.traces
+        dialog = Coverage(ex, data, ex.plot.start, ex.plot.end)
+        assert "37 / 37" in dialog.info.text() and "Hz" in dialog.info.text()
+        dialog.close()
+        assert not ex.plot.grab().isNull()
+    finally:
+        release.set()
+        QTimer.singleShot(5000, loop.quit)
+        loop.exec()
+    assert window.worker is None and ex.strip.selection == (5, 42)
+    assert ex.view.currentIndex() == 2
+    window.close()

@@ -39,7 +39,7 @@ def main():
             or not (work / "cache" / report["arrow"]).is_file()
         ):
             raise RuntimeError("Unexpected result from packaged importer")
-        print(f"{binary.name}: OK (256 frames)")
+        print(f"{binary.name}: OK (256 frames, navigation and reimport)")
 
 
 if __name__ == "__main__":

@@ -29,7 +29,7 @@ Les [tests numériques](../tests/test_explorer.py) vérifient notamment les pics
 
 ### Modèles et canaux calculés
 
-Le lot 0.2-B conserve les modèles nommés et la vue personnalisée dans `explorer.ini` du cache. Les tests Qt couvrent le cycle de vie des modèles, l’ordre des pistes, le refus d’une échelle inversée, les couleurs, le masquage, le passage à un journal incomplet et le redémarrage. Un canal manquant conserve sa place dans l’éditeur. Les axes et les signaux sont enregistrés par leur nom logique. La restauration persistante de la plage et des curseurs reste à développer.
+Le lot 0.2-B conserve les modèles nommés et la vue personnalisée dans `explorer.ini` du cache. Les tests Qt couvrent le cycle de vie des modèles, l’ordre des pistes, le refus d’une échelle inversée, les couleurs, le masquage, le passage à un journal incomplet et le redémarrage. Un canal manquant conserve sa place dans l’éditeur. Les axes et les signaux sont enregistrés par leur nom logique.
 
 Les tests numériques utilisent des trames synthétiques réparties sur plusieurs blocs Arrow.
 
@@ -39,6 +39,15 @@ Les tests numériques utilisent des trames synthétiques réparties sur plusieur
 - `power` multiplie la tension en V par le courant en A sur la même trame si l’horloge est valide. Les journaux du corpus conservent leurs unités électriques brutes. Le calcul en watts a donc été testé sur des données synthétiques.
 
 **Essai AOS Mini.** Lancer `PIDCORE_CORPUS=1 .venv/bin/pytest -qs tests/test_desktop.py -k aos_mini`. Le test cadre 300 ms à 198,158 s, pose deux repères, ouvre Moteurs, enregistre le modèle et compare les champs natifs du CSV à Arrow sur 601 lignes. Un essai local Linux hors écran à 1080 × 620 a mesuré 77,6 ms du changement de vue à la capture du rendu pour huit canaux. Les tableaux de temps et de valeurs conservés représentent 34,9 Mio. Cette mesure ponctuelle exclut le décodage initial et ne mesure pas le pic mémoire du processus.
+
+### Navigation et références de session
+
+Le lot 0.2-C relie les bandeaux de synthèse et de courbes à la plage affichée. Un clic cadre un segment, un glissement sélectionne les trames entre les deux extrémités incluses. Le tableau Segments accepte aussi l’activation d’une ligne. La dernière position de chaque session est conservée au changement de session et à la fermeture normale. Un modèle supprimé ou modifié peut être relu comme vue temporaire avec les canaux visibles de la référence et les couleurs par défaut.
+
+- Sur AOS Mini, la recette T11 vérifie le passage au segment suivant puis précédent, la restitution des 300 ms et des deux curseurs, puis la réouverture de la même référence avec le modèle Moteurs AOS.
+- Les tests Qt sur extraits vérifient la réouverture après renommage du fichier, le refus sur un autre vol, la suppression d’un modèle et la navigation pendant qu’un second import est maintenu en attente. Les tests numériques couvrent aussi les horloges non monotones, les références mal formées et les horodatages modifiés.
+- La cadence affichée correspond au nombre de paires adjacentes valides divisé par leur durée cumulée, hors interruptions. Sans paire exploitable ou avec une horloge non monotone, elle reste indéterminée. Les états maintenus ont une cadence source inconnue. Les plages sans valeur et les interruptions sont comptées séparément. La liste montre les 500 premières de chaque catégorie et le double-clic ouvre jusqu’à dix trames de contexte de chaque côté.
+- Le contrôle des exécutables ouvre l’extrait de 256 trames, relance l’import du même fichier, choisit la vue Moteurs et cadre les trames 2 à 20 incluses. Il compare la référence après rechargement du cache. Ce contrôle a été exécuté sous Linux et sous Wine. Il reste à le reproduire sur Windows natif.
 
 ## Essai local
 
