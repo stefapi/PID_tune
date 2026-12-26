@@ -1,6 +1,11 @@
 name: Bureau Linux et Windows
 on:
   workflow_dispatch:
+    inputs:
+      beta:
+        description: Produire les archives du gel bêta 0.9-D
+        type: boolean
+        default: false
   push:
     tags: ["v*", "refonte-*"]
 
@@ -40,11 +45,17 @@ jobs:
           uv run --locked --extra desktop --group bundle python scripts/build_desktop.py
           uv run --locked --extra desktop --group bundle python scripts/check_desktop.py
           tar -czf PIDTune-linux-x64.tar.gz -C dist PIDTune
+      - name: Paquet bêta contrôlé
+        if: inputs.beta
+        run: uv run --locked --extra desktop --group bundle python scripts/package_beta.py ${{ runner.os == 'Windows' && 'win32' || 'linux' }}
       - uses: actions/upload-artifact@v4
         with:
           name: PIDTune-${{ runner.os }}-x64
           path: |
             explorer-report.json
             dist/PIDTune.exe
+            dist/PIDTune-*.zip
+            dist/PIDTune-*.tar.gz
+            dist/PIDTune-*.sha256
             PIDTune-linux-x64.tar.gz
           if-no-files-found: error

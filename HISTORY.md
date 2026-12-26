@@ -1,5 +1,11 @@
 # Notes de version
 
+## 1.0.0b1.dev4 · Jalon 0.9-D · Bêta de test
+
+- Gel du détecteur, des diagnostics et des huit règles Advisor. Relevé reproductible par famille, axe et régime sur neuf journaux.
+- Plan d’évaluation verrouillé avant calcul, rapprochement individuel, effectifs et intervalles de Wilson pour les événements arbitrés. Qualification indépendante et essais pilotes ouverts.
+- Paquets Linux et Windows x64, empreintes SHA-256 et contrôle du binaire par rapport aux sources testées. Aucune direction de réglage activée.
+
 ## 1.0.0b1.dev3 · Jalon 0.9-C · En développement
 
 - Guide hors ligne par F2, quatre parcours et accès aux deux exemples AOS Mini depuis le dépôt ou un dossier local.

@@ -504,6 +504,14 @@ Le module Qt `desktop.guide` embarque les consignes et les points de contrôle d
 
 Chaque sauvegarde explicite écrit atomiquement un JSON de schéma 1 dans `pilot-tests/` sous la racine du cache. Les observations sont séparées des profils, annotations et contrôles Advisor. Le [script de synthèse](../../scripts/summarize_pilots.py) agrège les effectifs et les temps sans recopier les notes. Le [protocole T20](../parcours-pilotes.md) précise les limites de ces mesures.
 
+### Gel et distribution de la bêta 0.9-D
+
+Le [manifeste de qualification](../beta-candidates.json) associe au code de la bêta les dépendances verrouillées, les profils d’analyse, le protocole, le relevé et les empreintes des journaux de développement. Le contrôle est volontairement strict sur l’ensemble de la version. Rejouer les mesures historiques depuis la révision du gel. Toute évolution des candidats appelle une nouvelle référence et une nouvelle campagne indépendante.
+
+Le [protocole](../../scripts/qualify_beta.py) réutilise `analysis.review` pour lire les plages complètes et rapprocher les événements. Le plan préalable lie les trois feuilles, la session, la machine déclarée, la tolérance et l’objectif de rappel au gel. L’évaluation vérifie son empreinte avant de lancer le détecteur. Les rapports restent externes au moteur de décision. Aucun score n’active un conseil.
+
+La construction produit un reçu par plateforme. Le test du binaire autonome vérifie son empreinte et enregistre le nombre de trames décodées. Le [conditionnement](../../scripts/package_beta.py) vérifie ce reçu et la concordance des sources avant d’assembler les fichiers dans un répertoire temporaire, puis de publier localement l’archive et sa somme de contrôle.
+
 ### Qualification du conseiller
 
 Construire pour chaque famille une matrice de cas positifs, contradictoires, incomplets et sans changement justifié. Utiliser des signaux synthétiques contrôlés et des extraits de vols séparés de la calibration. Tester l’invariance à l’ordre des règles, la reproductibilité, les alias, les réglages partagés, les cycles, les masquages et l’impossibilité de publier une direction avec blocage. Les tests de contrat rejettent tout champ d’action chiffrée ou d’écriture. Une règle non qualifiée reste limitée au contrôle. Les sept journaux ne suffisent pas à valider toutes les directions. Suivre T21 à T26 du cahier fonctionnel.

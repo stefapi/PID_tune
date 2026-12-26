@@ -2,6 +2,58 @@
 
 La [préversion 1.0.0a2](../HISTORY.md) couvre les jalons 0.1 et 0.2 du [plan](v1/plan-developpement.md). Le noyau importe les journaux en lecture seule, l’interface Qt permet de vérifier les résultats et d’exporter des sélections natives.
 
+## Bêta de test
+
+### État du lot 0.9-D
+
+Le [gel de la 1.0.0b1.dev4](beta-candidates.json) identifie les huit règles Advisor, les cinq familles de diagnostics, le détecteur, le code, les dépendances, le protocole et les neuf fichiers déjà utilisés pendant le développement. Ces neuf journaux sont exclus de la campagne indépendante. Le recalcul sans exclusion avec l’objectif de lacet `preserve` reproduit le fichier [diagnostic-advisor.csv](diagnostic-advisor.csv) à l’octet près.
+
+Le [relevé détaillé par famille, axe et régime](beta-coverage.csv) inclut les groupes d’événements vides. Les lignes de diagnostic comptent les cartes effectivement émises par règle et les lignes Advisor les évaluations par statut. Une carte peut résumer plusieurs passages. Les nombres de cartes et d’événements ne s’additionnent pas.
+
+| Candidats en développement | Bas | Maintenu | Variable | Inconnu | Total |
+|---|---:|---:|---:|---:|---:|
+| Arrêt en roulis | 40 | 1 | 1 | 0 | 42 |
+| Arrêt en tangage | 45 | 1 | 0 | 0 | 46 |
+| Arrêt en lacet | 13 | 1 | 0 | 0 | 14 |
+| Inversions, trois axes | 0 | 0 | 0 | 0 | 0 |
+| Variations de gaz | 191 | 0 | 121 | 0 | 312 |
+
+Sur 102 arrêts, 98 sont à gaz bas. Cette concentration limite fortement l’étude des autres régimes. Aucune inversion détectée ne permet d’estimer combien d’inversions réelles auraient été manquées. Les 84 cartes de diagnostic se répartissent entre mécanique (43), autorité (15), gaz (14), contrôle (9) et filtrage (3). Sur 198 évaluations Advisor, 60 demandent une vérification, 34 ne montrent aucun écart et 104 manquent de données.
+
+**Zéro session arbitrée indépendante.** Les colonnes de précision, rappel et intervalles à 95 % valent `NA` dans chaque groupe. Les 102 arrêts du prototype sont un contrôle de régression. Ni la concordance historique, ni les tests synthétiques, ni les essais d’usage T20 ne fournissent de vérité terrain. Aucune direction qualifiée. Les cartes de diagnostic et les contrôles Advisor demandent des références spécifiques à leurs observations et contreparties. Le score des gestes ne qualifie pas ces cartes.
+
+### Rejouer le gel
+
+Depuis la révision de la bêta, dans l’environnement Python du projet, utiliser un cache de calcul sans profils ni annotations. La commande `freeze` crée un nouveau manifeste exclusivement au début d’une campagne. Elle refuse d’écraser un gel existant.
+
+```bash
+python scripts/qualify_beta.py check
+python scripts/qualify_beta.py coverage > build/beta-replay.csv
+cmp doc/beta-coverage.csv build/beta-replay.csv
+```
+
+### Plan indépendant pour les événements
+
+1. Réserver une machine dont les vols n’ont jamais servi à ajuster les seuils ou les règles. Documenter sa provenance et utiliser un code anonyme. Le contrôle automatique rejette les fichiers de développement même renommés. Il ne prouve pas l’identité physique d’un autre drone et ne repère pas un extrait réencodé.
+2. Préparer une feuille vierge avec `python scripts/review_events.py vol.bbl --prepare vierge.json`. Donner une copie à chacun des deux lecteurs. Ils annotent séparément toutes les plages Acro libres, y compris les plages négatives, sans consulter les détections. Conserver la trame d’ancrage, la famille, l’axe, le sens et le régime. Un troisième lecteur arbitre les divergences dans une feuille complète.
+3. Examiner l’accord humain à plusieurs tolérances avec `python scripts/review_events.py vol.bbl --agreement A.json B.json --tolerance-us "$TOLERANCE_US"`. Décider de la tolérance en µs et du rappel minimal des arrêts, compris entre 0 exclu et 1 inclus, avant le score. La précision visée de 90 % reste un objectif initial. Les identifiants de relecteurs doivent être distincts.
+4. Figer les décisions et les feuilles avant toute exécution du détecteur sur la session réservée. Conserver le plan et son empreinte dans le dossier de campagne sous contrôle de version distinct des journaux. Les variables ci-dessous sont fournies par la campagne. Pour une autre session, ajouter le même `--session` à chaque commande.
+
+```bash
+python scripts/qualify_beta.py plan vol.bbl --reviews A.json B.json arbitrage.json \
+  --held-out-machine "$MACHINE" --tolerance-us "$TOLERANCE_US" \
+  --minimum-recall "$RAPPEL_MIN" --plan plan.json
+# Reporter dans PLAN_SHA256 la somme publiée et conservée au moment du gel.
+python scripts/qualify_beta.py score vol.bbl --reviews A.json B.json arbitrage.json \
+  --plan plan.json --plan-sha256 "$PLAN_SHA256" > score.json
+```
+
+Le rapprochement chronologique un à un s’effectue dans une seule plage à famille, axe, sens et régime identiques. La précision divise les appariements par les détections, le rappel par les annotations arbitrées. Un dénominateur nul donne `null`. Les groupes sans annotation ni prédiction n’apparaissent pas dans le score. Publier les effectifs et les intervalles de Wilson à 95 % avec le résultat de chaque machine. Les intervalles sont descriptifs, car des gestes d’un même vol peuvent être corrélés. Une mauvaise couverture impose de recueillir d’autres vols. Les objectifs ne déclenchent aucune activation automatique.
+
+### Paquets autonomes
+
+Le [guide livré](BETA.md) décrit le lancement et les limites. Les deux archives sont assemblées à partir de binaires vérifiés sur 256 trames réelles, avec guide Qt, réimport, navigation et preuves Advisor. Les empreintes des archives et des fichiers extraits ont été contrôlées. L’exécutable Linux extrait a aussi été relancé. Windows a été testé sous Wine. La recette sur Windows natif et la campagne T20 restent ouvertes.
+
 ## Parcours pilotes
 
 ### Préparation de T20 · 0.9-C

@@ -66,4 +66,5 @@ wineserver -w
 BUILD
 
 mv -f -- "$PIDTUNE_DIST_DIR/PIDTune.exe" dist/PIDTune.exe
+mv -f -- "$PIDTUNE_DIST_DIR/PIDTune.exe.build.json" dist/PIDTune.exe.build.json
 echo "Exécutable vérifié dans $root/dist/PIDTune.exe"

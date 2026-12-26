@@ -150,7 +150,7 @@ class Window(QMainWindow):
         self.report: dict = {}
         self.entries: list[dict] = []
         self.closing = False
-        self.setWindowTitle(f"PID Tune · Blackbox · {__version__}")
+        self.setWindowTitle(f"PID Tune · Blackbox · Bêta · {__version__}")
         self.setWindowIcon(QIcon(str(Path(__file__).with_name("pidtune.ico"))))
         self.setStyleSheet(STYLE)
         self.resize(1140, 740)

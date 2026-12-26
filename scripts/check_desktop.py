@@ -1,5 +1,6 @@
 """Start the packaged application outside the checkout on a short real log."""
 
+import hashlib
 import json
 import os
 import sqlite3
@@ -39,6 +40,17 @@ def main():
             or not (work / "cache" / report["arrow"]).is_file()
         ):
             raise RuntimeError("Unexpected result from packaged importer")
+        stamp = binary.with_name(binary.name + ".build.json")
+        if stamp.exists():
+            receipt = json.loads(stamp.read_text(encoding="utf-8"))
+            with binary.open("rb") as stream:
+                if (
+                    hashlib.file_digest(stream, "sha256").hexdigest()
+                    != receipt["sha256"]
+                ):
+                    raise RuntimeError("Binary changed since build")
+            receipt["smoke_frames"] = report["frames"]
+            stamp.write_text(json.dumps(receipt), encoding="utf-8")
         print(
             f"{binary.name}: OK (256 frames, offline guide, navigation, reimport, PID tracking, peak traces, Advisor evidence, contributions and short PID and noise window rejection)"
         )
