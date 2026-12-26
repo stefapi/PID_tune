@@ -48,12 +48,41 @@ class Metrics:
 
 
 @dataclass(frozen=True)
+class PeakTrace:
+    first: int
+    time_ms: np.ndarray
+    target: np.ndarray
+    gyro: np.ndarray
+
+
+def _peak_trace(time, target, gyro, pairs, first, metrics) -> PeakTrace:
+    """Copy only the continuous eligible interval around the signed peak."""
+    peak = metrics.peak_frame - first
+    left = int(time.searchsorted(metrics.peak_us - 100000))
+    right = int(time.searchsorted(metrics.peak_us + 100000, side="right"))
+    before = np.flatnonzero(~pairs[left:peak])
+    after = np.flatnonzero(~pairs[peak : right - 1])
+    if len(before):
+        left += int(before[-1]) + 1
+    if len(after):
+        right = peak + int(after[0]) + 1
+    sl = slice(left, right)
+    return PeakTrace(
+        first + left,
+        (time[sl] - metrics.peak_us) / 1000,
+        target[sl].copy(),
+        gyro[sl].copy(),
+    )
+
+
+@dataclass(frozen=True)
 class AxisResult:
     axis: str
     metrics: Metrics | None
     blockers: tuple[str, ...] = ()
     response: Response | None = None
     contributions: Contributions | None = None
+    trace: PeakTrace | None = None
 
 
 @dataclass(frozen=True)
@@ -212,10 +241,12 @@ def tracking(
             weights.get(axis),
             parameters.get("iterm_limit", {}).get("value"),
         )
+        metrics = _measure(time, error, pairs, first)
         results.append(
             AxisResult(
                 axis,
-                _measure(time, error, pairs, first),
+                metrics,
+                trace=_peak_trace(time, target, gyro, pairs, first, metrics),
                 response=response,
                 contributions=detail,
             )

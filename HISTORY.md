@@ -1,5 +1,9 @@
 # Notes de version
 
+## 1.0.0a3.dev4 · Jalon 0.3-D · En développement
+
+Le suivi PID permet de superposer les axes ou deux sélections de la session en cours. Les pics mesurés, les transferts de Welch et les échelons reconstruits ont chacun leur vue. Les fenêtres et pics restent accessibles dans les courbes natives. Une nouvelle version du noyau peut entraîner un redécodage au premier import.
+
 ## 1.0.0a3.dev3 · Jalon 0.3-C · En développement
 
 Le suivi PID affiche les contributions P/I/D/F, les attaques et arrêts, les erreurs persistantes et les réponses transverses. Chaque observation ouvre sa plage native. Le dictionnaire v2 distingue une limite I explicite d’une limite inconnue. Le premier import peut redécoder les journaux. Les seuils restent expérimentaux et les résultats descriptifs.

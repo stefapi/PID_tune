@@ -123,3 +123,23 @@ def test_step_thresholds_plateau_absence_and_regularization():
         wiener(power, power, 0)
     with pytest.raises(ValueError):
         wiener(power, np.full(65, np.nan))
+
+
+def test_common_transfer_keeps_complex_phase_and_exact_shared_support():
+    from pid_tune.analysis.response import common_transfer
+
+    x = np.random.default_rng(42).standard_normal(60000)
+    a = spectrum(x, x)
+    b = spectrum(x, np.r_[0, x[:-1]])
+    keep = a.accepted.copy()
+    keep[1::2] = False
+    sparse = replace(a, accepted=keep)
+    freq, h = common_transfer(sparse, b)
+    np.testing.assert_array_equal(freq, a.frequency[::2])
+    np.testing.assert_array_equal(h[0], a.transfer[::2])
+    np.testing.assert_array_equal(h[1], b.transfer[::2])
+    assert np.angle(h[1, 10]) < 0
+    freq, h = common_transfer(sparse, replace(b, accepted=~keep))
+    assert not freq.size and h.shape == (2, 0)
+    freq, h = common_transfer(a, replace(b, frequency=b.frequency + 0.001))
+    assert not freq.size

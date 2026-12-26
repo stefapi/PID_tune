@@ -171,6 +171,13 @@ def assert_tracking(cache, session, modern):
             assert m.rms == pytest.approx(np.sqrt(area / duration))
             assert m.peak_error == error[m.peak_frame]
             assert any(a <= m.peak_frame < b for a, b in ranges)
+            trace = axis.trace
+            assert trace and trace.time_ms[0] >= -100 and trace.time_ms[-1] <= 100
+            stop = trace.first + len(trace.time_ms)
+            assert any(a <= trace.first < stop <= b for a, b in ranges)
+            np.testing.assert_array_equal(trace.target, target[trace.first : stop])
+            np.testing.assert_array_equal(trace.gyro, gyro[trace.first : stop])
+            assert trace.time_ms[m.peak_frame - trace.first] == 0
             detail = axis.contributions
             assert detail and detail.i_limit is None
             ff = detail.terms[-1]

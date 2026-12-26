@@ -839,6 +839,21 @@ def test_response_dialog_and_native_window(two_flights, monkeypatch):
     assert "montée" not in dialog.info.text()
     dialog.close()
 
+    from pid_tune.desktop.comparison import ComparisonDialog
+
+    measured = replace(initial, axes=(axis, *initial.axes[1:]))
+    overlay = ComparisonDialog(panel, measured, replace(measured))
+    overlay.show()
+    assert len(overlay.step.lines) == 2
+    for tab in range(3):
+        overlay.tabs.setCurrentIndex(tab)
+        assert not overlay.grab().isNull()
+        if tab == 1:
+            assert "complexe" in overlay.info.text()
+    overlay.mode.setCurrentIndex(0)
+    assert len(overlay.step.lines) == 1 and "Durée insuffisante" in overlay.info.text()
+    overlay.close()
+
     # Inject synthetic 64-sample windows to verify navigation on a short fixture.
     s = welch(
         np.arange(128) * 7812.5, x[:128], y[:128], np.ones(127, bool), 128, first=5
@@ -904,3 +919,46 @@ def test_contributions_dialog_returns_to_native_frames(two_flights, monkeypatch)
     panel.open_details()
     assert window.tabs.currentWidget() == ex
     assert ex.plot.traces.interval(ex.plot.start, ex.plot.end) == (9, 11)
+
+
+def test_comparison_pin_filters_navigation_and_session(two_flights, monkeypatch):
+    from pid_tune.desktop.comparison import ComparisonDialog
+
+    window, flights = two_flights
+    panel = window.pid
+    window.tabs.setCurrentWidget(panel)
+    run_tracking(panel)
+    initial = panel.result
+    panel.pin.click()
+    assert panel.baseline is initial
+    panel.bounds[3].setValue(9000)
+    assert panel.baseline is initial and not panel.compare.isEnabled()
+    run_tracking(panel)
+
+    def inspect(dialog):
+        assert dialog.mode.count() == 4 and dialog.mode.currentIndex() == 1
+        assert "9000" in dialog.context.text()
+        assert len(dialog.measured.lines) == 2
+        dialog.solo.click()
+        dialog.source.setCurrentIndex(1)
+        assert len(dialog.measured.lines) == 1
+        dialog.mode.setCurrentIndex(0)
+        dialog.solo.click()
+        assert len(dialog.measured.lines) == 3
+        dialog.mode.setCurrentIndex(2)
+        assert not dialog.step.lines
+        dialog.tabs.setCurrentIndex(2)
+        assert "Durée insuffisante" in dialog.info.text()
+        dialog.open_peak.click()
+        return dialog.result()
+
+    monkeypatch.setattr(ComparisonDialog, "exec", inspect)
+    panel.compare.click()
+    ex = window.explorer
+    assert window.tabs.currentWidget() == ex
+    assert ex.axis.currentIndex() == 1
+    assert ex.plot.pins == [initial.axes[1].metrics.peak_frame]
+    trace = initial.axes[1].trace
+    assert ex.strip.selection == (trace.first, trace.first + len(trace.gyro))
+    wait_import(window, [flights[1]])
+    assert panel.baseline is None and not panel.compare.isEnabled()

@@ -1,8 +1,7 @@
 """Inspect a frozen spectrum and its experimental step reconstruction."""
 
 import numpy as np
-from PySide6.QtCore import QPointF, Qt
-from PySide6.QtGui import QColor, QPainter, QPen, QPolygonF
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QComboBox,
@@ -15,11 +14,11 @@ from PySide6.QtWidgets import (
     QTableWidgetItem,
     QTabWidget,
     QVBoxLayout,
-    QWidget,
 )
 
 from ..analysis.response import MIN_BAND_HZ, MIN_WINDOWS, Response
 from ..analysis.tracking import Tracking
+from .series import COLORS, Curves, Series
 
 REASONS = {
     "few_windows": f"Durée insuffisante · minimum {MIN_WINDOWS} fenêtres",
@@ -35,105 +34,41 @@ REASONS = {
 }
 
 
-class Curves(QWidget):
-    def __init__(self) -> None:
-        super().__init__()
-        self.setMinimumHeight(190)
-        self.response: Response | None = None
-        self.step = False
-
-    def paintEvent(self, event):
-        painter = QPainter(self)
-        painter.fillRect(self.rect(), QColor("#121d30"))
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        r = self.response
-        if r is not None:
-            s = r.spectrum
-            if self.step and r.curve is not None and r.blocks is not None:
-                t = np.arange(len(r.curve)) * 1000 / s.rate
-                self.series(painter, t, [("Réponse", r.curve)], "ms", r.blocks)
-            elif not self.step and s.accepted.any():
-                end = min(len(s.frequency), int(np.flatnonzero(s.accepted)[-1]) + 2)
-                self.series(
-                    painter,
+def plot_responses(transfer: Curves, step: Curves, responses: list[Response | None]):
+    spectra, steps = [], []
+    for color, r in zip(COLORS, responses):
+        if not r:
+            continue
+        s = r.spectrum
+        if s.accepted.any():
+            end = min(len(s.frequency), int(np.flatnonzero(s.accepted)[-1]) + 2)
+            spectra.append(
+                Series(
                     s.frequency[:end],
-                    [
-                        ("Gain", abs(s.transfer[:end])),
-                        ("Phase °", np.angle(s.transfer[:end], deg=True)),
-                        ("Cohérence", s.coherence[:end]),
-                    ],
-                    "Hz",
+                    (
+                        abs(s.transfer[:end]),
+                        np.angle(s.transfer[:end], deg=True),
+                        s.coherence[:end],
+                    ),
+                    color,
                 )
-            else:
-                painter.setPen(QColor("#c1cee1"))
-                message = REASONS.get(r.refusal, "Aucune fréquence exploitable")
-                painter.drawText(self.rect(), Qt.AlignmentFlag.AlignCenter, message)
-        painter.end()
-
-    def series(self, p, x, rows, unit, blocks=None):
-        left = 95
-        w = self.width() - left - 48
-        h = (self.height() - 28) / len(rows)
-        px = left + x * w / x[-1]
-        for j in range(6):
-            pos = int(left + j * w / 5)
-            p.setPen(QColor("#2a3952"))
-            p.drawLine(pos, 0, pos, self.height() - 26)
-            p.setPen(QColor("#b8c5d9"))
-            p.drawText(pos - 30, self.height() - 7, f"{x[-1] * j / 5:.3g} {unit}")
-        for i, (name, y) in enumerate(rows):
-            top = i * h
-            values = y if blocks is None else np.vstack([y, blocks])
-            lo, hi = float(np.nanmin(values)), float(np.nanmax(values))
-            if name == "Cohérence":
-                lo, hi = 0, 1
-            elif name == "Gain":
-                lo, hi = min(lo, 0.95), max(hi, 1.05)
-            elif name == "Phase °":
-                lo, hi = min(lo, -5), max(hi, 5)
-            elif hi - lo < 1e-4:
-                hi += 0.01
-                lo -= 0.01
-            p.setPen(QColor("#b8c5d9"))
-            p.drawText(6, int(top + 15), f"{hi:.4g}")
-            p.drawText(6, int(top + h / 2 + 5), name)
-            p.drawText(6, int(top + h - 4), f"{lo:.4g}")
-
-            def screen(a, top=top, hi=hi, lo=lo):
-                return top + 7 + (hi - a) * (h - 14) / (hi - lo)
-
-            if blocks is not None:
-                high = screen(blocks.max(axis=0))
-                low = screen(blocks.min(axis=0))
-                p.setPen(Qt.PenStyle.NoPen)
-                p.setBrush(QColor(132, 115, 243, 120))
-                p.drawPolygon(
-                    QPolygonF(
-                        [QPointF(a, b) for a, b in zip(px, high, strict=True)]
-                        + [
-                            QPointF(a, b)
-                            for a, b in zip(px[::-1], low[::-1], strict=True)
-                        ]
-                    )
+            )
+        if r.step and r.curve is not None and r.blocks is not None:
+            steps.append(
+                Series(
+                    np.arange(len(r.curve)) * 1000 / s.rate, (r.curve,), color, r.blocks
                 )
-            py = screen(y)
-            p.setPen(QPen(QColor("#5de0cb"), 1.8))
-            edges = np.flatnonzero(np.diff(np.isfinite(y), prepend=False, append=False))
-            for a, b in edges.reshape(-1, 2):
-                # Wrapped phase is discontinuous at ±180 degrees.
-                jumps = (
-                    np.flatnonzero(abs(np.diff(y[a:b])) > 180) + a + 1
-                    if name == "Phase °"
-                    else []
-                )
-                for stop in [*jumps, b]:
-                    points = QPolygonF([QPointF(px[k], py[k]) for k in range(a, stop)])
-                    if stop - a > 1:
-                        p.drawPolyline(points)
-                    if stop - a < 30:
-                        for point in points:
-                            p.drawEllipse(point, 2.5, 2.5)
-                    a = stop
+            )
+    message = "Consulter les motifs de refus ci-dessous."
+    if len(responses) == 1:
+        single = responses[0]
+        message = (
+            REASONS.get(single.refusal, "Aucune fréquence exploitable")
+            if single
+            else "Suivi ou cadence indisponible"
+        )
+    transfer.display(spectra, ("Gain", "Phase °", "Cohérence"), "Hz", message)
+    step.display(steps, ("Réponse",), "ms", message)
 
 
 def label():
@@ -162,7 +97,6 @@ class ResponseDialog(QDialog):
         self.tabs = QTabWidget()
         self.transfer = Curves()
         self.step = Curves()
-        self.step.step = True
         self.tabs.addTab(self.transfer, "Transfert de Welch")
         self.tabs.addTab(self.step, "Échelon reconstruit")
         self.table = QTableWidget(0, 7)
@@ -211,9 +145,7 @@ class ResponseDialog(QDialog):
         self.windows.clear()
         self.table.setRowCount(0)
         self.open_button.setEnabled(bool(r and len(r.spectrum.starts)))
-        self.transfer.response = self.step.response = r
-        self.transfer.update()
-        self.step.update()
+        plot_responses(self.transfer, self.step, [r])
         if not r:
             self.summary.setText("Suivi ou cadence indisponible pour cet axe.")
             self.info.setText("")

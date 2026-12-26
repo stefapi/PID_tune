@@ -259,3 +259,16 @@ def reconstruct(s: Spectrum) -> Response:
     if np.max(abs(blocks - curve)) > 0.15 * stats.plateau:
         return Response(s, "dispersion")
     return Response(s, step=stats, curve=curve, blocks=blocks)
+
+
+def common_transfer(*spectra: Spectrum) -> tuple[np.ndarray, np.ndarray]:
+    """Return exact common frequencies and complex H per input, without interpolation."""
+    if not spectra:
+        raise ValueError("Aucun spectre à comparer")
+    common = spectra[0].frequency
+    for s in spectra:
+        valid = s.accepted & np.isfinite(s.transfer)
+        common = np.intersect1d(common, s.frequency[valid], assume_unique=True)
+    return common, np.stack(
+        [s.transfer[s.frequency.searchsorted(common)] for s in spectra]
+    )

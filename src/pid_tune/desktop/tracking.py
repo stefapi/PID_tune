@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (
 )
 
 from ..analysis.tracking import Filters, Tracking, tracking
+from .comparison import ComparisonDialog, conditions
 from .contributions import ContributionsDialog
 from .explorer import Explorer
 from .response import ResponseDialog
@@ -169,6 +170,17 @@ class TrackingPanel(QWidget):
         self.details.clicked.connect(self.open_details)
         navigation.addWidget(self.details)
         layout.addLayout(navigation)
+        self.baseline: Tracking | None = None
+        row = QHBoxLayout()
+        self.pin = QPushButton("Conserver comme A")
+        self.pin.clicked.connect(self.toggle_pin)
+        row.addWidget(self.pin)
+        self.reference_label = text_label()
+        row.addWidget(self.reference_label, 1)
+        self.compare = QPushButton("Superposer…")
+        self.compare.clicked.connect(self.open_comparison)
+        row.addWidget(self.compare)
+        layout.addLayout(row)
         explorer.plot.changed.connect(self.update_preview)
         self.reset_filters()
 
@@ -179,6 +191,8 @@ class TrackingPanel(QWidget):
         self.back.setEnabled(False)
         self.response.setEnabled(False)
         self.details.setEnabled(False)
+        self.compare.setEnabled(False)
+        self.pin.setEnabled(self.baseline is not None)
         self.status.setText(
             "Acro libre uniquement · les coupures et les passages CHIRP sont exclus."
         )
@@ -189,7 +203,29 @@ class TrackingPanel(QWidget):
             box.setValue(value)
         self.clear()
 
+    def toggle_pin(self):
+        self.baseline = None if self.baseline else self.result
+        self.pin.setText("Libérer A" if self.baseline else "Conserver comme A")
+        self.reference_label.setText(
+            "A · " + conditions(self.baseline) if self.baseline else ""
+        )
+        self.pin.setEnabled(
+            bool(
+                self.baseline
+                or (self.result and any(a.metrics for a in self.result.axes))
+            )
+        )
+
+    def open_comparison(self):
+        analysis = self.result
+        if not analysis:
+            return
+        dialog = ComparisonDialog(self, analysis, self.baseline)
+        self.navigate(dialog, analysis)
+
     def bind(self):
+        if self.baseline:
+            self.toggle_pin()
         if self.worker:
             self.worker.requestInterruption()
         self.clear()
@@ -257,6 +293,9 @@ class TrackingPanel(QWidget):
     def display(self, result: Tracking):
         self.result = result
         self.back.setEnabled(True)
+        usable = any(a.metrics for a in result.axes)
+        self.pin.setEnabled(usable or self.baseline is not None)
+        self.compare.setEnabled(usable)
         self.details.setEnabled(any(a.contributions for a in result.axes))
         self.response.setEnabled(any(a.response for a in result.axes))
         self.status.setText(
@@ -298,12 +337,7 @@ class TrackingPanel(QWidget):
         dialog.axis.setCurrentIndex(
             next((i for i, a in enumerate(analysis.axes) if a.contributions), 0)
         )
-        if dialog.exec() and self.result is analysis and dialog.target:
-            axis, start, end = dialog.target
-            self.show_axis(axis)
-            self.explorer.plot.pins.clear()
-            self.explorer.show_frames(start, end)
-        dialog.deleteLater()
+        self.navigate(dialog, analysis)
 
     def open_response(self):
         analysis = self.result
@@ -313,10 +347,15 @@ class TrackingPanel(QWidget):
         dialog.axis.setCurrentIndex(
             next((i for i, a in enumerate(analysis.axes) if a.response), 0)
         )
+        self.navigate(dialog, analysis)
+
+    def navigate(self, dialog, analysis: Tracking):
         if dialog.exec() and self.result is analysis and dialog.target:
             axis, start, end = dialog.target
             self.show_axis(axis)
             self.explorer.plot.pins.clear()
+            if isinstance(dialog, ComparisonDialog) and dialog.peak_frame is not None:
+                self.explorer.plot.pins.append(dialog.peak_frame)
             self.explorer.show_frames(start, end)
         dialog.deleteLater()
 

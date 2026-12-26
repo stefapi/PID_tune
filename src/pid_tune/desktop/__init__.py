@@ -79,6 +79,8 @@ def main() -> int:
             ):
                 ok = ok and all(
                     axis.metrics is not None
+                    and axis.trace is not None
+                    and len(axis.trace.time_ms) >= 2
                     and axis.contributions is not None
                     and len(axis.contributions.terms) == 4
                     and axis.response is not None

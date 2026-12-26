@@ -155,3 +155,24 @@ def test_no_extrapolation_or_unqualified_scale(tmp_path):
 def test_invalid_filters(options):
     with pytest.raises(ValueError):
         Filters(**options)
+
+
+def test_peak_trace_native_time_and_continuous_filters(tmp_path):
+    time = list(range(0, 500000, 1000))
+    gyro = [0] * 500
+    gyro[240] = -400
+    target = [20] * 500
+    target[250] = 0
+    session, ref = fixture(
+        tmp_path, time, target, gyro, bounds=(90000, 450000), cuts=[220]
+    )
+    axis = tracking(tmp_path, session, ref, Filters(amplitude_min=1)).axes[0]
+    trace = axis.trace
+    assert trace.first == 220
+    assert list(trace.time_ms) == list(range(-20, 10))
+    assert trace.target[20] - trace.gyro[20] == axis.metrics.peak_error
+    assert trace.gyro.base is None and trace.target.base is None
+    session["interruptions"] = []
+    trace = tracking(tmp_path, session, ref).axes[0].trace
+    assert trace.first == 140
+    assert list(trace.time_ms) == list(range(-100, 101))

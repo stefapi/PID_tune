@@ -40,7 +40,7 @@ def main():
         ):
             raise RuntimeError("Unexpected result from packaged importer")
         print(
-            f"{binary.name}: OK (256 frames, navigation, reimport, PID tracking, contributions and short-window rejection)"
+            f"{binary.name}: OK (256 frames, navigation, reimport, PID tracking, peak traces, contributions and short-window rejection)"
         )
 
 

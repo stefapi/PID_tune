@@ -2,6 +2,32 @@
 
 La [préversion 1.0.0a2](../HISTORY.md) couvre les jalons 0.1 et 0.2 du [plan](v1/plan-developpement.md). Le noyau importe les journaux en lecture seule, l’interface Qt permet de vérifier les résultats et d’exporter des sélections natives.
 
+## Superposition des analyses PID
+
+Le lot 0.3-D compare les trois axes sur la sélection courante ou un axe de deux analyses d’une seule session. Les filtres conditionnent tous les résultats. Les mesures de deux sélections peuvent partager des trames et ne constituent pas nécessairement des répétitions indépendantes.
+
+- **Pics mesurés** — Chaque source conserve les consignes et gyros natifs sur ±100 ms autour du premier maximum absolu de l’erreur, tronqués à la première paire invalide de chaque côté. Le temps zéro est propre à chaque série. Aucune déformation temporelle. Le tableau donne l’instant absolu, la durée retenue et la RMS d’erreur sur toute la sélection filtrée. Le bouton de navigation ouvre l’extrait et marque le pic.
+- **Transfert de Welch** — Chaque source conserve toutes ses fréquences qualifiées. Le tracé est interrompu aux fréquences refusées et aux sauts de phase de plus de 180°. La comparaison A/B indique la racine de la moyenne des carrés de |H_B − H_A|, sans unité, sur au moins deux fréquences exactement communes, composante continue comprise si qualifiée. Une seule fréquence est identifiée sans synthèse numérique. Une intersection vide ne produit aucun écart. Cet indicateur descriptif dépend des fréquences communes et ne mesure aucune marge de stabilité.
+- **Échelons reconstruits** — Chaque reconstruction qualifiée garde sa cadence, sa référence unitaire et son enveloppe min–max sur quatre blocs temporels. Une reconstruction refusée reste absente même si une autre est disponible. La dispersion entre manœuvres reste à valider ultérieurement.
+
+### Recette de comparaison
+
+Choisir le vol entier sans filtre pour A puis limiter B à 30–60 % de gaz du mélangeur. Les nombres de fréquences incluent la composante continue si retenue.
+
+| Vol | Fréquences communes aux trois axes de A | Fenêtres B en roulis | Fréquences A/B communes en roulis, tangage, lacet |
+|---|---:|---:|---|
+| 20250907_aosmini_00 | 2 | 41 | 1, 2, 2 |
+| 20250907_apex5_00 | 3 | 119 | 2, 2, 3 |
+| 20250907_flipmini_00 | 3 | 95 | 2, 2, 2 |
+| 20250908_flipmini_00 | 2 | 123 | 2, 2, 2 |
+| 20250918_aosmini_00 | 3 | 18 | 1, 2, 1 |
+| 20250918_aosmini_01 | 3 | 16 | 2, 1, 2 |
+| 8.bbl | 6 | 3 | 0, 0, 0 |
+
+Sur le premier AOS Mini, le roulis passe de 417 à 41 fenêtres. Les pics de A et B se situent à 315,137476 et 349,414130 s. La variation de RMS de 16,44 à 8,62 °/s reflète deux sélections différentes du même réglage. Elle ne démontre aucune amélioration de celui-ci.
+
+Les tests vérifient la fidélité aux colonnes Arrow, les coupures, les grilles disjointes, la phase complexe et la navigation Qt. Les échelons superposés sont testés sur système synthétique, les sept vols entiers restant insuffisamment excités.
+
 ## Contributions et couplage
 
 Le lot 0.3-C utilise la méthode exploratoire `acro-contributions-v1`. Les paires sont celles du suivi en Acro libre après filtrage. Une interruption, un changement de segment ou une exclusion termine la plage. Les trames sont numérotées à partir de zéro. Les tableaux affichent les deux extrémités incluses.
