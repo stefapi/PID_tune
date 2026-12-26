@@ -294,6 +294,20 @@ def test_corpus(tmp_path, name, expected):
     assert_viewer_data(cache / s["arrow"], expected)
     session = dict(s, file=name, sha256=record["sha256"])
     analysis = assert_tracking(cache, session, modern)
+    from pid_tune.analysis.diagnostics import analyze_session as diagnose
+
+    report = diagnose(cache, session)
+    assert len(report.coverage) == 15
+    assert bool(report.cards) == modern
+    assert len({card.key for card in report.cards}) == len(report.cards)
+    for card in report.cards:
+        assert 0 < card.count <= card.eligible and card.proofs
+        for proof in card.proofs:
+            assert any(
+                a <= proof.first <= proof.anchor < proof.stop <= b
+                for a, b in s["free_flight_ranges"]
+            )
+    del report
     if not modern:
         assert "missing_setpoint" in s["warnings"]
         assert s["chirp"] is None

@@ -89,8 +89,9 @@ class EventStrip(Overview):
 
 
 class EventWorker(QThread):
-    def __init__(self, explorer):
+    def __init__(self, explorer, analyze=analyze_session):
         super().__init__()
+        self.analyze = analyze
         self.cache = explorer.cache
         self.session = explorer.session
         self.result = None
@@ -98,7 +99,7 @@ class EventWorker(QThread):
 
     def run(self):
         try:
-            self.result = analyze_session(
+            self.result = self.analyze(
                 self.cache, self.session, self.isInterruptionRequested
             )
         except InterruptedError:

@@ -313,6 +313,7 @@ def test_aos_mini_model_and_native_csv(app, tmp_path):
     check_chirp_navigation(reopened, app)
     check_noise_navigation(reopened)
     check_event_navigation(reopened, app)
+    check_diagnostics(reopened, app)
     reopened.close()
 
 
@@ -1455,4 +1456,43 @@ def check_event_navigation(ex, app):
     d = ResponseDialog(panel, panel.rows[0], NAMES)
     assert d.grid.rowCount() == 3 and not d.grab().isNull()
     d.close()
+    panel.close()
+
+
+def check_diagnostics(ex, app):
+    from pid_tune.desktop.diagnostics import DiagnosticsPanel
+
+    panel = DiagnosticsPanel(ex)
+    panel.show()
+    panel.scan.click()
+    assert panel.worker.wait(10000)
+    app.processEvents()
+    assert len(panel.rows) == 14
+    for row, c in enumerate(panel.rows):
+        panel.grid.selectRow(row)
+        panel.jump.click()
+        proof = c.proofs[0]
+        assert ex.plot.pins == [proof.anchor]
+        assert ex.plot.traces.interval(ex.plot.start, ex.plot.end) == (
+            proof.first,
+            proof.stop,
+        )
+        QTimer.singleShot(5, lambda: app.activeModalWidget().reject())
+        panel.inspect()
+    panel.filters["family"].setCurrentIndex(1)
+    assert len(panel.rows) == 3
+    card = panel.card
+    panel.note.setText("À revoir")
+    panel.save.click()
+    panel.toggle.click()
+    assert card not in panel.rows
+    panel.hidden.setChecked(True)
+    panel.grid.selectRow(panel.rows.index(card))
+    assert panel.note.text() == "À revoir"
+    assert panel.toggle.text() == "Réafficher"
+    panel.toggle.click()
+    panel.hidden.setChecked(False)
+    assert card in panel.rows
+    panel.bind()
+    assert not panel.rows and not panel.jump.isEnabled()
     panel.close()

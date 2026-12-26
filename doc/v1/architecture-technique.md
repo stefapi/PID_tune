@@ -199,6 +199,10 @@ En 0.6-A, `analysis.events` projette uniquement le temps, les consignes, les gaz
 
 En 0.6-B, `analysis.events.analyze_session` enrichit les événements après détection dans le même travailleur. Les conversions `motorPercent` disponibles sont projetées avec les signaux de base. `analysis.stop_response.measure` reçoit une vue continue et une ancre locale. Chaque `StopResponse` sépare le motif de fin, les indicateurs, les intervalles de proximité moteur et les traces de contexte. Les extraits sont copiés pour libérer les colonnes de la session après calcul. Les `BandChange` des variations de gaz ne conservent que les puissances et les motifs de refus. La boîte de dialogue Qt recadre les mesures sans refaire l’analyse. Voir la [recette du profil](../qualification.md#réponse-après-arrêt-et-variation-de-gaz).
 
+En 0.6-C, `analysis.diagnostics.analyze_session` réutilise la chronologie, les réponses, les spectres, les transferts gyro et les cartes de régime. Le rapport associe chaque carte à des preuves ancrées sur les indices natifs et fournit une couverture indépendante des alertes par famille et axe. Les fenêtres spectrales restent partagées par axe pour ouvrir les dialogues existants. Le travailleur Qt est interruptible et le panneau rejette les résultats d’une autre session.
+
+Le panneau `desktop.diagnostics` conserve dans `diagnostics.ini` du cache une note et un indicateur de masquage par empreinte de fichier, décalage de session, empreinte des paramètres, version de méthode, famille, axe, règle et régime. Toute modification des seuils impose de changer la version de méthode. Le masquage ne change aucun dénominateur. Les corrections d’événements restent séparées de ces notes.
+
 ### Témoins
 
 Filtrer d’abord par métadonnées et tolérances de F07. Sur une grille commune de −150 ms à t₀, calculer l’écart quadratique des consignes orientées et normalisées par le plus grand pic. Conserver l’écart absolu de pic comme variable distincte. Comparer la pente, les gaz et les commandes secondaires sur les mêmes temps. Respecter les pics plafonnés. Ne déformer aucune série dans le temps.

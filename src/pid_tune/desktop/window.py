@@ -29,6 +29,7 @@ from PySide6.QtWidgets import (
 from .. import __version__
 from ..importer import Library
 from ..storage.exports import atomic_text
+from .diagnostics import DiagnosticsPanel
 from .events import EventsPanel
 from .explorer import Explorer
 from .noise import NoisePanel
@@ -269,6 +270,12 @@ class Window(QMainWindow):
         )
         self.events_panel.finished.connect(self.task_finished)
         self.tabs.addTab(self.events_panel, "Événements")
+        self.diagnostics = DiagnosticsPanel(self.explorer)
+        self.diagnostics.open_explorer.connect(
+            lambda: self.tabs.setCurrentWidget(self.explorer)
+        )
+        self.diagnostics.finished.connect(self.task_finished)
+        self.tabs.addTab(self.diagnostics, "Diagnostics")
         self.tabs.addTab(self.segments, "Segments")
         self.tabs.addTab(self.settings, "Réglages")
         self.tabs.addTab(self.signals, "Signaux")
@@ -360,8 +367,11 @@ class Window(QMainWindow):
             or self.explorer.writer
             or self.pid.worker
             or self.noise.worker
+            or self.diagnostics.worker
             or self.events_panel.worker
         ):
+            if self.diagnostics.worker:
+                self.diagnostics.worker.requestInterruption()
             if self.events_panel.worker:
                 self.events_panel.worker.requestInterruption()
             if self.noise.worker:
@@ -455,6 +465,7 @@ class Window(QMainWindow):
         self.explorer.bind(s if valid else {})
         self.pid.bind()
         self.events_panel.bind()
+        self.diagnostics.bind()
         self.noise.bind()
         self.tabs.setVisible(valid)
         self.space.setVisible(not valid)

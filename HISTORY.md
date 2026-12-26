@@ -1,5 +1,9 @@
 # Notes de version
 
+## 1.0.0a6.dev3 · Jalon 0.6-C · En développement
+
+L’onglet Diagnostics regroupe les observations de contrôle, filtrage, mécanique, autorité et variation de gaz. Chaque constat donne accès aux mesures et aux courbes sources. La couverture, les notes locales et le masquage permettent de préparer la revue des cas. Les seuils sont expérimentaux et ne déclenchent aucun conseil.
+
 ## 1.0.0a6.dev2 · Jalon 0.6-B · En développement
 
 L’onglet Événements mesure la rotation résiduelle, le retour, le pic inverse, l’erreur RMS, la stabilisation et la proximité des bornes moteur. Le graphique indique où une nouvelle commande interrompt la mesure. Les variations de gaz donnent accès aux puissances de 20 à 90 Hz du gyro et de la consigne avant et après le geste.

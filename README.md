@@ -2,13 +2,19 @@
 
 PID Tune importe des journaux Blackbox Betaflight dans une application de bureau Qt sous Linux et Windows ou en ligne de commande. Orangebox décode les vols localement. Le rapport JSON détaille les sessions, les champs disponibles, la cadence, les lacunes temporelles et les balayages CHIRP détectés. Les conseils de réglage restent désactivés à ce stade.
 
-**Développement 1.0.0a6.dev2 · Réponse après arrêt et variations de gaz (0.6-B)** — [Notes de version](HISTORY.md) · [Recette de la 0.2 sur les neuf vols](doc/qualification.md#recette-de-la-préversion-100a2)
+**Développement 1.0.0a6.dev3 · Diagnostics en Acro libre (0.6-C)** — [Notes de version](HISTORY.md) · [Recette de la 0.2 sur les neuf vols](doc/qualification.md#recette-de-la-préversion-100a2)
 
 ## Application de bureau
 
 Ouvrir `dist/PIDTune.exe` sous Windows x64 ou `dist/PIDTune` sous Linux x86-64 après construction. L’exécutable embarque Python, Qt et le décodeur. Il fonctionne hors ligne. Les binaires de `dist/` sont exclus de Git.
 
 Déposer les fichiers sur la fenêtre ou utiliser **Ctrl+O**. Choisir une session dans la liste pour consulter sa synthèse, la répartition des trames, les segments, les réglages et le catalogue des signaux. **Exporter le rapport** enregistre le dernier lot au format JSON. L’annulation est prise en compte entre les blocs de décodage ou d’analyse. Réouvrir les mêmes fichiers réutilise les sessions terminées.
+
+### Examiner les diagnostics
+
+Ouvrir **Diagnostics → Analyser la session**. Consulter **Couverture** pour distinguer une mesure indisponible d’une recherche sans résultat. Filtrer les constats, choisir une preuve horodatée, puis ouvrir **Mesures** ou **Courbes**. Le compteur porte sur des gestes, des raies ou des classes de régime selon la famille.
+
+Les notes et le masquage sont locaux. Pour retrouver un constat, cocher **Inclure masqués** puis choisir **Réafficher**. Les [critères expérimentaux](doc/qualification.md#diagnostics-en-acro-libre) ne permettent pas de confirmer un défaut mécanique ou du propwash.
 
 ### Parcourir les événements de vol
 

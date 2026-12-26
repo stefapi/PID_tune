@@ -2,6 +2,26 @@
 
 La [préversion 1.0.0a2](../HISTORY.md) couvre les jalons 0.1 et 0.2 du [plan](v1/plan-developpement.md). Le noyau importe les journaux en lecture seule, l’interface Qt permet de vérifier les résultats et d’exporter des sélections natives.
 
+## Diagnostics en Acro libre
+
+Le profil expérimental `acro-diagnostics-v1` de la 0.6-C s’applique aux seuls segments Acro libre de la session. Relancer `python scripts/diagnose_diagnostics.py > doc/diagnostics.csv` dans l’environnement du projet. Le [relevé par axe et famille](diagnostics.csv) conserve les lignes sans résultat. La couverture porte sur la famille entière, le dénominateur de chaque constat se limite à sa règle et à son régime.
+
+### Critères de lecture
+
+- **Contrôle** — Regrouper les symptômes d’un même arrêt. Retenir le rebond du profil 0.6-B ou au moins trois alternances de l’erreur au-delà de ±20 °/s sur au moins 20 ms. Sur réponse complète, relever aussi une stabilisation après 150 ms ou une erreur qui reste au-delà de 20 °/s du même côté sur les 40 dernières ms. Sur les 150 ms précédant l’arrêt, relever un gyro transverse RMS atteignant 20 % du principal si celui-ci atteint 150 °/s RMS et que la consigne secondaire reste dans ±40 °/s. Afficher le RMS d’erreur après arrêt et détailler les composantes dans chaque preuve. Séparer les réponses interrompues. Pour les inversions mesurables, relever un retard de changement de signe supérieur à 50 ms.
+- **Autorité** — Compter une fois chaque arrêt avec proximité moteur selon le profil 0.6-B. Rapporter le contact le plus long et accéder aux autres dans Mesures. Un moteur proche de sa borne basse à gaz coupés peut être normal.
+- **Filtrage** — Utiliser les paires gyro qualifiées avec au moins huit fenêtres et une cohérence ≥ 0,8. Relever les raies de 100 à 400 Hz atténuées de 3 dB ou moins si la densité d’entrée atteint 0,01 % du maximum et au moins 10⁻¹². Entre 20 et 90 Hz, retenir un retard de groupe apparent ≥ 5 ms sur la pente locale de cinq raies qualifiées. La fenêtre d’entrée la plus énergétique à cette fréquence sert à la navigation. Le transfert porte sur toutes les fenêtres appariées.
+- **Mécanique** — Reprendre les pics persistants des cartes 0.4 sur le gyro brut, ou filtré si le brut manque. Chercher les pics fixes selon les gaz et les rangs 1 à 3 selon le régime mécanique si les pôles sont connus. Pour un rang et un axe, conserver les pistes concurrentes, afficher le support de celle qui couvre le plus de classes puis départager par relief. Les raies et les classes voisines sont corrélées.
+- **Gaz** — Comparer la puissance gyro 20–90 Hz avant et après la transition sur 250 ms. Le fond est le 75ᵉ percentile sur au moins huit fenêtres disjointes hors des vues des variations, à gaz valides variant de moins de 10 points et consigne de l’axe dans ±40 °/s. Exiger au moins 25 (°/s)² après transition et quatre fois chacune des puissances de référence (avant, fond, consignes avant et après). Distinguer hausses et baisses. Ce fond peut provenir d’autres régimes. L’association reste compatible avec plusieurs causes, dont le propwash.
+
+La sévérité affiche l’amplitude et distingue une seule occurrence de plusieurs, sans échelle de danger calibrée. La confiance reste limitée quand le contexte ou la réponse est incomplet, les gaz sont inconnus, moins de trois raies de filtrage sont retenues, ou l’association est indirecte (mécanique, gaz). Une mesure directe ne valide aucune causalité. Aucun témoin automatique à ce stade.
+
+### Recette sur les neuf journaux
+
+Les sept journaux récents donnent 84 constats groupés (9 contrôle, 3 filtrage, 43 mécanique, 15 autorité, 14 gaz). Les trois constats de filtrage reposent chacun sur une seule raie du lacet. Sur KayouMini, quatre pistes mécaniques restent consultables malgré l’absence d’arrêt. Les deux anciens journaux ne produisent aucun constat. Ces effectifs servent à détecter des régressions. Le taux de faux positifs reste à mesurer sur des extraits annotés indépendamment.
+
+Sur `20250907_aosmini_00.bbl`, vérifier 14 lignes, dont 4 arrêts sur 8 en roulis à gaz bas pour le contrôle complet. Parcourir les preuves, ouvrir les mesures puis les courbes. Masquer une ligne annotée, inclure les lignes masquées et la réafficher. Sur `20250907_apex5_00.bbl`, ouvrir la raie de filtrage et sa fenêtre source. Les essais synthétiques isolent la nouvelle commande, la réponse transverse, le fond insuffisant, la commande simultanée et la cohérence spectrale.
+
 ## Réponse après arrêt et variation de gaz
 
 Le profil `acro-stop-v1` du lot 0.6-B mesure la réponse des événements retenus en 0.6-A. Les mesures sont descriptives. Un rebond candidat ne permet pas à lui seul d’attribuer une cause ou de modifier un PID.
