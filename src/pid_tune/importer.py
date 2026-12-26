@@ -7,12 +7,14 @@ from pathlib import Path
 import pyarrow as pa
 
 from . import __version__
+from .analysis.capabilities import capabilities
 from .analysis.timeline import COLUMNS, summarize
 from .blackbox.audit import LEGACY_SHA256, compare_reference, identity, legacy_copy
 from .blackbox.decode import orange_blocks, physical
-from .blackbox.headers import Session, parameters, sessions
+from .blackbox.headers import Session, parameters, sessions, start_datetime
 from .blackbox.orangebox import Parser
 from .blackbox.orangebox import __version__ as orange_version
+from .blackbox.settings import DICTIONARY_VERSION
 from .storage.arrow import projected_batches, write_batches
 from .storage.cache import CACHE_VERSION, SessionCache, extract, snapshot
 
@@ -48,6 +50,7 @@ def decode_session(
     exe: Path | None,
     output: Path,
     *,
+    settings: dict,
     audit=False,
     legacy=False,
 ) -> dict:
@@ -131,17 +134,10 @@ def decode_session(
             result["warnings"].append("comparison_skipped")
         elif comparison["status"] not in {"sample_agrees", "full_agreement"}:
             result["warnings"].append("decoder_disagreement")
-    result["capabilities"] = {
-        "inspect": True,
-        "free_flight": bool(result["free_flight_ranges"]),
-        "clock_valid": not {"invalid_clock", "unexpected_sample_rate"}.intersection(
-            result["warnings"]
-        ),
-        "chirp_detection": result["chirp"] is not None,
-        "setpoint_xyz": all(f"setpoint[{i}]" in result["fields"] for i in range(3)),
-        # Decoder qualification alone does not validate tuning recommendations.
-        "tuning": False,
-    }
+    for state in ("invalid", "ambiguous"):
+        if any(setting["state"] == state for setting in settings.values()):
+            result["warnings"].append(state + "_parameter")
+    result["capabilities"] = capabilities(result, settings, session.family)
     result["status"] = "partial" if result["warnings"] else "decoded"
     return result
 
@@ -159,6 +155,7 @@ class Library:
             "primary": "orangebox",
             "audit": (True if audit is None else audit) if decoder else None,
             "cache": CACHE_VERSION,
+            "dictionary": DICTIONARY_VERSION,
             "reference": decoder,
             "orangebox": orange_version,
         }
@@ -173,17 +170,23 @@ class Library:
         if cached is not None:
             return cached
         h = s.headers
-        report = {
+        report: dict = {
             "offset": s.offset,
             "size": s.end - s.offset,
             "firmware": h.get("Firmware revision"),
             "board": h.get("Board information"),
             "craft": h.get("Craft name"),
+            "start_datetime": start_datetime(s),
+            "family": s.family,
             "parameters": parameters(s),
             "cached": False,
         }
         if s.data_start >= s.end or "time" not in s.names:
-            return dict(report, status="error", error="missing header or data")
+            return dict(
+                report,
+                status="error",
+                error="missing header or data",
+            )
         # A single-session snapshot already provides a private decoder input.
         local = (
             src
@@ -204,6 +207,7 @@ class Library:
                     s,
                     self.exe,
                     temp,
+                    settings=report["parameters"],
                     audit=self.versions["audit"],
                     legacy=(self.versions["reference"] or {}).get("sha256")
                     == LEGACY_SHA256,

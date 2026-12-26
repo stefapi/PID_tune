@@ -7,7 +7,7 @@ from collections.abc import Callable, Iterator
 import numpy as np
 import pyarrow as pa
 
-from ..blackbox.headers import Session, nominal_hz
+from ..blackbox.headers import Session, nominal_hz, resolution
 from .continuity import Continuity
 from .flight_modes import ARM, CHIRP, LOGGING_RESUME, STATE_FIELDS, FlightModes
 
@@ -93,9 +93,9 @@ def summarize(
         warnings.add("gaps")
     if session.family == "unknown":
         warnings.add("unknown_firmware")
-    if AXES[0] not in names:
+    if not all(axis in names for axis in AXES):
         warnings.add("missing_setpoint")
-    if session.headers.get("blackbox_high_resolution", "0") not in {"0", "1"}:
+    if resolution(session) not in {"0", "1"}:
         warnings.add("unknown_scale")
     has_flags = "flightModeFlags" in names and session.family != "unknown"
     if not has_flags:
@@ -104,7 +104,7 @@ def summarize(
     debug = session.headers.get("debug_mode")
     configured = debug == "97" if modern and debug is not None else None
     detect = has_flags and configured is True and "debug[0]" in names
-    axes = all(n in names for n in AXES)
+    axes = "unknown_scale" not in warnings and all(n in names for n in AXES)
     armed: list[list[int]] = []
     sweeps: list[dict] = []
     edges = [0]

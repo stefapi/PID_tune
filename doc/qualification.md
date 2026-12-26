@@ -29,6 +29,30 @@ Sans option, le cache réside dans `~/.cache/pid-tune-core`. Prévoir environ 3 
 
 Ctrl+C interrompt le lot (130). Relancer la commande reprend les sessions terminées. SQLite référence les fichiers Arrow IPC après fermeture et renommage. La clé inclut le hash source, l’offset et les versions du noyau, du cache et des décodeurs. Incrémenter `CACHE_VERSION` si la sémantique change sans changement de version logicielle. Les anciennes entrées restent sur disque. Un changement incompatible de structure SQLite nécessitera un nouvel index. Les fichiers sources permettent de reconstruire intégralement le cache.
 
+## Réglages et capacités par axe
+
+Le lot 0.1-B couvre le dictionnaire initial de F01 et les prérequis de F02. La version du dictionnaire (`versions.dictionary`) participe à la clé de cache. `family` indique la famille reconnue. `start_datetime` conserve le décalage horaire enregistré et vaut `null` pour une date absente, invalide ou d’année zéro.
+
+Chaque entrée de `parameters` donne la clé d’en-tête `source`, la chaîne `raw`, la valeur décodée `value`, l’unité `unit` et l’état `state`. Les triplets PID portent les clés P, I et D. Les triplets de rates et de feedforward portent les clés roll, pitch et yaw. Les valeurs dépendant d’un modèle de rates restent en unités natives.
+
+| État | Lecture |
+|---|---|
+| `present` | Valeur ou vecteur enregistré, éventuellement avec des composantes nulles |
+| `zero` | Tous les nombres valent zéro, sans déduire une désactivation |
+| `disabled` | Le zéro désactive explicitement le réglage selon le dictionnaire |
+| `missing` | Clé prise en charge mais absente |
+| `unsupported` | Interprétation non établie pour cette famille |
+| `invalid` | Format, nombre de composantes ou contrainte contrôlée incorrects |
+| `ambiguous` | La clé et son alias historique se contredisent, les deux valeurs sont conservées |
+
+Sur les neuf sessions non vides du corpus, 50 entrées sont renseignées par session moderne et 21 par session 3.1.5. Par exemple, `dynThrPID` alimente `tpa_rate` en 3.1.5. Les valeurs RC historiques scalaires restent distinctes des triplets récents. Le dictionnaire ne vérifie pas toutes les plages configurables du firmware.
+
+**Prérequis de mesure.** Dans `capabilities.axes`, `tracking` demande une horloge valide et une consigne directe et un gyro en degrés par seconde sur le même axe. `tracking_blockers` expose les obstacles. `free_flight_tracking` exige aussi une plage Acro candidate. La qualité de l’excitation et la durée exploitable restent à contrôler. `gyro_pair` indique la disponibilité simultanée des deux gyros pour une comparaison. La liste `contributions` ne contient que les termes enregistrés. Dans `8.bbl`, le gain D en lacet vaut zéro et les contributions enregistrées sont P, I et F. Dans `good_tune.BBL`, le gyro reste consultable malgré l’absence de consigne directe.
+
+**Contrôle T02.** Les [tests de normalisation](../tests/test_capabilities.py) comparent les mêmes signaux en résolution standard et ×10. En 2025.12, si la résolution est absente ou invalide, les vitesses restent brutes. Les gaz du mélangeur (`setpoint[3]`) sont convertis en pourcentage indépendamment de cette résolution. La présence du canal radio `rcCommand[3]` est signalée séparément.
+
+**Moteurs.** Les colonnes Arrow restent natives. Pour chaque canal disponible, `capabilities.conversions` décrit le calcul `(source − origin) × factor` appliqué à la demande par [convert](../src/pid_tune/analysis/capabilities.py). `motorPercent` utilise les bornes croissantes de `motorOutput` sans écrêter les dépassements. Les révisions [9d3558c3f](https://github.com/betaflight/betaflight/blob/9d3558c3f/src/main/blackbox/blackbox.c) et [db7df6e48](https://github.com/betaflight/betaflight/blob/db7df6e48/src/main/blackbox/blackbox.c#L292) enregistrent des centaines de tours électriques par minute. Avec un nombre de pôles pair et valide, `motorHz` multiplie la valeur par `100 / (60 × paires de pôles)`. Les conversions impossibles figurent dans `unavailable_conversions`. La validité du nombre de pôles déclaré sur la machine et la qualité de la télémétrie restent à vérifier avant un diagnostic.
+
 ## Segmentation des vols
 
 Le lot 0.1-A produit les données de chronologie de F03. `flight_segments` couvre chaque trame principale une seule fois. `start` est inclus, `end` est exclu et `last_us` est le temps de la dernière trame incluse. `flags` conserve le masque observé. `armed`, `mode`, `chirp_requested` et `excluded` en donnent l’interprétation et le motif d’exclusion éventuel.
@@ -83,7 +107,7 @@ Comparaison sur le même vol avec des caches de session vides, NumPy 2.5.5 et Py
 
 Chaque ligne correspond à une exécution locale. Les trois lectures donnent 659 380 trames et six balayages. Les tests de corpus comparent séparément les valeurs aux empreintes du visualiseur.
 
-Le lecteur utilise des blocs de 256 Kio et regroupe les résidus qui partagent un prédicteur. Arrow reçoit 4 096 trames par lot. Deux passages sur les colonnes utiles calculent la cadence médiane puis les plages et les balayages. La mémoire dépend encore des événements, des intervalles distincts et des ruptures à rapporter. L’audit facultatif conserve en plus une copie temporaire des entiers et un index temporel complet. Le cache version 7 force un nouveau décodage des anciennes entrées.
+Le lecteur utilise des blocs de 256 Kio et regroupe les résidus qui partagent un prédicteur. Arrow reçoit 4 096 trames par lot. Deux passages sur les colonnes utiles calculent la cadence médiane puis les plages et les balayages. La mémoire dépend encore des événements, des intervalles distincts et des ruptures à rapporter. L’audit facultatif conserve en plus une copie temporaire des entiers et un index temporel complet. Le cache version 8 force un nouveau décodage des anciennes entrées.
 
 ## Vérification
 

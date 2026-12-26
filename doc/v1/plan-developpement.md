@@ -47,6 +47,8 @@ L’intégration du conseiller ajoute une provision de **5 à 9 semaines-personn
 4. Mettre en place SQLite, stockage colonnaire, import annulable et reprise après interruption. Définir les fichiers de test courts de référence et les règles de migration du cache.
 5. Établir le dictionnaire initial des paramètres et des unités par famille de firmware. Distinguer explicitement valeur nulle, désactivation, absence et incompatibilité pour préparer T22.
 
+**Découpage des travaux.** Le [lot 0.1-A](../qualification.md#segmentation-des-vols) couvre la segmentation et les exclusions de F03. Le [lot 0.1-B](../qualification.md#réglages-et-capacités-par-axe) couvre le dictionnaire initial, les unités, les prérequis de mesure par axe et les contrôles de normalisation T02. Il prépare les règles d’abstention de T22. La qualification des diagnostics reste prévue dans les versions suivantes.
+
 **Démonstration.** En une commande, obtenir une fiche par session pour les neuf journaux, un lot avec doublon et une session corrompue. Le rapport liste les divergences au lieu de choisir silencieusement une valeur.
 
 **Sortie · F01–F03, T01–T03.** Identité des champs critiques contrôlée sur des extraits de référence indépendants. Les sept journaux modernes sont lisibles et les deux anciens ont des limitations explicites. Le corpus contient 42 balayages attendus. Décision documentée sur l’adaptateur de production. Une anomalie d’échelle ou d’horloge bloque les analyses touchées.

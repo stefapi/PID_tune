@@ -5,7 +5,7 @@ import json
 import sqlite3
 from pathlib import Path
 
-CACHE_VERSION = 7
+CACHE_VERSION = 8
 
 
 def snapshot(path: Path, target: Path) -> str:

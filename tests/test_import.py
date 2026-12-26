@@ -124,6 +124,23 @@ def test_corpus(tmp_path, name, expected):
     (s,) = [r for r in records if r["status"] != "empty"]
     assert s["status"] != "error", s.get("error")
     assert s["decoder"] == "orangebox"
+    settings = s["parameters"]
+    caps = s["capabilities"]
+    assert all(
+        p["state"] not in {"invalid", "ambiguous", "missing"} for p in settings.values()
+    )
+    assert all(a["gyro"] and a["tracking"] == modern for a in caps["axes"].values())
+    assert caps["mixer_throttle"] == modern
+    assert settings["tpa_rate"]["source"] == ("tpa_rate" if modern else "dynThrPID")
+    assert ("motorHz[0]" in caps["conversions"]) == modern
+    assert "motorPercent[0]" in caps["conversions"]
+    if name == "8.bbl":
+        assert s["start_datetime"] is None
+        assert settings["rollPID"]["value"] == {"P": 64, "I": 80, "D": 44}
+        assert caps["axes"]["yaw"]["contributions"] == ["P", "I", "F"]
+    if name == "20250918_aosmini_00.bbl":
+        assert s["start_datetime"].startswith("2025-09-18T08:41:43")
+        assert settings["ff_weight"]["state"] == "zero"
     assert s["missing_frames"] == s["loop_counter_returns"] == s["duplicate_loops"] == 0
     assert s["free_flight_frames"] > 0
     cursor = 0

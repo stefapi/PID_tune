@@ -79,12 +79,16 @@ src/pid_tune/
   cli.py              arguments, sorties JSON et codes de retour
   importer.py         orchestration par fichier et par session
   blackbox/
-    headers.py        sessions, métadonnées, paramètres, échelles et unités
+    headers.py        sessions, métadonnées, échelles et unités
+    settings.py       dictionnaire versionné, alias et validation des réglages
     orangebox/        lecture binaire, prédicteurs, événements et reprise
     decode.py         lots Arrow et conversion des valeurs physiques
     audit.py          comparaison optionnelle avec le décodeur externe
   analysis/
-    timeline.py       horloge, segments, armement et CHIRP
+    timeline.py       cadence, armement et balayages CHIRP
+    continuity.py     contrôle des compteurs et reprises
+    flight_modes.py   segmentation et exclusions du vol libre
+    capabilities.py   prérequis par axe et conversions moteur à la demande
   storage/
     cache.py          instantanés, empreintes et index SQLite
     arrow.py          écriture par blocs et projection des colonnes

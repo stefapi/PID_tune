@@ -3,8 +3,11 @@
 import re
 from collections.abc import Iterator
 from dataclasses import dataclass
+from datetime import datetime
 from fractions import Fraction
 from pathlib import Path
+
+from .settings import resolve
 
 SIGNATURE = b"H Product:Blackbox flight data recorder by Nicholas Sherlock"
 
@@ -77,55 +80,21 @@ def nominal_hz(h: dict[str, str]) -> float | None:
         return None
 
 
-# Only keys whose zero unambiguously disables a function are marked disabled.
-PARAMETERS = {
-    "rollPID": "P,I,D",
-    "pitchPID": "P,I,D",
-    "yawPID": "P,I,D",
-    "rates": "raw",
-    "debug_mode": "enum",
-    "motorOutput": "raw",
-    "ff_weight": "raw",
-    "motor_poles": "poles",
-    "gyro_lpf1_static_hz": "Hz",
-    "dterm_lpf1_static_hz": "Hz",
-    "tpa_rate": "%",
-    "tpa_breakpoint": "raw",
-    "iterm_relax": "enum",
-    "use_integrated_yaw": "bool",
-    "blackbox_high_resolution": "bool",
-}
-LEGACY = {
-    "rollPID",
-    "pitchPID",
-    "yawPID",
-    "rates",
-    "debug_mode",
-    "motorOutput",
-    "tpa_breakpoint",
-}
-
-
 def parameters(session: Session) -> dict:
-    result = {}
-    for key, unit in PARAMETERS.items():
-        value = session.headers.get(key)
-        if session.family == "unknown" or (
-            session.family == "3.1.x" and key not in LEGACY
-        ):
-            state = "unsupported"
-        elif value is None:
-            state = "missing"
-        elif not re.fullmatch(r"-?\d+(,-?\d+)*", value):
-            state = "invalid"
-        elif value == "0" and (unit == "bool" or key == "iterm_relax"):
-            state = "disabled"
-        elif all(int(item) == 0 for item in value.split(",")):
-            state = "zero"
-        else:
-            state = "present"
-        result[key] = {"raw": value, "unit": unit, "state": state}
-    return result
+    return resolve(session.headers, session.family)
+
+
+def start_datetime(session: Session) -> str | None:
+    raw = session.headers.get("Log start datetime", "")
+    try:
+        return datetime.fromisoformat(raw).isoformat()
+    except ValueError:
+        return None
+
+
+def resolution(session: Session) -> str | None:
+    default = "0" if session.family == "3.1.x" else None
+    return session.headers.get("blackbox_high_resolution", default)
 
 
 def scale(name: str, session: Session) -> tuple[float, str]:
@@ -136,9 +105,9 @@ def scale(name: str, session: Session) -> tuple[float, str]:
     if name == "setpoint[3]" and session.family == "2025.12.x":
         return 0.1, "%"
     if re.fullmatch(r"(gyroADC|gyroUnfilt|setpoint)\[[012]\]", name):
-        resolution = session.headers.get("blackbox_high_resolution", "0")
-        if resolution in {"0", "1"}:
-            return (0.1 if resolution == "1" else 1), "deg/s"
+        mode = resolution(session)
+        if mode in {"0", "1"}:
+            return (0.1 if mode == "1" else 1), "deg/s"
     if name.startswith("eRPM["):
         return 1, "raw_eRPM"
     return 1, "raw"

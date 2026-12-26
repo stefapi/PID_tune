@@ -16,6 +16,8 @@ Sans argument, le script affiche l’aide. Au premier lancement, uv prépare CPy
 
 Pour analyser les vols classiques, lire `flight_segments` et `free_flight_ranges` dans chaque session décodée. Chaque plage commence à l’indice indiqué et s’arrête avant la borne de fin. Garder les plages séparées, même lorsqu’elles se touchent. La [qualification du lot 0.1-A](doc/qualification.md#segmentation-des-vols) détaille les exclusions et les contrôles sur les neuf journaux.
 
+Pour consulter les réglages, ouvrir `parameters`. Les contributions réellement enregistrées par axe figurent dans `capabilities.axes`. Le [lot 0.1-B](doc/qualification.md#réglages-et-capacités-par-axe) explique les unités, les conversions moteur et les motifs de blocage.
+
 Le cache des sessions se trouve dans `~/.cache/pid-tune-core`. L’option `--cache DOSSIER` permet de le déplacer. Pour comparer le décodage à un exécutable de confiance `blackbox_decode`, ajouter `--audit` ou `--quick`. L’import ordinaire fonctionne sans cet exécutable.
 
 La commande installée est `pid-tune`. Depuis la racine, `uv run --locked pid-tune --help` et `uv run --locked python -m pid_tune --help` exposent la même interface.

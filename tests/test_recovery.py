@@ -68,7 +68,14 @@ def test_truncated_tail_keeps_valid_prefix(tmp_path, tail):
 
 def test_timeline_independent_of_batches():
     session = Session(
-        0, 0, {"Firmware revision": "Betaflight 2025.12.0", "debug_mode": "97"}, 0
+        0,
+        0,
+        {
+            "Firmware revision": "Betaflight 2025.12.0",
+            "debug_mode": "97",
+            "blackbox_high_resolution": "0",
+        },
+        0,
     )
     data = pa.table(
         {

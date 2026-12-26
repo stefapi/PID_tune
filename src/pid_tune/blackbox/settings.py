@@ -1,0 +1,135 @@
+"""Versioned settings found in the qualified Blackbox header families."""
+
+import re
+from dataclasses import dataclass
+
+DICTIONARY_VERSION = 1
+AXES = ("roll", "pitch", "yaw")
+
+
+@dataclass(frozen=True)
+class Setting:
+    unit: str = "raw"
+    labels: tuple[str, ...] = ()
+    off_at_zero: bool = False
+    legacy: str | None = None  # None: unsupported, empty: same spelling
+
+
+# Labels are part of the schema. Never infer an axis from a short vector.
+SETTINGS = {
+    **{f"{axis}PID": Setting("raw", ("P", "I", "D"), legacy="") for axis in AXES},
+    "ff_weight": Setting("raw", AXES),
+    "d_max": Setting("raw", AXES),
+    "rates": Setting("raw", AXES, legacy=""),
+    "rates_type": Setting("enum"),
+    "rc_rates": Setting("raw", AXES),
+    "rc_expo": Setting("%", AXES),
+    "rate_limits": Setting("deg/s", AXES),
+    "debug_mode": Setting("enum", off_at_zero=True, legacy=""),
+    "motorOutput": Setting("raw", ("min", "max"), legacy=""),
+    "motor_output_limit": Setting("%"),
+    "motor_poles": Setting("poles"),
+    "dshot_bidir": Setting("bool", off_at_zero=True),
+    "tpa_rate": Setting("%", legacy="dynThrPID"),
+    "tpa_breakpoint": Setting("raw", legacy=""),
+    "tpa_mode": Setting("enum"),
+    "tpa_low_rate": Setting("%"),
+    "tpa_low_breakpoint": Setting(),
+    "iterm_relax": Setting("enum", off_at_zero=True),
+    "iterm_relax_cutoff": Setting("Hz"),
+    "use_integrated_yaw": Setting("bool", off_at_zero=True),
+    "blackbox_high_resolution": Setting("bool", off_at_zero=True),
+    "gyro_lpf1_static_hz": Setting("Hz", legacy="gyro_lowpass_hz"),
+    "dterm_lpf1_static_hz": Setting("Hz", legacy="dterm_lpf_hz"),
+    "gyro_lpf1_type": Setting("enum", legacy="gyro_soft_type"),
+    "dterm_lpf1_type": Setting("enum", legacy="dterm_filter_type"),
+    "yaw_lowpass_hz": Setting("Hz", off_at_zero=True, legacy="yaw_lpf_hz"),
+    "gyro_notch_hz": Setting("Hz", ("1", "2"), True, ""),
+    "gyro_notch_cutoff": Setting("Hz", ("1", "2"), legacy=""),
+    "dterm_notch_hz": Setting("Hz", off_at_zero=True, legacy=""),
+    "dterm_notch_cutoff": Setting("Hz", legacy=""),
+    "dyn_notch_count": Setting("count", off_at_zero=True),
+    "dyn_notch_min_hz": Setting("Hz"),
+    "dyn_notch_max_hz": Setting("Hz"),
+    "dyn_notch_q": Setting(),
+    "rpm_filter_harmonics": Setting("count", off_at_zero=True),
+    "rpm_filter_min_hz": Setting("Hz"),
+    "rpm_filter_lpf_hz": Setting("Hz"),
+    "rpm_filter_q": Setting(),
+    "feedforward_boost": Setting(),
+    "feedforward_smooth_factor": Setting(),
+    "feedforward_jitter_factor": Setting(),
+}
+for prefix in ("gyro", "dterm"):
+    SETTINGS[f"{prefix}_lpf1_dyn_hz"] = Setting("Hz", ("min", "max"))
+    SETTINGS[f"{prefix}_lpf2_type"] = Setting("enum")
+    SETTINGS[f"{prefix}_lpf2_static_hz"] = Setting("Hz", off_at_zero=True)
+
+
+def _parse(key: str, spec: Setting, raw: str) -> tuple[str, int | dict | None]:
+    parts = raw.split(",")
+    if len(parts) != (len(spec.labels) or 1) or any(
+        not re.fullmatch(r"-?[0-9]{1,10}", p.strip()) for p in parts
+    ):
+        return "invalid", None
+    values = [int(p) for p in parts]
+    if (
+        (spec.unit == "bool" and values[0] not in (0, 1))
+        or (spec.unit in {"Hz", "count", "enum", "deg/s"} and min(values) < 0)
+        or (key == "motor_poles" and not (2 <= values[0] <= 254 and values[0] % 2 == 0))
+        or (key == "motorOutput" and not 0 <= values[0] < values[1])
+        or (key.endswith("_dyn_hz") and values[0] > values[1])
+    ):
+        return "invalid", None
+    state = "present"
+    if not any(values):
+        state = "disabled" if spec.off_at_zero else "zero"
+    return state, dict(
+        zip(spec.labels, values, strict=True)
+    ) if spec.labels else values[0]
+
+
+def resolve(headers: dict[str, str], family: str) -> dict:
+    result: dict[str, dict] = {}
+    definitions = SETTINGS
+    if family == "3.1.x":
+        # Separate scalar roll/pitch and yaw settings, not modern triplets.
+        definitions = SETTINGS | {
+            key: Setting(unit, legacy="")
+            for key, unit in (
+                ("rcRate", "raw"),
+                ("rcYawRate", "raw"),
+                ("rcExpo", "%"),
+                ("rcYawExpo", "%"),
+            )
+        }
+    for key, spec in definitions.items():
+        source = key
+        raw = headers.get(key)
+        value = None
+        if family == "unknown" or (family == "3.1.x" and spec.legacy is None):
+            state = "unsupported"
+        else:
+            alias = spec.legacy if family == "3.1.x" else None
+            if alias and alias in headers:
+                if raw is not None and headers[alias] != raw:
+                    result[key] = {
+                        "source": key,
+                        "unit": spec.unit,
+                        "raw": raw,
+                        "state": "ambiguous",
+                        "value": None,
+                        "conflict": {alias: headers[alias]},
+                    }
+                    continue
+                source = alias
+                raw = headers[source]
+            state, value = ("missing", None) if raw is None else _parse(key, spec, raw)
+        result[key] = {
+            "raw": raw,
+            "unit": spec.unit,
+            "state": state,
+            "source": source if raw is not None else None,
+            "value": value,
+        }
+    return result
