@@ -1,0 +1,8 @@
+file,method,reference,stops,matched,new,lost,low,recovery,plateau,partial,reverse,throttle,events,passages
+20250907_aosmini_00.bbl,acro-events-v1,16,16,16,0,0,16,4,7,0,0,48,64,63
+20250907_apex5_00.bbl,acro-events-v1,23,23,23,0,0,22,1,9,0,0,73,96,96
+20250907_flipmini_00.bbl,acro-events-v1,11,11,11,0,0,11,1,6,0,0,58,69,69
+20250908_flipmini_00.bbl,acro-events-v1,13,13,13,0,0,12,1,8,0,0,41,54,53
+20250918_aosmini_00.bbl,acro-events-v1,13,13,13,0,0,12,1,4,0,0,32,45,45
+20250918_aosmini_01.bbl,acro-events-v1,26,26,26,0,0,25,1,13,0,0,60,86,85
+8.bbl,acro-events-v1,0,0,0,0,0,0,0,0,0,0,0,0,0

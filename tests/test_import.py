@@ -298,6 +298,27 @@ def test_corpus(tmp_path, name, expected):
         assert "missing_setpoint" in s["warnings"]
         assert s["chirp"] is None
         return
+    from pid_tune.analysis.events import analyze_session as flight_events
+
+    timeline_events = flight_events(cache, s).events
+    with (ROOT / "doc/arrets-reference.csv").open() as f:
+        reference = {
+            (r["axis"], int(r["at_us"]))
+            for r in csv.DictReader(f)
+            if r["file"] == path.name
+        }
+    assert {(e.axis, e.at_us) for e in timeline_events if e.kind == "stop"} == reference
+    assert all(
+        any(
+            a <= e.view[0] <= e.first <= e.anchor < e.stop <= e.view[1] <= b
+            for a, b in s["free_flight_ranges"]
+        )
+        for e in timeline_events
+    )
+    with (ROOT / "doc/diagnostic-evenements.csv").open() as f:
+        counts = next(r for r in csv.DictReader(f) if r["file"] == path.name)
+    assert len(timeline_events) == int(counts["events"])
+    assert len({e.passage for e in timeline_events}) == int(counts["passages"])
     assert s["gaps"] == 0
     assert s["chirp_debug_configured"] and s["chirp_supported_by_family"]
     assert sum(seg["chirp_confirmed"] is True for seg in s["flight_segments"]) >= 6

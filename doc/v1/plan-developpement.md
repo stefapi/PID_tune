@@ -129,11 +129,11 @@ Le [lot 0.2-D](../qualification.md#intégrité-des-exports-et-des-sélections) p
 
 **Objectif.** Donner accès aux événements qui expliquent les mesures agrégées.
 
-1. Segmenter arrêts, inversions et variations de gaz. Gérer les transitions, les gestes multi-axes et les gaz bas. Conserver une chronologie de tous les événements, y compris les gestes propres.
-2. Calculer rotation résiduelle, pic inverse, stabilisation, réponse tronquée et proximité des bornes moteur. Afficher la nouvelle consigne et le contexte avant/après.
-3. Implémenter les cinq familles de diagnostic F14 avec preuves, hypothèses, limites, fréquence d’occurrence et statut annoté. Pour le propwash, détecter les épisodes compatibles sans certifier la cause.
-4. Ajouter corrections, exclusions et restauration des notes. Organiser l’annotation indépendante d’extraits complets. Comparer les désaccords humains et les faux positifs de la détection.
-5. Introduire le module advisor, le contrat fermé des cartes et les contrôles de compatibilité. Couvrir les sept familles de F18 avec au moins une vérification et un refus par famille. Exposer les résultats en CLI de validation. Tant que les conflits ne sont pas arbitrés, masquer les directions au pilote.
+- **0.6-A · Détection et chronologie.** [Recette T03 et T04](../qualification.md#événements-de-vol-en-acro-libre) réalisée sur la chronologie des gestes, les transitions, les gaz bas et la navigation vers les trames. Les 102 arrêts du prototype sont retrouvés. Les inversions sont couvertes par des tests synthétiques et restent à valider en vol.
+- **0.6-B · Réponse après arrêt.** Calculer rotation résiduelle, pic inverse, stabilisation, réponse tronquée et proximité des bornes moteur. Afficher la nouvelle consigne et le contexte avant/après.
+- **0.6-C · Diagnostics.** Implémenter les cinq familles de diagnostic F14 avec preuves, hypothèses, limites, fréquence d’occurrence et statut annoté. Pour le propwash, détecter les épisodes compatibles sans certifier la cause.
+- **0.6-D · Annotations.** Ajouter corrections, exclusions et restauration des notes. Organiser l’annotation indépendante d’extraits complets. Comparer les désaccords humains et les faux positifs de la détection.
+- **0.6-E · Moteur de conseil.** Introduire le module advisor, le contrat fermé des cartes et les contrôles de compatibilité. Couvrir les sept familles de F18 avec au moins une vérification et un refus par famille. Exposer les résultats en CLI de validation. Tant que les conflits ne sont pas arbitrés, masquer les directions au pilote.
 
 **Démonstration.** Relier un arrêt à son intégrale et aux commandes moteur. Comparer deux signaux synthétiques avec le même pic inverse situé avant et après une nouvelle consigne. Vérifier que les conclusions diffèrent.
 

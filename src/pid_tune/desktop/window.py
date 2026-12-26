@@ -29,6 +29,7 @@ from PySide6.QtWidgets import (
 from .. import __version__
 from ..importer import Library
 from ..storage.exports import atomic_text
+from .events import EventsPanel
 from .explorer import Explorer
 from .noise import NoisePanel
 from .theme import STYLE
@@ -262,6 +263,12 @@ class Window(QMainWindow):
         )
         self.noise.finished.connect(self.task_finished)
         self.tabs.addTab(self.noise, "Filtres et bruit")
+        self.events_panel = EventsPanel(self.explorer)
+        self.events_panel.open_explorer.connect(
+            lambda: self.tabs.setCurrentWidget(self.explorer)
+        )
+        self.events_panel.finished.connect(self.task_finished)
+        self.tabs.addTab(self.events_panel, "Événements")
         self.tabs.addTab(self.segments, "Segments")
         self.tabs.addTab(self.settings, "Réglages")
         self.tabs.addTab(self.signals, "Signaux")
@@ -348,7 +355,15 @@ class Window(QMainWindow):
             self.close()
 
     def closeEvent(self, event):
-        if self.worker or self.explorer.writer or self.pid.worker or self.noise.worker:
+        if (
+            self.worker
+            or self.explorer.writer
+            or self.pid.worker
+            or self.noise.worker
+            or self.events_panel.worker
+        ):
+            if self.events_panel.worker:
+                self.events_panel.worker.requestInterruption()
             if self.noise.worker:
                 self.noise.worker.requestInterruption()
             if self.pid.worker:
@@ -439,6 +454,7 @@ class Window(QMainWindow):
         self.overview.drag = None
         self.explorer.bind(s if valid else {})
         self.pid.bind()
+        self.events_panel.bind()
         self.noise.bind()
         self.tabs.setVisible(valid)
         self.space.setVisible(not valid)

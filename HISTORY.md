@@ -1,5 +1,9 @@
 # Notes de version
 
+## 1.0.0a6.dev1 · Jalon 0.6-A · En développement
+
+L’onglet Événements repère les arrêts, les inversions et les variations de gaz dans les segments Acro libre. Les filtres et les repères temporels donnent accès aux trames natives. Le rejeu retrouve les 102 arrêts historiques et 312 variations de gaz.
+
 ## 1.0.0a5.dev5 · Jalon 0.5-E · En développement
 
 Le dialogue CHIRP superpose les courbes de vol libre et les balayages de la même session. Chaque raie de 5 à 100 Hz indique sa qualification. L’application masque les écarts si les voies sont incompatibles ou insuffisamment documentées. Les mesures du conseiller exposent la couverture de Welch sans générer de conseil de réglage.

@@ -312,6 +312,7 @@ def test_aos_mini_model_and_native_csv(app, tmp_path):
     check_maneuver_navigation(reopened)
     check_chirp_navigation(reopened, app)
     check_noise_navigation(reopened)
+    check_event_navigation(reopened, app)
     reopened.close()
 
 
@@ -1393,3 +1394,39 @@ def check_chirp_navigation(ex, app):
     axis, start, stop = d.target
     assert axis == 0 and stop - start == d.current.size
     assert d.current.first <= start < stop <= d.current.stop
+
+
+def test_event_panel_empty(two_flights, app):
+    window, _ = two_flights
+    panel = window.events_panel
+    window.tabs.setCurrentWidget(panel)
+    panel.scan.click()
+    assert panel.worker.wait(5000)
+    app.processEvents()
+    assert panel.result.status in ("empty", "excluded")
+    assert not panel.jump.isEnabled()
+
+
+def check_event_navigation(ex, app):
+    from pid_tune.desktop.events import EventsPanel
+
+    panel = EventsPanel(ex)
+    panel.show()
+    panel.scan.click()
+    assert panel.worker.wait(5000)
+    app.processEvents()
+    assert len(panel.rows) == 64
+    panel.kind.setCurrentIndex(1)
+    assert len(panel.rows) == 16
+    panel.next.click()
+    e = panel.rows[1]
+    assert panel.grid.currentRow() == 1
+    assert not panel.grab().isNull()
+    panel.jump.click()
+    assert ex.plot.pins == [e.anchor]
+    assert ex.plot.traces.interval(ex.plot.start, ex.plot.end) == e.view
+    panel.axis.setCurrentIndex(4)
+    assert not panel.rows and not panel.jump.isEnabled()
+    panel.reset()
+    assert len(panel.rows) == 64
+    panel.close()

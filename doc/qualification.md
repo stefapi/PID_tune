@@ -2,6 +2,27 @@
 
 La [préversion 1.0.0a2](../HISTORY.md) couvre les jalons 0.1 et 0.2 du [plan](v1/plan-developpement.md). Le noyau importe les journaux en lecture seule, l’interface Qt permet de vérifier les résultats et d’exporter des sélections natives.
 
+## Événements de vol en Acro libre
+
+Le lot 0.6-A couvre la détection F04 et la navigation initiale F03 et F05. Le profil `acro-events-v1` décrit des gestes candidats, y compris ceux dont la réponse est propre. Il ne qualifie pas un rebond. Les fenêtres du suivi PID et leurs règles de regroupement restent inchangées.
+
+### Règles de détection
+
+- Analyser chaque intervalle Acro libre de la session séparément, dans l’ordre des trames. Conserver la grille native et les timestamps en microsecondes. Une coupure, un changement de segment ou une valeur invalide du signal déclencheur interrompt le geste. Un axe absent ne bloque pas les autres. Une horloge invalide bloque la détection.
+- **Arrêt.** Ancrer le premier échantillon entrant dans ±40 °/s si la consigne y reste au moins 60 ms. Exiger un pic absolu d’au moins 150 °/s dans les 150 ms précédentes. Retenir le premier maximum et écarter un passage au-delà de 40 °/s de sens contraire depuis ce pic. Espacer les arrêts d’un même axe de 250 ms dans le segment. Signaler une valeur de pic constante pendant au moins 10 ms. Ce plateau peut tronquer la mesure pic-retour.
+- **Inversion.** Exiger deux seuils de 150 °/s de signes opposés en 200 ms au plus, sans maintien au neutre de 60 ms. Utiliser le dernier échantillon fort du sens initial et le premier du sens opposé. Ancrer le premier passage par zéro entre eux. Le sens affiché est celui du mouvement initial. Le décalage gyro est signé et reste absent sans franchissement observé. Il n’intervient jamais dans la détection.
+- **Gaz.** Ancrer le premier écart de 20 points ou plus depuis un extrême des 200 ms antérieures. Utiliser la dernière occurrence de cet extrême. Fusionner les transitions successives superposées de même sens. La durée totale fusionnée peut dépasser 200 ms. Le signe indique une hausse ou une baisse.
+- **Contexte.** Dans les 150 ms de part et d’autre de l’ancre, afficher le minimum et la moyenne temporelle avant le geste. Signaler un contexte tronqué. Le minimum ≤ 5 % définit les gaz bas. Une reprise correspond à une hausse d’au moins 20 points dans les 200 ms après le minimum, dans ce contexte. Les deux indications peuvent coexister. Une étendue inférieure à 10 points hors gaz bas indique des gaz maintenus. Sinon les gaz sont variables. Une donnée absente ou hors plage donne un état inconnu. La commande de gaz seule ne renseigne pas sur l’arrêt des moteurs.
+- **Passages.** Regrouper des axes distincts, gaz compris, à 20 ms au plus de la première ancre, sans franchir de frontière de segment. Un second événement du même axe ouvre un nouveau passage. Les numéros restent stables lors du filtrage. Ces seuils de simultanéité, de plateau et de reprise sont des choix initiaux à calibrer.
+
+### Recette T03 et T04
+
+Le [rejeu par fichier](diagnostic-evenements.csv) donne 414 événements en 411 passages, soit 102 arrêts, 312 variations de gaz et aucune inversion. Sur 102 arrêts, 98 atteignent les gaz bas, 9 montrent une reprise et 47 un plateau. Les ensembles se recouvrent. Aucun événement admissible sur `8.bbl`. Ce résultat ne signifie pas que le drone n’a pas manœuvré.
+
+Les [102 ancres historiques](arrets-reference.csv) proviennent de `events(decode(path))` dans [le prototype](arrets_v1.py) avec le décodeur C historique. L’horodatage absolu est le temps de la première trame augmenté du temps relatif de l’arrêt, arrondi à la microseconde. Les 102 triplets fichier, axe et horodatage concordent exactement, sans ajout ni perte. Ce contrôle de continuité ne fournit pas d’annotation humaine indépendante. Les inversions restent à vérifier sur des vols réels.
+
+Reproduire avec `.venv/bin/python scripts/diagnose_events.py > doc/diagnostic-evenements.csv`. La suite `PIDCORE_CORPUS=1 .venv/bin/pytest -q` vérifie les intervalles sources et la navigation Qt. Les [tests synthétiques](../tests/test_events.py) exercent les seuils de 149 et 150 °/s, les maintiens de 59 et 60 ms et le miroir de sens à 1, 2, 4 et 8 kHz. Les mêmes trames écrites par blocs Arrow de 17, 300 et 700 donnent le même arrêt, y compris au raccord exact. Deux segments contigus de part et d’autre de cette ancre ne produisent aucun arrêt.
+
 ## Confrontation CHIRP et Acro libre
 
 **Recette T15, T27 et T28 du lot 0.5-E.** Sur sept journaux, trois axes et deux sélections, 16 comparaisons permettent un écart descriptif, dont sept limitées à une seule fréquence. Les 42 lignes du [rapport](diagnostic-confrontation.csv) sont des comparaisons. Les [42 balayages physiques](diagnostic-chirp.csv) forment 21 paires.

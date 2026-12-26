@@ -195,6 +195,8 @@ Estimer l’intervalle attendu avec les horodatages et les diviseurs d’en-têt
 
 Les détecteurs lisent consignes et contexte, puis les métriques lisent les sorties. Cette séparation garantit qu’un changement du gyro ne modifie pas les gestes retenus. Aux frontières des blocs, conserver l’état du détecteur et le contexte nécessaire avant/après, puis dédupliquer par instant d’ancrage. Tester explicitement l’invariance à la taille des blocs.
 
+En 0.6-A, `analysis.events` projette uniquement le temps, les consignes, les gaz et les gyros filtrés dans `Traces`. Les blocs Arrow sont lus dans des colonnes natives contiguës avant la segmentation, avec une mémoire proportionnelle au nombre de trames de la session. Seules les limites des intervalles Acro libre et les discontinuités des signaux concernés coupent la détection. Chaque `Event` conserve les trames absolues, le contexte, l’ancre et le numéro de passage. Le travailleur Qt de `desktop.events` isole le calcul, gère l’annulation et écarte les résultats d’une session remplacée. La chronologie reste en mémoire. La navigation restaure une `Selection` avec un curseur sur l’ancre. Voir la [recette](../qualification.md#événements-de-vol-en-acro-libre).
+
 ### Témoins
 
 Filtrer d’abord par métadonnées et tolérances de F07. Sur une grille commune de −150 ms à t₀, calculer l’écart quadratique des consignes orientées et normalisées par le plus grand pic. Conserver l’écart absolu de pic comme variable distincte. Comparer la pente, les gaz et les commandes secondaires sur les mêmes temps. Respecter les pics plafonnés. Ne déformer aucune série dans le temps.
