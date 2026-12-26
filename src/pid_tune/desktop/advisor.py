@@ -127,6 +127,9 @@ class AdvisorDialog(QDialog):
         self.hidden = QCheckBox("Inclure masqués")
         self.hidden.toggled.connect(self.refresh)
         top.addWidget(self.hidden)
+        self.check = QPushButton("Avant/après…")
+        self.check.clicked.connect(self.open_check)
+        top.addWidget(self.check)
         self.toggle = QPushButton("Masquer")
         self.toggle.clicked.connect(self.mask)
         top.addWidget(self.toggle)
@@ -259,7 +262,28 @@ class AdvisorDialog(QDialog):
             f"{len(lines)} / {len(self.report['cards'])} contrôles · session active"
         )
 
+    def open_check(self):
+        from ..blackbox.settings import AXES
+        from .checks import open_checks
+
+        card = self.rows[self.grid.currentRow()]
+        target = open_checks(
+            self,
+            self.explorer.cache,
+            self.panel.sessions or [self.session],
+            (self.session["sha256"], self.session["offset"]),
+            AXES.index(card["scope"]["axis"]),
+            card["rule_id"],
+        )
+
+        if target:
+            self.reject()
+            self.panel.open_proof.emit(target)
+
     def select(self, row, *_):
+        self.check.setEnabled(
+            row >= 0 and self.rows[row]["status"] in ("review", "no_deviation")
+        )
         self.sources.clear()
         self.source_changed()
         self.detail.clear()

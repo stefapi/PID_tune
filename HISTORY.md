@@ -1,5 +1,11 @@
 # Notes de version
 
+## 1.0.0a8.dev5 · Jalon 0.8-E · En développement
+
+- Fiches avant/après depuis la comparaison, les preuves Advisor et la barre principale. Enregistrement de A avant sélection de B, avec objectif, paramètres observés et preuves.
+- Comparaison des arrêts admissibles et des classes de gaz communes. Affichage des changements simultanés, des compromis descriptifs et des motifs d’incertitude.
+- Historique SQLite, archivage, réouverture et réévaluation explicite après changement de règle, de métadonnées ou d’exclusions. [Recette T25 et T26](doc/qualification.md#fiches-avantaprès).
+
 ## 1.0.0a8.dev4 · Jalon 0.8-D · En développement
 
 - Accès à la comparaison de gestes depuis les plages multivol avec choix de l’arrêt A, mode strict, refus et navigation vers le témoin.

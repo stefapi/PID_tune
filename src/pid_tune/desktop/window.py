@@ -173,6 +173,8 @@ class Window(QMainWindow):
         self.open_button.setObjectName("primary")
         self.open_button.setShortcut(QKeySequence.StandardKey.Open)
         self.open_button.clicked.connect(self.choose)
+        self.checks = QPushButton("Fiches…")
+        self.checks.clicked.connect(self.open_checks)
         self.drones = QPushButton("Drones…")
         self.drones.clicked.connect(self.open_profiles)
         self.multi_dialog = None
@@ -181,6 +183,7 @@ class Window(QMainWindow):
         self.compare.clicked.connect(self.compare_flights)
         for button in (
             self.compare,
+            self.checks,
             self.drones,
             self.save,
             self.stop,
@@ -290,6 +293,7 @@ class Window(QMainWindow):
         self.tabs.addTab(self.events_panel, "Événements")
         self.diagnostics = DiagnosticsPanel(self.explorer)
         self.diagnostics.sessions = self.entries
+        self.diagnostics.open_proof.connect(self.open_check_proof)
         self.diagnostics.select_session.connect(self.select_witness_session)
         self.events_panel.pairs_changed.connect(self.diagnostics.update_witness)
         self.diagnostics.open_explorer.connect(
@@ -320,6 +324,25 @@ class Window(QMainWindow):
         self.status = label("Analyse locale   ·   BBL / BFL")
         layout.addWidget(self.status)
 
+    def open_checks(self):
+        from .checks import open_checks
+
+        s = self.explorer.session
+        target = open_checks(
+            self, self.cache, self.entries, (s.get("sha256"), s.get("offset"))
+        )
+        if target:
+            self.open_check_proof(target)
+
+    def open_check_proof(self, target):
+        key, reference = target
+        for session in self.entries:
+            if (session.get("sha256"), session.get("offset")) == key:
+                self.select_witness_session(session)
+                self.tabs.setCurrentWidget(self.explorer)
+                self.explorer.restore(reference)
+                return
+
     def compare_flights(self):
         sessions = [s for s in self.entries if s.get("frames")]
         try:
@@ -333,6 +356,7 @@ class Window(QMainWindow):
         if self.multi_dialog is None:
             self.multi_dialog = MultiDialog(self, self.cache, flights, active)
             self.multi_dialog.pairs_changed.connect(self.diagnostics.update_witness)
+            self.multi_dialog.open_proof.connect(self.open_check_proof)
             self.multi_dialog.open_stop.connect(self.open_compared_stop)
         else:
             self.multi_dialog.refresh_profiles(flights)
@@ -403,6 +427,7 @@ class Window(QMainWindow):
         if self.worker or not paths:
             return
         self.open_button.setEnabled(False)
+        self.checks.setEnabled(False)
         self.drones.setEnabled(False)
         self.compare.setEnabled(False)
         self.browse.setEnabled(False)
@@ -495,6 +520,7 @@ class Window(QMainWindow):
         self.busy.hide()
         self.stop.hide()
         self.open_button.setEnabled(True)
+        self.checks.setEnabled(True)
         self.drones.setEnabled(True)
         self.browse.setEnabled(True)
         if self.closing:

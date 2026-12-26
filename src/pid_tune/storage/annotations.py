@@ -158,3 +158,19 @@ def exclude_pair(cache, origin, candidate, exclude):
             db.execute("INSERT OR IGNORE INTO excluded_pairs(a,b) VALUES(?,?)", (a, b))
         else:
             db.execute("DELETE FROM excluded_pairs WHERE a=? AND b=?", (a, b))
+
+
+def excluded_endpoints(cache, session):
+    """Stable content of pair exclusions involving this flight, in either order."""
+    if not (cache / "annotations.sqlite").exists():
+        return []
+    with closing(connect(cache)) as db:
+        if not db.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='excluded_pairs'"
+        ).fetchone():
+            return []
+        prefix = json.dumps([session["sha256"], session["offset"]])[:-1] + ",%"
+        return db.execute(
+            "SELECT a,b FROM excluded_pairs WHERE a LIKE ? OR b LIKE ? ORDER BY a,b",
+            (prefix, prefix),
+        ).fetchall()

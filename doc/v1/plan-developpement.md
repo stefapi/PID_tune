@@ -161,7 +161,7 @@ Le [lot 0.2-D](../qualification.md#intégrité-des-exports-et-des-sélections) p
 - **0.8-B · Réglages.** Réalisé en `1.0.0a8.dev2`. [Comparaison des réglages sur 36 paires](../qualification.md#comparaison-des-réglages) depuis Drones et les témoins, avec unités, alias, provenance, inversion et motifs de non-comparabilité.
 - **0.8-C · Comparaison multivol.** Réalisé en `1.0.0a8.dev3`. [Recette T17](../qualification.md#comparaison-multivol) sur deux à quatre sessions avec plages indépendantes, référence modifiable, superposition des spectres et réponses, écarts et couverture des conditions communes.
 - **0.8-D · Comparaison des gestes et invalidation.** Réalisé en `1.0.0a8.dev4`. [Recette T06, T17 et T18](../qualification.md#gestes-et-corrections-de-session) sur les gestes des plages multivol, le contrôle des profils, le recalcul ciblé des régimes et la conservation des données matérielles des vols passés.
-- **0.8-E · Fiches avant/après.** Ajouter F21 depuis la comparaison. Figer la fiche A avant sélection de B, comparer les paramètres observés, afficher cible et indicateurs secondaires, archiver et rouvrir les fiches. Tester une amélioration accompagnée d’une dégradation et les cas indéterminés.
+- **0.8-E · Fiches avant/après.** Réalisé en `1.0.0a8.dev5`. [Recette T25 et T26](../qualification.md#fiches-avantaprès) sur la référence figée avant B, les paramètres observés, les témoins, les contreparties, les cas indéterminés et la réévaluation avec historique. Les tolérances restent à qualifier.
 
 **Démonstration.** Comparer les trois AOS puis ajouter une autre machine. Distinguer les paramètres identiques, les valeurs modifiées et les incompatibilités. Changer de référence, puis retirer le quatrième vol sans perdre les sélections.
 

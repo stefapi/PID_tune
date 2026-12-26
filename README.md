@@ -2,7 +2,7 @@
 
 PID Tune importe des journaux Blackbox Betaflight dans une application de bureau Qt sous Linux et Windows ou en ligne de commande. Orangebox décode les vols localement. Le rapport JSON détaille les sessions, les champs disponibles, la cadence, les lacunes temporelles et les balayages CHIRP détectés. Le Tuning Advisor propose des vérifications en ligne de commande. Les directions de réglage restent désactivées.
 
-**Développement 1.0.0a8.dev4 · Gestes et corrections de session (0.8-D)** — [Notes de version](HISTORY.md) · [Recette de la 0.2 sur les neuf vols](doc/qualification.md#recette-de-la-préversion-100a2)
+**Développement 1.0.0a8.dev5 · Fiches avant/après (0.8-E)** — [Notes de version](HISTORY.md) · [Recette de la 0.2 sur les neuf vols](doc/qualification.md#recette-de-la-préversion-100a2)
 
 ## Application de bureau
 
@@ -31,6 +31,14 @@ Ouvrir les journaux ensemble puis cliquer sur **Comparer…**. Cocher les sessio
 Changer la référence pour relire les écarts ou ouvrir **Réglages…** pour vérifier les différences de configuration. **Fréquences communes** limite le transfert aux fréquences qualifiées dans tous les vols. Si une réponse manque, consulter la couverture et le motif de refus. [Méthode et exemple sur quatre vols](doc/qualification.md#comparaison-multivol).
 
 Dans **Comparer… → Gestes…**, choisir un arrêt de la référence A. La recherche porte sur les autres vols sélectionnés, sur le même axe. L’instant de l’arrêt doit appartenir à la plage du vol. Les mesures conservent le contexte autour de cet instant. Cette recherche fonctionne même si les plages ne permettent pas de comparer les spectres. [Exemple sur deux AOS Mini](doc/qualification.md#gestes-et-corrections-de-session).
+
+### Vérifier une modification sur un second vol
+
+1. Depuis **Comparer… → Avant/après…**, **Fiches…** ou une carte évaluable de **Diagnostics → Preuves Advisor…**, choisir la session A, le contrôle, l’axe, le réglage examiné et le sens attendu de la mesure. Ajouter éventuellement une note. **Figer la référence A** enregistre les preuves avant de proposer B. Le contrôle utilise tout l’Acro libre, indépendamment des plages de la fenêtre multivol.
+2. Après modification externe, ouvrir A et B ensemble. Retrouver la référence dans **Fiches…** et choisir **Évaluer B**. Pour apparier des arrêts, associer les deux vols au même profil confirmé dans **Drones…** avant de figer A. Vérifier les changements lus dans **Réglages figés…** et examiner la cible avec ses contreparties. Sélectionner une preuve et cliquer sur **Ouvrir dans Courbes** pour retrouver les trames.
+3. **Réévaluer A** ajoute une révision avant de choisir de nouveau B. **Archiver** et **Rouvrir** conservent l’historique dans `checks.sqlite`. Les résultats restent lisibles sans les journaux ouverts. Les évolutions sont descriptives tant que les tolérances restent à qualifier.
+
+[Recette sur les AOS Mini et limites d’interprétation](doc/qualification.md#fiches-avantaprès).
 
 ### Trouver un geste similaire
 

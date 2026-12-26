@@ -79,6 +79,7 @@ def reviewed_session(cache, session, cancelled):
 
 class DiagnosticsPanel(QWidget):
     select_session = Signal(object)
+    open_proof = Signal(object)
     pairs_changed = Signal()
     finished = Signal()
     open_explorer = Signal()

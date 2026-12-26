@@ -85,6 +85,34 @@ Le test sur corpus contrôle le partage des fenêtres FFT, des télémétries é
 PIDCORE_CORPUS=1 .venv/bin/pytest -q tests/test_desktop.py::test_multiflight_gestures_and_targeted_rpm tests/test_multiflight.py tests/test_profiles.py tests/test_advisor.py
 ```
 
+## Fiches avant/après
+
+### Recette T25 et T26 · 0.8-E
+
+Dans une bibliothèque de test, importer `20250907_aosmini_00.bbl` et `20250918_aosmini_00.bbl`. Pour reproduire cette recette, les rattacher au même profil de test. Cette hypothèse ne certifie pas l’identité physique des drones du corpus.
+
+1. Dans **Comparer…**, choisir le premier AOS Mini comme référence. Ouvrir **Avant/après…**, sélectionner **Rebond candidat**, roulis, `rollPID.P` et une baisse du pic inverse. Figer A. La référence correspond au passage représentatif de la carte Advisor, sur toute la session Acro libre. Le pilote choisit le sens attendu de la mesure, sans consigne de modification du gain.
+2. Choisir le deuxième AOS Mini et évaluer B. Les deux journaux donnent P = 33. Une note indiquant une modification ne change pas cette observation. Le témoin classé premier par F07 associe les trames 460058 et 583605. Sa distance est de 0,10893. Les deux réponses sont complètes sur 250 ms.
+3. Vérifier les valeurs ci-dessous. Sélectionner la preuve de B et ouvrir les courbes. Les valeurs de suivi par classes portent sur les fenêtres de la session et les deux premières lignes sur la seule paire d’arrêts.
+4. Archiver la fiche, redémarrer, la consulter sans vol ouvert puis la rouvrir. Les anciennes révisions restent consultables. Réimporter A et B et corriger temporairement les pôles de A. La fiche signale A obsolète. Réévaluer A, puis B. Restaurer les pôles de départ. Le premier constat reste inchangé.
+
+| Indicateur en °/s | A | B | B − A |
+| --- | ---: | ---: | ---: |
+| Pic inverse après l’arrêt | 109,50 | 3,40 | −106,10 |
+| Erreur RMS après l’arrêt | 32,22 | 6,60 | −25,61 |
+| Erreur RMS sur les plages communes | 16,46 | 13,06 | −3,40 |
+| Gyro RMS sur 20–500 Hz | 5,10 | 3,37 | −1,73 |
+
+Les écarts sont calculés avant arrondi. Huit classes de gaz communes couvrent 946 et 1 349 fenêtres. Les cartes de session comptent trois arrêts avec rebond candidat sur huit pour A et zéro sur cinq pour B. Une paire choisie à partir du cas représentatif de A ne permet pas de généraliser aux deux configurations. Ici, aucun changement de P n’est vérifiable.
+
+**Limites.** F07 est réservé aux arrêts complets sur une même machine confirmée. Si aucun témoin n’est retenu, les preuves représentatives de chaque session restent identifiées comme indépendantes. Les autres contrôles comparent leurs preuves représentatives, dont les fréquences ou les gestes peuvent différer. F15 fournit des mesures secondaires sur les classes communes et indique les refus. Les valeurs issues de méthodes ou d’unités incompatibles ne donnent pas de delta. Une valeur manquante reste indéterminée.
+
+Aucune tolérance de mesure n’est qualifiée sur ce corpus. La mention de compromis décrit des variations numériques opposées. Les catégories favorable, défavorable et écart non discernable sont exercées uniquement avec des tolérances synthétiques. Le cas T25 simulé change P de 40 à 35, le pic inverse de 30 à 20 °/s et l’erreur RMS de 8 à 11 °/s. Les tests couvrent aussi les changements multiples, le firmware, les classes disjointes, les exclusions de paires, les écritures concurrentes et le changement de version d’une règle.
+
+```sh
+PIDCORE_CORPUS=1 .venv/bin/pytest -q tests/test_checks.py
+```
+
 ## Annotations et exclusions
 
 ### Recette T08

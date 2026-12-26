@@ -81,6 +81,7 @@ def cell(a, b, relative, is_ref):
 class MultiDialog(QDialog):
     pairs_changed = Signal()
     open_stop = Signal(object)
+    open_proof = Signal(object)
 
     def __init__(self, parent, cache, flights, active):
         super().__init__(parent)
@@ -173,6 +174,9 @@ class MultiDialog(QDialog):
             row.addWidget(box)
             self.band.append(box)
         row.addStretch()
+        self.checks_button = QPushButton("Avant/après…")
+        self.checks_button.clicked.connect(self.open_checks)
+        row.addWidget(self.checks_button)
         self.gestures = QPushButton("Gestes…")
         self.gestures.clicked.connect(self.show_gestures)
         row.addWidget(self.gestures)
@@ -285,6 +289,7 @@ class MultiDialog(QDialog):
             + " · Comparaison descriptive par classes de gaz, sans appariement des gestes ni des régimes moteur."
         )
         self.run.setEnabled(len(self.selected) >= 2)
+        self.checks_button.setEnabled(bool(self.selected))
         self.gestures.setEnabled(len(self.selected) >= 2)
         self.settings.setEnabled(len(self.selected) >= 2)
 
@@ -300,6 +305,21 @@ class MultiDialog(QDialog):
         for plot in (self.psd, self.transfer, self.step, self.peaks):
             plot.display([], (), "", "Lancer la comparaison")
         self.describe()
+
+    def open_checks(self):
+        from .checks import open_checks
+
+        target = open_checks(
+            self,
+            self.cache,
+            [self.flights[i].log for i in self.selected],
+            self.flights[self.reference.currentData()].key,
+            self.axis.currentIndex(),
+        )
+
+        if target:
+            self.accept()
+            self.open_proof.emit(target)
 
     def show_settings(self):
         d = ConfigurationDialog(
