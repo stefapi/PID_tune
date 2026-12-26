@@ -43,7 +43,7 @@ def test_desktop_session_selection_and_export(app, tmp_path, monkeypatch):
     assert window.sessions.count() == 3
     assert window.sessions.currentRow() == 1 and window.tabs.isVisible()
     assert window.stats[2].text() == "256"
-    assert window.settings.rowCount() == 50
+    assert window.settings.rowCount() == 51
     assert not window.overview.grab().isNull()
     window.sessions.setCurrentRow(0)
     assert not window.tabs.isVisible() and window.title.text() == "Erreur"
@@ -863,3 +863,44 @@ def test_response_dialog_and_native_window(two_flights, monkeypatch):
     assert window.tabs.currentWidget() == window.explorer
     assert window.explorer.axis.currentIndex() == 1
     assert window.explorer.strip.selection == (37, 101)
+
+
+def test_contributions_dialog_returns_to_native_frames(two_flights, monkeypatch):
+    from dataclasses import replace
+
+    import numpy as np
+
+    from pid_tune.analysis.contributions import contributions
+    from pid_tune.desktop.contributions import ContributionsDialog
+
+    window, _ = two_flights
+    panel = window.pid
+    ex = window.explorer
+    window.tabs.setCurrentWidget(panel)
+    run_tracking(panel)
+    assert panel.details.isEnabled()
+    x = np.zeros(19)
+    x[5:] = 120
+    d = contributions(
+        np.arange(19) * 1000, 5, x, x, np.ones(18, dtype=bool), {"F": x}, {}, 1000, 80
+    )
+    initial = panel.result
+    panel.result = replace(
+        initial, axes=(replace(initial.axes[0], contributions=d), *initial.axes[1:])
+    )
+
+    def inspect(dialog):
+        assert dialog.terms.item(3, 1).text() == "Actif"
+        assert dialog.events.item(0, 2).text() == "9–10"
+        assert not dialog.grab().isNull()
+        for i in (1, 2, 3):
+            dialog.kind.setCurrentIndex(i)
+            assert not dialog.open_button.isEnabled()
+        dialog.kind.setCurrentIndex(0)
+        dialog.open_button.click()
+        return dialog.result()
+
+    monkeypatch.setattr(ContributionsDialog, "exec", inspect)
+    panel.open_details()
+    assert window.tabs.currentWidget() == ex
+    assert ex.plot.traces.interval(ex.plot.start, ex.plot.end) == (9, 11)

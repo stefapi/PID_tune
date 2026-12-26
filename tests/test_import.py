@@ -171,6 +171,15 @@ def assert_tracking(cache, session, modern):
             assert m.rms == pytest.approx(np.sqrt(area / duration))
             assert m.peak_error == error[m.peak_frame]
             assert any(a <= m.peak_frame < b for a, b in ranges)
+            detail = axis.contributions
+            assert detail and detail.i_limit is None
+            ff = detail.terms[-1]
+            assert ff.state == ("active" if detail.ff_weight else "zero")
+            assert ff.duration_us == duration
+            assert all(
+                any(a <= item.span.first < item.span.stop <= b for a, b in ranges)
+                for item in (*detail.gestures, *detail.transverse)
+            )
             response = axis.response
             assert response is not None
             spectrum = response.spectrum
@@ -209,8 +218,11 @@ def test_corpus(tmp_path, name, expected):
     settings = s["parameters"]
     caps = s["capabilities"]
     assert all(
-        p["state"] not in {"invalid", "ambiguous", "missing"} for p in settings.values()
+        p["state"] not in {"invalid", "ambiguous", "missing"}
+        for k, p in settings.items()
+        if k != "iterm_limit"
     )
+    assert settings["iterm_limit"]["state"] == ("missing" if modern else "unsupported")
     assert all(a["gyro"] and a["tracking"] == modern for a in caps["axes"].values())
     assert caps["mixer_throttle"] == modern
     assert settings["tpa_rate"]["source"] == ("tpa_rate" if modern else "dynThrPID")

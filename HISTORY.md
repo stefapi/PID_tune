@@ -1,5 +1,9 @@
 # Notes de version
 
+## 1.0.0a3.dev3 · Jalon 0.3-C · En développement
+
+Le suivi PID affiche les contributions P/I/D/F, les attaques et arrêts, les erreurs persistantes et les réponses transverses. Chaque observation ouvre sa plage native. Le dictionnaire v2 distingue une limite I explicite d’une limite inconnue. Le premier import peut redécoder les journaux. Les seuils restent expérimentaux et les résultats descriptifs.
+
 ## 1.0.0a3.dev2 · Jalon 0.3-B · En développement
 
 Le suivi PID inclut les spectres de Welch, la qualification par fréquence et une reconstruction expérimentale de Wiener. L’utilisateur peut ouvrir les fenêtres retenues dans les courbes. Les chiffres de montée, dépassement et stabilisation restent masqués en cas d’excitation ou de répétabilité insuffisante. Sur les sept vols modernes entiers du corpus, les bandes retenues restent trop étroites. Les mesures temporelles du lot 0.3-A restent disponibles. La nouvelle version du noyau peut provoquer un redécodage au premier import.

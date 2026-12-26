@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (
 )
 
 from ..analysis.tracking import Filters, Tracking, tracking
+from .contributions import ContributionsDialog
 from .explorer import Explorer
 from .response import ResponseDialog
 
@@ -164,6 +165,9 @@ class TrackingPanel(QWidget):
         self.response = QPushButton("Welch et Wiener…")
         self.response.clicked.connect(self.open_response)
         navigation.addWidget(self.response)
+        self.details = QPushButton("Contributions et couplage…")
+        self.details.clicked.connect(self.open_details)
+        navigation.addWidget(self.details)
         layout.addLayout(navigation)
         explorer.plot.changed.connect(self.update_preview)
         self.reset_filters()
@@ -174,6 +178,7 @@ class TrackingPanel(QWidget):
         self.table.clearContents()
         self.back.setEnabled(False)
         self.response.setEnabled(False)
+        self.details.setEnabled(False)
         self.status.setText(
             "Acro libre uniquement · les coupures et les passages CHIRP sont exclus."
         )
@@ -252,6 +257,7 @@ class TrackingPanel(QWidget):
     def display(self, result: Tracking):
         self.result = result
         self.back.setEnabled(True)
+        self.details.setEnabled(any(a.contributions for a in result.axes))
         self.response.setEnabled(any(a.response for a in result.axes))
         self.status.setText(
             f"Analyse de {result.start_us / 1e6:.6f} à {result.end_us / 1e6:.6f} s · {result.free_us / 1e6:.4f} s en Acro libre avant filtres"
@@ -283,6 +289,21 @@ class TrackingPanel(QWidget):
         if self.result:
             self.open_explorer.emit()
             self.explorer.restore(self.result.reference)
+
+    def open_details(self):
+        analysis = self.result
+        if not analysis:
+            return
+        dialog = ContributionsDialog(self, analysis, LABELS)
+        dialog.axis.setCurrentIndex(
+            next((i for i, a in enumerate(analysis.axes) if a.contributions), 0)
+        )
+        if dialog.exec() and self.result is analysis and dialog.target:
+            axis, start, end = dialog.target
+            self.show_axis(axis)
+            self.explorer.plot.pins.clear()
+            self.explorer.show_frames(start, end)
+        dialog.deleteLater()
 
     def open_response(self):
         analysis = self.result

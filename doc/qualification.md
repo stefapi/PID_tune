@@ -2,6 +2,24 @@
 
 La [préversion 1.0.0a2](../HISTORY.md) couvre les jalons 0.1 et 0.2 du [plan](v1/plan-developpement.md). Le noyau importe les journaux en lecture seule, l’interface Qt permet de vérifier les résultats et d’exporter des sélections natives.
 
+## Contributions et couplage
+
+Le lot 0.3-C utilise la méthode exploratoire `acro-contributions-v1`. Les paires sont celles du suivi en Acro libre après filtrage. Une interruption, un changement de segment ou une exclusion termine la plage. Les trames sont numérotées à partir de zéro. Les tableaux affichent les deux extrémités incluses.
+
+- **P/I/D/F** — Durée et RMS par intégration trapézoïdale du carré sur paires finies, pic signé de plus grande amplitude. Un terme absent ou sans paire exploitable ne vaut pas zéro. Un signal nul sur la sélection ne prouve pas sa désactivation. Le poids F de l’en-tête est affiché séparément.
+- **Attaques et arrêts** — Transition en 60 ms maximum entre la dernière consigne au neutre (amplitude ≤ 20 °/s) et la première commande forte (≥ 100 °/s), ou inversement. Variation signée, erreur moyenne pondérée et pic signé de F ou de D sur la transition. Un arrêt exige 50 ms de neutre supplémentaires. Le rebond mesure le maximum de vitesse gyro dans le sens opposé à la commande initiale pendant ce suivi, avec plancher à zéro. Comparer des gestes de sens, durée et amplitude proches.
+- **D** — Fraction de durée où D en fin de paire est opposé à la variation non nulle du gyro. La puissance moyenne entre 100 et 400 Hz est calculée sur fenêtres de 250 ms disjointes, centrées par retrait de moyenne puis pondérées par Hann. Spectre unilatéral normalisé par la taille et la somme des carrés de la fenêtre. Cadence supérieure à 800 Hz et écart à l’horloge idéale ≤ 0,5 échantillon. Le décalage des filtres peut modifier l’opposition observée.
+- **I** — Une erreur de même signe d’au moins 5 °/s pendant au moins 50 ms définit un épisode. Mesurer I en fin d’épisode puis 100 ms après, relativement au début. Le second écart reste absent si la plage continue est trop courte. Le dictionnaire v2 accepte uniquement une limite `iterm_limit` entière strictement positive. Les deux extrémités doivent être à au moins 95 % de cette limite en valeur absolue pour compter la durée. Aucune déduction à partir de la limite de somme PID ou du paramètre de windup.
+- **Couplage** — Les trois axes sont requis. Une commande principale d’amplitude ≥ 100 °/s et les deux consignes secondaires chacune ≤ 20 % de cette amplitude doivent coexister pendant au moins 50 ms. Calculer par axe secondaire les RMS de consigne et de gyro et le rapport des RMS gyro secondaire/principal. Masquer le rapport sous 50 °/s de RMS gyro principal. Une commande simultanée trop forte exclut les deux axes secondaires. Deux lignes issues du même intervalle correspondent à un seul mouvement. Ces associations ne prouvent aucun couplage mécanique.
+
+### Vérifications du lot 0.3-C
+
+Les [tests numériques](../tests/test_contributions.py) couvrent notamment les signes inversés, une sinusoïde à 200 Hz en présence de 40 Hz, les lacunes, la limite I explicite, le retour de I, les commandes simultanées et le dénominateur faible. Le test Qt contrôle la navigation vers les trames de l’observation.
+
+Sur les sept vols modernes, les trois axes cumulés donnent 103 attaques, 68 arrêts, 1 506 épisodes d’erreur persistante et 148 intervalles de commande dominante (296 réponses secondaires). Les épisodes de différentes catégories peuvent se chevaucher. Ces effectifs servent à reproduire le calcul, sans constituer une annotation indépendante des manœuvres.
+
+Sur les sept vols modernes entiers sans filtre, les six journaux datés ont F nul avec poids nul. Sur `8.bbl`, F est actif sur les trois axes, D est absent en lacet et aucune attaque ne satisfait les seuils. Ce corpus ne permet donc pas de comparer les attaques avec et sans F actif. Aucun de ces journaux ne fournit la limite I. Les deux journaux historiques sans consigne restent exclus. Les seuils sont des choix de détection à valider sur d’autres vols.
+
 ## Welch et Wiener
 
 La version de développement `1.0.0a3.dev2` utilise le profil exploratoire `welch-wiener-v1`. Les critères ci-dessous sont des choix de calcul à calibrer. Le transfert décrit la relation consigne → gyro filtré en boucle fermée, feedforward compris. Il ne permet pas à lui seul de conclure à une marge de stabilité ni de conseiller un gain.

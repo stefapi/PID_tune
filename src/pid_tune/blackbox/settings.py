@@ -3,7 +3,7 @@
 import re
 from dataclasses import dataclass
 
-DICTIONARY_VERSION = 1
+DICTIONARY_VERSION = 2
 AXES = ("roll", "pitch", "yaw")
 
 
@@ -35,6 +35,7 @@ SETTINGS = {
     "tpa_mode": Setting("enum"),
     "tpa_low_rate": Setting("%"),
     "tpa_low_breakpoint": Setting(),
+    "iterm_limit": Setting("raw"),
     "iterm_relax": Setting("enum", off_at_zero=True),
     "iterm_relax_cutoff": Setting("Hz"),
     "use_integrated_yaw": Setting("bool", off_at_zero=True),
@@ -76,6 +77,7 @@ def _parse(key: str, spec: Setting, raw: str) -> tuple[str, int | dict | None]:
     if (
         (spec.unit == "bool" and values[0] not in (0, 1))
         or (spec.unit in {"Hz", "count", "enum", "deg/s"} and min(values) < 0)
+        or (key == "iterm_limit" and values[0] <= 0)
         or (key == "motor_poles" and not (2 <= values[0] <= 254 and values[0] % 2 == 0))
         or (key == "motorOutput" and not 0 <= values[0] < values[1])
         or (key.endswith("_dyn_hz") and values[0] > values[1])

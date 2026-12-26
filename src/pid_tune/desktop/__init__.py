@@ -79,6 +79,8 @@ def main() -> int:
             ):
                 ok = ok and all(
                     axis.metrics is not None
+                    and axis.contributions is not None
+                    and len(axis.contributions.terms) == 4
                     and axis.response is not None
                     and axis.response.refusal == "few_windows"
                     for axis in result.axes

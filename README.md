@@ -2,7 +2,7 @@
 
 PID Tune importe des journaux Blackbox Betaflight dans une application de bureau Qt sous Linux et Windows ou en ligne de commande. Orangebox décode les vols localement. Le rapport JSON détaille les sessions, les champs disponibles, la cadence, les lacunes temporelles et les balayages CHIRP détectés. Les conseils de réglage restent désactivés à ce stade.
 
-**Développement 1.0.0a3.dev2 · Welch et Wiener (0.3-B)** — [Notes de version](HISTORY.md) · [Recette de la 0.2 sur les neuf vols](doc/qualification.md#recette-de-la-préversion-100a2)
+**Développement 1.0.0a3.dev3 · Contributions et couplage (0.3-C)** — [Notes de version](HISTORY.md) · [Recette de la 0.2 sur les neuf vols](doc/qualification.md#recette-de-la-préversion-100a2)
 
 ## Application de bureau
 
@@ -17,6 +17,14 @@ Déposer les fichiers sur la fenêtre ou utiliser **Ctrl+O**. Choisir une sessio
 3. Lire les durées et les erreurs en °/s. Le survol d’une ligne indique l’effectif et le temps du plus grand écart. Cliquer sur la ligne pour ouvrir cet échantillon dans **Courbes**, repéré par A. Pour revenir, ouvrir **Suivi PID → Revoir la plage analysée**.
 
 La plage affichée en haut suit les courbes. Les résultats restent attachés à la plage du dernier calcul jusqu’à une nouvelle analyse, un changement de filtres ou de session. Seuls les intervalles continus en Acro libre sont retenus. Les filtres d’amplitude et de sens peuvent retenir des durées différentes par axe. Le [protocole de calcul et les résultats de référence](doc/qualification.md#suivi-pid-en-acro-libre) précisent les limites. Ces mesures descriptives sont disponibles dans l’interface et ne figurent pas dans le rapport JSON d’import.
+
+### Examiner les contributions et le couplage
+
+Après **Analyser cette plage**, ouvrir **Contributions et couplage…**. Le tableau par axe distingue le signal mesuré et la configuration du feedforward. Les pics et RMS de P, I, D et F sont en unités brutes du contrôleur.
+
+Choisir **Attaques** pour comparer la variation de consigne, l’erreur et le pic F, **Arrêts** pour rapprocher pic D et rebond, ou **Erreurs persistantes** pour suivre l’accumulation et le retour de I. **Couplage** affiche les commandes et les réponses secondaires sur les mouvements isolés. Double-cliquer sur une observation pour ouvrir ses trames dans **Courbes**. Le préréglage **Contributions** permet ensuite de voir les quatre termes.
+
+Essayer le roulis de `20250907_aosmini_00.bbl` sur le vol entier, sans filtre. Les filtres qui excluent le neutre empêchent de détecter les attaques et les arrêts. Consulter les [seuils et limites](doc/qualification.md#contributions-et-couplage) avant toute comparaison.
 
 ### Examiner la réponse du drone
 

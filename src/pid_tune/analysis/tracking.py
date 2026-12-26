@@ -8,6 +8,7 @@ from pathlib import Path
 import numpy as np
 
 from ..blackbox.settings import AXES
+from .contributions import Contributions, contributions
 from .explorer import Traces
 from .navigation import Selection
 from .response import Response, reconstruct, welch
@@ -52,6 +53,7 @@ class AxisResult:
     metrics: Metrics | None
     blockers: tuple[str, ...] = ()
     response: Response | None = None
+    contributions: Contributions | None = None
 
 
 @dataclass(frozen=True)
@@ -118,6 +120,7 @@ def tracking(
     ]
     if filters.throttle is not None and caps["mixer_throttle"]:
         signals.append("setpoint[3]")
+    signals.extend(f"axis{k}[{i}]" for i in range(3) for k in "PIDF")
     traces = Traces(cache / session["arrow"], session, signals)
     selected = Selection.decode(reference, traces)
     first, stop = traces.interval(selected.start, selected.end)
@@ -140,6 +143,13 @@ def tracking(
     if filters.throttle is not None and caps["mixer_throttle"]:
         throttle = samples("setpoint[3]")
         eligible = (throttle >= filters.throttle[0]) & (throttle <= filters.throttle[1])
+    angular = {
+        axis: (samples(f"setpoint[{i}]"), samples(f"gyroADC[{i}]"))
+        for i, axis in enumerate(AXES)
+        if caps["axes"][axis]["tracking"]
+    }
+    parameters = session.get("parameters", {})
+    weights = parameters.get("ff_weight", {}).get("value") or {}
     results = []
     for i, axis in enumerate(AXES):
         if cancelled():
@@ -154,8 +164,7 @@ def tracking(
         if blockers:
             results.append(AxisResult(axis, None, tuple(blockers)))
             continue
-        target = samples(f"setpoint[{i}]")
-        gyro = samples(f"gyroADC[{i}]")
+        target, gyro = angular[axis]
         error = target - gyro
         finite = np.isfinite(error)
         amp = np.abs(target)
@@ -186,8 +195,30 @@ def tracking(
             if rate and 1 <= rate <= 100000
             else None
         )
+        terms = {
+            k: samples(f"axis{k}[{i}]")
+            for k in "PIDF"
+            if f"axis{k}[{i}]" in traces.values
+        }
+        detail = contributions(
+            time,
+            first,
+            target,
+            gyro,
+            pairs,
+            terms,
+            {k: v for k, v in angular.items() if k != axis},
+            rate,
+            weights.get(axis),
+            parameters.get("iterm_limit", {}).get("value"),
+        )
         results.append(
-            AxisResult(axis, _measure(time, error, pairs, first), response=response)
+            AxisResult(
+                axis,
+                _measure(time, error, pairs, first),
+                response=response,
+                contributions=detail,
+            )
         )
     return Tracking(
         reference, filters, tuple(results), free_us, selected.start, selected.end
