@@ -69,6 +69,8 @@ class Reader:
             return
         if index < 1 or self.log_count < index:
             raise RuntimeError("Invalid log_index: {:d} (1 <= x < {:d})".format(index, self.log_count))
+        self._headers.clear()
+        self._field_defs.clear()
         start = self._log_pointers[index - 1]
         with open(self._path, "rb") as f:
             f.seek(start)
@@ -103,7 +105,7 @@ class Reader:
 
         Return None if the line cannot be parsed.
         """
-        if data[0] != 72:  # 72 == ord('H')
+        if not data.startswith(b'H '):
             # not a header line
             return False
         line = data.decode().replace("H ", "", 1)
@@ -114,14 +116,12 @@ class Reader:
 
     def _find_pointers(self, f: BinaryIO):
         start = f.tell()
-        first_line = f.readline()
-        f.seek(start)
+        marker = b"H Product:Blackbox flight data recorder by Nicholas Sherlock"
         content = f.read()
-        new_index = content.find(first_line)
-        step = len(first_line)
-        while -1 < new_index:
-            self._log_pointers.append(new_index)
-            new_index = content.find(first_line, new_index + step + 1)
+        pos = content.find(marker)
+        while pos >= 0:
+            self._log_pointers.append(start + pos)
+            pos = content.find(marker, pos + len(marker))
 
     def _build_field_defs(self):
         """Use the read headers to populate the `field_defs` property.
@@ -136,9 +136,15 @@ class Reader:
                 if "Field " + frame_type.value not in header_key:
                     # skip headers unrelated to defining fields
                     continue
+                if not isinstance(header_value, list):
+                    header_value = [header_value]
                 if frame_type not in field_defs:
                     field_defs[frame_type] = [FieldDef(frame_type) for _ in range(len(header_value))]
+                if len(header_value) != len(field_defs[frame_type]):
+                    raise ValueError("inconsistent field count for " + header_key)
                 prop = header_key.split(" ", 2)[-1]
+                if prop not in {"name", "predictor", "encoding", "signed"}:
+                    raise ValueError("unsupported field definition " + header_key)
                 for i, framedef_value in enumerate(header_value):
                     field_defs[frame_type][i].__dict__[prop] = framedef_value
                     if prop == "predictor":

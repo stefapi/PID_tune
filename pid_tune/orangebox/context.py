@@ -60,6 +60,8 @@ class Context:
             num, denom = p_interval.split('/')
             self.p_interval_num = int(num)
             self.p_interval_denom = int(denom)
+            if not 1 <= self.p_interval_num <= self.p_interval_denom:
+                raise ValueError("invalid fractional P interval")
 
     def add_frame(self, frame: Frame):
         if frame.type == FrameType.INTRA:
@@ -93,6 +95,8 @@ class Context:
                self.p_interval_denom < self.p_interval_num
 
     def count_skipped_frames(self) -> int:
+        if not 1 <= self.p_interval_denom <= 65535:
+            raise ValueError("P frame without a valid logging interval")
         if self.last_iter == -1:
             return 0
         index = self.last_iter + 1

@@ -1,4 +1,4 @@
-"""Read the reference decoder in bounded batches. Never run it on the original."""
+"""Orangebox streaming output and optional CLI comparison on private copies."""
 
 import hashlib
 import importlib.util
@@ -259,26 +259,51 @@ class Comparison:
         }
 
 
-def compare_sample(path: Path, session: Session, ref: pa.Table) -> dict:
-    try:
-        candidate = next(orange_blocks(path, session))
-        comparison = Comparison(pa.Table.from_batches([candidate]), session)
-        stop = np.searchsorted(
-            ref.column("time").to_numpy(), comparison.times[-1], side="right"
-        )
-        for batch in ref.slice(0, int(stop)).to_batches():
-            comparison.add(batch)
-        return comparison.report(False)
-    except Exception as exc:  # noqa: BLE001
-        return {"status": "candidate_error", "error": type(exc).__name__}
+def write_orange(path: Path, session: Session, output: Path, raw: Path | None) -> list:
+    """Persist only Orangebox data. Retain raw integers temporarily for an audit."""
+    from contextlib import ExitStack
 
-
-def audit_candidate(path: Path, session: Session, dest: Path) -> list:
     parser = load_orange().Parser.load(str(path))
-    schema = pa.schema([(name, pa.int64()) for name in session.names])
-    with pa.ipc.new_file(str(dest), schema) as writer:
+    with ExitStack() as stack:
+        writer = None
+        raw_writer = None
         for batch in orange_blocks(path, session, 8192, parser=parser):
-            writer.write_batch(batch)
-    if parser._ctx.invalid_frame_count:
-        raise ValueError("Orangebox reported invalid frames during audit")
+            normalized = physical(batch, session)
+            if writer is None:
+                writer = stack.enter_context(
+                    pa.ipc.new_file(str(output), normalized.schema)
+                )
+                if raw is not None:
+                    raw_writer = stack.enter_context(
+                        pa.ipc.new_file(str(raw), batch.schema)
+                    )
+            writer.write_batch(normalized)
+            if raw_writer is not None:
+                raw_writer.write_batch(batch)
+        if writer is None:
+            raise ValueError("no main frames")
+    if parser.invalid_frame_count:
+        raise ValueError(f"Orangebox rejected {parser.invalid_frame_count} frames")
     return parser.event_ranges
+
+
+def compare_reference(
+    path: Path, session: Session, exe: Path, candidate: pa.Table, full: bool
+) -> dict:
+    from contextlib import closing
+
+    if not full:
+        candidate = candidate.slice(0, 512)
+    comparison = Comparison(candidate, session)
+    with closing(reference(path, exe, session)) as batches:
+        for batch in batches:
+            if not full:
+                ts = batch.column("time").to_numpy()
+                stop = int(np.searchsorted(ts, comparison.times[-1], side="right"))
+                if stop:
+                    comparison.add(batch.slice(0, stop))
+                if ts[-1] >= comparison.times[-1]:
+                    break
+            else:
+                comparison.add(batch)
+    return comparison.report(full)

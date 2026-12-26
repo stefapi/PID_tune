@@ -12,19 +12,16 @@ import pyarrow as pa
 from . import __version__
 from .decoders import (
     LEGACY_SHA256,
-    Comparison,
-    audit_candidate,
-    compare_sample,
+    compare_reference,
     identity,
     legacy_copy,
     load_orange,
-    physical,
-    reference,
+    write_orange,
 )
 from .headers import Session, parameters, sessions
 from .timeline import timeline
 
-CACHE_VERSION = 4
+CACHE_VERSION = 5
 
 
 def snapshot(path: Path, target: Path) -> str:
@@ -49,55 +46,44 @@ def extract(source: Path, session: Session, dest: Path) -> None:
 
 
 def decode_session(
-    path: Path, session: Session, exe: Path, output: Path, *, audit=False, legacy=False
+    path: Path,
+    session: Session,
+    exe: Path | None,
+    output: Path,
+    *,
+    audit=False,
+    legacy=False,
 ) -> dict:
     if "time" not in session.names or len(set(session.names)) != len(session.names):
         raise ValueError("missing time or duplicate field")
+    comparison = None
+    adaptations: dict = {}
     with contextlib.ExitStack() as stack:
-        verifier = None
-        adaptations: dict = {}
-        events = []
-        if audit:
-            candidate = path.with_suffix(".orange.arrow")
-            stack.callback(candidate.unlink, missing_ok=True)
-            try:
-                events = audit_candidate(path, session, candidate)
-            except (
-                ArithmeticError,
-                LookupError,
-                TypeError,
-                RuntimeError,
-                ValueError,
-            ) as exc:
-                raise ValueError(f"Orangebox audit failed: {exc}") from exc
-            raw = stack.enter_context(pa.memory_map(str(candidate), "r"))
-            verifier = Comparison(pa.ipc.open_file(raw).read_all(), session)
-        source_path = (
-            legacy_copy(path, session, events, adaptations) if legacy else path
-        )
-        if legacy:
-            stack.callback(source_path.unlink, missing_ok=True)
-        batches = stack.enter_context(
-            contextlib.closing(reference(source_path, exe, session))
-        )
-        writer = None
-        for batch in batches:
-            if verifier:
-                batch = verifier.add(batch)
-            normalized = physical(batch, session)
-            if writer is None:
-                if not verifier:
-                    comparison = compare_sample(
-                        path, session, pa.Table.from_batches([batch])
-                    )
-                writer = stack.enter_context(
-                    pa.ipc.new_file(str(output), normalized.schema)
+        raw = path.with_suffix(".raw.arrow") if exe else None
+        if raw:
+            stack.callback(raw.unlink, missing_ok=True)
+        try:
+            events = write_orange(path, session, output, raw)
+        except (
+            ArithmeticError,
+            LookupError,
+            TypeError,
+            RuntimeError,
+            ValueError,
+            StopIteration,
+        ) as exc:
+            raise ValueError(f"Orangebox: {exc}") from exc
+        if exe and raw:
+            source_path = (
+                legacy_copy(path, session, events, adaptations) if legacy else path
+            )
+            if legacy:
+                stack.callback(source_path.unlink, missing_ok=True)
+            with pa.memory_map(str(raw), "r") as source:
+                candidate = pa.ipc.open_file(source).read_all()
+                comparison = compare_reference(
+                    source_path, session, exe, candidate, audit
                 )
-            writer.write_batch(normalized)
-        if writer is None:
-            raise ValueError("no main frames")
-        if verifier:
-            comparison = verifier.report(True)
     with pa.memory_map(str(output), "r") as source:
         table = pa.ipc.open_file(source).read_all()
         result = timeline(table, session)
@@ -105,10 +91,16 @@ def decode_session(
             field.name: {k.decode(): v.decode() for k, v in field.metadata.items()}
             for field in table.schema
         }
-    result["reference_adaptations"] = adaptations
-    result["orangebox_audit" if audit else "orangebox_sample"] = comparison
-    if comparison["status"] not in {"sample_agrees", "full_agreement"}:
-        result["warnings"].append("decoder_disagreement")
+    result["decoder"] = "orangebox"
+    result["events"] = [
+        {"type": int(kind), "offset": session.data_start + start, "bytes": end - start}
+        for kind, start, end in events
+    ]
+    if comparison is not None:
+        result["reference_adaptations"] = adaptations
+        result["orangebox_audit" if audit else "orangebox_sample"] = comparison
+        if comparison["status"] not in {"sample_agrees", "full_agreement"}:
+            result["warnings"].append("decoder_disagreement")
     result["capabilities"] = {
         "inspect": True,
         "clock_valid": not {"invalid_clock", "unexpected_sample_rate"}.intersection(
@@ -116,7 +108,7 @@ def decode_session(
         ),
         "chirp_detection": result["chirp"] is not None,
         "setpoint_xyz": all(f"setpoint[{i}]" in result["fields"] for i in range(3)),
-        # Independent qualification of the production decoder is still pending.
+        # Decoder qualification alone does not validate tuning recommendations.
         "tuning": False,
     }
     result["status"] = "partial" if result["warnings"] else "decoded"
@@ -124,14 +116,19 @@ def decode_session(
 
 
 class Library:
-    def __init__(self, cache: Path, exe: Path, *, audit: bool | None = None):
+    def __init__(
+        self, cache: Path, exe: Path | None = None, *, audit: bool | None = None
+    ):
         self.cache = cache.resolve()
         self.cache.mkdir(mode=0o700, parents=True, exist_ok=True)
-        self.exe = exe.resolve()
-        decoder = identity(self.exe)
+        if audit is not None and exe is None:
+            raise ValueError("comparison requires a reference decoder")
+        self.exe = exe.resolve() if exe else None
+        decoder = identity(self.exe) if self.exe else None
         self.versions = {
             "core": __version__,
-            "audit": decoder.get("sha256") == LEGACY_SHA256 if audit is None else audit,
+            "primary": "orangebox",
+            "audit": (True if audit is None else audit) if decoder else None,
             "cache": CACHE_VERSION,
             "reference": decoder,
             "orangebox": load_orange().__version__,
@@ -181,7 +178,8 @@ class Library:
                     self.exe,
                     temp,
                     audit=self.versions["audit"],
-                    legacy=self.versions["reference"].get("sha256") == LEGACY_SHA256,
+                    legacy=(self.versions["reference"] or {}).get("sha256")
+                    == LEGACY_SHA256,
                 )
             )
             report["arrow"] = target.name

@@ -1,8 +1,11 @@
+import hashlib
+import json
 import os
 import shutil
 from contextlib import closing
 from pathlib import Path
 
+import numpy as np
 import pyarrow as pa
 import pytest
 
@@ -67,21 +70,20 @@ def test_interrupted_mixed_import(tmp_path, monkeypatch):
     valid = SIGNATURE + b"\nH Field I name:time\nI"
     bad = SIGNATURE + b"\nH Field I name:broken\nI"
     path.write_bytes(valid + bad + valid)
-    monkeypatch.setattr(importer, "identity", lambda _: {})
-    monkeypatch.setattr(
-        importer, "compare_sample", lambda *_: {"status": "sample_agrees"}
-    )
     attempts = []
 
-    def reference(_, exe, session):
+    def interrupted(_, session, output, raw):
         attempts.append(session.offset)
-        yield pa.record_batch({"time": [1, 2]})
-        if len(attempts) == 2:
-            raise KeyboardInterrupt
+        batch = physical(pa.record_batch({"time": [1, 2]}), session)
+        with pa.ipc.new_file(str(output), batch.schema) as writer:
+            writer.write_batch(batch)
+            if len(attempts) == 2:
+                raise KeyboardInterrupt
+        return []
 
-    monkeypatch.setattr(importer, "reference", reference)
+    monkeypatch.setattr(importer, "write_orange", interrupted)
     cache = tmp_path / "cache"
-    with closing(importer.Library(cache, path)) as lib:
+    with closing(importer.Library(cache)) as lib:
         with pytest.raises(KeyboardInterrupt):
             lib.import_file(path)
         assert len(list(cache.glob("*.arrow"))) == 1
@@ -94,44 +96,58 @@ def test_interrupted_mixed_import(tmp_path, monkeypatch):
         assert path.read_bytes() == valid + bad + valid
 
 
-@pytest.mark.skipif(
-    not os.getenv("PIDCORE_CORPUS"), reason="requires blackbox_decode and local logs"
-)
+@pytest.mark.skipif(not os.getenv("PIDCORE_CORPUS"), reason="requires local logs")
 @pytest.mark.parametrize(
     ("name", "expected"),
-    [
-        ("20250907_aosmini_00.bbl", 507783),
-        ("20250907_apex5_00.bbl", 595169),
-        ("20250907_flipmini_00.bbl", 493462),
-        ("20250908_flipmini_00.bbl", 569611),
-        ("20250918_aosmini_00.bbl", 602761),
-        ("20250918_aosmini_01.bbl", 659380),
-        ("8.bbl", 411941),
-        ("good_tune.BBL", 154317),
-        ("stock_tune.BFL", 520342),
-    ],
+    json.loads(Path(__file__).with_name("viewer.json").read_text()).items(),
 )
 def test_corpus(tmp_path, name, expected):
-    exe = shutil.which("blackbox_decode")
-    assert exe
+    exe = None
+    if os.getenv("PIDCORE_AUDIT"):
+        binary = shutil.which("blackbox_decode")
+        assert binary
+        exe = Path(binary)
     cache = tmp_path / "cache"
     modern = name.endswith(".bbl")
     path = (ROOT / "data/blackbox/chirp" if modern else ROOT) / name
-    with closing(importer.Library(cache, Path(exe), audit=True)) as lib:
-        records = lib.import_file(path)["sessions"]
+    with closing(importer.Library(cache, exe)) as lib:
+        record = lib.import_file(path)
+    assert record["sha256"] == expected["source"]
+    records = record["sessions"]
     assert len(records) == (14 if name == "stock_tune.BFL" else 1)
     (s,) = [r for r in records if r["status"] != "empty"]
     assert s["status"] != "error", s.get("error")
-    audit = s["orangebox_audit"]
-    assert audit["status"] == "full_agreement", audit
-    assert audit["common_frames"] == s["frames"] == expected
+    assert s["decoder"] == "orangebox"
+    assert s["frames"] == expected["frames"] and expected["rejected"] == 0
+    if exe:
+        audit = s["orangebox_audit"]
+        assert audit["status"] == "full_agreement", audit
+        assert audit["common_frames"] == s["frames"]
+    else:
+        assert "orangebox_audit" not in s
+    # Rebuild the viewer's integer values from normalized Arrow data.
+    digest = hashlib.sha256()
+    with pa.memory_map(str(cache / s["arrow"]), "r") as source:
+        reader = pa.ipc.open_file(source)
+        assert reader.schema.names == expected["fields"].split(",")
+        for i in range(reader.num_record_batches):
+            batch = reader.get_batch(i)
+            columns = []
+            for field, col in zip(batch.schema, batch.columns):
+                values = col.to_numpy(zero_copy_only=False)
+                factor = float(field.metadata[b"raw_scale"])
+                raw = np.rint(values / factor)
+                assert np.array_equal(raw * factor, values, equal_nan=True)
+                columns.append(raw)
+            digest.update(np.column_stack(columns).astype("<f8", copy=False).tobytes())
+    assert digest.hexdigest() == expected["sha256"]
     if not modern:
         assert "missing_setpoint" in s["warnings"]
         assert s["chirp"] is None
         return
     assert s["gaps"] == 0
-    assert audit["unobserved_slow"]["flightModeFlags"] == 1
-    assert s["reference_adaptations"].get("p_interval", "1/2") == "1/2"
+    if exe:
+        assert audit["unobserved_slow"]["flightModeFlags"] == 1
     assert [x["axis"] for x in s["chirp"]] == ["roll", "pitch", "yaw"] * 2
     assert s["nominal_hz"] == 2000
     assert not s["capabilities"]["tuning"]
@@ -155,3 +171,77 @@ def test_corpus(tmp_path, name, expected):
         assert row["motor[0]"] == 48 + 142
         assert row["motor[1]"] == 190 + 22
         assert row["eRPM[1]"] == 15
+
+
+def test_standalone_corruption_and_cache(tmp_path, monkeypatch):
+    monkeypatch.setenv("PATH", "")
+    header = (
+        SIGNATURE
+        + b"""
+H Data version:2
+H I interval:32
+H P interval:1
+H Field I name:loopIteration,time,gyroADC[0]
+H Field I signed:0,0,1
+H Field I predictor:0,0,0
+H Field I encoding:1,1,0
+"""
+    )
+    valid = header + b"I\x00\x64\x03I\x20\x70\x02"
+    path = tmp_path / "mixed.BBL"
+    path.write_bytes(valid + header + b"I\x01\x80" + valid)
+    with closing(importer.Library(tmp_path / "cache")) as lib:
+        assert lib.versions["reference"] is None
+        first, broken, last = lib.import_file(path)["sessions"]
+        assert first["frames"] == last["frames"] == 2
+        assert broken["status"] == "error"
+        assert not first["cached"]
+        assert lib.import_file(path)["sessions"][0]["cached"]
+
+
+def test_cli_modes_keep_orangebox_values(tmp_path, monkeypatch, capsys):
+    import sys
+
+    from pidcore import __main__, decoders
+
+    path = tmp_path / "short.bbl"
+    path.write_bytes(
+        b"\xfc"
+        + SIGNATURE
+        + b"""
+H Data version:2
+H I interval:32
+H P interval:1
+H Field I name:loopIteration,time,gyroADC[0]
+H Field I signed:0,0,1
+H Field I predictor:0,0,0
+H Field I encoding:1,1,0
+I\x00\x64\x03"""
+    )
+    cache = tmp_path / "cache"
+    args = ["pidcore", "--cache", str(cache), str(path)]
+    monkeypatch.setenv("PATH", "")
+    monkeypatch.setattr(sys, "argv", args)
+    assert __main__.main() == 0
+    report = json.loads(capsys.readouterr().out)
+    assert report["versions"]["reference"] is None
+    original = report["files"][0]["sessions"][0]
+    assert original["offset"] == 1
+
+    def fake_reference(*_):
+        yield pa.record_batch(
+            {"loopIteration": [0], "time": [100], "gyroADC[0]": [999]}
+        )
+
+    monkeypatch.setattr(importer, "identity", lambda _: {"sha256": "fake"})
+    monkeypatch.setattr(decoders, "reference", fake_reference)
+    for mode, key in [("--quick", "orangebox_sample"), ("--audit", "orangebox_audit")]:
+        monkeypatch.setattr(sys, "argv", [*args, mode, "--decoder", "fake"])
+        assert __main__.main() == 0
+        result = json.loads(capsys.readouterr().out)["files"][0]["sessions"][0]
+        assert result[key]["mismatches"] == {"gyroADC[0]": 1}
+        assert "decoder_disagreement" in result["warnings"]
+        assert not result["cached"]
+        assert (cache / result["arrow"]).read_bytes() == (
+            cache / original["arrow"]
+        ).read_bytes()

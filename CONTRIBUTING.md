@@ -44,60 +44,24 @@ If you are proposing a feature:
 * Remember that this is a volunteer-driven project, and that contributions
   are welcome :)
 
-#### Get Started!
+#### Local development
 
-Ready to contribute? Here's how to set up `pid_tune` for local development.
+Install [uv](https://docs.astral.sh/uv/) and run these commands from the repository root.
 
-1. Fork the `pid_tune` repo on GitHub.
-2. Clone your fork locally::
+```bash
+./run.sh --help
+cd core
+uv sync --locked --python 3.12
+uv run --locked pytest -q
+uv run --locked ruff check pidcore tests
+uv run --locked ruff format --check pidcore tests
+uv run --locked mypy --ignore-missing-imports pidcore
+```
 
-        $ git clone git@github.com:your_name_here/pid_tune.git
+For changes to decoding, units or timing, replay all nine logs with
+`PIDCORE_CORPUS=1 uv run --locked pytest -q` from `core/`.
+See the [qualification procedure](core/README.md) for the independent
+Betaflight reference and optional comparison with the C decoder.
 
-3. Install your local copy into a pipenv. Assuming you have virtualenvwrapper installed, this is how you set up your fork for local development:
-
-        $ cd /
-        $ pipenv install
-        $ pipenv shell
-        $ python setup.py develop
-
-4. Create a branch for local development::
-
-        $ git checkout -b name-of-your-bugfix-or-feature
-
-   Now you can make your changes locally.
-
-5. When you're done making changes, check that your changes pass flake8 and the tests, including testing other Python versions with tox::
-
-        $ flake8 pid_tune tests
-        $ python setup.py test or py.test
-        $ tox
-
-   To get flake8 and tox, just pip install them into your virtualenv.
-
-6. Commit your changes and push your branch to GitHub::
-
-        $ git add .
-        $ git commit -m "Your detailed description of your changes."
-        $ git push origin name-of-your-bugfix-or-feature
-
-7. Submit a pull request through the GitHub website.
-
-#### Pull Request Guidelines
-
-Before you submit a pull request, check that it meets these guidelines:
-
-1. The pull request should include tests.
-2. If the pull request adds functionality, the docs should be updated. Put
-   your new functionality into a function with a docstring, and add the
-   feature to the list in README.rst.
-
-#### Deploying
-
-A reminder for the maintainers on how to deploy.
-Make sure all your changes are committed (including an entry in HISTORY.md).
-Then run::
-
-        $ bumpversion patch # possible: major / minor / patch
-        $ git push
-        $ git push --tags
-
+Include regression tests and update the documentation for changes in behavior.
+Keep original flight files unchanged and generated reports out of commits.

@@ -95,7 +95,7 @@ def run_interactive(files, name, show_gui, noise_bounds, use_motors_as_throttle,
         time.sleep(0.1)
         if not files: # try to get from UI some files
                 if show_gui:
-                    text = sg.popup_get_file('Please select your logfile to read', file_types=(("BBL", "*.BBL"), ("BFL", "*.BFL")),initial_folder=None if raw_path is None else os.path.dirname(raw_path))
+                    text = sg.popup_get_file('Please select your logfile to read', file_types=(("BFL", "*.BFL"), ("BBL", "*.BBL")),initial_folder=None if raw_path is None else os.path.dirname(raw_path))
                     if text is not None and text != "":
                         files.append(text)
                 else:

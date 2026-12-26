@@ -42,8 +42,7 @@ def _unsigned_vb(data: Iterator[int], ctx: Optional[Context] = None) -> DecodedV
             # reached final byte
             return result
         shift += 7
-    # integer too long
-    return 0
+    raise ValueError("unterminated variable-length integer")
 
 
 @map_to(3, decoder_map)
@@ -133,7 +132,7 @@ def _tag8_4s16_versioned(data_version: int) -> Decoder:
 
 def _tag8_4s16_v1(data: Iterator[int], ctx: Optional[Context] = None) -> DecodedValue:
     # TODO
-    return "TODO:tag8_4s16_v1"
+    raise ValueError("unsupported TAG8_4S16 version 1")
 
 
 # noinspection PyUnusedLocal
@@ -185,4 +184,4 @@ def _null(data: Iterator[int], ctx: Optional[Context] = None) -> DecodedValue:
 @map_to(10, decoder_map)
 def _tag2_3svariable(data: Iterator[int], ctx: Optional[Context] = None) -> DecodedValue:
     # TODO
-    return "TODO:tag2_3svariable"
+    raise ValueError("unsupported TAG2_3SVARIABLE")

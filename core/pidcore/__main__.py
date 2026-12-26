@@ -14,36 +14,39 @@ from .importer import Library
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(prog="pidcore", description=__doc__)
     parser.add_argument("files", type=Path, nargs="+")
     parser.add_argument(
         "--cache", type=Path, default=Path.home() / ".cache" / "pid-tune-core"
     )
-    parser.add_argument("--decoder", type=Path, default=shutil.which("blackbox_decode"))
+    parser.add_argument(
+        "--decoder", type=Path, help="reference executable (implies --audit)"
+    )
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument(
         "--audit",
         action="store_true",
         default=None,
-        help="compare all I/P frames (default for known 2019 decoder)",
+        help="compare all I/P frames against blackbox_decode",
     )
     mode.add_argument(
         "--quick",
         action="store_false",
         dest="audit",
-        help="sample only, may lose frames with old decoders",
+        help="compare the first 512 Orangebox frames only",
     )
     args = parser.parse_args()
-    if not args.decoder:
-        parser.error("blackbox_decode not found: pass --decoder PATH")
+    if args.audit is not None and args.decoder is None:
+        binary = shutil.which("blackbox_decode")
+        if not binary:
+            parser.error("comparison requires blackbox_decode: pass --decoder PATH")
+        args.decoder = Path(binary)
     logging.basicConfig(level=logging.ERROR)
     reports = []
     seen: set[str] = set()
     failed = False
     try:
-        with closing(
-            Library(args.cache, Path(args.decoder), audit=args.audit)
-        ) as library:
+        with closing(Library(args.cache, args.decoder, audit=args.audit)) as library:
             for path in args.files:
                 try:
                     record = library.import_file(path, seen)

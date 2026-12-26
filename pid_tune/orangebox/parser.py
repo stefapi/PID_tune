@@ -22,8 +22,6 @@ from .events import event_map
 from .reader import Reader
 from .types import Event, EventParser, EventType, FieldDef, Frame, FrameType, Headers
 
-MAX_TIME_JUMP = 10 * 1000000
-MAX_ITER_JUMP = 500 * 10
 
 _log = logging.getLogger(__name__)
 
@@ -86,8 +84,6 @@ class Parser:
         last_slow = None  # type: Optional[Frame]
         ctx = self._ctx  # type: Context
         reader = self._reader
-        last_time = None
-        last_iter = 0
         last_frame_pos = 0
         last_frame_is_corrupt = False
         for byte in reader:
@@ -139,24 +135,8 @@ class Parser:
                 yield frame
                 continue
 
-            # validate frame
-            current_time = ctx.get_current_value_by_name(ftype, "time")
-            if last_time is not None and last_time >= current_time and MAX_TIME_JUMP < current_time - last_time:
-                _log.debug("Invalid {:s} Frame #{:d} due to time desync".format(ftype.value, ctx.read_frame_count + 1))
-                last_time = current_time
-                ctx.read_frame_count += 1
-                ctx.invalid_frame_count += 1
-                continue
-            last_time = current_time
-            current_iter = ctx.get_current_value_by_name(ftype, "loopIteration")
-            ctx.last_iter = current_iter
-            if last_iter >= current_iter and MAX_ITER_JUMP < current_iter + last_iter:
-                _log.debug("Skipping {:s} Frame #{:d} due to iter desync".format(ftype.value, ctx.read_frame_count + 1))
-                last_iter = current_iter
-                ctx.read_frame_count += 1
-                ctx.invalid_frame_count += 1
-                continue
-            last_iter = current_iter
+            # Preserve time and counter discontinuities for the timeline.
+            ctx.last_iter = ctx.get_current_value_by_name(ftype, "loopIteration")
 
             if last_slow is not None:
                 # append data from previous SLOW frame
@@ -210,6 +190,8 @@ class Parser:
         _log.debug("New event frame #{:d}: {:s}".format(self._ctx.read_frame_count + 1, event_type.name))
         parser = event_map[event_type]  # type: EventParser
         event_data = parser(reader)
+        if event_data is None and event_type != EventType.LOG_END:
+            raise ValueError("unsupported event " + event_type.name)
         self._events.append(Event(event_type, event_data))
         self.event_ranges.append((event_type, start, reader.tell()))
         if event_type == EventType.LOG_END:
@@ -224,6 +206,10 @@ class Parser:
         :type: dict
         """
         return dict(self._headers)
+
+    @property
+    def invalid_frame_count(self) -> int:
+        return self._ctx.invalid_frame_count
 
     @property
     def events(self) -> List[Event]:

@@ -4,7 +4,7 @@ Ce premier incrément du [plan](../doc/v1/plan-developpement.md) importe les jou
 
 ## Essai local
 
-Installer uv et disposer d’un exécutable de confiance `blackbox_decode` dans le PATH, ou préciser `--decoder /chemin/vers/blackbox_decode`. Le binaire externe traite les entrées dans un répertoire temporaire, sans isolation système. Réserver ce prototype à des journaux de confiance.
+L’import utilise la copie Python d’Orangebox incluse dans le dépôt. Installer uv pour gérer Python et les dépendances verrouillées. L’import ordinaire fonctionne sans Node, sans recherche de binaire dans le PATH et sans processus de décodage externe. Les fichiers Arrow sont toujours issus d’Orangebox, y compris pendant une comparaison.
 
 Depuis la racine du dépôt, ces commandes importent neuf journaux, un doublon et une session volontairement invalide. Le dernier fichier entraîne le code de sortie 1 attendu. Retirer cet argument pour un lot valide.
 
@@ -13,18 +13,19 @@ cd core
 uv sync --locked --python 3.12
 work=$(mktemp -d)
 printf 'H Product:Blackbox flight data recorder by Nicholas Sherlock\nH Field I name:broken\nI' > "$work/invalid.bbl"
-uv run --locked python -m pidcore --audit --cache "$work/cache" \
+uv run --locked python -m pidcore --cache "$work/cache" \
   ../data/blackbox/chirp/*.bbl ../good_tune.BBL ../stock_tune.BFL \
   ../good_tune.BBL "$work/invalid.bbl" > "$work/report.json"
 echo "$work/report.json"
 ```
 
-Sans option, le cache réside dans `~/.cache/pid-tune-core`. Prévoir environ 3 Go pour le corpus, copies temporaires comprises. Le rapport donne les versions, les options du décodeur, les empreintes SHA-256 du binaire et des entrées, puis les sessions par fichier. Les indices de session commencent à 1. Les intervalles de trames commencent à 0 et excluent la borne de fin. Les temps proviennent du journal en microsecondes.
+Sans option, le cache réside dans `~/.cache/pid-tune-core`. Prévoir environ 3 Go pour le corpus, copies temporaires comprises. Le rapport donne les versions, les empreintes SHA-256 des entrées et, en comparaison, les options et l’empreinte du binaire, puis les sessions par fichier. Les indices de session commencent à 1. Les intervalles de trames commencent à 0 et excluent la borne de fin. Les temps proviennent du journal en microsecondes.
 
 - `empty` indique un marqueur de fin immédiat. `error` signale un échec local. L’import continue.
 - `partial` indique des réserves dans `warnings`. Le code 0 accepte ces réserves. Même un statut `decoded` ne qualifie pas encore un vol pour le réglage.
 - `chirp: null` indique une détection indisponible. Une liste vide signifie qu’aucun balayage n’a été confirmé selon la convention testée. Sur le corpus 2025.12, le détecteur utilise le mode debug 97, le bit 64 et une excursion de phase d’au moins 30 000 unités. L’axe est estimé par la dispersion des consignes.
 - `continuous_ranges` sépare les retours, répétitions et intervalles supérieurs à 1,5 fois la médiane des durées positives. Croiser ces plages avec les intervalles d’armement et de CHIRP avant toute mesure. Un trou peut correspondre à une pause d’enregistrement.
+- `events` liste les types d’événements, positions absolues en octets et longueurs dans le fichier original. Les trames GPS ne sont pas incluses dans les mesures.
 - `fields` décrit les colonnes Arrow. La valeur stockée est la valeur du décodeur multipliée par `raw_scale`. Les eRPM restent bruts. Le dictionnaire de paramètres est partiel. `unsupported` indique une interprétation non prise en charge par le noyau.
 
 Ctrl+C interrompt le lot (130). Relancer la commande reprend les sessions terminées. SQLite référence les fichiers Arrow IPC après fermeture et renommage. La clé inclut le hash source, l’offset et les versions du noyau, du cache et des décodeurs. Incrémenter `CACHE_VERSION` si la sémantique change sans changement de version logicielle. Les anciennes entrées restent sur disque. Un changement incompatible de structure SQLite nécessitera un nouvel index. Les fichiers sources permettent de reconstruire intégralement le cache.
@@ -39,15 +40,32 @@ uv run --locked ruff format --check pidcore tests
 uv run --locked mypy --ignore-missing-imports pidcore
 ```
 
-Le test du corpus exige les deux fichiers historiques à la racine, les sept [vols récents](../data/blackbox/chirp/) et le décodeur dans le PATH. Il contrôle notamment des valeurs de la première trame I de `8.bbl` à partir des entiers variables, du codage ZigZag et du minimum moteur.
+Les tests du corpus exigent les deux fichiers historiques à la racine et les sept [vols récents](../data/blackbox/chirp/). Ils vérifient les empreintes des fichiers, le nombre de trames, les colonnes, leurs valeurs, les états lents et les balayages. Une vérification manuelle de la première trame I de `8.bbl` et un vecteur synthétique I/P complètent la comparaison. Les tests ordinaires couvrent également un flux tronqué entre deux sessions valides, une interruption et une reprise.
+
+### Qualification indépendante
+
+Le [manifeste](tests/viewer.json) provient du [parseur du visualiseur Betaflight](https://github.com/betaflight/betaflight-app/blob/9ed9a74d7091c3e2293f3f89437ae9cf1c62e28a/src/blackbox-viewer/flightlog_parser.ts). Il porte sur la session la plus longue de chaque journal, seule session avec données dans ce corpus. Le [générateur](tests/viewer.mjs) traite les fichiers originaux directement. Aucun événement n’est retiré. Il conserve les noms des champs dans leur ordre, les rejets et une empreinte SHA-256 des lignes I/P complétées par le dernier état S connu. Chaque entier est représenté en flottant 64 bits petit-boutiste, avec NaN avant la première trame S. Le test Python reconstruit ces entiers depuis les valeurs physiques Arrow, contrôle la réversibilité des facteurs puis compare les empreintes.
+
+Une seule correction numérique est appliquée à la sortie du visualiseur. Le prédicteur 4 des anciens vols peut restituer les gaz avec un excédent de 2³². Le générateur retranche cette valeur uniquement pour `rcCommand[3]` avec ce prédicteur, à partir de 2³². Cela concerne 10 333 trames de `good_tune.BBL` et 8 768 de `stock_tune.BFL`. Le vecteur binaire indépendant et le décodeur C confirment la valeur corrigée. Les sept journaux modernes n’exigent aucune correction.
+
+Pour régénérer les empreintes, utiliser Node 24 et semver 7.8.6. Dans un répertoire temporaire, réunir sous leur nom de fichier les huit modules inchangés du commit `9ed9a74d7091c3e2293f3f89437ae9cf1c62e28a` de betaflight-app. Depuis `core/`, avec `BF_APP` pointant sur ce dépôt à cette révision, exécuter sous Bash les commandes suivantes.
+
+```bash
+viewer=$(mktemp -d)
+cp "$BF_APP"/src/blackbox-viewer/{flightlog_fielddefs,flightlog_parser,tools}.ts \
+   "$BF_APP"/src/js/blackbox/{datastream,decoders}.ts \
+   "$BF_APP"/src/js/{data_storage,debug_annotation,debug_units}.ts "$viewer/"
+node tests/viewer.mjs "$viewer" ../data/blackbox/chirp/*.bbl ../good_tune.BBL ../stock_tune.BFL > "$viewer/result.json"
+diff -u tests/viewer.json "$viewer/result.json"
+```
 
 ### Comparaison intégrale et compatibilité
 
 Le mode `--audit` décode la session originale avec Orangebox, puis compare les champs I/P et les états S attachés aux trames de `blackbox_decode`, avant conversion des unités. Chaque horodatage doit être unique et croissant. Le rapport `orangebox_audit` compte les trames propres à chaque flux, les écarts par champ et les états lents inconnus. Une horloge invalide ou une erreur du candidat empêche de conclure à un accord. Les coordonnées GPS et les événements ne font pas partie des colonnes comparées.
 
-Le mode intégral est activé par défaut avec le binaire du 13 janvier 2019 identifié par son SHA-256 `95bfe9382c03c46c840ff1326a254122f7d2fef5fbef2fafe466774ae15ba1e5`. Pour les autres binaires, le mode par défaut est `--quick`. Ce mode rapide compare au plus les 512 premières trames Orangebox au début du flux C. Avec le binaire de 2019, il peut perdre des trames autour des événements et conserver des zéros initiaux artificiels. Les caches des deux modes sont distincts.
+Les options `--audit` et `--quick` activent une comparaison facultative et exigent un exécutable de confiance `blackbox_decode` dans le PATH ou fourni avec `--decoder CHEMIN`. Cette dernière option seule implique un audit intégral. Le mode rapide compare au plus les 512 premières trames. Les caches des trois modes sont distincts. Pour rejouer le corpus avec les deux contrôles, exécuter `PIDCORE_CORPUS=1 PIDCORE_AUDIT=1 uv run --locked pytest -q`.
 
-Deux adaptations concernent uniquement la copie temporaire fournie à ce binaire précis. Elles figurent dans `reference_adaptations`.
+Le binaire du 13 janvier 2019 est identifié par son SHA-256 `95bfe9382c03c46c840ff1326a254122f7d2fef5fbef2fafe466774ae15ba1e5`. Deux adaptations concernent uniquement la copie temporaire fournie à ce binaire précis. Elles figurent dans `reference_adaptations`.
 
 1. L’intervalle P entier des journaux 2025.12 est exprimé en fraction. Par exemple, `2` devient `1/2` pour reconstruire les compteurs 0, 2, 4.
 2. En audit, Orangebox indique les bornes exactes des événements de changement de mode (30) et de désarmement (15). Le décodeur ancien perd des trames autour de ces événements. La copie les omet et le rapport conserve type, position dans le fichier original et longueur. Les trames I/P/S sont inchangées. Sur le corpus, 96 changements de mode et 7 désarmements sont concernés.
@@ -71,8 +89,8 @@ Orangebox applique l’arithmétique uint32 au prédicteur de gaz des anciens jo
 
 Les neuf sessions avec données obtiennent `full_agreement`. Aucun horodatage orphelin et aucun écart de valeur observée ne subsistent. Pour chacun des sept vols récents, la première trame précède le premier état S. Ses cinq champs lents sont conservés comme valeurs nulles dans Arrow et comptés dans `unobserved_slow`. L’avertissement `incomplete_arming` signale cette incertitude. Les 42 balayages sont retrouvés sans trou temporel détecté sur les sept vols. Les deux anciens vols manquent de consignes. Les 788 intervalles longs de `stock_tune.BFL` sont communs aux deux décodages.
 
-**Décision provisoire.** Maintenir le stockage issu de l’adaptateur C et la vérification croisée Orangebox. La préparation des événements dépend d’Orangebox, ce qui limite l’indépendance du contrôle. La qualification de production demande encore des vecteurs indépendants pour davantage de configurations et des essais de corruption en cours de flux. Le réglage reste bloqué. Le calcul temporel et le lecteur Orangebox utilisent encore de la mémoire proportionnelle à la session.
+**Décision pour le jalon 0.1.** Orangebox est retenu comme décodeur principal pour les configurations testées de Betaflight 3.1.5, 2025.12.0-beta et 2025.12.3-alpha. Les neuf empreintes du visualiseur concordent, sans rejet. Le contrôle C complète ce résultat et dépend d’Orangebox pour repérer les événements. Ces essais ne couvrent pas toutes les variantes de firmware et d’encodage. Une session rejetée ne publie aucun cache et les suivantes restent accessibles. Le réglage reste bloqué. Le calcul temporel et le lecteur Orangebox utilisent encore de la mémoire proportionnelle à la session.
 
 ## Inventaire initial
 
-Le dépôt porte une [licence BSD-2-Clause](../LICENSE). Le candidat [Orangebox](../pid_tune/orangebox/__init__.py) 0.3.0+pidtune.1 est sous GPL-3.0-or-later. Le binaire externe n’est pas livré avec ce noyau. Vérifier sa provenance et les conditions de diffusion de l’ensemble avant distribution. Les dépendances directes sont NumPy (BSD-3-Clause) et PyArrow (Apache-2.0). Les outils de développement sont pytest, Ruff et mypy (MIT). Les versions sont fixées dans [uv.lock](uv.lock).
+Le dépôt porte une [licence BSD-2-Clause](../LICENSE). Le décodeur [Orangebox](../pid_tune/orangebox/__init__.py) 0.3.0+pidtune.2 est sous GPL-3.0-or-later. Le binaire externe n’est pas livré avec ce noyau. Vérifier sa provenance et les conditions de diffusion de l’ensemble avant distribution. Les dépendances directes sont NumPy (BSD-3-Clause) et PyArrow (Apache-2.0). Les outils de développement sont pytest, Ruff et mypy (MIT). Les versions sont fixées dans [uv.lock](uv.lock).
