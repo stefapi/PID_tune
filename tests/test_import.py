@@ -1,0 +1,254 @@
+import hashlib
+import json
+import os
+import shutil
+from contextlib import closing
+from pathlib import Path
+
+import numpy as np
+import pyarrow as pa
+import pytest
+
+from pid_tune import importer
+from pid_tune.analysis.timeline import timeline
+from pid_tune.blackbox.decode import physical
+from pid_tune.blackbox.headers import (
+    SIGNATURE,
+    Session,
+    nominal_hz,
+    parameters,
+    sessions,
+)
+
+ROOT = Path(__file__).resolve().parents[1]
+MODERN = {
+    "Firmware revision": "Betaflight 2025.12.0",
+    "debug_mode": "97",
+    "blackbox_high_resolution": "1",
+}
+
+
+def test_units():
+    session = Session(0, 0, MODERN, 0)
+    batch = physical(
+        pa.record_batch({"gyroADC[0]": [-125], "setpoint[3]": [750], "eRPM[1]": [17]}),
+        session,
+    )
+    assert batch.to_pylist() == [
+        {"gyroADC[0]": -12.5, "setpoint[3]": 75, "eRPM[1]": 17}
+    ]
+    assert batch.schema.field(0).metadata[b"unit"] == b"deg/s"
+    for p in ("1/2", "2"):
+        assert (
+            nominal_hz({"looptime": "125", "pid_process_denom": "2", "P interval": p})
+            == 2000
+        )
+
+
+def test_parameters():
+    values = parameters(
+        Session(0, 0, {**MODERN, "iterm_relax": "0", "tpa_rate": "0"}, 0)
+    )
+    assert values["iterm_relax"]["state"] == "disabled"
+    assert values["tpa_rate"]["state"] == "zero"
+    assert values["motor_poles"]["state"] == "missing"
+    assert parameters(Session(0, 0, {}, 0))["motor_poles"]["state"] == "unsupported"
+
+
+def test_clock_and_chirp():
+    data = pa.table(
+        {
+            "time": [0, 500, 1000, 2500, 2500, 10],
+            "flightModeFlags": [1, 65, 65, 1, 0, 0],
+            "debug[0]": [0, -20000, 20000, 0, 0, 0],
+        }
+    )
+    result = timeline(data, Session(0, 0, MODERN, 0))
+    assert result["continuous_ranges"] == [[0, 3], [3, 4], [4, 5], [5, 6]]
+    assert result["armed_ranges"] == [[0, 3], [3, 4]]
+    assert result["chirp"][0]["start"] == 1
+    assert "invalid_clock" in result["warnings"]
+    assert timeline(data, Session(0, 0, {}, 0))["chirp"] is None
+
+
+def test_interrupted_mixed_import(tmp_path, monkeypatch):
+    path = tmp_path / "mixed.BfL"
+    valid = SIGNATURE + b"\nH Field I name:time\nI"
+    bad = SIGNATURE + b"\nH Field I name:broken\nI"
+    path.write_bytes(valid + bad + valid)
+    attempts = []
+
+    def interrupted(_, session, output, raw):
+        attempts.append(session.offset)
+        batch = physical(pa.record_batch({"time": [1, 2]}), session)
+        with pa.ipc.new_file(str(output), batch.schema) as writer:
+            writer.write_batch(batch)
+            if len(attempts) == 2:
+                raise KeyboardInterrupt
+        return [], [], True
+
+    monkeypatch.setattr(importer, "write_orange", interrupted)
+    cache = tmp_path / "cache"
+    with closing(importer.Library(cache)) as lib:
+        with pytest.raises(KeyboardInterrupt):
+            lib.import_file(path)
+        assert len(list(cache.glob("*.arrow"))) == 1
+        report = lib.import_file(path)
+        first, broken, last = report["sessions"]
+        assert first["cached"] and not last["cached"]
+        assert broken["status"] == "error"
+        assert attempts == [0, len(valid + bad), len(valid + bad)]
+        assert lib.import_file(path, {report["sha256"]})["duplicate"]
+        assert path.read_bytes() == valid + bad + valid
+
+
+@pytest.mark.skipif(not os.getenv("PIDCORE_CORPUS"), reason="requires local logs")
+@pytest.mark.parametrize(
+    ("name", "expected"),
+    json.loads(Path(__file__).with_name("viewer.json").read_text()).items(),
+)
+def test_corpus(tmp_path, name, expected):
+    exe = None
+    if os.getenv("PIDCORE_AUDIT"):
+        binary = shutil.which("blackbox_decode")
+        assert binary
+        exe = Path(binary)
+    cache = tmp_path / "cache"
+    modern = name.endswith(".bbl")
+    path = (ROOT / "data/blackbox/chirp" if modern else ROOT) / name
+    with closing(importer.Library(cache, exe)) as lib:
+        record = lib.import_file(path)
+    assert record["sha256"] == expected["source"]
+    records = record["sessions"]
+    assert len(records) == (14 if name == "stock_tune.BFL" else 1)
+    (s,) = [r for r in records if r["status"] != "empty"]
+    assert s["status"] != "error", s.get("error")
+    assert s["decoder"] == "orangebox"
+    assert s["frames"] == expected["frames"] and expected["rejected"] == 0
+    if exe:
+        audit = s["orangebox_audit"]
+        assert audit["status"] == "full_agreement", audit
+        assert audit["common_frames"] == s["frames"]
+    else:
+        assert "orangebox_audit" not in s
+    # Rebuild the viewer's integer values from normalized Arrow data.
+    digest = hashlib.sha256()
+    with pa.memory_map(str(cache / s["arrow"]), "r") as source:
+        reader = pa.ipc.open_file(source)
+        assert reader.schema.names == expected["fields"].split(",")
+        for i in range(reader.num_record_batches):
+            batch = reader.get_batch(i)
+            columns = []
+            for field, col in zip(batch.schema, batch.columns):
+                values = col.to_numpy(zero_copy_only=False)
+                factor = float(field.metadata[b"raw_scale"])
+                raw = np.rint(values / factor)
+                assert np.array_equal(raw * factor, values, equal_nan=True)
+                columns.append(raw)
+            digest.update(np.column_stack(columns).astype("<f8", copy=False).tobytes())
+    assert digest.hexdigest() == expected["sha256"]
+    if not modern:
+        assert "missing_setpoint" in s["warnings"]
+        assert s["chirp"] is None
+        return
+    assert s["gaps"] == 0
+    if exe:
+        assert audit["unobserved_slow"]["flightModeFlags"] == 1
+    assert [x["axis"] for x in s["chirp"]] == ["roll", "pitch", "yaw"] * 2
+    assert s["nominal_hz"] == 2000
+    assert not s["capabilities"]["tuning"]
+    if path.name == "8.bbl":
+        # First I frame. Unsigned time, ZigZag gyro, motorOutput minimum 48.
+        with path.open("rb") as source:
+            source.seek(next(sessions(path)).data_start)
+            assert source.read(47) == bytes.fromhex(
+                "4900cdbe920700010700000004030000000000000003062c0104221d0a9a2000000000000000008e012c2624110f11"
+            )
+        row = (
+            pa.ipc.open_file(str(cache / s["arrow"]))
+            .get_batch(0)
+            .slice(0, 1)
+            .to_pylist()[0]
+        )
+        assert row["flightModeFlags"] is None
+        assert row["time"] == 14982989
+        assert row["axisP[2]"] == -4
+        assert row["gyroADC[0]"] == -0.2
+        assert row["motor[0]"] == 48 + 142
+        assert row["motor[1]"] == 190 + 22
+        assert row["eRPM[1]"] == 15
+
+
+def test_standalone_corruption_and_cache(tmp_path, monkeypatch):
+    monkeypatch.setenv("PATH", "")
+    header = (
+        SIGNATURE
+        + b"""
+H Data version:2
+H I interval:32
+H P interval:1
+H Field I name:loopIteration,time,gyroADC[0]
+H Field I signed:0,0,1
+H Field I predictor:0,0,0
+H Field I encoding:1,1,0
+"""
+    )
+    valid = header + b"I\x00\x64\x03I\x20\x70\x02"
+    path = tmp_path / "mixed.BBL"
+    path.write_bytes(valid + header + b"I\x01\x80" + valid)
+    with closing(importer.Library(tmp_path / "cache")) as lib:
+        assert lib.versions["reference"] is None
+        first, broken, last = lib.import_file(path)["sessions"]
+        assert first["frames"] == last["frames"] == 2
+        assert broken["status"] == "error"
+        assert not first["cached"]
+        assert lib.import_file(path)["sessions"][0]["cached"]
+
+
+def test_cli_modes_keep_orangebox_values(tmp_path, monkeypatch, capsys):
+    import sys
+
+    from pid_tune import cli
+    from pid_tune.blackbox import audit
+
+    path = tmp_path / "short.bbl"
+    path.write_bytes(
+        b"\xfc"
+        + SIGNATURE
+        + b"""
+H Data version:2
+H I interval:32
+H P interval:1
+H Field I name:loopIteration,time,gyroADC[0]
+H Field I signed:0,0,1
+H Field I predictor:0,0,0
+H Field I encoding:1,1,0
+I\x00\x64\x03"""
+    )
+    cache = tmp_path / "cache"
+    args = ["pid-tune", "--cache", str(cache), str(path)]
+    monkeypatch.setenv("PATH", "")
+    monkeypatch.setattr(sys, "argv", args)
+    assert cli.main() == 0
+    report = json.loads(capsys.readouterr().out)
+    assert report["versions"]["reference"] is None
+    original = report["files"][0]["sessions"][0]
+    assert original["offset"] == 1
+
+    def fake_reference(*_):
+        yield pa.record_batch(
+            {"loopIteration": [0], "time": [100], "gyroADC[0]": [999]}
+        )
+
+    monkeypatch.setattr(importer, "identity", lambda _: {"sha256": "fake"})
+    monkeypatch.setattr(audit, "reference", fake_reference)
+    for mode, key in [("--quick", "orangebox_sample"), ("--audit", "orangebox_audit")]:
+        monkeypatch.setattr(sys, "argv", [*args, mode, "--decoder", "fake"])
+        assert cli.main() == 0
+        result = json.loads(capsys.readouterr().out)["files"][0]["sessions"][0]
+        assert result[key]["mismatches"] == {"gyroADC[0]": 1}
+        assert "decoder_disagreement" in result["warnings"]
+        assert not result["cached"]
+        assert (cache / result["arrow"]).read_bytes() == (
+            cache / original["arrow"]
+        ).read_bytes()

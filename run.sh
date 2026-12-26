@@ -12,5 +12,4 @@ if (( $# == 0 )); then
 fi
 
 # Garder le répertoire appelant pour les chemins des vols et du cache.
-export PYTHONPATH="$root/core"
-exec uv run --locked --project "$root/core" -- python -P -m pidcore "$@"
+exec uv run --locked --project "$root" -- pid-tune "$@"

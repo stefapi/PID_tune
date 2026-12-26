@@ -1,0 +1,209 @@
+"""Import flights, qualify sessions and publish successful results atomically."""
+
+import contextlib
+import tempfile
+from pathlib import Path
+
+import pyarrow as pa
+
+from . import __version__
+from .analysis.timeline import COLUMNS, summarize
+from .blackbox.audit import LEGACY_SHA256, compare_reference, identity, legacy_copy
+from .blackbox.decode import orange_blocks, physical
+from .blackbox.headers import Session, parameters, sessions
+from .blackbox.orangebox import Parser
+from .blackbox.orangebox import __version__ as orange_version
+from .storage.arrow import projected_batches, write_batches
+from .storage.cache import CACHE_VERSION, SessionCache, extract, snapshot
+
+
+def write_orange(
+    path: Path, session: Session, output: Path, raw: Path | None
+) -> tuple[list, list, bool]:
+    parser = Parser.load(str(path))
+    write_batches(
+        orange_blocks(parser, session),
+        output,
+        lambda batch: physical(batch, session),
+        raw,
+    )
+    return parser.event_ranges, parser.damage, parser.complete
+
+
+def decode_session(
+    path: Path,
+    session: Session,
+    exe: Path | None,
+    output: Path,
+    *,
+    audit=False,
+    legacy=False,
+) -> dict:
+    if "time" not in session.names or len(set(session.names)) != len(session.names):
+        raise ValueError("missing time or duplicate field")
+    comparison = None
+    adaptations: dict = {}
+    with contextlib.ExitStack() as stack:
+        raw = path.with_suffix(".raw.arrow") if exe else None
+        if raw:
+            stack.callback(raw.unlink, missing_ok=True)
+        try:
+            events, damage, complete = write_orange(path, session, output, raw)
+        except (
+            ArithmeticError,
+            LookupError,
+            TypeError,
+            RuntimeError,
+            ValueError,
+            StopIteration,
+        ) as exc:
+            raise ValueError(f"Orangebox: {exc}") from exc
+        if exe and raw and damage:
+            comparison = {"status": "skipped_corrupt_input"}
+        elif exe and raw:
+            source_path = (
+                legacy_copy(path, session, events, adaptations) if legacy else path
+            )
+            if legacy:
+                stack.callback(source_path.unlink, missing_ok=True)
+            with pa.memory_map(str(raw), "r") as source:
+                candidate = pa.ipc.open_file(source).read_all()
+                comparison = compare_reference(
+                    source_path, session, exe, candidate, audit
+                )
+    cuts = {item["frame"] for item in damage if item["recovered"]}
+    with projected_batches(output, COLUMNS) as (schema, batches):
+        result = summarize(batches, schema.names, session, cuts)
+        result["fields"] = {
+            field.name: {k.decode(): v.decode() for k, v in field.metadata.items()}
+            for field in schema
+        }
+    result["damage"] = [
+        {
+            "offset": session.data_start + item["start"],
+            "bytes": item["end"] - item["start"],
+            "after_frames": item["frame"],
+            "reason": item["reason"],
+            "resume_offset": session.data_start + item["end"]
+            if item["recovered"]
+            else None,
+        }
+        for item in damage
+    ]
+    if damage:
+        result["warnings"].append("damaged_stream")
+    if not complete:
+        result["warnings"].append("missing_end_marker")
+    result["decoder"] = "orangebox"
+    result["events"] = [
+        {"type": int(kind), "offset": session.data_start + start, "bytes": end - start}
+        for kind, start, end in events
+    ]
+    if comparison is not None:
+        result["reference_adaptations"] = adaptations
+        result["orangebox_audit" if audit else "orangebox_sample"] = comparison
+        if comparison["status"] == "skipped_corrupt_input":
+            result["warnings"].append("comparison_skipped")
+        elif comparison["status"] not in {"sample_agrees", "full_agreement"}:
+            result["warnings"].append("decoder_disagreement")
+    result["capabilities"] = {
+        "inspect": True,
+        "clock_valid": not {"invalid_clock", "unexpected_sample_rate"}.intersection(
+            result["warnings"]
+        ),
+        "chirp_detection": result["chirp"] is not None,
+        "setpoint_xyz": all(f"setpoint[{i}]" in result["fields"] for i in range(3)),
+        # Decoder qualification alone does not validate tuning recommendations.
+        "tuning": False,
+    }
+    result["status"] = "partial" if result["warnings"] else "decoded"
+    return result
+
+
+class Library:
+    def __init__(
+        self, cache: Path, exe: Path | None = None, *, audit: bool | None = None
+    ):
+        if audit is not None and exe is None:
+            raise ValueError("comparison requires a reference decoder")
+        self.exe = exe.resolve() if exe else None
+        decoder = identity(self.exe) if self.exe else None
+        self.versions: dict = {
+            "core": __version__,
+            "primary": "orangebox",
+            "audit": (True if audit is None else audit) if decoder else None,
+            "cache": CACHE_VERSION,
+            "reference": decoder,
+            "orangebox": orange_version,
+        }
+        self.cache = SessionCache(cache)
+
+    def close(self):
+        self.cache.close()
+
+    def _session(self, src: Path, sha: str, s: Session, work: Path) -> dict:
+        target = self.cache.target(sha, s.offset, self.versions)
+        cached = self.cache.get(target)
+        if cached is not None:
+            return cached
+        h = s.headers
+        report = {
+            "offset": s.offset,
+            "size": s.end - s.offset,
+            "firmware": h.get("Firmware revision"),
+            "board": h.get("Board information"),
+            "craft": h.get("Craft name"),
+            "parameters": parameters(s),
+            "cached": False,
+        }
+        if s.data_start >= s.end or "time" not in s.names:
+            return dict(report, status="error", error="missing header or data")
+        # A single-session snapshot already provides a private decoder input.
+        local = (
+            src
+            if s.offset == 0 and s.end == src.stat().st_size
+            else work / f"{s.offset}.bbl"
+        )
+        temp = local.with_suffix(".arrow")
+        if local != src:
+            extract(src, s.offset, s.end, local)
+        try:
+            with local.open("rb") as f:
+                f.seek(s.data_start - s.offset)
+                if f.read(12).startswith(b"E\xffEnd of log"):
+                    return dict(report, status="empty", frames=0)
+            report.update(
+                decode_session(
+                    local,
+                    s,
+                    self.exe,
+                    temp,
+                    audit=self.versions["audit"],
+                    legacy=(self.versions["reference"] or {}).get("sha256")
+                    == LEGACY_SHA256,
+                )
+            )
+            report["arrow"] = target.name
+            self.cache.publish(temp, target, sha, s.offset, report)
+            return report
+        except (ValueError, RuntimeError, pa.ArrowException) as exc:
+            return dict(report, status="error", error=str(exc))
+        finally:
+            if local != src:
+                local.unlink(missing_ok=True)
+            temp.unlink(missing_ok=True)
+
+    def import_file(self, path: Path, seen: set[str] | None = None) -> dict:
+        if path.suffix.lower() not in {".bbl", ".bfl"}:
+            raise ValueError("expected .BBL or .BFL")
+        with tempfile.TemporaryDirectory(dir=self.cache.path) as directory:
+            work = Path(directory)
+            src = work / "source.bbl"
+            sha = snapshot(path, src)
+            if seen is not None and sha in seen:
+                return {"file": path.name, "sha256": sha, "duplicate": True}
+            records = [
+                dict(self._session(src, sha, s, work), index=i)
+                for i, s in enumerate(sessions(src), 1)
+            ]
+            return {"file": path.name, "sha256": sha, "sessions": records}

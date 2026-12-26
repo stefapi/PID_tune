@@ -6,7 +6,6 @@
 venv/
 env/
 ENV/
-.python-version
 
 # Python, tests et analyse statique
 __pycache__/

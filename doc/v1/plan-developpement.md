@@ -6,7 +6,7 @@
 
 La première livraison utilisable permet de lire et de qualifier les données en local. La deuxième ouvre une interface graphique. Les suivantes enrichissent les mesures avant de relier celles-ci aux gestes du pilote et aux configurations. La version publique 1.0 réunit les neuf espaces, dont le Tuning Advisor. Le pilote peut examiner une orientation qualitative dès la V1, retrouver ses preuves et vérifier une modification réalisée en dehors de l’application. Le développement commence par le risque le plus coûteux à découvrir tardivement, une mauvaise interprétation des données de vol.
 
-**Numérotation.** Les libellés 0.1 à 0.9 ci-dessous désignent les jalons de la refonte. Le [paquet historique](../../pid_tune/__init__.py) annonce déjà 0.6.0. Pour éviter une régression de version, utiliser les étiquettes Git refonte-0.1 à refonte-0.9 et les préversions Python 1.0.0a1 à 1.0.0a8 puis 1.0.0b1. Réserver 1.0.0rc1 et les RC suivantes aux essais de diffusion, puis publier 1.0.0. Aucune étiquette créée à ce stade.
+**Numérotation.** Les libellés 0.1 à 0.9 ci-dessous désignent les jalons de la refonte. Le [paquet historique](../../research/gui/__init__.py) annonce déjà 0.6.0. Pour éviter une régression de version, utiliser les étiquettes Git refonte-0.1 à refonte-0.9 et les préversions Python 1.0.0a1 à 1.0.0a8 puis 1.0.0b1. Réserver 1.0.0rc1 et les RC suivantes aux essais de diffusion, puis publier 1.0.0. Aucune étiquette créée à ce stade.
 
 | Jalon | Résultat que le pilote peut essayer | Dépendance fonctionnelle | Charge indicative |
 |---|---|---|---:|
@@ -27,7 +27,7 @@ L’intégration du conseiller ajoute une provision de **5 à 9 semaines-personn
 
 ## 2. Règles communes
 
-- Chaque jalon laisse une commande ou une application utilisable, un exemple reproductible, des tests automatiques et une note de version précisant formats, limites et changements de résultats. Maintenir les originaux et l’application historique intacts pendant la migration.
+- Chaque jalon laisse une commande ou une application utilisable, un exemple reproductible, des tests automatiques et une note de version précisant formats, limites et changements de résultats. Préserver les journaux originaux et garder les références scientifiques hors du paquet distribué.
 - À chaque modification, exécuter tests unitaires, contrats et contrôles de types concernés. À chaque jalon, rejouer les sept fichiers du [manifeste](../vols_chirp.sha256) et les deux anciens journaux sur les fonctions déjà disponibles. Conserver un rapport des écarts avec versions, paramètres et matériel. Les cas synthétiques connaissent la réponse attendue. Les vols réels vérifient la cohérence et les régressions.
 - Un calcul incomplet doit avoir un motif visible, une unité et un périmètre explicites. Une valeur absente ne devient jamais zéro. Interdire toute modification du contrôleur et toute transmission réseau de journaux.
 - **Dès 0.1**, constituer les jeux manquants : autres firmwares, fichier multisession partiellement corrompu, machine supplémentaire avec feedforward actif, vols à réglage inchangé et à réglage modifié. Obtenir l’autorisation d’utiliser chaque enregistrement et éviter les coordonnées dans les données partagées. Réserver au moins une machine indépendante pour la validation finale, sans l’utiliser pour calibrer les seuils.

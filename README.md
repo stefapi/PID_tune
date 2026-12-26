@@ -12,17 +12,31 @@ Installer [uv](https://docs.astral.sh/uv/), puis exécuter depuis la racine du d
 ./run.sh data/blackbox/chirp/*.bbl good_tune.BBL stock_tune.BFL > corpus.json
 ```
 
-Sans argument, le script affiche l’aide. Au premier lancement, uv prépare Python 3.12 et les dépendances fixées dans [core/uv.lock](core/uv.lock). Les chemins relatifs sont résolus depuis le répertoire d’appel. La sortie standard contient le rapport, les journaux originaux restent intacts.
+Sans argument, le script affiche l’aide. Au premier lancement, uv prépare CPython 3.14 et les dépendances fixées dans [uv.lock](uv.lock). Les chemins relatifs sont résolus depuis le répertoire d’appel. La sortie standard contient le rapport, les journaux originaux restent intacts.
 
 Le cache des sessions se trouve dans `~/.cache/pid-tune-core`. L’option `--cache DOSSIER` permet de le déplacer. Pour comparer le décodage à un exécutable de confiance `blackbox_decode`, ajouter `--audit` ou `--quick`. L’import ordinaire fonctionne sans cet exécutable.
 
+La commande installée est `pid-tune`. Depuis la racine, `uv run --locked pid-tune --help` et `uv run --locked python -m pid_tune --help` exposent la même interface.
+
+## Organisation
+
+Le paquet [src/pid_tune](src/pid_tune/) contient le point d’entrée `cli.py` et l’orchestration des imports dans `importer.py`.
+
+| Répertoire | Responsabilité |
+|---|---|
+| [blackbox](src/pid_tune/blackbox/) | En-têtes, paramètres, décodeur Orangebox, unités et audit facultatif |
+| [analysis](src/pid_tune/analysis/) | Mesures et segmentation temporelle par blocs |
+| [storage](src/pid_tune/storage/) | Index SQLite, cache de sessions et lecture/écriture Arrow |
+| [tests](tests/) | Tests, corpus et empreintes de contrôle |
+| [scripts](scripts/) | Mesure reproductible des performances |
+
 ## Repères
 
-- [Noyau, tests et qualification d’Orangebox](core/README.md)
+- [Noyau, tests et qualification d’Orangebox](doc/qualification.md)
 - [Spécifications fonctionnelles](doc/v1/specifications-fonctionnelles.md), [architecture](doc/v1/architecture-technique.md) et [plan de développement](doc/v1/plan-developpement.md)
 - [Provenance des vols CHIRP](doc/vols_chirp.md) et [étude des vols classiques](doc/autotune-sans-chirp.md)
 - [Contribution](CONTRIBUTING.md) et [licence](LICENSE)
 
-L’ancienne interface graphique reste accessible séparément par `python start.py` dans son environnement historique. Ses calculs servent de références pendant la migration.
+Les sources graphiques historiques et le notebook sont isolés dans [research/](research/). Ils restent disponibles comme références et ne sont pas inclus dans le paquet installé.
 
 Stéphane Apiou

@@ -64,7 +64,7 @@ Le serveur et la CLI appellent les mêmes cas d’usage. Le moteur ne connaît n
 
 | Bloc | Choix initial | Mission |
 |---|---|---|
-| Exécution | Python 3.12 proposé, pyproject.toml et verrouillage uv | Environnement reproductible, commande de test et paquets |
+| Exécution | CPython 3.14, pyproject.toml et verrouillage uv | Environnement reproductible, commande de test et paquets |
 | Calcul | NumPy, SciPy, structures de données typées | Traces colonnaires, FFT, intégrales, détection et distances |
 | API | FastAPI, Pydantic, Uvicorn, OpenAPI | Validation des demandes, erreurs structurées et types TypeScript générés |
 | Interface | React, TypeScript, Vite, TanStack Query | État de consultation, invalidation des résultats et annulation des requêtes obsolètes |
@@ -72,55 +72,31 @@ Le serveur et la CLI appellent les mêmes cas d’usage. Le moteur ne connaît n
 | Stockage | SQLite via sqlite3, Arrow IPC par session et bloc | Index transactionnel, annotations durables, tableaux binaires recréables et lisibles par segments |
 | Tests | pytest, tests de propriétés, Vitest et Playwright | Comparaison numérique, cas limites, contrats et parcours hors ligne |
 
-**Organisation proposée**, à créer progressivement. L’arborescence décrit la cible et ne représente pas encore le contenu du dépôt.
+**Organisation du jalon 0.1.** Un projet uv à la racine gère Python, le verrouillage des dépendances, les tests et la construction du paquet. Le point d’entrée installé `pid-tune` et `python -m pid_tune` appellent tous deux `cli.main`.
 
 ```text
 src/pid_tune/
-  domain/             unités, champs, segments, événements, mesures et motifs
-  analysis/           fonctions pures et profils de règles versionnés
-    segmentation.py   validité, modes, lacunes et régimes
-    events.py         arrêts, inversions et variations des gaz
-    metrics.py        réponse temporelle, limites et observations tronquées
-    matching.py       sélection, distance et justification des témoins
-    spectral.py       Welch, bruit et réponse régularisée
-    signals.py        catalogue, unités, calculs dérivés et validité
-    pid.py            suivi, erreur, contributions et couplage
-    filters.py        modèles par firmware, pics, RPM et atténuation
-    chirp.py          répétitions, bandes communes et écarts
-    diagnostics/      règles versionnées et références aux preuves
-  advisor/
-    engine.py         évaluation déterministe et orchestration
-    evidence.py       preuves, témoins et couverture
-    compatibility.py  paramètres disponibles, alias, unités et portée
-    confidence.py     qualification des observations et des actions
-    conflicts.py      dépendances, incompatibilités et dédoublonnage
-    priorities.py     ordre stable et motifs de priorité
-    simulation.py     essai statique isolé, sans effet sur la référence
-    validation.py     contrôle descriptif avant et après modification
-    rules/            PID, filtres, radio, feedforward, TPA, modes et moteurs
-  application/
-    jobs.py           import, progression, annulation et cache
-    selections.py     périmètre commun à toutes les vues
-    library.py        profils, liens aux vols et configurations
-    comparison.py     matrice multivol, appariement et deltas
-    dashboard.py      synthèse de résultats versionnés
-    exports.py        export natif par blocs
-  adapters/
-    decoding/         protocole, adaptateurs et normalisation par firmware
-    storage/          SQLite, migrations, Arrow et cache graphique
-  api/                routes, schémas et serveur local
-  cli.py              analyse et export de validation
-web/src/
-  features/           dashboard, explorer, pid, filters, events,
-                      diagnostics, advisor, compare, profiles et import partagé
-  charts/             axe temporel, curseur, zoom et enveloppes
-  api/                client généré à partir d’OpenAPI
-tests/
-  unit/  contracts/  corpus/  integration/  e2e/
-data/blackbox/chirp/   corpus de référence existant, non inclus dans le binaire
+  cli.py              arguments, sorties JSON et codes de retour
+  importer.py         orchestration par fichier et par session
+  blackbox/
+    headers.py        sessions, métadonnées, paramètres, échelles et unités
+    orangebox/        lecture binaire, prédicteurs, événements et reprise
+    decode.py         lots Arrow et conversion des valeurs physiques
+    audit.py          comparaison optionnelle avec le décodeur externe
+  analysis/
+    timeline.py       horloge, segments, armement et CHIRP
+  storage/
+    cache.py          instantanés, empreintes et index SQLite
+    arrow.py          écriture par blocs et projection des colonnes
+tests/                tests de contrats, récupération et validation du corpus
+scripts/              mesures de performance
+research/             références historiques hors distribution
+data/blackbox/chirp/  journaux de qualification hors distribution
 ```
 
-Les imports vont des adaptateurs vers les contrats du domaine. Les cas d’usage reçoivent les adaptateurs par injection simple. Aucun besoin de bus distribué, de service de tâches externe ou de base de données serveur. Le calcul lourd se fait dans un processus séparé pour que l’annulation et le zoom restent réactifs.
+Le module `importer` relie décodage, stockage et calculs. Le stockage Arrow reçoit un itérable et une fonction de normalisation. Il fournit à l’analyse une lecture répétable des colonnes demandées. Les calculs ne lancent aucun exécutable et ne connaissent pas l’index SQLite. Le code de comparaison reste facultatif. La CLI transmet au noyau les chemins et les options choisis.
+
+Les métriques, spectres et filtres viendront enrichir `analysis/`. Les règles du conseiller, le serveur local et le client web auront chacun leur propre module à leur jalon. Les futures interfaces réutiliseront les mêmes opérations que la CLI.
 
 ## 3. Import et décodage — premier risque à lever
 
@@ -129,7 +105,7 @@ Les imports vont des adaptateurs vers les contrats du domaine. Les cas d’usage
 1. Lire le fichier en flux, vérifier sa structure, calculer son empreinte SHA-256 et écrire une copie de travail temporaire. Réutiliser un import identique. Un fichier inaccessible ou une limite de ressources atteinte produit un message localisé.
 2. Repérer les sessions par en-têtes valides et offsets. Distinguer les trames principales, lentes, les changements d’état et événements. Les données GPS sont ignorées pour les analyses V1. Ne jamais associer une trame GPS à une ligne de mesures PID.
 3. **Référence initiale de développement** : encapsuler le CLI blackbox_decode utilisé dans le [banc existant](../vols_chirp.py), sans shell, version et arguments enregistrés. Son binaire local date de 2019. Il sert à reproduire les résultats, sans présumer de sa compatibilité générale. Ne pas dépendre en production d’un exécutable pris au hasard dans le PATH.
-4. **Décodeur principal du jalon 0.1.** Orangebox produit seul le cache Arrow. Les [tests de qualification](../../core/README.md#qualification-indépendante) confrontent les valeurs de neuf journaux aux empreintes obtenues avec le visualiseur Betaflight. Le contrôle C reste facultatif. Étendre cette validation à chaque nouvelle configuration de firmware et bloquer les mesures touchées en cas de divergence inexpliquée.
+4. **Décodeur principal du jalon 0.1.** Orangebox produit seul le cache Arrow. Les [tests de qualification](../qualification.md#qualification-indépendante) confrontent les valeurs de neuf journaux aux empreintes obtenues avec le visualiseur Betaflight. Le contrôle C reste facultatif. Étendre cette validation à chaque nouvelle configuration de firmware et bloquer les mesures touchées en cas de divergence inexpliquée.
 5. Cartographier les champs par nom dans chaque session, conserver provenance, facteur d’échelle et état de présence. N’appliquer les facteurs de haute résolution qu’aux grandeurs concernées. Conserver les états lents jusqu’au prochain changement valide, sans franchir une coupure ni extrapoler avant le premier état connu.
 6. Écrire les blocs normalisés, vérifier les bornes et durées, finaliser atomiquement le cache puis publier les métadonnées. Une erreur sur une session conserve les autres. Ne jamais écrire dans le dossier du fichier source.
 
@@ -371,17 +347,9 @@ Utiliser JSON pour les résumés. Pour les signaux, retourner des tableaux binai
 
 Construire pour chaque famille une matrice de cas positifs, contradictoires, incomplets et sans changement justifié. Utiliser des signaux synthétiques contrôlés et des extraits de vols séparés de la calibration. Tester l’invariance à l’ordre des règles, la reproductibilité, les alias, les réglages partagés, les cycles, les masquages et l’impossibilité de publier une direction avec blocage. Les tests de contrat rejettent tout champ d’action chiffrée ou d’écriture. Une règle non qualifiée reste limitée au contrôle. Les sept journaux ne suffisent pas à valider toutes les directions. Suivre T21 à T26 du cahier fonctionnel.
 
-### Migration depuis le dépôt existant
+### Références de validation
 
-| Élément actuel | Traitement proposé |
-|---|---|
-| [blackbox_log.py](../../pid_tune/blackbox_log.py) et [Orangebox](../../pid_tune/orangebox/) | Isoler le décodage, supprimer la limite de 42 champs, séparer les états par session et tester les échelles |
-| [trace.py](../../pid_tune/trace.py) | Extraire les calculs purs. Tester les secondes contre les microsecondes, la FFT complexe, les fenêtres courtes et la régularisation |
-| [treat_data.py](../../pid_tune/treat_data.py) | Dissocier la préparation des axes du rendu. Consulter les graphiques historiques dans le commit `29bf0ae` si nécessaire |
-| [pid_tune.py](../../pid_tune/pid_tune.py) et [initialisation](../../pid_tune/__init__.py) | Retirer les imports graphiques du chemin scientifique. Remplacer eval par des paramètres typés. Maintenir l’ancien lancement séparé jusqu’à validation |
-| [Prototype des arrêts](../arrets_v1.py) et [vols CHIRP](../vols_chirp.py) | Conserver ces témoins indépendants, extraire des fixtures et comparer les nouvelles sorties avec justification des écarts |
-
-Ne pas réorganiser en une seule fois les modules historiques. Développer d’abord le nouveau noyau dans un paquet distinct pour éviter les conflits avec pid_tune existant, puis basculer vers la cible src/pid_tune une fois les points d’entrée migrés. Ne pas embarquer les journaux de test dans les distributions.
+Les [calculs historiques](../../research/gui/trace.py) restent disponibles pour comparer les fenêtres temporelles, la FFT et la régularisation. Le [prototype des arrêts](../arrets_v1.py) et le [banc CHIRP](../vols_chirp.py) restent des témoins indépendants. Les imports de production ne dépendent ni de ces scripts ni de l’ancienne interface.
 
 ### Livraison incrémentale
 

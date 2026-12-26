@@ -50,17 +50,16 @@ Install [uv](https://docs.astral.sh/uv/) and run these commands from the reposit
 
 ```bash
 ./run.sh --help
-cd core
-uv sync --locked --python 3.12
+uv sync --locked
 uv run --locked pytest -q
-uv run --locked ruff check pidcore tests
-uv run --locked ruff format --check pidcore tests
-uv run --locked mypy --ignore-missing-imports pidcore
+uv run --locked ruff check src tests scripts
+uv run --locked ruff format --check src tests scripts
+uv run --locked mypy src scripts
 ```
 
 For changes to decoding, units or timing, replay all nine logs with
-`PIDCORE_CORPUS=1 uv run --locked pytest -q` from `core/`.
-See the [qualification procedure](core/README.md) for the independent
+`PIDCORE_CORPUS=1 uv run --locked pytest -q` from the repository root.
+See the [qualification procedure](doc/qualification.md) for the independent
 Betaflight reference and optional comparison with the C decoder.
 
 Include regression tests and update the documentation for changes in behavior.
