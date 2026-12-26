@@ -1370,8 +1370,20 @@ def check_chirp_navigation(ex, app):
     assert len(d.results) == 6
     d.mode.setCurrentIndex(1)
     assert d.plot.plot.lines and "−3 dB" in d.plot.summary.text()
+    d.tabs.setCurrentIndex(2)
+    assert not d.window_button.isEnabled()
+    assert d.overlay.result.blocker == "disjoint"
+    d.sweeps.setCurrentCell(1, 0)
+    assert d.overlay.result.median_pct == pytest.approx(16.09, abs=0.01)
+    assert len(d.overlay.plot.lines) == 2 and not d.grab().isNull()
+    d.overlay.mode.setCurrentIndex(1)
+    assert d.overlay.grid.rowCount() == 49
+    d.overlay.selection.setCurrentIndex(1)
+    assert d.overlay.result.median_pct is None
+    d.sweeps.setCurrentCell(0, 0)
     d.exclude.click()
     assert not d.plot.plot.lines and not d.freq.rowCount()
+    assert d.overlay.result is None
     d.exclude.click()
     assert d.plot.plot.lines
     d.mode.setCurrentIndex(0)

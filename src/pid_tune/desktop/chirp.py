@@ -13,8 +13,10 @@ from PySide6.QtWidgets import (
 )
 
 from ..analysis.chirp import analyze_session, combine
+from ..analysis.confrontation import prepare
 from ..blackbox.settings import AXES
 from .bode import BodeView
+from .confrontation import Overlay
 from .maneuvers import number, table
 from .response import REASONS, label
 
@@ -44,8 +46,11 @@ BINS = {
 
 
 class SweepThread(QThread):
-    def __init__(self, cache, session):
+    def __init__(self, cache, session, analysis) -> None:
         super().__init__()
+        self.analysis = analysis
+        self.options: dict = {}
+        self.contexts: dict = {}
         self.cache = cache
         self.session = session
         self.results = ()
@@ -56,6 +61,14 @@ class SweepThread(QThread):
             self.results = analyze_session(
                 self.cache, self.session, self.isInterruptionRequested
             )
+            if any(not q.reason for q in self.results):
+                self.options, self.contexts = prepare(
+                    self.cache,
+                    self.session,
+                    self.results,
+                    self.analysis,
+                    self.isInterruptionRequested,
+                )
         except InterruptedError:
             self.error = "Analyse annulée"
         except (ValueError, KeyError, OSError) as exc:
@@ -63,7 +76,7 @@ class SweepThread(QThread):
 
 
 class ChirpDialog(QDialog):
-    def __init__(self, parent, explorer, labels) -> None:
+    def __init__(self, parent, explorer, labels, analysis=None) -> None:
         super().__init__(parent)
         self.setWindowTitle("CHIRP · Répétitions et réponse fréquentielle")
         self.resize(1020, 760)
@@ -118,6 +131,11 @@ class ChirpDialog(QDialog):
         )
         self.tabs.addTab(self.plot, "Bode · CHIRP")
         self.tabs.addTab(self.freq, "Fréquences")
+        self.options: dict = {}
+        self.contexts: dict = {}
+        self.overlay = Overlay(analysis, BINS)
+        self.tabs.addTab(self.overlay, "CHIRP et vol libre")
+        self.overlay.selection.currentIndexChanged.connect(self.refresh)
         self.freq.currentCellChanged.connect(self.select_bin)
         self.tabs.currentChanged.connect(self.select_bin)
         layout.addWidget(self.tabs, 5)
@@ -128,7 +146,7 @@ class ChirpDialog(QDialog):
         )
         layout.addWidget(note)
         self.cancelled = False
-        self.worker = SweepThread(explorer.cache, explorer.session)
+        self.worker = SweepThread(explorer.cache, explorer.session, analysis)
         self.worker.finished.connect(self.complete)
         self.worker.start()
 
@@ -147,6 +165,7 @@ class ChirpDialog(QDialog):
         if self.cancelled:
             self.reject()
             return
+        self.options, self.contexts = job.options, job.contexts
         self.results = job.results
         if not self.results:
             self.heading.setText(
@@ -155,7 +174,8 @@ class ChirpDialog(QDialog):
             self.plot.display(None, "Aucune référence disponible")
             return
         self.heading.setText(
-            f"Session entière · {len(self.results)} passages · axe inféré par la consigne et vérifié par la phase debug · exclusions locales"
+            job.error
+            or f"Session entière · {len(self.results)} passages · axe inféré par la consigne et vérifié par la phase debug · exclusions locales"
         )
         self.sweeps.setRowCount(len(self.results))
         for i, s in enumerate(self.results):
@@ -216,6 +236,9 @@ class ChirpDialog(QDialog):
         )
         if s.reason:
             curve = None
+        self.overlay.display(
+            s.axis, curve, chosen if combined else [s], self.options, self.contexts
+        )
         self.freq.setRowCount(0)
         self.window_button.setEnabled(False)
         self.plot.display(
@@ -265,7 +288,7 @@ class ChirpDialog(QDialog):
         if (
             not s
             or not i
-            or not self.tabs.currentIndex()
+            or self.tabs.currentIndex() != 1
             or self.mode.currentIndex()
             or s.power is None
         ):

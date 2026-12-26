@@ -1,3 +1,4 @@
+import csv
 import hashlib
 import json
 import os
@@ -221,6 +222,10 @@ def assert_tracking(cache, session, modern):
             assert np.all(spectrum.votes[spectrum.accepted] >= 3)
             assert np.isnan(spectrum.transfer[~spectrum.accepted]).all()
             assert response.step is None and response.refusal == "bandwidth"
+            facts = axis.frequency_facts
+            assert facts and facts.wiener_refusal == "bandwidth"
+            assert facts.windows == len(spectrum.starts)
+    return result
 
 
 @pytest.mark.skipif(not os.getenv("PIDCORE_CORPUS"), reason="requires local logs")
@@ -287,7 +292,8 @@ def test_corpus(tmp_path, name, expected):
     else:
         assert "orangebox_audit" not in s
     assert_viewer_data(cache / s["arrow"], expected)
-    assert_tracking(cache, dict(s, file=name, sha256=record["sha256"]), modern)
+    session = dict(s, file=name, sha256=record["sha256"])
+    analysis = assert_tracking(cache, session, modern)
     if not modern:
         assert "missing_setpoint" in s["warnings"]
         assert s["chirp"] is None
@@ -312,8 +318,36 @@ def test_corpus(tmp_path, name, expected):
         and abs(q.duration * s["measured_hz"] - (q.stop - q.first)) < 20
         for q in sweeps
     )
+    from pid_tune.analysis.confrontation import compare, prepare
+
+    with (ROOT / "doc/diagnostic-confrontation.csv").open() as f:
+        baseline = {
+            (r["axis"], r["selection"]): r
+            for r in csv.DictReader(f)
+            if r["file"] == path.name
+        }
+    options, contexts = prepare(cache, session, sweeps, analysis)
+    assert len(options) == len(baseline) == 6
     for axis in ("roll", "pitch", "yaw"):
-        ref = combine([q for q in sweeps if q.axis == axis])
+        chosen = [q for q in sweeps if q.axis == axis]
+        ref = combine(chosen)
+        for key in ("all", "moderate"):
+            row = baseline[axis, key]
+            free = options[axis, key]
+            result = compare(ref.curve, free, [contexts[q.first] for q in chosen])
+            assert (result.blocker or "ok") == row["status"]
+            assert int(row["windows"]) == free.windows
+            assert int(row["common"]) == result.common.sum()
+            assert int(row["used"]) == np.isfinite(result.delta).sum()
+            assert np.isnan(result.delta[~result.common]).all()
+            if path.name == "8.bbl":
+                assert result.common.any() and result.blocker == "feedforward"
+            if result.blocker:
+                assert result.median_pct is None
+            else:
+                assert result.median_pct == pytest.approx(
+                    float(row["median_pct"]), abs=0.0051
+                )
         assert ref and ref.curve.bands
         if path.name == "8.bbl" and axis == "roll":
             assert ref.curve.status == "gap" and ref.curve.cutoff_hz is None

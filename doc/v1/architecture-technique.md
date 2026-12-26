@@ -266,6 +266,8 @@ En 0.5-C, `analysis.chirp` relit uniquement les colonnes utiles de la session su
 
 Détecter l’activité par des règles de firmware versionnées combinant états de vol et indices de balayage. Ne pas fixer un index de debug universel. Documenter l’axe explicite ou inféré et rejeter les ambiguïtés. Conserver chaque répétition séparément. Estimer H par répétition, puis comparer les valeurs complexes avant agrégation. Pour le corpus actuel, conserver à titre expérimental la règle du [banc CHIRP](../vols_chirp.py) sur deux répétitions, cohérence ≥ 0,8 et désaccord relatif ≤ 15 %. Une répétition unique ne mesure pas la répétabilité.
 
+En 0.5-E, `analysis.confrontation.prepare` vérifie la référence de session et prépare les sélections libre et modérée dans le thread CHIRP. `window_spectrum` réutilise les fenêtres qualifiées et recalcule les votes. `compare` sépare le masque commun du droit de calculer un écart. `AxisResult.frequency_facts` expose les observations Welch du suivi au conseiller indépendamment de la comparaison. La [recette](../qualification.md#confrontation-chirp-et-acro-libre) détaille les contrôles sur F et les limites.
+
 Comparer à la sélection libre via une grille commune limitée à la résolution la plus faible. Interpoler réel et imaginaire entre voisins valides uniquement. Sur les points communs, calculer la médiane de la valeur absolue de H_libre/H_CHIRP − 1 en excluant les références quasi nulles. Renvoyer les fréquences et exclusions, y compris si le résultat est vide. Afficher les différences de feedforward, de mode, de tension et de régime quand ces informations existent. Garder les références expérimentales distinctes du profil de production.
 
 ### Diagnostics, comparaisons et synthèse

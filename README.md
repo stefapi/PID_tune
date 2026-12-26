@@ -2,7 +2,7 @@
 
 PID Tune importe des journaux Blackbox Betaflight dans une application de bureau Qt sous Linux et Windows ou en ligne de commande. Orangebox décode les vols localement. Le rapport JSON détaille les sessions, les champs disponibles, la cadence, les lacunes temporelles et les balayages CHIRP détectés. Les conseils de réglage restent désactivés à ce stade.
 
-**Développement 1.0.0a5.dev4 · Banc FIR et Wiener (0.5-D)** — [Notes de version](HISTORY.md) · [Recette de la 0.2 sur les neuf vols](doc/qualification.md#recette-de-la-préversion-100a2)
+**Développement 1.0.0a5.dev5 · Confrontation CHIRP et Acro libre (0.5-E)** — [Notes de version](HISTORY.md) · [Recette de la 0.2 sur les neuf vols](doc/qualification.md#recette-de-la-préversion-100a2)
 
 ## Application de bureau
 
@@ -76,6 +76,12 @@ Les seuils sont exploratoires. Les candidats ne constituent ni un diagnostic de 
 4. Lire le gain, la phase, la cohérence, le retard apparent et la première coupure à −3 dB. En vol libre, retrouver la même présentation dans **Welch et Wiener… → Bode · vol libre** après analyse. Le feedforward radio suit une voie distincte. Les deux réponses restent séparées.
 
 La [recette CHIRP](doc/qualification.md#référence-chirp-et-bode) précise les deux révisions prises en charge et les motifs de refus.
+
+### Superposer CHIRP et vol libre
+
+Dans **Suivi PID → CHIRP · session…**, choisir **Référence répétable de l’axe**, puis **CHIRP et vol libre**. L’application reprend la dernière analyse de suivi de cette session ou, à défaut, la session entière. Les traits verticaux indiquent les fréquences communes entre 5 et 100 Hz. **Détail par fréquence** donne les motifs d’exclusion et les écarts complexes autorisés.
+
+Essayer le tangage de `20250907_apex5_00.bbl` en Acro libre puis modéré. Dans `8.bbl`, le feedforward actif empêche de chiffrer l’écart. Voir la [recette et les limites](doc/qualification.md#confrontation-chirp-et-acro-libre).
 
 ### Comparer FIR et Wiener hors ligne
 

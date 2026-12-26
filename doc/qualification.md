@@ -2,6 +2,53 @@
 
 La [préversion 1.0.0a2](../HISTORY.md) couvre les jalons 0.1 et 0.2 du [plan](v1/plan-developpement.md). Le noyau importe les journaux en lecture seule, l’interface Qt permet de vérifier les résultats et d’exporter des sélections natives.
 
+## Confrontation CHIRP et Acro libre
+
+**Recette T15, T27 et T28 du lot 0.5-E.** Sur sept journaux, trois axes et deux sélections, 16 comparaisons permettent un écart descriptif, dont sept limitées à une seule fréquence. Les 42 lignes du [rapport](diagnostic-confrontation.csv) sont des comparaisons. Les [42 balayages physiques](diagnostic-chirp.csv) forment 21 paires.
+
+### Conditions et calcul
+
+Le profil `acro-chirp-v1` utilise les deux répétitions qualifiées du même axe et de la même session. L’exclusion d’une répétition retire la synthèse. Les courbes individuelles restent consultables. La fenêtre CHIRP montre la dernière analyse Acro calculée, avec sa plage et ses filtres figés. Sans analyse préalable, elle calcule le suivi de toute la session. Une empreinte ou des bornes incompatibles bloquent le rapprochement.
+
+- **Acro libre** reprend les fenêtres du suivi hors CHIRP, hors coupures et après contrôle d’horloge.
+- **Acro modéré** conserve parmi elles les fenêtres dont les gaz restent strictement entre 12 et 45 %, les trois consignes sous 400 °/s en valeur absolue et l’écart type de la consigne étudiée au-dessus de 6 °/s. Recalculer les spectres, la cohérence, les quatre votes et le seuil de puissance sur ce sous-ensemble.
+- Le graphique affiche aussi les basses fréquences sous 5 Hz. Seules les raies communes de 5 à 100 Hz peuvent contribuer au calcul. Prendre la grille la moins fine et interpoler les parties réelle et imaginaire uniquement entre voisins immédiats qualifiés. Ne jamais prolonger une bande. Écarter les références de module inférieur à 10⁻⁶.
+- Le tableau indique les motifs de rejet de chaque voie. Calculer Δ = H Acro / H CHIRP − 1 puis 100 × médiane de |Δ|. La médiane ne représente ni une erreur de réglage ni un indice de stabilité. Un point isolé reste un constat local.
+- Exiger un poids F connu et nul et une contribution F enregistrée nulle dans les fenêtres des deux voies. Les mesures de gaz, de régime moyen et de tension brute proviennent de l’union des fenêtres, sans double compte du recouvrement. Pour la référence, les passages ont un poids égal. Un tiret indique un champ indisponible. Une moyenne proche ne garantit pas un régime identique. Les changements de profil en cours de session ne sont pas vérifiables sur ces fichiers.
+
+### Réconciliation avec le banc initial
+
+Avec le décodeur C historique dans le PATH, les deux premières commandes reproduisent les 42 lignes archivées à l’identique. La troisième fonctionne avec le décodeur autonome du projet.
+
+```sh
+.venv/bin/python doc/vols_chirp.py > build/ancien.csv
+cmp build/ancien.csv doc/vols_chirp.csv
+.venv/bin/python scripts/diagnose_confrontation.py > doc/diagnostic-confrontation.csv
+```
+
+| Sélection | Ancien banc, raies communes | Même calcul sur Orangebox | 0.5-E, raies communes | Raies utilisées | Écarts disponibles / 21 |
+|---|---:|---:|---:|---:|---:|
+| Libre | 9 | 9 | 34 | 25 | 9 |
+| Modérée | 24 | 24 | 21 | 11 | 7 |
+
+Les colonnes `old_*` reprennent le CSV historique, `replay_*` rejouent son algorithme sur les échantillons Orangebox remis à l’échelle brute. Les totaux masquent des substitutions. Les listes de fréquences arrondies au dixième restent identiques sur 35 lignes sur 42. Les [trames supplémentaires](#résultats-de-laudit-des-neuf-journaux) déplacent les fenêtres. Sur KayouMini en roulis libre, le même calcul passe de 18,31 à 17,87 % avec les 455 trames récupérées. Ces deux chiffres servent uniquement à l’audit.
+
+Le profil 0.5-E conserve les segments Acro éligibles du suivi, sans le retrait forfaitaire d’une seconde à chaque extrémité ni le minimum historique de 5 % de gaz en sélection libre. Il contrôle la dérive à chaque échantillon, borne le CHIRP par sa phase active et applique les masques de puissance et de répétabilité. Ces changements peuvent ajouter ou retirer des raies. Sur KayouMini, F actif interdit les six écarts malgré 19 raies communes. Le prototype de compensation reste hors application.
+
+### Parcours de vérification
+
+Dans **Suivi PID → CHIRP · session…**, sélectionner **Référence répétable de l’axe → CHIRP et vol libre** sans analyse préalable, puis basculer entre **Superposition** et **Détail par fréquence**.
+
+1. Dans `8.bbl`, le roulis libre partage 5,92, 7,89 et 9,86 Hz. Les deux courbes sont visibles. Les colonnes de Δ restent vides car le poids F vaut 80.
+2. Dans `20250907_aosmini_00.bbl`, aucune intersection en roulis libre. En tangage libre, deux fréquences donnent 16,09 %. Le passage à la sélection modérée retire la synthèse. Vérifier aussi l’exclusion et la réintégration d’une répétition.
+3. Dans `20250907_apex5_00.bbl`, le tangage libre donne huit raies et 4,88 %. En modéré, il reste un point isolé à 7,82 Hz.
+
+### Décision de fin de lot
+
+Les seuils restent inchangés. La récupération de points en vol libre ne justifie pas de relâcher les critères de Wiener ni de publier les [échelons FIR](#identification-causale-fir-et-wiener). Les constats du conseiller sont attachés à la sélection Acro et à l’axe. Ils exposent bandes positives, résolution, seuil de puissance, fenêtres, rejets et refus Wiener. Une cohérence faible ne donne aucune préconisation de coupure. Le conseiller ne reçoit ni correction de F ni échelon FIR.
+
+Les deux anciens journaux restent exclus du suivi faute de consigne. Les sept modernes ne fournissent pas de validation externe indépendante. Une seule machine active F et le corpus documente peu les inversions et les gaz élevés. Avant toute généralisation, il reste à acquérir des vols réservés, vérifier les changements de profil et qualifier les régimes sur plusieurs machines. Ce travail dépend de nouvelles données. La 0.6 peut exploiter les observations qualifiées sans attendre cette extension.
+
 ## Identification causale FIR et Wiener
 
 **Décision T28, lot 0.5-D.** Le FIR reste au banc. Sur 15 couples session–axe évaluables en vol, il prédit mieux le gyro qu’une consigne retardée dans 12 cas. Il crée pourtant un faux dépassement sur les 15 essais de retard pur sans bruit. Aucun chiffre de réponse indicielle de ce banc ne rejoint l’interface ou le conseiller.

@@ -15,7 +15,7 @@ from PySide6.QtWidgets import (
 
 from ..analysis.tracking import Tracking
 from .comparison import AXES, conditions
-from .response import label
+from .response import REASONS, label
 
 METRICS = {
     "error_rms": "Erreur RMS",
@@ -101,6 +101,8 @@ class EvidenceDialog(QDialog):
         controls.addWidget(self.axis)
         controls.addWidget(self.family, 1)
         layout.addLayout(controls)
+        self.coverage = label()
+        layout.addWidget(self.coverage)
         self.parameters = label()
         layout.addWidget(self.parameters)
         self.table = QTableWidget(0, 4)
@@ -145,6 +147,31 @@ class EvidenceDialog(QDialog):
         axis = self.analysis.axes[self.axis.currentIndex()]
         self.table.setRowCount(0)
         self.parameters.clear()
+        facts = axis.frequency_facts
+        self.coverage.clear()
+        self.coverage.setToolTip("")
+        if facts:
+            bands = [
+                f"{a:.2f}–{b:.2f}" if a != b else f"{a:.2f}" for a, b in facts.bands
+            ]
+            self.coverage.setText(
+                f"Welch · {facts.windows} fenêtres · bandes en Hz · "
+                + (" / ".join(bands[:4]) or "aucune")
+                + (" …" if len(bands) > 4 else "")
+                + " · aucune préconisation de coupure"
+            )
+            self.coverage.setToolTip(
+                "\n".join(
+                    [
+                        f"Résolution {facts.resolution_hz:.2f} Hz · seuil de puissance {facts.input_floor:.3g} (°/s)²/Hz · rejets horloge {facts.clock_rejections}",
+                        *bands,
+                        *(
+                            f"{a:.2f}–{b:.2f} Hz · {REASONS.get(reason, reason)}"
+                            for a, b, reason in facts.exclusions
+                        ),
+                    ]
+                )
+            )
         if not axis.evidence:
             self.limits.setText(
                 "Suivi indisponible pour cet axe. Consulter le motif dans Suivi PID."

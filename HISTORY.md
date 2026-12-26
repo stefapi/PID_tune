@@ -1,5 +1,9 @@
 # Notes de version
 
+## 1.0.0a5.dev5 · Jalon 0.5-E · En développement
+
+Le dialogue CHIRP superpose les courbes de vol libre et les balayages de la même session. Chaque raie de 5 à 100 Hz indique sa qualification. L’application masque les écarts si les voies sont incompatibles ou insuffisamment documentées. Les mesures du conseiller exposent la couverture de Welch sans générer de conseil de réglage.
+
 ## 1.0.0a5.dev4 · Jalon 0.5-D · En développement
 
 Le banc hors ligne compare un FIR causal régularisé, Wiener et deux prédictions simples sur des gestes séparés entre apprentissage, validation et test. Les faux pics observés sur un retard pur empêchent d’intégrer le FIR au suivi PID. Les calculs de bureau et le conseiller restent inchangés.

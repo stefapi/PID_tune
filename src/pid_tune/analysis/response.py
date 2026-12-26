@@ -122,7 +122,6 @@ def welch(
     ):
         raise ValueError("Dimensions incompatibles")
     n = max(8, 2 ** ceil(log2(rate / 2)))
-    freq = np.fft.rfftfreq(n, 1 / rate)
     valid = np.isfinite(target) & np.isfinite(gyro)
     edges = np.flatnonzero(
         np.diff(pairs & valid[1:] & valid[:-1], prepend=False, append=False)
@@ -149,6 +148,15 @@ def welch(
             keep.append(i)
     rejected = len(starts) - len(keep)
     starts = np.asarray(keep, dtype=np.int64)
+    return window_spectrum(target, gyro, starts, n, rate, first, rejected, cancelled)
+
+
+def window_spectrum(
+    target, gyro, starts, n, rate, first, rejected, cancelled
+) -> Spectrum:
+    """Recompute all four votes from already clock-qualified window starts."""
+    grid = np.arange(n)
+    freq = np.fft.rfftfreq(n, 1 / rate)
     taper = np.hanning(n)
     factor = np.full(len(freq), 2 / (rate * np.sum(taper**2)))
     factor[[0, -1]] *= 0.5

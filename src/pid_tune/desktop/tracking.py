@@ -358,7 +358,7 @@ class TrackingPanel(QWidget):
     def open_chirp(self):
         ex = self.explorer
         session = ex.session
-        dialog = ChirpDialog(self, ex, LABELS)
+        dialog = ChirpDialog(self, ex, LABELS, self.result)
         if dialog.exec() and dialog.target and ex.session is session:
             axis, start, end = dialog.target
             self.open_explorer.emit()

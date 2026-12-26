@@ -5,6 +5,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from .contributions import Contributions, Span, _runs
+from .response import RELATIVE_FLOOR, Response
 
 
 @dataclass(frozen=True)
@@ -294,3 +295,43 @@ def evidence(
     )
     result.append(Evidence("radio", primary, counter, extras, params, tuple(limits)))
     return tuple(result)
+
+
+@dataclass(frozen=True)
+class FrequencyEvidence:
+    """Observation only. A coverage boundary is never a suggested filter cutoff."""
+
+    axis: str
+    windows: int
+    clock_rejections: int
+    resolution_hz: float
+    input_floor: float
+    bands: tuple[tuple[float, float], ...]
+    exclusions: tuple[tuple[float, float, str], ...]
+    wiener_refusal: str
+    method: str = "acro-welch-facts-v1"
+
+
+def frequency_evidence(axis: str, response: Response) -> FrequencyEvidence:
+    s = response.spectrum
+    bands = []
+    exclusions = []
+    for region in s.regions:
+        first = max(1, region.start)
+        if first >= region.stop:
+            continue
+        lo, hi = float(s.frequency[first]), float(s.frequency[region.stop - 1])
+        if region.reason:
+            exclusions.append((lo, hi, region.reason))
+        else:
+            bands.append((lo, hi))
+    return FrequencyEvidence(
+        axis,
+        len(s.starts),
+        s.rejected_clock,
+        float(s.frequency[1]),
+        max(1e-12, float(s.input_psd.max()) * RELATIVE_FLOOR),
+        tuple(bands),
+        tuple(exclusions),
+        response.refusal,
+    )

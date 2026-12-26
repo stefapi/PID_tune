@@ -9,7 +9,7 @@ import numpy as np
 
 from ..blackbox.settings import AXES
 from .contributions import Contributions, contributions
-from .evidence import Evidence, evidence
+from .evidence import Evidence, FrequencyEvidence, evidence, frequency_evidence
 from .explorer import Traces
 from .maneuvers import Maneuver, detect
 from .navigation import Selection
@@ -87,6 +87,10 @@ class AxisResult:
     trace: PeakTrace | None = None
     evidence: tuple[Evidence, ...] = ()
     maneuvers: tuple[Maneuver, ...] = ()
+
+    @property
+    def frequency_facts(self) -> FrequencyEvidence | None:
+        return frequency_evidence(self.axis, self.response) if self.response else None
 
 
 @dataclass(frozen=True)

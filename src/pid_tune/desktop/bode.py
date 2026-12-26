@@ -2,6 +2,7 @@
 
 import numpy as np
 from PySide6.QtCore import Qt
+from PySide6.QtGui import QColor
 from PySide6.QtWidgets import QLabel, QVBoxLayout, QWidget
 
 from .series import Curves, Series
@@ -14,6 +15,12 @@ STATUS = {
 
 
 class LogPlot(Curves):
+    def background_guides(self, p, left, width, start, end):
+        if end > start:
+            for f in getattr(self, "common", ()):
+                x = int(left + width * (f - start) / (end - start))
+                p.fillRect(x - 2, 0, 5, self.height() - 26, QColor("#414263"))
+
     def tick_label(self, value):
         return f"{10**value:.3g} Hz"
 
