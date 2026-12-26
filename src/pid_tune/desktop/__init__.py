@@ -88,7 +88,24 @@ def main() -> int:
                     and axis.response.refusal == "few_windows"
                     for axis in result.axes
                 )
+            if not ok:
+                app.exit(1)
+                return
+            window.tabs.setCurrentWidget(window.noise)
+            window.noise.run_button.click()
+            if window.noise.worker is None:
+                app.exit(1)
+
+        def check_noise():
+            panel = window.noise
+            ok = (
+                panel.result is None
+                and "Aucune fenêtre complète" in panel.summary.text()
+                and not panel.jump.isEnabled()
+            )
             app.exit(0 if ok else 1)
+
+        window.noise.finished.connect(check_noise)
 
         window.pid.finished.connect(check_tracking)
         window.loaded.connect(check)

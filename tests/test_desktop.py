@@ -309,6 +309,7 @@ def test_aos_mini_model_and_native_csv(app, tmp_path):
     reopened.show()
     assert reopened.views["Moteurs AOS"] == ex.views["Moteurs AOS"]
     assert reopened.reference() == reference
+    check_noise_navigation(reopened)
     reopened.close()
 
 
@@ -998,3 +999,60 @@ def test_advisor_evidence_navigation_and_missing_radio(two_flights, monkeypatch)
     )
     panel.bounds[2].setValue(1)
     assert not panel.proofs.isEnabled()
+
+
+def run_noise(panel):
+    loop = QEventLoop()
+    panel.finished.connect(loop.quit)
+    panel.run_button.click()
+    QTimer.singleShot(10000, loop.quit)
+    loop.exec()
+    panel.finished.disconnect(loop.quit)
+    assert panel.worker is None
+
+
+def test_noise_short_selection(two_flights):
+    window, _ = two_flights
+    panel = window.noise
+    window.tabs.setCurrentWidget(panel)
+    run_noise(panel)
+    assert "Aucune fenêtre complète" in panel.summary.text()
+    assert not panel.jump.isEnabled() and panel.result is None
+
+
+def check_noise_navigation(ex):
+    import numpy as np
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+
+    from pid_tune.desktop.noise import NoisePanel
+
+    ex.plot.reset()
+    panel = NoisePanel(ex)
+    panel.resize(950, 620)
+    panel.show()
+    run_noise(panel)
+    n = panel.result
+    assert len(n.starts) == 2013 and n.size == 500
+    assert n.band(20, 90).mean() == pytest.approx(7.926438, abs=0.00001)
+    for tab in (1, 2, 0):
+        panel.tabs.setCurrentIndex(tab)
+        assert not panel.grab().isNull()
+    area = panel.map.area()
+    QTest.mouseClick(panel.map, Qt.MouseButton.LeftButton, pos=area.center())
+    assert "pixel sélectionné" in panel.legend.text()
+    panel.high.setValue(2000)
+    assert not panel.jump.isEnabled() and "Nyquist" in panel.readout.text()
+    panel.high.setValue(120)
+    panel.strong.click()
+    panel.jump.click()
+    i = panel.window_box.value() - 1
+    assert ex.strip.selection == (n.starts[i], n.starts[i] + n.size)
+    key = "bandPower(20,120):gyroADC[0]"
+    assert ex.plot.traces.values[key][ex.plot.pins[0]] == pytest.approx(panel.power[i])
+    ref = ex.reference()
+    ex.view.setCurrentIndex(0)
+    ex.restore(ref)
+    assert key in ex.plot.traces.values
+    assert np.isfinite(ex.plot.traces.values[key]).any()
+    panel.close()

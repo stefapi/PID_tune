@@ -2,13 +2,22 @@
 
 PID Tune importe des journaux Blackbox Betaflight dans une application de bureau Qt sous Linux et Windows ou en ligne de commande. Orangebox décode les vols localement. Le rapport JSON détaille les sessions, les champs disponibles, la cadence, les lacunes temporelles et les balayages CHIRP détectés. Les conseils de réglage restent désactivés à ce stade.
 
-**Développement 1.0.0a3.dev5 · Mesures pour le Tuning Advisor (0.3-E)** — [Notes de version](HISTORY.md) · [Recette de la 0.2 sur les neuf vols](doc/qualification.md#recette-de-la-préversion-100a2)
+**Développement 1.0.0a4.dev1 · Filtres et bruit (0.4-A)** — [Notes de version](HISTORY.md) · [Recette de la 0.2 sur les neuf vols](doc/qualification.md#recette-de-la-préversion-100a2)
 
 ## Application de bureau
 
 Ouvrir `dist/PIDTune.exe` sous Windows x64 ou `dist/PIDTune` sous Linux x86-64 après construction. L’exécutable embarque Python, Qt et le décodeur. Il fonctionne hors ligne. Les binaires de `dist/` sont exclus de Git.
 
 Déposer les fichiers sur la fenêtre ou utiliser **Ctrl+O**. Choisir une session dans la liste pour consulter sa synthèse, la répartition des trames, les segments, les réglages et le catalogue des signaux. **Exporter le rapport** enregistre le dernier lot au format JSON. L’annulation est prise en compte entre les blocs de décodage ou d’analyse. Réouvrir les mêmes fichiers réutilise les sessions terminées.
+
+### Examiner le bruit et retrouver un pic
+
+1. Dans **Courbes**, cadrer la plage ou choisir **Vol entier**. Pour un premier essai, prendre `data/blackbox/chirp/20250907_aosmini_00.bbl`.
+2. Dans **Filtres et bruit**, choisir l’axe et le signal puis **Analyser cette plage**. Tous les modes de la sélection sont inclus, y compris les balayages CHIRP. Une fenêtre ne traverse aucune coupure ni frontière de segment.
+3. Comparer **Spectrogramme**, **Densité moyenne** et **Amplitude FFT moyenne**. Les fréquences sont en Hz. Le gris du spectrogramme signale une absence de données. Cliquer sur un pixel pour retrouver son maximum ou parcourir les fenêtres et les raies au clavier.
+4. Ajuster la bande en Hz, initialement 20–90 Hz, puis choisir **Maximum de la bande**. **Ouvrir la fenêtre dans Courbes** cadre les trames natives, place un curseur au centre et ajoute la puissance locale calculée. Le préréglage **Filtrage** inclut par défaut la puissance du gyro filtré entre 20 et 90 Hz.
+
+Le résultat reste celui de la dernière analyse. Relancer le calcul après avoir recadré les courbes. Une composante de pilotage peut contribuer à la puissance observée. La [qualification spectrale](doc/qualification.md#spectres-et-puissance-locale) précise les unités, les effets de fenêtre et les limites.
 
 ### Mesurer le suivi PID
 

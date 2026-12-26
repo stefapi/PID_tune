@@ -30,6 +30,7 @@ from .. import __version__
 from ..importer import Library
 from ..storage.exports import atomic_text
 from .explorer import Explorer
+from .noise import NoisePanel
 from .theme import STYLE
 from .timeline import Overview
 from .tracking import TrackingPanel
@@ -255,6 +256,12 @@ class Window(QMainWindow):
         )
         self.pid.finished.connect(self.task_finished)
         self.tabs.addTab(self.pid, "Suivi PID")
+        self.noise = NoisePanel(self.explorer)
+        self.noise.open_explorer.connect(
+            lambda: self.tabs.setCurrentWidget(self.explorer)
+        )
+        self.noise.finished.connect(self.task_finished)
+        self.tabs.addTab(self.noise, "Filtres et bruit")
         self.tabs.addTab(self.segments, "Segments")
         self.tabs.addTab(self.settings, "Réglages")
         self.tabs.addTab(self.signals, "Signaux")
@@ -341,7 +348,9 @@ class Window(QMainWindow):
             self.close()
 
     def closeEvent(self, event):
-        if self.worker or self.explorer.writer or self.pid.worker:
+        if self.worker or self.explorer.writer or self.pid.worker or self.noise.worker:
+            if self.noise.worker:
+                self.noise.worker.requestInterruption()
             if self.pid.worker:
                 self.pid.worker.requestInterruption()
             if self.explorer.writer:
@@ -430,6 +439,7 @@ class Window(QMainWindow):
         self.overview.drag = None
         self.explorer.bind(s if valid else {})
         self.pid.bind()
+        self.noise.bind()
         self.tabs.setVisible(valid)
         self.space.setVisible(not valid)
         self.notes.clear()

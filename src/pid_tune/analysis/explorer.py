@@ -11,6 +11,7 @@ import numpy as np
 
 from ..storage.arrow import projected_batches
 from ..storage.exports import atomic_text
+from .noise import analyze
 
 HELD = {
     "flightModeFlags",
@@ -163,6 +164,21 @@ class Traces:
         self.session = session
         catalog = catalogue(session)
         self.channels = {k: catalog[k] for k in names if k in catalog and k != "time"}
+        bands = {}
+        for name in names:
+            match = re.fullmatch(r"bandPower\((\d{1,5}),(\d{1,5})\):(.+)", name)
+            if (
+                match
+                and match[3] in catalog
+                and match[3] not in HELD
+                and match[3] not in ("time", "loopIteration")
+                and not sensitive(match[3])
+            ):
+                source = catalog[match[3]]
+                bands[name] = (int(match[1]), int(match[2]), match[3])
+                self.channels[name] = Channel(
+                    f"({source.unit})²", source.sources, "band"
+                )
         wanted = {"time", *(s for c in self.channels.values() for s in c.sources)}
         # Fill one final array per source as batches arrive. Retaining NumPy
         # views until concatenation also keeps the Arrow buffers alive.
@@ -195,8 +211,21 @@ class Traces:
         self.x = self.time if self.by_time else np.arange(len(self.time))
         self.cuts = np.array([i["frame"] for i in session["interruptions"]], dtype=int)
         self.values = {
-            name: c.evaluate(data, self.cuts) for name, c in self.channels.items()
+            name: c.evaluate(data, self.cuts)
+            for name, c in self.channels.items()
+            if name not in bands
         }
+
+        for name, (low, high, key) in bands.items():
+            temporary = key not in self.values
+            if temporary:
+                self.values[key] = catalog[key].evaluate(data, self.cuts)
+            try:
+                self.values[name] = analyze(self, key, 0, size).local(size, low, high)
+            except ValueError:
+                del self.channels[name]
+            if temporary:
+                del self.values[key]
 
     def interval(self, start: int, end: int) -> tuple[int, int]:
         """Half-open bounds in microseconds (frame numbers on invalid clocks)."""

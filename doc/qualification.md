@@ -2,6 +2,34 @@
 
 La [préversion 1.0.0a2](../HISTORY.md) couvre les jalons 0.1 et 0.2 du [plan](v1/plan-developpement.md). Le noyau importe les journaux en lecture seule, l’interface Qt permet de vérifier les résultats et d’exporter des sélections natives.
 
+## Spectres et puissance locale
+
+Le lot 0.4-A utilise la méthode `hann-noise-v1`. Les valeurs sont exprimées dans l’unité du canal, par exemple °/s pour le gyro ou unités brutes du contrôleur pour D. La sélection inclut tous les modes. Les moyennes sur vol entier incluent donc aussi les manœuvres, les passages au sol et les balayages CHIRP enregistrés.
+
+- La cadence mesurée Fs fixe le pas H = arrondi(Fs/8) et la taille N = 2H, soit environ 250 ms avec 50 % de recouvrement. Les débuts sont ancrés à chaque frontière de segment ou interruption. Seules les fenêtres entières dans la sélection sont candidates. Une sélection de 250 ms peut donc être trop courte si ses bornes tombent entre deux pas.
+- Rejeter les valeurs manquantes, l’horloge non croissante ou un décalage temporel cumulé supérieur à un demi-échantillon par rapport à la grille idéale de la fenêtre. Aucune interpolation. Les fenêtres voisines ne constituent pas des répétitions indépendantes.
+- Retirer la moyenne de chaque fenêtre avant multiplication par Hann symétrique w. Pour la FFT réelle X ainsi obtenue, le facteur c vaut 1 à zéro et Nyquist, 2 ailleurs. L’amplitude crête est c|X| / somme(w). La densité est c|X|² / (Fs × somme(w²)). L’amplitude est étalonnée sur une sinusoïde centrée sur une raie intérieure. Une fréquence entre raies disperse sa puissance.
+- Le pas fréquentiel vaut Fs/N. La puissance locale est la somme des densités dont les centres de raies appartiennent à la bande fermée, multipliée par ce pas. Sa racine donne la RMS de bande. Une borne supérieure au-delà de Nyquist ou une bande sans raie rend le calcul indisponible. Le canal calculé maintient chaque valeur sur la moitié centrale de la fenêtre et laisse les zones non couvertes vides.
+- La densité moyenne est convertie après moyenne linéaire en 10 log₁₀ par rapport à une unité de signal au carré par Hz, avec plancher visuel à −120 dB. La carte borne les couleurs sur 90 dB au plus, avec plafond d’après le percentile 99,9 arrondi à la dizaine supérieure. Le gris est réservé aux lacunes. La lecture numérique reste linéaire et indépendante de la palette.
+
+### Recette spectrale
+
+Les [tests numériques](../tests/test_noise.py) utilisent à 1, 2, 4 et 8 kHz des sinus de crêtes 6 et 2 à 40 et 200 Hz, avec décalage constant. Les puissances attendues sont 18 dans la bande 20–90 Hz et 20 au total. Le contrôle de Nyquist utilise une alternance ±3 de puissance 9. Une rampe de 260 à 560 Hz coexiste avec une raie fixe de 180 Hz. L’intégrale de la densité est confrontée à la puissance temporelle pondérée de chaque fenêtre.
+
+Résultats sur le gyro filtré du roulis, vol entier. Aucun rejet pour valeur manquante sur ces neuf sessions. Le test Qt sur le premier AOS Mini vérifie la sélection, la bande 20–120 Hz et la restitution de sa valeur dans les courbes.
+
+| Vol | N | Fenêtres retenues | Rejets horloge | Puissance moyenne 20–90 Hz (°/s)² |
+|---|---:|---:|---:|---:|
+| 20250907_aosmini_00 | 500 | 2 013 | 0 | 7,926 |
+| 20250907_apex5_00 | 500 | 2 363 | 0 | 6,666 |
+| 20250907_flipmini_00 | 500 | 1 953 | 0 | 5,619 |
+| 20250908_flipmini_00 | 500 | 2 258 | 0 | 4,954 |
+| 20250918_aosmini_00 | 500 | 2 392 | 0 | 4,776 |
+| 20250918_aosmini_01 | 500 | 2 618 | 0 | 8,375 |
+| 8.bbl | 506 | 1 607 | 0 | 7,353 |
+| good_tune.BBL | 246 | 984 | 269 | 31,206 |
+| stock_tune.BFL | 1 862 | 0 | 90 | indisponible |
+
 ## Mesures pour le Tuning Advisor
 
 Le lot 0.3-E prépare les entrées F18 sur la sélection courante en Acro libre. Tous les chiffres reposent sur les trames natives admises par le suivi. L’affichage donne les effectifs séparément pour chaque ligne. Les paires de trames ne sont pas assimilées à des gestes indépendants.

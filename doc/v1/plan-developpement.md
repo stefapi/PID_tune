@@ -97,6 +97,8 @@ Le [lot 0.2-D](../qualification.md#intégrité-des-exports-et-des-sélections) p
 4. Représenter les branches gyro et D par famille de firmware vérifiée. Prévoir une liste de repli quand l’ordre ou le modèle est inconnu.
 5. Livrer F20 depuis la vue Filtres. Comparer un étage statique de référence et une variante manuelle sur un signal synthétique puis sur une entrée compatible. Montrer le mode théorique seul sur un log décimé. Refuser toute modification du profil réel.
 
+**Avancement.** Le [lot 0.4-A](../qualification.md#spectres-et-puissance-locale) couvre le point 1, les bases de T13 et le lien avec les signaux calculés de F10. Le prochain lot 0.4-B porte sur le point 2, les cartes par gaz et RPM, les harmoniques et les pics persistants. L’atténuation, les modèles de chaîne et l’essai statique restent à développer.
+
 **Démonstration.** Sur une rampe simulée puis une Blackbox, distinguer une harmonique moteur d’un pic fixe, ouvrir les trames de la cellule et afficher la couverture. Retirer le nombre de pôles et constater la disparition des mesures mécaniques.
 
 **Sortie · F09–F10, F12, F20, T09, T13–T14, T24.** Conversion électrique/mécanique validée, cellules sans données distinctes des zéros, bande de Nyquist respectée. Les modèles théoriques et les mesures de chaîne sont identifiables séparément.

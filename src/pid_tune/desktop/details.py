@@ -54,6 +54,8 @@ class Coverage(QDialog):
         ]
         hz = channel_hz(data, name, self.start, self.end)
         cadence = f"{hz:g} Hz" if hz and data.by_time else "indéterminée"
+        if channel.operation == "band":
+            cadence = "puissance maintenue sur la moitié de la fenêtre (≈ 125 ms)"
         if name in HELD:
             cadence = "état maintenu · cadence source inconnue"
         self.info.setText(

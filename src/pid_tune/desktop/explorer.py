@@ -56,7 +56,19 @@ def preset(session: dict, mode: int, axis: int) -> list[str]:
         ]
         return (motors + rpm + extras)[:8] or ["motor[0]"]
     if mode == 3:
-        return [f"{k}[{axis}]" for k in ("gyroUnfilt", "gyroADC", "axisD")]
+        names = [
+            f"{k}[{axis}]"
+            for k in ("gyroUnfilt", "gyroADC", "axisD")
+            if f"{k}[{axis}]" in catalog
+        ]
+        gyro = f"gyroADC[{axis}]"
+        if (
+            gyro in names
+            and session["capabilities"]["clock_valid"]
+            and (session.get("measured_hz") or 0) >= 180
+        ):
+            names.append(f"bandPower(20,90):{gyro}")
+        return names or [gyro]
     if mode == 4:
         return [
             f"rcCommand[{axis}]",
