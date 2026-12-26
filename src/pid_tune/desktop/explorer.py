@@ -452,8 +452,8 @@ class Explorer(QWidget):
         self.begin.setSuffix(" s" if data.by_time else " trame")
         self.span.setSuffix(" ms" if data.by_time else " trames")
         self.begin.setRange(
-            data.x[0] / (1e6 if data.by_time else 1),
-            data.x[-1] / (1e6 if data.by_time else 1),
+            0,
+            (data.x[-1] - data.x[0]) / (1e6 if data.by_time else 1),
         )
         self.span.setRange(
             0.001 if data.by_time else 1,
@@ -491,7 +491,9 @@ class Explorer(QWidget):
     def apply_range(self):
         data = self.plot.traces
         if data:
-            start = round(self.begin.value() * (1e6 if data.by_time else 1))
+            start = int(data.x[0]) + round(
+                self.begin.value() * (1e6 if data.by_time else 1)
+            )
             end = start + round(self.span.value() * (1000 if data.by_time else 1))
             a, b = data.interval(start, end)
             if a == b:
@@ -509,7 +511,12 @@ class Explorer(QWidget):
         data = self.plot.traces
         if not data:
             return
-        self.begin.setValue(self.plot.start / (1e6 if data.by_time else 1))
+        self.begin.setToolTip(
+            f"Début natif · {self.plot.start} µs" if data.by_time else "Numéro de trame"
+        )
+        self.begin.setValue(
+            (self.plot.start - int(data.x[0])) / (1e6 if data.by_time else 1)
+        )
         self.span.setValue(
             (self.plot.end - self.plot.start) / (1000 if data.by_time else 1)
         )
@@ -518,7 +525,9 @@ class Explorer(QWidget):
         self.strip.update()
         self.details_action.setEnabled(bool(data.channels))
         markers = [
-            f"{label}  {data.time[i] / 1e6:.6f} s · trame {i}"
+            f"{label}  {(int(data.time[i]) - int(data.time[0])) / 1e6:.6f} s · trame {i}"
+            if data.by_time
+            else f"{label} · trame {i}"
             for label, i in zip("AB", self.plot.pins)
         ]
         self.between.setEnabled(len(markers) == 2)
@@ -526,6 +535,8 @@ class Explorer(QWidget):
             x, y = self.plot.pins
             markers.append(
                 f"Δ {abs(int(data.time[x]) - int(data.time[y])) / 1000:.3f} ms"
+                if data.by_time
+                else f"Δ {abs(x - y)} trames"
             )
             deltas = []
             for name, v in data.values.items():

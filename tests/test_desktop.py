@@ -260,7 +260,8 @@ def test_aos_mini_model_and_native_csv(app, tmp_path):
     ex.bind(session)
     ex.show()
     app.processEvents()
-    ex.begin.setValue(198.158)
+    assert ex.begin.value() == 0
+    ex.begin.setValue((198158000 - session["first_us"]) / 1e6)
     ex.span.setValue(300)
     ex.apply.click()
     plot = ex.plot
@@ -2117,6 +2118,13 @@ def test_dashboard_proofs_and_return(tmp_path, app, monkeypatch):
     events = w.events_panel
     assert events.result is d.results["events"][0]
     assert events.rows[events.grid.currentRow()].response.rebound
+    events.grid.selectRow(0)
+    QTest.keyClick(w, Qt.Key.Key_F3)
+    assert events.grid.currentRow() == 1
+    assert "Événement · Roulis" in w.context.text()
+    QTest.keyClick(w, Qt.Key.Key_F3, Qt.KeyboardModifier.ShiftModifier)
+    assert events.grid.currentRow() == 0
+    assert not w.steps[0].isEnabled()
     w.tabs.setCurrentWidget(w.summary)
     d.open(3, 1)
     assert w.diagnostics.result is d.results["diagnostics"][0]
@@ -2134,4 +2142,96 @@ def test_dashboard_proofs_and_return(tmp_path, app, monkeypatch):
     d.open(4, 1)
     assert seen == [d.actions[4, 1][1]]
     assert seen[0]["scope"]["axis"] == "roll"
+    w.close()
+
+
+def test_navigation_history_and_restart(two_flights, app):
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+
+    w, flights = two_flights
+    alt = Qt.KeyboardModifier.AltModifier
+    ex = w.explorer
+    ex.plot.pins = [6, 12]
+    before = ex.reference()
+    assert "Session 1" in w.context.text()
+    assert "Roulis" in w.context.text()
+    assert "µs" in ex.begin.toolTip()
+    assert ex.begin.value() == pytest.approx(
+        (ex.plot.start - ex.session["first_us"]) / 1e6
+    )
+    assert ex.span.suffix() == " ms"
+    w.activateWindow()
+    app.processEvents()
+    QTest.keyClick(w, Qt.Key.Key_5, alt)
+    assert w.tabs.currentWidget() is w.events_panel
+    w.events_panel.axis.setCurrentIndex(1)
+    QTest.keyClick(w, Qt.Key.Key_6, alt)
+    assert w.tabs.currentWidget() is w.diagnostics
+    ex.plot.reset()
+    QTest.keyClick(w, Qt.Key.Key_Left, alt)
+    assert w.tabs.currentWidget() is w.events_panel
+    assert w.events_panel.axis.currentIndex() == 1
+    QTest.keyClick(w, Qt.Key.Key_Left, alt)
+    assert w.tabs.currentWidget() is ex and ex.reference() == before
+    w.close()
+    reopened = Window(w.cache)
+    reopened.show()
+    wait_import(reopened, flights)
+    reopened.tabs.setCurrentWidget(reopened.explorer)
+    assert reopened.explorer.reference() == before
+    assert reopened.routes[7].isEnabled()
+    for i in range(10):
+        reopened.sessions.setCurrentRow((i + 1) % 2)
+        assert not reopened.back.isEnabled()
+        assert reopened.explorer.session is reopened.entries[(i + 1) % 2]
+    assert reopened.explorer.reference() == before
+    reopened.close()
+
+
+def test_empty_routes_and_cancel_feedback(tmp_path, app):
+    w = Window(tmp_path)
+    w.show()
+    assert not any(action.isEnabled() for action in w.routes[:8])
+    assert w.routes[8].isEnabled() and not w.context.isVisible()
+    w.load([tmp_path / "absent.bbl"])
+    assert not w.routes[8].isEnabled()
+    w.cancel()
+    assert not w.stop.isEnabled() and "Annulation" in w.status.text()
+    assert w.worker.wait(5000)
+    app.processEvents()
+    assert w.worker is None and not w.preview.isVisible()
+    assert not w.back.isEnabled() and not w.context.isVisible()
+    w.close()
+
+
+def test_navigation_contrast(app, tmp_path):
+    from PySide6.QtGui import QPalette
+
+    def luminance(color):
+        channels = color.getRgbF()[:3]
+        return sum(
+            weight * (v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4)
+            for weight, v in zip((0.2126, 0.7152, 0.0722), channels, strict=True)
+        )
+
+    w = Window(tmp_path)
+    w.show()
+    for widget, foreground, background in (
+        (w.status, "WindowText", "Window"),
+        (w.open_button, "ButtonText", "Button"),
+        (w.settings, "HighlightedText", "Highlight"),
+        (w.compare, "ButtonText", "Button"),
+    ):
+        widget.ensurePolished()
+        group = (
+            QPalette.ColorGroup.Active
+            if widget.isEnabled()
+            else QPalette.ColorGroup.Disabled
+        )
+        low, high = sorted(
+            luminance(widget.palette().color(group, QPalette.ColorRole[name]))
+            for name in (foreground, background)
+        )
+        assert (high + 0.05) / (low + 0.05) >= 4.5, widget
     w.close()

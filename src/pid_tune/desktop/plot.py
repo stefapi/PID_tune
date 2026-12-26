@@ -155,7 +155,11 @@ class Plot(QWidget):
             painter.drawLine(int(px), self.header, int(px), h - 24)
             painter.setPen(QColor("#a3b4ce"))
             value = self.position(px)
-            tick = f"{value / 1e6:.4f}" if data.by_time else str(round(value))
+            tick = (
+                f"{(value - int(data.x[0])) / 1e6:.4f}"
+                if data.by_time
+                else str(round(value))
+            )
             painter.drawText(min(int(px) - 24, w - 66), h - 6, tick)
         painter.drawText(6, h - 6, "s" if data.by_time else "trame")
         if not groups:
@@ -245,7 +249,15 @@ class Plot(QWidget):
             painter.drawLine(x, self.header, x, self.height() - 22)
         painter.setPen(QColor("#eaf3ff"))
         painter.drawText(
-            7, 19, f"{data.time[idx] / 1e6:.6f} s" if idx is not None else "Temps natif"
+            7,
+            19,
+            f"{(int(data.time[idx]) - int(data.time[0])) / 1e6:.6f} s"
+            if idx is not None and data.by_time
+            else f"Trame {idx}"
+            if idx is not None
+            else "Temps relatif"
+            if data.by_time
+            else "Trame",
         )
         step = (self.width() - 112) // min(self.per_row, max(1, len(data.channels)))
         for i, (name, values) in enumerate(data.values.items()):

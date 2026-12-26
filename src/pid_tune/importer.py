@@ -291,6 +291,18 @@ class Library:
                     event["index"] = record["index"]
                 if session is not None:
                     event["session"] = session["index"]
+                    if status == "pending":
+                        h = found[session["index"] - 1].headers
+                        event["header"] = " · ".join(
+                            filter(
+                                None,
+                                (
+                                    h.get("Craft name"),
+                                    h.get("Board information"),
+                                    h.get("Firmware revision"),
+                                ),
+                            )
+                        )
                     event["cached"] = session.get("cached", False)
                 progress(event)
 

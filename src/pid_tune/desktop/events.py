@@ -235,7 +235,7 @@ class EventsPanel(QWidget):
         self.grid = table(
             [
                 "Passage",
-                "t₀ (s)",
+                "t₀ relatif (s)",
                 "Geste",
                 "Axe",
                 "Sens",
@@ -473,7 +473,7 @@ class EventsPanel(QWidget):
                 state += " + reprise"
             fields = (
                 str(e.passage),
-                f"{e.at_us / 1e6:.4f}",
+                f"{(e.at_us - self.explorer.session['first_us']) / 1e6:.4f}",
                 KINDS[e.kind],
                 NAMES[e.axis],
                 "+" if e.direction > 0 else "−",
@@ -521,7 +521,7 @@ class EventsPanel(QWidget):
         e = self.rows[row]
         relative = (e.at_us - self.explorer.session["first_us"]) / 1e6
         extra = [
-            f"t₀ · trame {e.anchor} · {e.at_us / 1e6:.6f} s · {relative:.3f} s depuis le début"
+            f"t₀ · trame {e.anchor} · {relative:.6f} s depuis le début · temps natif {e.at_us} µs"
         ]
         if e.kind == "stop":
             extra.append(

@@ -2,6 +2,40 @@
 
 La [préversion 1.0.0a2](../HISTORY.md) couvre les jalons 0.1 et 0.2 du [plan](v1/plan-developpement.md). Le noyau importe les journaux en lecture seule, l’interface Qt permet de vérifier les résultats et d’exporter des sélections natives.
 
+## Navigation et performances
+
+### Recette 0.9-B
+
+1. Sans journal, ouvrir **Accès** avec **F1**. Seuls les drones sont accessibles dans ce menu. Importer deux sessions valides. Vérifier la disponibilité de la comparaison. Une entrée en erreur doit masquer les courbes et le contexte du vol précédent.
+2. Dans **Courbes**, cadrer un arrêt, poser deux curseurs et noter le début relatif en secondes et la durée en millisecondes. Vérifier le temps natif au survol et les deux colonnes du CSV. Ouvrir les événements avec **Alt+5**, filtrer par axe, avancer et reculer par **F3** et **Maj+F3**. Passer aux diagnostics puis revenir deux fois avec **Alt+←**. Retrouver le filtre, le zoom et les curseurs.
+3. Fermer et réimporter. Vérifier la position, puis alterner dix fois les sessions. Le retour ne doit jamais rouvrir l’onglet du vol précédent. Vérifier l’intégrité des originaux. Les tests Qt contrôlent aussi un rapport de contraste minimal de 4,5 pour le statut, le bouton principal, la sélection de tableau et le bouton de comparaison désactivé.
+4. Annuler pendant le décodage. Vérifier le message immédiat, la fin de la tâche et la réactivation des accès. Les quatre parcours complets de T20 avec pilotes relèvent du lot 0.9-C.
+
+### Banc Linux
+
+Depuis la racine, avec les dépendances de bureau installées et quatre cœurs disponibles.
+
+```bash
+mkdir -p build/bench-cache
+TMPDIR="$PWD/build/bench-cache" QT_QPA_PLATFORM=offscreen taskset -c 0-3 .venv/bin/python scripts/benchmark_desktop.py
+```
+
+Le [banc Qt](../scripts/benchmark_desktop.py) utilise un cache applicatif vide pour chaque import. Le cache du système reste actif. Le premier en-tête donne le fichier, le numéro de session et les métadonnées disponibles pendant le décodage. L’accès aux événements inclut le démarrage immédiat de la synthèse, le choix de la cellule de roulis et le rendu de la fenêtre. La comparaison ouvre le premier écart de configuration parmi quatre vols décodés. Les deux séries de 50 actions incluent le rendu hors écran avec Qt. Le P95 correspond à la 48ᵉ mesure triée. Les témoins alternent entre trois gestes déjà chargés autour de l’arrêt AOS Mini de trame 396786.
+
+Relevé de la version `1.0.0b1.dev2` sur Linux 7.3.9 x86-64, Ryzen 9 9950X limité par affinité aux cœurs 0–3, 92 Gio de RAM, cache sur le volume du projet, Python 3.14.11 et Qt 6.12.1. Le plus grand journal est `20250918_aosmini_01.bbl` de 30 461 813 octets.
+
+| Opération | Mesure | Cible |
+|---|---:|---:|
+| Premier en-tête, grand vol puis lot | 149 ms et 79 ms | < 2 s |
+| Événements consultables, grand vol | 9,48 s | < 15 s |
+| Premier écart de configuration | 14 ms | < 1 s |
+| Pic RSS du processus Qt, import séquentiel des sept journaux en 46,89 s | 286,2 Mio | < 2 Go |
+| Zoom et sélection de témoin, P95 | 6,92 ms et 1,31 ms | < 200 ms |
+| Annulation après 500 ms de décodage, retour visuel puis arrêt | 4,6 ms et 71 ms | immédiat puis < 2 s |
+| CSV de 65 912 puis 659 380 trames, pic Python supplémentaire | 1 365 707 et 1 365 748 octets | indépendant de la durée |
+
+Le CSV est produit par blocs de 4 096 lignes. La mesure par `tracemalloc` commence après chargement des courbes et exclut les allocations natives. Le pic RSS inclut les opérations précédant le lot dans le même processus. Ces résultats portent sur une exécution avec d’autres tâches en cours. La mémoire disponible dépasse les 16 Go de la cible préliminaire. La latence à l’écran sur Windows et le temps de recherche de nouveaux témoins restent à mesurer séparément.
+
 ## Tableau de bord
 
 ### Recette F17 et T19 · 0.9-A

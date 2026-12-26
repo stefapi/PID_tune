@@ -16,6 +16,7 @@ from PySide6.QtWidgets import (
     QLabel,
     QListWidget,
     QMainWindow,
+    QMenu,
     QMessageBox,
     QProgressBar,
     QPushButton,
@@ -33,7 +34,7 @@ from ..storage.exports import atomic_text
 from ..storage.profiles import live_flights, register, rpm_view
 from .dashboard import Dashboard
 from .diagnostics import DiagnosticsPanel
-from .events import EventsPanel, navigate_stop
+from .events import NAMES, EventsPanel, navigate_stop
 from .explorer import Explorer
 from .multiflight import MultiDialog
 from .noise import NoisePanel
@@ -191,7 +192,14 @@ class Window(QMainWindow):
             self.open_button,
         ):
             bar.addWidget(button)
+        self.navigation = QPushButton("Accès · F1")
+        bar.addWidget(self.navigation)
         layout.addLayout(bar)
+        self.preview = label("")
+        self.preview.setTextFormat(Qt.TextFormat.PlainText)
+        self.preview.setWordWrap(True)
+        self.preview.hide()
+        layout.addWidget(self.preview)
         self.busy = QProgressBar()
         self.busy.setFixedHeight(3)
         self.busy.setRange(0, 0)
@@ -304,6 +312,7 @@ class Window(QMainWindow):
         )
         self.events_panel.reviewed.connect(self.diagnostics.invalidate)
         self.diagnostics.finished.connect(self.task_finished)
+        self.diagnostics.finished.connect(self.update_routes)
         self.tabs.addTab(self.diagnostics, "Diagnostics")
         self.tabs.addTab(self.segments, "Segments")
         self.tabs.addTab(self.settings, "Réglages")
@@ -311,8 +320,57 @@ class Window(QMainWindow):
         self.dashboard = Dashboard(self)
         self.dashboard.finished.connect(self.task_finished)
         section.addWidget(self.dashboard, 1)
-        self.back = QShortcut(QKeySequence("Alt+Left"), self)
-        self.back.activated.connect(lambda: self.tabs.setCurrentWidget(self.summary))
+        self.history: list[tuple[int, str]] = []
+        self.current_tab = self.tabs.currentIndex()
+        self.tabs.currentChanged.connect(self.tab_changed)
+        menu = QMenu(self.navigation)
+        self.navigation.setMenu(menu)
+        self.help_key = QShortcut(QKeySequence("F1"), self)
+        self.help_key.activated.connect(self.navigation.showMenu)
+        self.routes = []
+        for i in range(6):
+            action = menu.addAction(self.tabs.tabText(i))
+            action.triggered.connect(
+                lambda checked=False, index=i: self.tabs.setCurrentIndex(index)
+            )
+            self.routes.append(action)
+        for name, button in (
+            ("Tuning Advisor", self.diagnostics.advisor),
+            ("Comparer", self.compare),
+            ("Drones", self.drones),
+        ):
+            action = menu.addAction(name)
+            action.triggered.connect(button.click)
+            self.routes.append(action)
+        for i, action in enumerate(self.routes, 1):
+            action.setShortcut(QKeySequence(f"Alt+{i}"))
+            self.addAction(action)
+        menu.addSeparator()
+        self.back = menu.addAction("Retour")
+        self.back.setShortcut(QKeySequence("Alt+Left"))
+        self.back.triggered.connect(self.go_back)
+        self.addAction(self.back)
+        self.steps = []
+        for step, name, key in (
+            (-1, "Événement précédent", "Shift+F3"),
+            (1, "Événement suivant", "F3"),
+        ):
+            action = menu.addAction(name)
+            action.setShortcut(QKeySequence(key))
+            action.triggered.connect(
+                lambda checked=False, step=step: self.events_panel.move(step)
+            )
+            self.addAction(action)
+            self.steps.append(action)
+        menu.aboutToShow.connect(self.update_routes)
+        self.events_panel.grid.currentCellChanged.connect(self.update_routes)
+        self.events_panel.grid.currentCellChanged.connect(self.sync_range)
+        self.context = label("")
+        self.context.setTextFormat(Qt.TextFormat.PlainText)
+        self.context.setWordWrap(True)
+        self.context.hide()
+        right.addWidget(self.context)
+        self.update_routes()
         right.addWidget(self.tabs)
         self.tabs.hide()
         self.notes = label("")
@@ -331,6 +389,42 @@ class Window(QMainWindow):
         layout.addWidget(self.position_warning)
         self.status = label("Analyse locale   ·   BBL / BFL")
         layout.addWidget(self.status)
+
+    def update_routes(self):
+        active = bool(self.explorer.session)
+        for action in self.routes[:7]:
+            action.setEnabled(active)
+        self.routes[6].setEnabled(active and self.diagnostics.advisor.isEnabled())
+        self.routes[7].setEnabled(self.compare.isEnabled())
+        self.routes[8].setEnabled(self.drones.isEnabled())
+        self.back.setEnabled(bool(self.history))
+        grid = self.events_panel.grid
+        for action, step in zip(self.steps, (-1, 1), strict=True):
+            action.setEnabled(
+                active
+                and self.tabs.currentWidget() is self.events_panel
+                and 0 <= grid.currentRow() + step < grid.rowCount()
+            )
+
+    def tab_changed(self, index):
+        if self.explorer.session and self.current_tab != index:
+            ref = (
+                self.explorer.reference()
+                if self.tabs.widget(self.current_tab) is self.explorer
+                else ""
+            )
+            self.history.append((self.current_tab, ref))
+            del self.history[:-32]
+        self.current_tab = index
+        self.update_routes()
+        self.sync_range()
+
+    def go_back(self):
+        if self.history:
+            self.current_tab, ref = self.history.pop()
+            self.tabs.setCurrentIndex(self.current_tab)
+            if ref and ref != self.explorer.reference():
+                self.explorer.restore(ref)
 
     def open_checks(self):
         from .checks import open_checks
@@ -447,13 +541,19 @@ class Window(QMainWindow):
         self.stop.setEnabled(True)
         self.stop.show()
         self.busy.show()
+        self.update_routes()
         self.worker = ImportThread(self.cache, paths)
         self.worker.progress.connect(self.progress)
         self.worker.finished.connect(self.finish)
         self.worker.start()
 
     def progress(self, event: dict):
-        if self.worker:
+        if self.worker and not self.worker.isInterruptionRequested():
+            if event.get("header") and self.preview.isHidden():
+                self.preview.setText(
+                    f"{event['file']} · Session {event['session']} · {event['header']}"
+                )
+                self.preview.show()
             self.status.setText(
                 f"{event['index']} / {len(self.worker.paths)}    ·    {event['file']}    ·    {STATES[event['status']]}"
             )
@@ -462,6 +562,7 @@ class Window(QMainWindow):
         if self.worker:
             self.worker.requestInterruption()
             self.stop.setEnabled(False)
+            self.status.setText("Annulation en cours…")
 
     def export_finished(self):
         if not self.explorer.isVisible():
@@ -523,6 +624,25 @@ class Window(QMainWindow):
         self.open_frames(segment["start"], segment["end"])
 
     def sync_range(self):
+        s = self.explorer.session
+        self.context.setVisible(bool(s))
+        if s:
+            plot = self.explorer.plot
+            span = "Vol entier"
+            if plot.traces:
+                if plot.traces.by_time:
+                    origin = int(plot.traces.x[0])
+                    span = f"{(plot.start - origin) / 1e6:.3f} à {(plot.end - origin) / 1e6:.3f} s"
+                else:
+                    span = f"Trames {plot.start} à {plot.end - 1}"
+            view = f"Courbes · {self.explorer.axis.currentText()} · {span}"
+            row = self.events_panel.grid.currentRow()
+            if self.tabs.currentWidget() is self.events_panel and 0 <= row < len(
+                self.events_panel.rows
+            ):
+                event = self.events_panel.rows[row]
+                view = f"Événement · {NAMES[event.axis]} · {(event.at_us - s['first_us']) / 1e6:.6f} s"
+            self.context.setText(f"{s['file']} · Session {s['index']} · {view}")
         self.overview.selection = self.explorer.strip.selection
         self.overview.update()
 
@@ -532,6 +652,7 @@ class Window(QMainWindow):
         self.worker = None
         worker.deleteLater()
         self.busy.hide()
+        self.preview.hide()
         self.stop.hide()
         self.open_button.setEnabled(True)
         self.checks.setEnabled(True)
@@ -578,6 +699,7 @@ class Window(QMainWindow):
             self.multi_dialog = None
         self.compare.setEnabled(sum(bool(s.get("frames")) for s in self.entries) >= 2)
         self.save.setEnabled(bool(self.report))
+        self.update_routes()
         self.loaded.emit()
 
     def select_witness_session(self, session):
@@ -589,6 +711,7 @@ class Window(QMainWindow):
     def select(self, index: int):
         if index < 0:
             return
+        self.history.clear()
         s = self.entries[index]
         valid = bool(s.get("frames"))
         self.overview.selection = None
@@ -600,6 +723,8 @@ class Window(QMainWindow):
         self.noise.bind()
         self.dashboard.invalidate()
         self.tabs.setVisible(valid)
+        self.update_routes()
+        self.sync_range()
         self.space.setVisible(not valid)
         self.notes.clear()
         if not valid:

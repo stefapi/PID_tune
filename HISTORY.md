@@ -1,5 +1,11 @@
 # Notes de version
 
+## 1.0.0b1.dev2 · Jalon 0.9-B · En développement
+
+- Aperçu de l’en-tête pendant l’import, menu des neuf accès par F1 et historique des onglets propre au vol.
+- Temps relatif dans Courbes et Événements, contexte de la sélection, navigation clavier et contraste renforcé.
+- [Mesures sur les sept vols](doc/qualification.md#navigation-et-performances) avec le banc Qt reproductible.
+
 ## 1.0.0b1.dev1 · Jalon 0.9-A · En développement
 
 - Tableau de bord progressif par axe, du décodage aux contrôles Advisor. Les mesures de la session Acro libre ouvrent leurs vues sources.

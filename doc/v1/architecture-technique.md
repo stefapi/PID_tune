@@ -486,7 +486,7 @@ Partager des objets Python entre le noyau et Qt. Utiliser JSON pour les exports 
 
 ## 7. Performance, validation et livraison
 
-**Budgets proposés, non mesurés.** Poste Linux de référence à fixer, cible préliminaire de quatre cœurs, 16 Go de mémoire et SSD. Mesurer sur le plus gros vol du corpus et sur le lot complet. Consigner matériel, versions et état du cache.
+**Budgets et [premières mesures Linux du lot 0.9-B](../qualification.md#navigation-et-performances).** Poste Linux de référence à fixer, cible préliminaire de quatre cœurs, 16 Go de mémoire et SSD. Mesurer sur le plus gros vol du corpus et sur le lot complet. Consigner matériel, versions et état du cache.
 
 | Opération | Objectif de recette à confirmer |
 |---|---|

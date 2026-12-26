@@ -2,7 +2,7 @@
 
 PID Tune importe des journaux Blackbox Betaflight dans une application de bureau Qt sous Linux et Windows ou en ligne de commande. Orangebox décode les vols localement. Le rapport JSON détaille les sessions, les champs disponibles, la cadence, les lacunes temporelles et les balayages CHIRP détectés. Le Tuning Advisor propose des vérifications en ligne de commande. Les directions de réglage restent désactivées.
 
-**Développement 1.0.0b1.dev1 · Tableau de bord (0.9-A)** — [Notes de version](HISTORY.md) · [Recette de la 0.2 sur les neuf vols](doc/qualification.md#recette-de-la-préversion-100a2)
+**Développement 1.0.0b1.dev2 · Navigation et performances (0.9-B)** — [Notes de version](HISTORY.md) · [Recette de la 0.2 sur les neuf vols](doc/qualification.md#recette-de-la-préversion-100a2)
 
 ## Application de bureau
 
@@ -10,11 +10,19 @@ Ouvrir `dist/PIDTune.exe` sous Windows x64 ou `dist/PIDTune` sous Linux x86-64 a
 
 Déposer les fichiers sur la fenêtre ou utiliser **Ctrl+O**. Choisir une session dans la liste pour consulter sa synthèse, la répartition des trames, les segments, les réglages et le catalogue des signaux. **Exporter le rapport** enregistre le dernier lot au format JSON. L’annulation est prise en compte entre les blocs de décodage ou d’analyse. Réouvrir les mêmes fichiers réutilise les sessions terminées.
 
+### Naviguer au clavier
+
+**F1** ouvre le menu **Accès**. Les raccourcis **Alt+1** à **Alt+6** ouvrent dans l’ordre le tableau de bord, les courbes, le suivi PID, les filtres et le bruit, les événements et les diagnostics. **Alt+7** ouvre les preuves Advisor, **Alt+8** la comparaison à partir de deux sessions et **Alt+9** les drones. Dans les événements, **F3** avance et **Maj+F3** recule.
+
+**Alt+←** remonte les onglets visités dans le vol actif. Au retour dans Courbes, l’axe, le zoom et les curseurs sont restaurés. Le changement de session efface l’historique des onglets. Chaque vol conserve sa dernière vue des courbes à la réouverture.
+
+Le début des courbes et le temps des événements sont exprimés en secondes depuis la première trame. La durée du cadrage est en millisecondes. Survoler **Début** pour lire le temps natif en microsecondes. Le CSV conserve les deux horloges. Si le temps n’est pas strictement croissant, les courbes utilisent les numéros de trame.
+
 ### Lire le tableau de bord
 
 Sélectionner un vol et garder **Tableau de bord** ouvert. Les réglages P/I/D et le contexte apparaissent dès la lecture. Les arrêts, les diagnostics, le gyro, le suivi puis les contrôles Advisor se complètent en arrière-plan sur toute la session Acro libre hors CHIRP. **Annuler** interrompt le calcul. **Actualiser** relance la synthèse.
 
-Cliquer sur une mesure ou utiliser les flèches puis **Entrée**. La ligne des arrêts sélectionne le premier rebond candidat de l’axe s’il existe. La bande gyro se choisit pour les trois axes. Le survol précise le signal et le nombre de fenêtres. **Alt+←** revient au tableau depuis les autres onglets. Les contrôles Advisor restent exploratoires. [Recette sur les neuf journaux](doc/qualification.md#tableau-de-bord).
+Cliquer sur une mesure ou utiliser les flèches puis **Entrée**. La ligne des arrêts sélectionne le premier rebond candidat de l’axe s’il existe. La bande gyro se choisit pour les trois axes. Le survol précise le signal et le nombre de fenêtres. **Alt+1** revient au tableau depuis les autres onglets. Les contrôles Advisor restent exploratoires. [Recette sur les neuf journaux](doc/qualification.md#tableau-de-bord).
 
 ### Organiser les vols par drone
 
