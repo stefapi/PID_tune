@@ -162,3 +162,134 @@ def test_custom_view_survives_restart_with_missing_signal(app, tmp_path):
     assert "axisF[0]" in window.explorer.message.text()
     assert not window.explorer.csv.isEnabled()
     window.close()
+
+
+def test_model_lifecycle_styles_and_incomplete_log(app, tmp_path, monkeypatch):
+    from pid_tune.desktop.explorer import Explorer
+    from pid_tune.desktop.views import Track
+
+    root = Path(__file__).resolve().parents[1]
+    paths = []
+    for src, size in [
+        (root / "data/blackbox/chirp/8.bbl", 15063),
+        (root / "good_tune.BBL", 10036),
+    ]:
+        path = tmp_path / src.name
+        with src.open("rb") as f:
+            path.write_bytes(f.read(size) + b"E\xffEnd of log\x00")
+        paths.append(path)
+    cache = tmp_path / "cache"
+    window = Window(cache)
+    window.show()
+    wait_import(window, paths)
+    ex = window.explorer
+    window.tabs.setCurrentWidget(ex)
+    app.processEvents()
+    ex.plot.pins = [3, 22]
+    ex.pin_range()
+    monkeypatch.setattr(
+        widgets.QInputDialog, "getText", lambda *a, **kw: ("Réglage / A", True)
+    )
+    ex.save_action.trigger()
+    assert ex.view.currentData() == "Réglage / A"
+    ex.change_model("save", "B")
+    ex.change_model("rename", "réglage / a")
+    assert ex.view.currentData() == "B"
+    ex.change_model("rename", "Courbes")
+
+    def edit():
+        d = app.activeModalWidget()
+        d.set_color("#112233")
+        d.manual.setChecked(True)
+        d.low.setValue(20)
+        d.high.setValue(10)
+        d.accept()
+        assert d.isVisible()
+        d.low.setValue(-10)
+        d.separate.setChecked(True)
+        d.items.setCurrentRow(2)
+        d.hidden.setChecked(True)
+        d.items.insertItem(0, d.items.takeItem(1))
+        d.accept()
+
+    QTimer.singleShot(0, edit)
+    ex.choose()
+    assert ex.selection() == ["gyroADC[0]", "setpoint[0]"]
+    assert ex.views["Courbes"][1] == Track(
+        "setpoint[0]", "#112233", False, True, -10, 10
+    )
+    assert ex.views["Réglage / A"][0].low is None
+    assert ex.plot.pins == [3, 22]
+    assert not ex.plot.grab().isNull()
+    assert ex.plot.traces.interval(ex.plot.start, ex.plot.end) == (3, 23)
+    window.sessions.setCurrentRow(1)
+    assert "setpoint[0]" in ex.message.text()
+    assert list(ex.plot.traces.channels) == ["gyroADC[0]"]
+    assert ex.plot.styles["gyroADC[0]"].color == ex.views["Courbes"][0].color
+    window.close()
+    reopened = Explorer(cache)
+    assert reopened.views == ex.views
+    reopened.view.setCurrentIndex(reopened.view.findData("Courbes"))
+    reopened.change_model("delete")
+    assert set(Explorer(cache).views) == {"", "Réglage / A"}
+    reopened.close()
+
+
+@pytest.mark.skipif(not os.getenv("PIDCORE_CORPUS"), reason="requires local logs")
+def test_aos_mini_model_and_native_csv(app, tmp_path):
+    import csv
+    from contextlib import closing
+    from time import perf_counter
+
+    import numpy as np
+    import pyarrow as pa
+
+    from pid_tune import importer
+    from pid_tune.desktop.explorer import Explorer
+
+    source = (
+        Path(__file__).resolve().parents[1]
+        / "data/blackbox/chirp/20250907_aosmini_00.bbl"
+    )
+    with closing(importer.Library(tmp_path, None)) as lib:
+        (session,) = lib.import_file(source)["sessions"]
+    ex = Explorer(tmp_path)
+    ex.resize(1080, 620)
+    ex.bind(session)
+    ex.show()
+    app.processEvents()
+    ex.begin.setValue(198.158)
+    ex.span.setValue(300)
+    ex.apply.click()
+    plot = ex.plot
+    plot.pins = [plot.sample(100), plot.sample(400)]
+    pins = plot.pins.copy()
+    start = perf_counter()
+    ex.view.setCurrentIndex(2)
+    assert not plot.grab().isNull()
+    elapsed = perf_counter() - start
+    ex.change_model("save", "Moteurs AOS")
+    data = plot.traces
+    assert plot.pins == pins and pins[1] > pins[0]
+    assert (plot.start, plot.end) == (198158000, 198458000)
+    assert data.export(tmp_path / "aos.csv", plot.start, plot.end) == 601
+    with (tmp_path / "aos.csv").open(encoding="utf-8") as f:
+        rows = list(csv.reader(f))
+    assert len(rows) == 602
+    assert [rows[i][0] for i in (1, -1)] == ["198158323", "198457950"]
+    with pa.memory_map(str(tmp_path / session["arrow"]), "r") as arrow:
+        table = pa.ipc.open_file(arrow).read_all()
+        times = table.column("time").to_numpy()
+        mask = (times >= 198158000) & (times < 198458000)
+        for i, k in enumerate(data.channels, 2):
+            if k in table.column_names:
+                np.testing.assert_array_equal(
+                    [float(row[i]) for row in rows[1:]],
+                    table.column(k).to_numpy()[mask],
+                )
+    footprint = data.time.nbytes + sum(arr.nbytes for arr in data.values.values())
+    print(
+        f"AOS Mini {len(data.channels)} channels: {elapsed * 1000:.1f} ms, {footprint / 2**20:.1f} MiB in arrays"
+    )
+    ex.close()
+    assert Explorer(tmp_path).views["Moteurs AOS"] == ex.views["Moteurs AOS"]

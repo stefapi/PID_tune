@@ -166,6 +166,8 @@ Une réponse inclut son identifiant de sélection, sa révision, l’identifiant
 
 Le décodeur publie un descripteur par signal : nom logique, champ natif, composante, unité, cadence, source, conversion, validité et nature continue ou discrète. Conserver les champs inconnus accessibles en brut. Le catalogue des signaux calculés forme un graphe de dépendances sans cycle. Chaque fonction déclare ses entrées, sa granularité, son contexte avant et après le bloc, ses unités et ses conditions d’indisponibilité. Les modèles d’affichage utilisent des identifiants logiques. La V1 propose un catalogue fermé, sans exécution de formules saisies.
 
+En 0.2-B, `analysis/explorer.py` évalue les canaux sur les colonnes natives projetées et concaténées avant réduction graphique. La dérivée utilise les interruptions de session pour séparer les blocs continus. `desktop/views.py` stocke dans QSettings une liste ordonnée de pistes par modèle au format JSON versionné (`views/v1`). La clé vide désigne la vue personnalisée et reprend l’ancienne sélection `channels`. Chaque piste associe identifiant logique, couleur, visibilité, regroupement et éventuelles bornes. `desktop/plot.py` applique ces bornes au rendu uniquement. L’export utilise les colonnes visibles autorisées à leur cadence native.
+
 | Calcul | Convention de départ | Cas limite |
 |---|---|---|
 | Somme PID | Addition des termes disponibles sur le même axe et au même instant | Nommer les termes inclus, signaler si incomplet ou si les limites de mixage sont inconnues |

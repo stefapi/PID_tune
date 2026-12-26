@@ -1,0 +1,249 @@
+"""Portable channel layouts, independent of flight identity and time selection."""
+
+import json
+import re
+from dataclasses import asdict, dataclass
+
+from PySide6.QtCore import QSettings, Qt
+from PySide6.QtGui import QColor
+from PySide6.QtWidgets import (
+    QAbstractItemView,
+    QCheckBox,
+    QColorDialog,
+    QDialog,
+    QDialogButtonBox,
+    QDoubleSpinBox,
+    QHBoxLayout,
+    QLabel,
+    QLineEdit,
+    QListWidget,
+    QListWidgetItem,
+    QPushButton,
+    QVBoxLayout,
+)
+
+from ..analysis.explorer import catalogue
+
+COLORS = (
+    "#b397ff",
+    "#5de0cb",
+    "#f9b764",
+    "#72baff",
+    "#ff8395",
+    "#dadd86",
+    "#dec5a1",
+    "#ff98e6",
+)
+
+
+@dataclass(frozen=True)
+class Track:
+    name: str
+    color: str
+    hidden: bool = False
+    separate: bool = False
+    low: float | None = None
+    high: float | None = None
+
+    def __post_init__(self):
+        if (
+            not isinstance(self.name, str)
+            or not self.name
+            or not re.fullmatch("#[0-9a-fA-F]{6}", self.color)
+        ):
+            raise ValueError("Invalid channel")
+        if not isinstance(self.hidden, bool) or not isinstance(self.separate, bool):
+            raise TypeError("Invalid flags")
+        if (self.low is not None or self.high is not None) and (
+            self.low is None
+            or self.high is None
+            or not (-1e12 <= self.low < self.high <= 1e12)
+        ):
+            raise ValueError("Invalid scale")
+
+
+def tracks(names: list[str]) -> list[Track]:
+    return [Track(name, COLORS[i % len(COLORS)]) for i, name in enumerate(names)]
+
+
+def load_views(settings: QSettings) -> dict[str, list[Track]]:
+    # Empty key denotes the working copy. Migrate the original channel list.
+    saved = settings.value("channels", ["gyroADC[0]"], type=list)
+    names = (
+        [k for k in saved if isinstance(k, str) and k][:8]
+        if isinstance(saved, list)
+        else []
+    )
+    views = {"": tracks(names or ["gyroADC[0]"])}
+    try:
+        raw = json.loads(str(settings.value("views/v1", "{}")))
+    except TypeError, ValueError:
+        return views
+    if isinstance(raw, dict):
+        for name, rows in raw.items():
+            try:
+                if isinstance(rows, list) and 1 <= len(rows) <= 8:
+                    items = [Track(**row) for row in rows]
+                    if len({t.name for t in items}) == len(items) and any(
+                        not t.hidden for t in items
+                    ):
+                        views[name] = items
+            except TypeError, ValueError:
+                continue
+    return views
+
+
+def save_views(settings: QSettings, views: dict[str, list[Track]]) -> bool:
+    settings.setValue(
+        "views/v1", json.dumps({k: [asdict(t) for t in v] for k, v in views.items()})
+    )
+    settings.sync()
+    return settings.status() == QSettings.Status.NoError
+
+
+class ChannelDialog(QDialog):
+    def __init__(self, parent, session: dict, selected: list[Track]):
+        super().__init__(parent)
+        self.setWindowTitle("Canaux de la vue personnalisée")
+        self.resize(620, 560)
+        layout = QVBoxLayout(self)
+        search = QLineEdit()
+        search.setPlaceholderText("Rechercher un signal ou une unité")
+        layout.addWidget(search)
+        self.items = QListWidget()
+        self.items.setDragDropMode(QAbstractItemView.DragDropMode.InternalMove)
+        layout.addWidget(self.items)
+        signals = catalogue(session)
+        self.invalid: dict[str, tuple[float, float]] = {}
+        self.styles = {t.name: t for t in selected}
+        self.result_tracks: list[Track] = []
+        for i, name in enumerate(dict.fromkeys([*self.styles, *signals])):
+            if name == "time":
+                continue
+            c = signals.get(name)
+            info = "absent"
+            if c:
+                source = (
+                    "calculé"
+                    if c.operation != "native"
+                    else "normalisé"
+                    if session["fields"][name].get("raw_scale", "1") != "1"
+                    else "enregistré"
+                )
+                info = f"{c.unit}   ·   {source}"
+            item = QListWidgetItem(f"{name}    ·    {info}")
+            item.setData(Qt.ItemDataRole.UserRole, name)
+            if c:
+                item.setToolTip("Sources · " + ", ".join(c.sources))
+            item.setCheckState(
+                Qt.CheckState.Checked
+                if name in self.styles
+                else Qt.CheckState.Unchecked
+            )
+            self.styles.setdefault(name, Track(name, COLORS[i % len(COLORS)]))
+            self.items.addItem(item)
+        search.textChanged.connect(self.narrow)
+        row = QHBoxLayout()
+        self.color = QPushButton("Couleur…")
+        self.color.clicked.connect(self.pick_color)
+        self.hidden = QCheckBox("Masquer")
+        self.separate = QCheckBox("Piste séparée")
+        for control in (self.color, self.hidden, self.separate):
+            row.addWidget(control)
+        layout.addLayout(row)
+        scale = QHBoxLayout()
+        self.manual = QCheckBox("Échelle fixe")
+        scale.addWidget(self.manual)
+        self.low, self.high = QDoubleSpinBox(), QDoubleSpinBox()
+        for box, title in ((self.low, "Min  "), (self.high, "Max  ")):
+            box.setDecimals(5)
+            box.setRange(-1e12, 1e12)
+            box.setPrefix(title)
+            self.manual.toggled.connect(box.setEnabled)
+            scale.addWidget(box)
+        layout.addLayout(scale)
+        self.hint = QLabel(
+            "Cochez 1 à 8 canaux. Glissez les lignes pour modifier leur ordre."
+        )
+        layout.addWidget(self.hint)
+        buttons = QDialogButtonBox(
+            QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
+        )
+        buttons.accepted.connect(self.accept)
+        buttons.rejected.connect(self.reject)
+        layout.addWidget(buttons)
+        self.items.currentItemChanged.connect(self.select)
+        self.items.setCurrentRow(0)
+
+    def narrow(self, text):
+        for i in range(self.items.count()):
+            item = self.items.item(i)
+            item.setHidden(text.casefold() not in item.text().casefold())
+
+    def pick_color(self):
+        chosen = QColorDialog.getColor(QColor(self.current_color), self)
+        if chosen.isValid():
+            self.set_color(chosen.name())
+
+    def set_color(self, color):
+        self.current_color = color
+        self.color.setText("Couleur  " + color)
+        self.color.setStyleSheet(f"border-bottom: 4px solid {color}")
+
+    def store(self, item):
+        if item is None:
+            return
+        name = item.data(Qt.ItemDataRole.UserRole)
+        manual = self.manual.isChecked()
+        self.invalid.pop(name, None)
+        if manual and self.low.value() >= self.high.value():
+            self.invalid[name] = (self.low.value(), self.high.value())
+            manual = False
+        self.styles[name] = Track(
+            name,
+            self.current_color,
+            self.hidden.isChecked(),
+            self.separate.isChecked(),
+            self.low.value() if manual else None,
+            self.high.value() if manual else None,
+        )
+
+    def select(self, current, previous):
+        self.store(previous)
+        if current is None:
+            return
+        t = self.styles[current.data(Qt.ItemDataRole.UserRole)]
+        self.set_color(t.color)
+        self.hidden.setChecked(t.hidden)
+        self.separate.setChecked(t.separate)
+        manual = t.low is not None or t.name in self.invalid
+        self.manual.setChecked(manual)
+        self.low.setValue(t.low if t.low is not None else -1)
+        self.high.setValue(t.high if t.high is not None else 1)
+        if t.name in self.invalid:
+            lo, hi = self.invalid[t.name]
+            self.low.setValue(lo)
+            self.high.setValue(hi)
+        for box in (self.low, self.high):
+            box.setEnabled(manual)
+
+    def accept(self):
+        self.store(self.items.currentItem())
+        chosen = [
+            self.styles[item.data(Qt.ItemDataRole.UserRole)]
+            for i in range(self.items.count())
+            if (item := self.items.item(i)).checkState() == Qt.CheckState.Checked
+        ]
+        if not 1 <= len(chosen) <= 8 or all(t.hidden for t in chosen):
+            self.hint.setText(
+                f"{len(chosen)} canaux sélectionnés. Choisissez 1 à 8 canaux dont un visible."
+            )
+            return
+        for track in chosen:
+            if track.name in self.invalid:
+                self.hint.setText(
+                    f"{track.name} · Le minimum doit être inférieur au maximum."
+                )
+                return
+        self.result_tracks = chosen
+        super().accept()

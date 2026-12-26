@@ -12,6 +12,9 @@ Déposer les fichiers sur la fenêtre ou utiliser **Ctrl+O**. Choisir une sessio
 
 Ouvrir **Courbes** puis choisir une vue et, si nécessaire, un axe. **Canaux…** recherche les signaux et mémorise une sélection personnalisée de huit canaux au maximum. Un canal absent reste indiqué lors du changement de vol.
 
+- Dans **Canaux…**, cocher les signaux puis glisser les lignes pour les réordonner. Sélectionner une ligne pour régler sa couleur, la masquer ou fixer ses bornes. À unité et échelle identiques, les courbes partagent la même piste sauf si **Piste séparée** est cochée. Les signaux masqués sont exclus du CSV. Les bornes d’affichage ne limitent pas les valeurs exportées.
+- Dans **Modèles**, choisir **Enregistrer sous…**. Les modèles apparaissent avec une étoile dans la liste des vues. **Canaux…** modifie directement le modèle actif après validation. Utiliser **Dupliquer…** avant de créer une variante. **Renommer…** et **Supprimer…** agissent sur le modèle local. Les plages de temps et curseurs restent propres au vol en cours.
+- Rechercher `motorDelta[0,1]` pour tracer la différence entre les commandes des moteurs 0 et 1, `motorMargin` pour la distance à la borne la plus proche ou `acceleration[0]` pour la dérivée du gyro en roulis. Le survol d’un canal dans la liste indique ses sources.
 - Survoler une courbe pour lire les valeurs de la trame la plus proche. Zoomer avec la molette, glisser avec le bouton gauche pour cadrer ou avec le bouton droit pour déplacer la fenêtre.
 - Cliquer deux fois à des endroits distincts pour poser A et B. **Entre A et B** cadre les deux trames incluses. Un troisième clic commence une nouvelle mesure. **Vol entier** réinitialise la plage et les curseurs.
 - Pour une sélection précise, saisir le début en secondes sur l’horloge du journal et la durée en millisecondes, puis cliquer sur **Cadrer**. En cas de retour ou de répétition des horodatages, la navigation utilise les indices de trames.

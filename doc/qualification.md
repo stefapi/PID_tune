@@ -21,11 +21,24 @@ uv run --locked --extra desktop --group bundle python scripts/check_desktop.py
 
 Le lot 0.2-A lit les colonnes Arrow nécessaires à la vue courante. Les trames sont conservées en mémoire pour consulter les valeurs natives, déplacer les curseurs et exporter. Le chargement de la vue est synchrone. La mémoire dépend donc de la durée du vol et du nombre de canaux choisis. Le tracé conserve les extrêmes dans leur ordre temporel et sépare les plages aux interruptions et aux valeurs absentes.
 
-**Recette T11 partielle.** Ouvrir `data/blackbox/chirp/20250907_aosmini_00.bbl`. Dans Courbes, saisir le début natif 198,158 s et la durée 300 ms, puis cadrer. Poser deux curseurs et passer à Moteurs. Les deux repères restent en place. La fenêtre [198 158 000, 198 458 000[ µs contient 601 trames. Les six colonnes du CSV ont été vérifiées sur les 601 lignes contre les données Arrow, avec un premier temps de 198 158 323 µs et un dernier de 198 457 950 µs.
+**Recette T11 partielle.** Ouvrir `data/blackbox/chirp/20250907_aosmini_00.bbl`. Dans Courbes, saisir le début natif 198,158 s et la durée 300 ms, puis cadrer. Poser deux curseurs et passer à Moteurs. Les deux repères restent en place. La fenêtre [198 158 000, 198 458 000[ µs contient 601 trames. Les six colonnes du CSV en 0.2-A ont été vérifiées sur les 601 lignes contre les données Arrow, avec un premier temps de 198 158 323 µs et un dernier de 198 457 950 µs.
 
 Les [tests numériques](../tests/test_explorer.py) vérifient notamment les pics voisins de signes opposés, les coupures, les cellules vides, les noms de colonnes sensibles, les horloges non monotones et l’annulation sans remplacement du fichier existant. Les [tests Qt](../tests/test_desktop.py) vérifient les curseurs, le changement de vue, l’export et la réouverture d’une sélection personnalisée avec un signal absent.
 
-**Périmètre.** Les sept vues proposent une première sélection de courbes. L’erreur correspond à la consigne moins le gyro du même axe et nécessite des unités angulaires connues. Le nom de la somme PID énumère uniquement les contributions disponibles. Les commandes en pourcentage et les fréquences mécaniques se sélectionnent via Canaux si les conversions sont disponibles. La vue Alimentation conserve les champs bruts quand les unités électriques sont inconnues. Une seule sélection personnalisée persiste dans `explorer.ini` du répertoire de cache. Les modèles nommés, les échelles manuelles, les calculs complémentaires et les références persistantes de plage restent à développer.
+**Périmètre.** Les sept vues proposent une première sélection de courbes. L’erreur correspond à la consigne moins le gyro du même axe et nécessite des unités angulaires connues. Le nom de la somme PID énumère uniquement les contributions disponibles. Les commandes en pourcentage et les fréquences mécaniques se sélectionnent via Canaux si les conversions sont disponibles. La vue Alimentation conserve les champs bruts quand les unités électriques sont inconnues.
+
+### Modèles et canaux calculés
+
+Le lot 0.2-B conserve les modèles nommés et la vue personnalisée dans `explorer.ini` du cache. Les tests Qt couvrent le cycle de vie des modèles, l’ordre des pistes, le refus d’une échelle inversée, les couleurs, le masquage, le passage à un journal incomplet et le redémarrage. Un canal manquant conserve sa place dans l’éditeur. Les axes et les signaux sont enregistrés par leur nom logique. La restauration persistante de la plage et des curseurs reste à développer.
+
+Les tests numériques utilisent des trames synthétiques réparties sur plusieurs blocs Arrow.
+
+- `acceleration[i]` calcule la différence arrière du gyro filtré en deg/s² avec l’intervalle natif. La première valeur et celles qui suivent une interruption sont vides. Une horloge non qualifiée désactive ce canal.
+- `weightP[i]` et ses équivalents I, D et F donnent la part de la valeur absolue du terme dans la somme des valeurs absolues disponibles, en pourcentage. Une somme nulle laisse la cellule vide.
+- `motorMin`, `motorMax` et `motorDelta[i,j]` utilisent les commandes brutes, avec la convention i moins j. `motorMargin` mesure la plus petite distance aux bornes sur tous les moteurs en points de pourcentage de la plage calibrée. Une valeur négative indique un dépassement. La conversion doit être connue pour tous les moteurs.
+- `power` multiplie la tension en V par le courant en A sur la même trame si l’horloge est valide. Les journaux du corpus conservent leurs unités électriques brutes. Le calcul en watts a donc été testé sur des données synthétiques.
+
+**Essai AOS Mini.** Lancer `PIDCORE_CORPUS=1 .venv/bin/pytest -qs tests/test_desktop.py -k aos_mini`. Le test cadre 300 ms à 198,158 s, pose deux repères, ouvre Moteurs, enregistre le modèle et compare les champs natifs du CSV à Arrow sur 601 lignes. Un essai local Linux hors écran à 1080 × 620 a mesuré 77,6 ms du changement de vue à la capture du rendu pour huit canaux. Les tableaux de temps et de valeurs conservés représentent 34,9 Mio. Cette mesure ponctuelle exclut le décodage initial et ne mesure pas le pic mémoire du processus.
 
 ## Essai local
 

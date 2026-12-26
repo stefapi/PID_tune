@@ -113,3 +113,77 @@ def test_export_abort_and_invalid_clock(tmp_path):
         traces.export(output, 1, 1)
     with pytest.raises(ValueError):
         traces.export(tmp_path / "log.bbl", 0, 200)
+
+
+def test_derived_channels_and_export_across_cuts(tmp_path):
+    data = pa.table(
+        {
+            "time": [1000, 1500, 2000, 4500, 5500],
+            "gyroADC[0]": [1, 3, 2, 100, 95],
+            "axisP[0]": [0, -3, 1, 1, 1],
+            "axisD[0]": [0, 1, -1, 2, 1],
+            "motor[0]": [100, 300, 900, 1100, 1200],
+            "motor[1]": [400, 800, 400, 200, 600],
+            "vbatLatest": [20] * 5,
+            "amperageLatest": [2, 3, None, 4, 0],
+        }
+    )
+    path = tmp_path / "derived.arrow"
+    with pa.ipc.new_file(str(path), data.schema) as writer:
+        writer.write_table(data, max_chunksize=2)
+    units = {"gyroADC[0]": "deg/s", "vbatLatest": "V", "amperageLatest": "A"}
+    session = {
+        "frames": 5,
+        "fields": {k: {"unit": units.get(k, "raw")} for k in data.column_names},
+        "interruptions": [{"frame": 3}],
+        "capabilities": {
+            "clock_valid": True,
+            "conversions": {
+                f"motorPercent[{i}]": {
+                    "source": f"motor[{i}]",
+                    "unit": "%",
+                    "origin": 100,
+                    "factor": 0.1,
+                }
+                for i in range(2)
+            },
+        },
+    }
+    names = [
+        "weightP[0]",
+        "weightD[0]",
+        "acceleration[0]",
+        "motorMin",
+        "motorMax",
+        "motorDelta[0,1]",
+        "motorMargin",
+        "power",
+    ]
+    traces = Traces(path, session, names)
+    values = traces.values
+    np.testing.assert_allclose(values["weightP[0]"], [np.nan, 75, 50, 100 / 3, 50])
+    np.testing.assert_allclose(values["weightD[0]"], [np.nan, 25, 50, 200 / 3, 50])
+    np.testing.assert_allclose(
+        values["acceleration[0]"], [np.nan, 4000, -2000, np.nan, -5000]
+    )
+    np.testing.assert_allclose(values["motorMin"], [100, 300, 400, 200, 600])
+    np.testing.assert_allclose(values["motorMax"], [400, 800, 900, 1100, 1200])
+    np.testing.assert_allclose(values["motorDelta[0,1]"], [-300, -500, 500, 900, 600])
+    np.testing.assert_allclose(values["motorMargin"], [0, 20, 20, 0, -10])
+    np.testing.assert_allclose(values["power"], [40, 60, np.nan, 80, 0])
+    target = tmp_path / "derived.csv"
+    traces.export(target, 2000, 5501)
+    with target.open(encoding="utf-8") as f:
+        rows = list(csv.DictReader(f))
+    assert rows[0]["power [W]"] == ""
+    assert rows[0]["acceleration[0] [deg/s²]"] == "-2000.0"
+    assert rows[1]["acceleration[0] [deg/s²]"] == ""
+    assert rows[1]["motorDelta[0,1] [raw]"] == "900"
+    session["fields"]["vbatLatest"]["unit"] = "raw"
+    assert "power" not in catalogue(session)
+    session["fields"]["vbatLatest"]["unit"] = "V"
+    session["capabilities"]["conversions"].pop("motorPercent[1]")
+    session["capabilities"]["clock_valid"] = False
+    assert not {"power", "acceleration[0]", "motorMargin"}.intersection(
+        catalogue(session)
+    )

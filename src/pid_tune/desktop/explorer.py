@@ -3,18 +3,15 @@
 import re
 from pathlib import Path
 
-from PySide6.QtCore import QSettings, Qt, QThread, Signal
+from PySide6.QtCore import QSettings, QSignalBlocker, Qt, QThread, Signal
 from PySide6.QtWidgets import (
     QComboBox,
-    QDialog,
-    QDialogButtonBox,
     QDoubleSpinBox,
     QFileDialog,
     QHBoxLayout,
+    QInputDialog,
     QLabel,
-    QLineEdit,
-    QListWidget,
-    QListWidgetItem,
+    QMenu,
     QMessageBox,
     QPushButton,
     QVBoxLayout,
@@ -23,6 +20,7 @@ from PySide6.QtWidgets import (
 
 from ..analysis.explorer import Traces, catalogue, sensitive
 from .plot import Plot
+from .views import ChannelDialog, Track, load_views, save_views, tracks
 
 PRESETS = (
     "Suivi PID",
@@ -45,7 +43,13 @@ def preset(session: dict, mode: int, axis: int) -> list[str]:
         ]
     if mode == 2:
         motors = [k for k in catalog if re.fullmatch(r"motor\[\d+\]", k)]
-        return motors or ["motor[0]"]
+        rpm = [k for k in catalog if re.fullmatch(r"eRPM\[\d+\]", k)]
+        extras = [
+            k
+            for k in ("motorMin", "motorMax", "motorMargin", "motorDelta[0,1]")
+            if k in catalog
+        ]
+        return (motors + rpm + extras)[:8] or ["motor[0]"]
     if mode == 3:
         return [f"{k}[{axis}]" for k in ("gyroUnfilt", "gyroADC", "axisD")]
     if mode == 4:
@@ -55,7 +59,7 @@ def preset(session: dict, mode: int, axis: int) -> list[str]:
             "rcCommand[3]",
             "setpoint[3]",
         ]
-    return ["vbatLatest", "amperageLatest"]
+    return ["vbatLatest", "amperageLatest", "power"]
 
 
 class ExportThread(QThread):
@@ -90,17 +94,31 @@ class Explorer(QWidget):
         self.settings = QSettings(
             str(cache / "explorer.ini"), QSettings.Format.IniFormat
         )
-        saved = self.settings.value("channels", ["gyroADC[0]"], type=list)
-        self.custom = (
-            [k for k in saved if isinstance(k, str)][:8]
-            if isinstance(saved, list)
-            else ["gyroADC[0]"]
-        )
+        self.views = load_views(self.settings)
+        self.custom = [t.name for t in self.views[""]]
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 10, 0, 0)
         bar = QHBoxLayout()
         self.view = QComboBox()
         self.view.addItems(PRESETS)
+        self.view.setSizeAdjustPolicy(
+            QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
+        )
+        self.view.setMinimumContentsLength(15)
+        for name in sorted(filter(None, self.views), key=str.casefold):
+            self.view.addItem("★ " + name, name)
+        models = QPushButton("Modèles")
+        menu = QMenu(models)
+        self.save_action = menu.addAction(
+            "Enregistrer sous…", lambda: self.manage_model("save")
+        )
+        self.rename_action = menu.addAction(
+            "Renommer…", lambda: self.manage_model("rename")
+        )
+        self.delete_action = menu.addAction(
+            "Supprimer…", lambda: self.manage_model("delete")
+        )
+        models.setMenu(menu)
         self.axis = QComboBox()
         self.axis.addItems(["Roulis", "Tangage", "Lacet"])
         self.view.currentIndexChanged.connect(self.refresh)
@@ -110,7 +128,7 @@ class Explorer(QWidget):
         reset = QPushButton("Vol entier")
         self.csv = QPushButton("Exporter CSV…")
         self.csv.clicked.connect(self.export)
-        for w in (self.view, self.axis, choose, reset, self.csv):
+        for w in (self.view, self.axis, choose, models, reset, self.csv):
             bar.addWidget(w)
         layout.addLayout(bar)
         self.plot = Plot()
@@ -152,16 +170,97 @@ class Explorer(QWidget):
         if self.pending:
             self.refresh()
 
+    def layout_tracks(self) -> list[Track]:
+        index = self.view.currentIndex()
+        if index >= 6:
+            return self.views[self.view.currentData() or ""]
+        return tracks(preset(self.session, index, self.axis.currentIndex()))
+
     def selection(self) -> list[str]:
-        if self.view.currentIndex() == 6:
-            return self.custom
-        return preset(self.session, self.view.currentIndex(), self.axis.currentIndex())
+        return [t.name for t in self.layout_tracks() if not t.hidden]
+
+    def fill_models(self, selected: str):
+        with QSignalBlocker(self.view):
+            while self.view.count() > len(PRESETS):
+                self.view.removeItem(len(PRESETS))
+            for name in sorted(filter(None, self.views), key=str.casefold):
+                self.view.addItem("★ " + name, name)
+            self.view.setCurrentIndex(self.view.findData(selected) if selected else 6)
+        self.refresh()
+
+    def change_model(self, action: str, name: str = ""):
+        current = self.view.currentData() or ""
+        name = name.strip()
+        if action in ("rename", "delete") and not current:
+            return
+        if action != "delete" and (
+            not name
+            or len(name) > 48
+            or any(
+                key.casefold() == name.casefold()
+                and (action != "rename" or key != current)
+                for key in self.views
+            )
+        ):
+            self.message.setText("Choisissez un nom unique de 1 à 48 caractères.")
+            return
+        updated = self.views.copy()
+        if action == "delete":
+            updated.pop(current)
+            name = ""
+        elif action == "rename":
+            updated[name] = updated.pop(current)
+        elif action == "save":
+            updated[name] = self.layout_tracks()
+        else:
+            raise ValueError(action)
+        if not save_views(self.settings, updated):
+            self.message.setText("Écriture des modèles impossible.")
+            return
+        self.views = updated
+        self.fill_models(name)
+
+    def manage_model(self, action: str):
+        current = self.view.currentData() or ""
+        if action == "delete":
+            if (
+                QMessageBox.question(self, "Supprimer ce modèle ?", current)
+                == QMessageBox.StandardButton.Yes
+            ):
+                self.change_model(action)
+            return
+        initial = (
+            current if action == "rename" else current + " (copie)" if current else ""
+        )
+        name, ok = QInputDialog.getText(
+            self, "Modèle de courbes", "Nom du modèle", text=initial
+        )
+        if ok:
+            self.change_model(action, name)
+
+    def choose(self):
+        dialog = ChannelDialog(self, self.session, self.layout_tracks())
+        if dialog.exec():
+            key = self.view.currentData() or ""
+            self.views[key] = dialog.result_tracks
+            self.custom = [t.name for t in self.views[""]]
+            self.fill_models(key)
+            if not save_views(self.settings, self.views):
+                self.message.setText(
+                    "Modifications en mémoire uniquement · écriture impossible"
+                )
+        dialog.deleteLater()
 
     def refresh(self):
         if not self.session:
             return
+        named = bool(self.view.currentData())
+        self.save_action.setText("Dupliquer…" if named else "Enregistrer sous…")
+        self.rename_action.setEnabled(named)
+        self.delete_action.setEnabled(named)
         self.axis.setEnabled(self.view.currentIndex() in (0, 1, 3, 4))
-        names = self.selection()
+        layout = self.layout_tracks()
+        names = [t.name for t in layout if not t.hidden]
         try:
             data = Traces(self.cache / self.session["arrow"], self.session, names)
         except (OSError, ValueError, KeyError) as exc:
@@ -186,12 +285,22 @@ class Explorer(QWidget):
             0.001 if data.by_time else 1,
             (data.x[-1] - data.x[0] + 1) / (1000 if data.by_time else 1),
         )
-        self.plot.display(data, reset)
+        self.plot.display(data, reset, layout)
+        notes = []
+        partial = [k for k in data.channels if re.fullmatch(r"sum[PIDF]{1,3}\[\d\]", k)]
+        if partial:
+            notes.append("Somme partielle · " + ", ".join(partial))
         missing = [k for k in names if k not in data.channels]
+        if "power" in missing:
+            missing.remove("power")
+            notes.append(
+                "Puissance indisponible · tension en V, courant en A et horloge valide requis"
+            )
+        if missing:
+            notes.append("Absents · " + ", ".join(missing))
         self.message.setText(
-            "Absents · " + ", ".join(missing)
-            if missing
-            else "Molette pour zoomer   ·   Glisser pour cadrer   ·   Clic droit pour déplacer"
+            "   ·   ".join(notes)
+            or "Molette pour zoomer   ·   Glisser pour cadrer   ·   Clic droit pour déplacer"
         )
 
     def apply_range(self):
@@ -240,79 +349,6 @@ class Explorer(QWidget):
         self.csv.setEnabled(
             bool(self.writer) or any(not sensitive(k) for k in data.channels)
         )
-
-    def choose(self):
-        dialog = QDialog(self)
-        dialog.setWindowTitle("Canaux de la vue personnalisée")
-        dialog.resize(510, 500)
-        layout = QVBoxLayout(dialog)
-        search = QLineEdit()
-        search.setPlaceholderText("Rechercher un signal ou une unité")
-        layout.addWidget(search)
-        items = QListWidget()
-        layout.addWidget(items)
-        signals = catalogue(self.session)
-        chosen = self.selection()
-        for name in dict.fromkeys([*chosen, *signals]):
-            if name == "time":
-                continue
-            c = signals.get(name)
-            info = "absent"
-            if c:
-                source = (
-                    "calculé"
-                    if c.operation != "native"
-                    else "normalisé"
-                    if self.session["fields"][name]["raw_scale"] != "1"
-                    else "enregistré"
-                )
-                info = f"{c.unit}   ·   {source}"
-            item = QListWidgetItem(f"{name}    ·    {info}")
-            item.setData(Qt.ItemDataRole.UserRole, name)
-            item.setCheckState(
-                Qt.CheckState.Checked if name in chosen else Qt.CheckState.Unchecked
-            )
-            items.addItem(item)
-
-        def narrow(text: str):
-            for i in range(items.count()):
-                item = items.item(i)
-                item.setHidden(text.casefold() not in item.text().casefold())
-
-        search.textChanged.connect(narrow)
-        hint = QLabel(
-            "Choisissez de 1 à 8 canaux. Cette vue sera mémorisée localement."
-        )
-        layout.addWidget(hint)
-        buttons = QDialogButtonBox(
-            QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
-        )
-        layout.addWidget(buttons)
-
-        def accept():
-            names = [
-                items.item(i).data(Qt.ItemDataRole.UserRole)
-                for i in range(items.count())
-                if items.item(i).checkState() == Qt.CheckState.Checked
-            ]
-            if not 1 <= len(names) <= 8:
-                hint.setText(
-                    f"{len(names)} canaux sélectionnés. Choisissez de 1 à 8 canaux."
-                )
-                return
-            self.custom = names
-            self.settings.setValue("channels", names)
-            self.settings.sync()
-            dialog.accept()
-
-        buttons.accepted.connect(accept)
-        buttons.rejected.connect(dialog.reject)
-        if dialog.exec():
-            if self.view.currentIndex() == 6:
-                self.refresh()
-            else:
-                self.view.setCurrentIndex(6)
-        dialog.deleteLater()
 
     def export(self):
         if self.writer:

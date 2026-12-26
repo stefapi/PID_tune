@@ -6,17 +6,7 @@ from PySide6.QtGui import QColor, QPainter, QPen, QPixmap, QPolygonF
 from PySide6.QtWidgets import QWidget
 
 from ..analysis.explorer import Traces
-
-COLORS = (
-    "#b397ff",
-    "#5de0cb",
-    "#f9b764",
-    "#72baff",
-    "#ff8395",
-    "#dadd86",
-    "#dec5a1",
-    "#ff98e6",
-)
+from .views import Track, tracks
 
 
 class Plot(QWidget):
@@ -38,7 +28,8 @@ class Plot(QWidget):
         self.pan: tuple[float, int] | None = None
         self.background: QPixmap | None = None
 
-    def display(self, traces: Traces, reset: bool):
+    def display(self, traces: Traces, reset: bool, layout: list[Track] | None = None):
+        self.styles = {t.name: t for t in (layout or tracks(list(traces.channels)))}
         self.traces = traces
         self.hover = None
         self.drag = self.pan = None
@@ -149,9 +140,12 @@ class Plot(QWidget):
         painter.setFont(font)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         left, right = data.interval(self.start, self.end)
-        groups: dict[str, list[str]] = {}
+        groups: dict[tuple[str, str, float | None, float | None], list[str]] = {}
         for name, c in data.channels.items():
-            groups.setdefault(c.unit, []).append(name)
+            t = self.styles[name]
+            groups.setdefault(
+                (c.unit, name if t.separate else "", t.low, t.high), []
+            ).append(name)
         self.per_row = max(1, (w - 112) // 150)
         self.header = 30 + 17 * ((max(1, len(data.channels)) - 1) // self.per_row)
         for i in range(6):
@@ -169,7 +163,7 @@ class Plot(QWidget):
                 Qt.AlignmentFlag.AlignCenter,
                 "Aucun signal disponible dans cette vue",
             )
-        for group, (unit, names) in enumerate(groups.items()):
+        for group, ((unit, _, low, high), names) in enumerate(groups.items()):
             height = (h - 28 - self.header) / len(groups)
             top = self.header + 1 + group * height
             bounds: list[float] = []
@@ -178,6 +172,8 @@ class Plot(QWidget):
                 if np.isfinite(v).any():
                     bounds.extend((float(np.nanmin(v)), float(np.nanmax(v))))
             lo, hi = (min(bounds), max(bounds)) if bounds else (-1, 1)
+            if low is not None and high is not None:
+                lo, hi = low, high
             if lo == hi:
                 lo -= 1
                 hi += 1
@@ -189,8 +185,10 @@ class Plot(QWidget):
                 y = int(top + height * j / 2)
                 painter.setPen(QColor("#31415b"))
                 painter.drawLine(65, y, w - 15, y)
+            painter.save()
+            painter.setClipRect(QRectF(65, top, w - 80, height))
             for name in names:
-                color = COLORS[list(data.channels).index(name) % len(COLORS)]
+                color = self.styles[name].color
                 painter.setPen(QPen(QColor(color), 1.25))
                 for indices in data.paths(name, self.start, self.end, w - 80):
                     xs = self.map_x(data.x[indices])
@@ -207,6 +205,7 @@ class Plot(QWidget):
                                 [QPointF(x, y) for x, y in zip(xs, ys, strict=True)]
                             )
                         )
+            painter.restore()
         painter.end()
         self.background = layer
 
@@ -253,7 +252,7 @@ class Plot(QWidget):
             if idx is not None:
                 value = f" {values[idx]:.4g}" if np.isfinite(values[idx]) else " —"
             text = name + value
-            painter.setPen(QColor(COLORS[i % len(COLORS)]))
+            painter.setPen(QColor(self.styles[name].color))
             pos = 112 + step * (i % self.per_row)
             painter.drawText(
                 pos,
