@@ -77,6 +77,16 @@ def main() -> int:
                 and result.free_us
                 and window.explorer.session["capabilities"]["setpoint_xyz"]
             ):
+                from .response import ResponseDialog
+
+                diagnostic = ResponseDialog(window.pid, result)
+                ok = (
+                    ok
+                    and "Suivi mesuré" in diagnostic.direct.text()
+                    and "Durée insuffisante" in diagnostic.coverage.text()
+                    and not diagnostic.open_button.isEnabled()
+                )
+                diagnostic.deleteLater()
                 ok = ok and all(
                     axis.metrics is not None
                     and len(axis.evidence) == 5

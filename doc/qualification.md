@@ -2,6 +2,19 @@
 
 La [préversion 1.0.0a2](../HISTORY.md) couvre les jalons 0.1 et 0.2 du [plan](v1/plan-developpement.md). Le noyau importe les journaux en lecture seule, l’interface Qt permet de vérifier les résultats et d’exporter des sélections natives.
 
+## Couverture du suivi
+
+Le lot 0.5-A sépare la disponibilité du suivi temporel, du transfert de Welch et de l’échelon Wiener. Le compteur Welch exige au moins une fréquence qualifiée par axe. Une raie isolée reste un point. Une bande continue depuis zéro s’arrête à la raie précédant le premier rejet. Une composante continue rejetée laisse cette bande indéfinie, même si d’autres fréquences sont exploitables. Aucun trou n’est interpolé.
+
+La durée du suivi est la somme des intervalles natifs admissibles. La durée de Welch correspond au nombre d’échantillons distincts couverts par ses fenêtres, divisé par la cadence mesurée. La cohérence brute reste visible pour les raies exclues, sauf si moins de deux fenêtres subsistent ou si la puissance d’un canal est nulle. Avec zéro fenêtre, les puissances et les votes sont également absents. Aucune valeur brute ne lève un rejet.
+
+### Recette T09 et T27 · disponibilité
+
+1. Rejouer le [diagnostic](diagnostic-welch-wiener.md) avant puis après modification. Les 27 lignes du [CSV](diagnostic-welch-wiener.csv) sont reproduites à l’identique. Les sept vols modernes donnent 21 transferts partiels et aucun échelon. Les deux journaux historiques signalent la consigne directe absente sur trois axes chacun.
+2. Sur le premier AOS Mini, analyser le vol entier, sans filtre utilisateur, puis ouvrir le tangage. Les 417 fenêtres couvrent 108,156 s des 119,264 s de suivi. Les cinq premières raies sont retenues jusqu’à 7,82 Hz. À 9,78 Hz, la cohérence vaut 0,8488 et seulement deux blocs concordent. Vérifier la ligne correspondante avec **Voir les fréquences**.
+3. Sur le tangage de l’Apex 5, neuf raies précèdent le premier rejet et deux autres sont admises après le trou. Vérifier leur séparation. Sur le lacet du premier AOS Mini du 18 septembre, une raie reste isolée après le trou.
+4. Les [tests du noyau](../tests/test_response.py) contrôlent les intervalles, l’union des fenêtres et les valeurs indéfinies. Les [tests Qt](../tests/test_desktop.py) vérifient la sélection des lignes, l’absence de valeurs périmées après changement d’axe et les motifs des journaux historiques. La répétabilité entre gestes relève de 0.5-B.
+
 ## Essai statique
 
 Le lot 0.4-E utilise [static-pt-v1](../src/pid_tune/analysis/trial.py). La référence est un étage actif modélisé. Une copie immuable reçoit le type PT1, PT2 ou PT3 et la coupure entière strictement comprise entre zéro et Nyquist. En 3.1.5, seul le PT1 jusqu’à 255 Hz est proposé. La bande initiale de 80 à 300 Hz sert à l’affichage. Elle ne constitue pas une consigne de réglage.

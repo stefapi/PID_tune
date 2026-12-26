@@ -232,8 +232,13 @@ class ComparisonDialog(QDialog):
                 notes.append(f"{name} · aucun suivi exploitable")
             elif tab and not r:
                 notes.append(f"{name} · cadence indisponible")
-            elif tab == 1 and r and not r.spectrum.accepted.any():
-                notes.append(f"{name} · aucune fréquence qualifiée")
+            elif tab == 1 and r:
+                spectrum = r.spectrum
+                notes.append(
+                    f"{name} · {int(spectrum.accepted.sum())} raies retenues · {spectrum.covered_seconds:.2f} s couvertes"
+                    if spectrum.accepted.any()
+                    else f"{name} · aucune fréquence qualifiée"
+                )
             elif tab == 2 and r:
                 if r.step and r.blocks is not None:
                     notes.append(

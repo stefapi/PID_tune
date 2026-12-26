@@ -115,7 +115,7 @@ Le [lot 0.2-D](../qualification.md#intégrité-des-exports-et-des-sélections) p
 
 **Découpage et recette.** Partir du [diagnostic Welch et Wiener](../diagnostic-welch-wiener.md). Les cinq points précédents sont répartis entre les lots suivants.
 
-- **0.5-A · Disponibilité et couverture.** Rejouer le profil initial, dissocier les états d’affichage, exposer cohérences, bandes, trous et motifs par axe. Conserver les mesures directes en cas de refus. T09 et T27.
+- **0.5-A · Disponibilité et couverture.** [Recette réalisée](../qualification.md#couverture-du-suivi) sur le profil initial. Les états, cohérences, bandes, trous et motifs par axe sont consultables indépendamment. Les mesures directes restent visibles lors d’un refus. T09 et volet couverture de T27. Les essais par geste restent en 0.5-B.
 - **0.5-B · Gestes en vol libre.** Détecter, regrouper et inspecter les gestes sur consigne. Mesurer attaque, arrêt, rebond et dispersion par régime. Tester l’influence d’un geste dominant face au vote par quarts et documenter les faux positifs. T12 et T27.
 - **0.5-C · Référence CHIRP.** Traiter les répétitions, exclusions et points d’injection. Livrer Bode, pente de phase et couverture sur bandes continues pour chaque voie. T03 et T15.
 - **0.5-D · FIR expérimental.** Comparer causalité, prédiction et sensibilité de FIR et Wiener sur systèmes connus puis gestes réservés. Rapporter biais, faux pics et taux de refus par métrique. Si la qualification échoue, garder le modèle au banc et publier ses limites. T28.

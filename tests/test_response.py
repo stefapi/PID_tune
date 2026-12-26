@@ -143,3 +143,48 @@ def test_common_transfer_keeps_complex_phase_and_exact_shared_support():
     assert not freq.size and h.shape == (2, 0)
     freq, h = common_transfer(a, replace(b, frequency=b.frequency + 0.001))
     assert not freq.size
+
+
+def test_coverage_disjoint_and_isolated():
+    x = np.random.default_rng(42).standard_normal(N * 16)
+    s = spectrum(x, x)
+    assert s.first_gap is None and s.continuous_hz == RATE / 2
+    assert len(s.regions) == 1
+    reasons = s.reasons.copy()
+    reasons[2:4] = "unstable"
+    reasons[4] = "low_coherence"
+    reasons[6:] = "weak_input"
+    z = replace(s, reasons=reasons, accepted=reasons == "")
+    assert [(r.start, r.stop, r.reason) for r in z.regions] == [
+        (0, 2, ""),
+        (2, 4, "unstable"),
+        (4, 5, "low_coherence"),
+        (5, 6, ""),
+        (6, len(s.frequency), "weak_input"),
+    ]
+    assert z.first_gap == 2 and z.continuous_hz == s.frequency[1]
+    assert reconstruct(z).refusal == "bandwidth"
+    reasons[0] = "unstable"
+    assert replace(s, reasons=reasons, accepted=reasons == "").continuous_hz is None
+
+
+def test_raw_coherence_has_no_effect_on_qualification():
+    rng = np.random.default_rng(123)
+    x = rng.normal(size=N * 32)
+    y = rng.normal(size=x.size)
+    s = spectrum(x, y)
+    assert np.isfinite(s.raw_coherence).all()
+    assert np.all(s.raw_coherence < 0.8)
+    assert not s.accepted.any() and np.isnan(s.coherence).all()
+    assert np.isnan(spectrum(x, np.zeros_like(x)).raw_coherence).all()
+    assert np.isnan(spectrum(x[:N], x[:N]).raw_coherence).all()
+
+
+def test_nominal_duration_counts_overlap_once():
+    x = np.arange(N * 6, dtype=float)
+    pairs = np.ones(len(x) - 1, bool)
+    pairs[2 * N : 3 * N] = False
+    s = spectrum(x, x, pairs=pairs)
+    assert len(s.starts) == 8
+    assert s.covered_seconds == 5 * N / RATE
+    assert spectrum(x[:3], x[:3]).covered_seconds == 0

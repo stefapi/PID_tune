@@ -1,5 +1,9 @@
 # Notes de version
 
+## 1.0.0a5.dev1 · Jalon 0.5-A · En développement
+
+Le suivi affiche séparément les mesures temporelles, la couverture de Welch et la disponibilité de Wiener. Le détail par axe rend les bandes et les rejets navigables et expose la cohérence brute quand elle est définie. Le profil de calcul reste inchangé. Le premier import peut entraîner un redécodage.
+
 ## 1.0.0a4.dev5 · Jalon 0.4-E · En développement
 
 Depuis la chaîne de filtrage, comparer un étage PT statique à une variante locale. Les courbes donnent atténuation, phase et retard de groupe. Le rejeu d’une sélection exige une entrée identifiée à pleine cadence. Le premier import peut entraîner un redécodage.

@@ -2,6 +2,7 @@
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from itertools import pairwise
 from math import ceil, log2
 
 import numpy as np
@@ -10,6 +11,15 @@ MIN_WINDOWS = 12
 HORIZON_S = 0.1
 MIN_BAND_HZ = 80
 RELATIVE_FLOOR = 1e-5
+
+
+@dataclass(frozen=True)
+class Region:
+    """Half-open bounds on the native frequency grid. Empty reason means accepted."""
+
+    start: int
+    stop: int
+    reason: str
 
 
 @dataclass(frozen=True)
@@ -22,6 +32,7 @@ class Spectrum:
     input_psd: np.ndarray
     transfer: np.ndarray
     coherence: np.ndarray
+    raw_coherence: np.ndarray
     votes: np.ndarray
     accepted: np.ndarray
     reasons: np.ndarray
@@ -29,6 +40,40 @@ class Spectrum:
     cross: np.ndarray
     block_input: np.ndarray
     block_cross: np.ndarray
+
+    @property
+    def regions(self) -> tuple[Region, ...]:
+        """Keep isolated bins, split rejected ranges on each reason change."""
+        edges = np.r_[
+            0,
+            np.flatnonzero(self.reasons[1:] != self.reasons[:-1]) + 1,
+            len(self.frequency),
+        ]
+        return tuple(
+            Region(int(a), int(b), str(self.reasons[a])) for a, b in pairwise(edges)
+        )
+
+    @property
+    def first_gap(self) -> int | None:
+        missing = np.flatnonzero(~self.accepted)
+        return int(missing[0]) if len(missing) else None
+
+    @property
+    def continuous_hz(self) -> float | None:
+        gap = self.first_gap
+        if gap == 0:
+            return None
+        return float(self.frequency[-1 if gap is None else gap - 1])
+
+    @property
+    def covered_seconds(self) -> float:
+        """Nominal sample duration, excluding gaps and counting overlap once."""
+        if not len(self.starts):
+            return 0.0
+        return (
+            float(self.size + np.minimum(self.size, np.diff(self.starts)).sum())
+            / self.rate
+        )
 
 
 @dataclass(frozen=True)
@@ -125,7 +170,12 @@ def welch(
     total = max(1, len(starts))
     power = xx.sum(0) / total
     cross = xy.sum(0) / total
-    h, coh = estimate_transfer(power, yy.sum(0) / total, cross)
+    output = yy.sum(0) / total
+    h, coh = estimate_transfer(power, output, cross)
+    # A single periodogram trivially gives unity. A silent channel is undefined.
+    raw_coherence = np.where(
+        (len(starts) >= 2) & (power > 0) & (output > 0), coh, np.nan
+    )
     local, quality = estimate_transfer(xx, yy, xy)
     scale = np.maximum(1, counts[:, None])
     xx /= scale
@@ -157,6 +207,7 @@ def welch(
         power,
         np.where(accepted, h, np.nan),
         np.where(accepted, coh, np.nan),
+        raw_coherence,
         votes,
         accepted,
         reasons,
@@ -229,10 +280,8 @@ def reconstruct(s: Spectrum) -> Response:
         return Response(s, "weak_input")
     if not s.accepted[0] or s.transfer[0].real <= 0:
         return Response(s, "dc")
-    failed = np.flatnonzero(~s.accepted)
-    last = int(failed[0]) - 1 if len(failed) else len(s.frequency) - 1
-    bandwidth = s.frequency[last]
-    if bandwidth < MIN_BAND_HZ:
+    bandwidth = s.continuous_hz
+    if bandwidth is None or bandwidth < MIN_BAND_HZ:
         return Response(s, "bandwidth")
     horizon = round(HORIZON_S * s.rate) + 1
     curve = wiener(s.input_psd, s.cross)[:horizon]

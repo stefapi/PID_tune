@@ -1262,3 +1262,64 @@ def test_trial_arrow_replay(app, tmp_path):
     app.processEvents()
     assert "D avant gain" in dialog.status.text()
     assert dialog.worker is None
+
+
+def test_partial_response_regions(two_flights):
+    from dataclasses import replace
+
+    import numpy as np
+
+    from pid_tune.analysis.response import reconstruct, welch
+    from pid_tune.desktop.response import ResponseDialog
+
+    window, flights = two_flights
+    panel = window.pid
+    window.tabs.setCurrentWidget(panel)
+    run_tracking(panel)
+    initial = panel.result
+    assert "suivi 3/3" in panel.status.text() and "Wiener 0/3" in panel.status.text()
+    x = np.random.default_rng(91).standard_normal(32768)
+    s = welch(np.arange(len(x)) * 500, x, x, np.ones(len(x) - 1, bool), 2000)
+    reasons = s.reasons.copy()
+    reasons[2:4] = "unstable"
+    reasons[5:] = "weak_input"
+    mask = reasons == ""
+    s = replace(
+        s,
+        accepted=mask,
+        reasons=reasons,
+        coherence=np.where(mask, s.coherence, np.nan),
+        transfer=np.where(mask, s.transfer, np.nan),
+    )
+    axis = replace(initial.axes[0], response=reconstruct(s))
+    dialog = ResponseDialog(panel, replace(initial, axes=(axis, *initial.axes[1:])))
+    assert "Suivi mesuré" in dialog.direct.text()
+    assert (
+        "Welch partiel" in dialog.coverage.text()
+        and "3.91 Hz" in dialog.coverage.text()
+    )
+    assert "Wiener" in dialog.info.text() and not dialog.step.lines
+    assert dialog.regions.count() == 4 and "Raie" in dialog.regions.itemText(2)
+    assert (
+        dialog.table.item(2, 4).text() == "1.0000"
+        and dialog.table.item(2, 2).text() == "—"
+    )
+    dialog.regions.setCurrentIndex(1)
+    dialog.inspect.click()
+    assert dialog.tabs.currentWidget() == dialog.table
+    selection = dialog.table.selectedRanges()[0]
+    assert (selection.topRow(), selection.bottomRow()) == (2, 3)
+    dialog.regions.setCurrentIndex(2)
+    dialog.inspect.click()
+    assert dialog.table.currentRow() == 4
+    dialog.axis.setCurrentIndex(1)
+    assert (
+        dialog.table.item(0, 4).text() == "—" and dialog.table.item(0, 1).text() == "—"
+    )
+    dialog.close()
+    wait_import(window, [flights[1]])
+    run_tracking(panel)
+    assert panel.response.isEnabled()
+    missing = ResponseDialog(panel, panel.result)
+    assert "setpoint[0]" in missing.direct.text()
+    assert not missing.inspect.isEnabled() and not missing.open_button.isEnabled()

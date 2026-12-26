@@ -23,24 +23,9 @@ from .comparison import ComparisonDialog, conditions
 from .contributions import ContributionsDialog
 from .evidence import EvidenceDialog
 from .explorer import Explorer
-from .response import ResponseDialog
+from .response import ResponseDialog, reason
 
 LABELS = {"roll": "Roulis", "pitch": "Tangage", "yaw": "Lacet"}
-REASONS = {
-    "invalid_clock": "Horloge ou cadence invalide",
-    "missing_throttle": "Gaz du mélangeur indisponibles",
-    "too_short": "Deux trames au minimum sont nécessaires",
-    "no_free_interval": "Aucun intervalle continu en Acro libre",
-    "filtered": "Aucune paire de trames ne satisfait les filtres",
-    "missing_samples": "Aucune paire de mesures valides",
-    "missing": "Champ absent",
-    "unknown_scale": "Unité non qualifiée",
-}
-
-
-def reason(code: str) -> str:
-    key, _, name = code.partition(":")
-    return " ".join((REASONS.get(key, key), name)).strip()
 
 
 class TrackingThread(QThread):
@@ -313,9 +298,11 @@ class TrackingPanel(QWidget):
         self.compare.setEnabled(usable)
         self.proofs.setEnabled(usable)
         self.details.setEnabled(any(a.contributions for a in result.axes))
-        self.response.setEnabled(any(a.response for a in result.axes))
+        # The detail view also explains missing channels on older logs.
+        self.response.setEnabled(True)
         self.status.setText(
             f"Analyse de {result.start_us / 1e6:.6f} à {result.end_us / 1e6:.6f} s · {result.free_us / 1e6:.4f} s en Acro libre avant filtres"
+            f"\nAxes disponibles · suivi {sum(a.metrics is not None for a in result.axes)}/3 · Welch {sum(bool(a.response and a.response.spectrum.accepted.any()) for a in result.axes)}/3 · Wiener {sum(bool(a.response and a.response.step) for a in result.axes)}/3"
         )
         for i, axis in enumerate(result.axes):
             m = axis.metrics
