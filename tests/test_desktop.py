@@ -2016,3 +2016,122 @@ def test_multiflight_gestures_and_targeted_rpm(tmp_path, app, monkeypatch):
     w.compare_flights()
     assert w.sessions.currentRow() == 1 and w.explorer.plot.pins == [78559]
     w.close()
+
+
+def test_dashboard_ignores_late_results(two_flights, app, monkeypatch):
+    from threading import Event
+
+    from pid_tune.analysis.events import Timeline
+    from pid_tune.desktop import dashboard
+
+    w, _ = two_flights
+    s = w.entries[0]
+    s["free_flight_ranges"] = [[0, s["frames"]]]
+    s["capabilities"]["clock_valid"] = True
+    w.entries.append(dict(s, offset=1, index=2, craft="B"))
+    w.sessions.addItem("B")
+    started = Event()
+    release = Event()
+    calls = []
+
+    def delayed(cache, session, cancelled, publish):
+        calls.append(session["index"])
+        started.set()
+        release.wait(5)
+        publish("events", (Timeline((), (), "empty"), []))
+        return {"cards": [], "profile": "test"}, {}
+
+    monkeypatch.setattr(dashboard, "inspect_session", delayed)
+    panel = w.dashboard
+    w.tabs.setCurrentWidget(w.summary)
+    panel.invalidate()
+    panel.start()
+    try:
+        assert started.wait(3)
+        old = panel.generation
+        w.sessions.setCurrentRow(1)
+        panel.receive(old, "tracking", object())
+        assert not panel.results and "Session 2" in panel.status.text()
+        assert "attente" in panel.grid.item(0, 1).text()
+    finally:
+        release.set()
+    assert panel.worker.wait(5000)
+    app.processEvents()
+    panel.start()
+    assert panel.worker.wait(5000)
+    app.processEvents()
+    assert calls == [1, 2] and set(panel.results) == {"events", "advisor"}
+    assert panel.grid.item(2, 1).text() == "Aucun arrêt"
+    panel.invalidate()
+    panel.run.click()
+    assert not panel.pending and "annulée" in panel.status.text()
+    w.entries[0]["free_flight_ranges"] = []
+    w.sessions.setCurrentRow(0)
+    assert not panel.run.isEnabled() and "Aucune plage" in panel.status.text()
+    assert not panel.results and not panel.grid.item(0, 1).text().startswith(
+        "En attente"
+    )
+
+
+@pytest.mark.skipif(not os.getenv("PIDCORE_CORPUS"), reason="requires local logs")
+def test_dashboard_proofs_and_return(tmp_path, app, monkeypatch):
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+
+    from pid_tune.desktop.advisor import AdvisorDialog
+
+    w = Window(tmp_path)
+    w.show()
+    log = (
+        Path(__file__).resolve().parents[1]
+        / "data/blackbox/chirp/20250907_aosmini_00.bbl"
+    )
+    wait_import(w, [log])
+    d = w.dashboard
+    d.start()
+    assert d.worker.wait(30000)
+    app.processEvents()
+    assert list(d.results) == ["events", "diagnostics", "tracking", "advisor"]
+    assert d.grid.item(5, 1).text() == "33 / 52 / 26"
+    assert d.grid.item(2, 1).text() == "8 · 3 rebonds"
+    assert "64 gestes" in d.info.text()
+    d.open(5, 1)
+    assert w.settings.item(w.settings.currentRow(), 0).text() == "rollPID"
+    QTest.keyClick(w, Qt.Key.Key_Left, Qt.KeyboardModifier.AltModifier)
+    assert w.tabs.currentWidget() is w.summary
+    d.open(0, 2)
+    assert w.pid.result is d.results["tracking"] and w.pid.table.currentRow() == 1
+    assert (
+        w.explorer.axis.currentIndex() == 1 and "gyroADC[1]" in w.explorer.selection()
+    )
+    w.tabs.setCurrentWidget(w.summary)
+    before = d.grid.item(1, 1).text()
+    d.band.setCurrentIndex(1)
+    assert d.grid.item(1, 1).text() != before and not d.worker
+    d.open(1, 1)
+    spec = d.results["diagnostics"][0].spectra["roll"]
+    assert w.noise.result is spec.windows and w.noise.high.value() == 90
+    assert "Acro libre" in w.noise.summary.text()
+    w.tabs.setCurrentWidget(w.summary)
+    d.open(2, 1)
+    events = w.events_panel
+    assert events.result is d.results["events"][0]
+    assert events.rows[events.grid.currentRow()].response.rebound
+    w.tabs.setCurrentWidget(w.summary)
+    d.open(3, 1)
+    assert w.diagnostics.result is d.results["diagnostics"][0]
+    assert w.diagnostics.card.axis == "roll"
+    w.tabs.setCurrentWidget(w.summary)
+    seen = []
+
+    def inspect(dialog):
+        assert dialog.worker is None
+        seen.append(dialog.rows[dialog.grid.currentRow()])
+        dialog.close()
+        return 0
+
+    monkeypatch.setattr(AdvisorDialog, "exec", inspect)
+    d.open(4, 1)
+    assert seen == [d.actions[4, 1][1]]
+    assert seen[0]["scope"]["axis"] == "roll"
+    w.close()

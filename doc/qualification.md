@@ -2,6 +2,26 @@
 
 La [préversion 1.0.0a2](../HISTORY.md) couvre les jalons 0.1 et 0.2 du [plan](v1/plan-developpement.md). Le noyau importe les journaux en lecture seule, l’interface Qt permet de vérifier les résultats et d’exporter des sélections natives.
 
+## Tableau de bord
+
+### Recette F17 et T19 · 0.9-A
+
+1. Ouvrir `20250907_aosmini_00.bbl` avec une bibliothèque de test sans exclusions. Le tableau affiche la session, le profil éventuel, la couverture et P/I/D dès la lecture. Le calcul porte sur les périodes Acro libres de la session entière. Le bandeau temporel conserve aussi les passages CHIRP et exclus.
+2. En roulis, vérifier P/I/D = 33/52/26 et une erreur RMS de 16,44 °/s sur environ 119,3 s. Sur 64 événements de session, huit arrêts de roulis sont complets. Trois présentent un rebond candidat. Cliquer sur la cellule pour retrouver le premier dans **Événements**, puis ouvrir le témoin. Revenir avec **Alt+←** après fermeture du dialogue.
+3. Vérifier 4,36 °/s RMS en roulis entre 20 et 500 Hz. Choisir 20–90 Hz, puis ouvrir le spectre. Les mêmes fenêtres et la même bande sont utilisées. Ouvrir le suivi en tangage et vérifier la ligne sélectionnée. Ouvrir un diagnostic puis le premier contrôle Advisor et vérifier l’axe.
+4. Changer de vol en cours de calcul, annuler puis relancer. Les mesures du précédent disparaissent immédiatement. Le test retarde volontairement la première tâche et injecte une publication périmée. Une session sans plage Acro libre conserve ses réglages et explique l’absence des mesures.
+5. Ouvrir les deux journaux Betaflight 3.1. Les consignes manquantes empêchent le calcul du suivi. Les contrôles hors périmètre restent identifiés comme insuffisants.
+
+**Interprétation.** Le suivi est pondéré par le temps. Le gyro RMS est la racine de la puissance moyenne des fenêtres de Hann dans la bande, sur le gyro avant filtrage si la paire est exploitable, sinon sur le gyro filtré. La borne supérieure est limitée à Nyquist. Le survol donne le signal, le nombre de fenêtres et les limites disponibles. La bande peut contenir du mouvement commandé. Les valeurs diffèrent de la comparaison multivol qui équilibre les classes de gaz communes. Les compteurs de diagnostics et de contrôles portent sur les entrées visibles. Le premier contrôle à examiner ne constitue pas une direction de réglage.
+
+Le [relevé par axe des neuf journaux](tableau-de-bord.csv) est produit sans masquage ni correction locale. Les compteurs de session sont répétés sur les trois lignes du même vol.
+
+```sh
+PIDCORE_CORPUS=1 .venv/bin/pytest -q tests/test_desktop.py -k dashboard
+.venv/bin/python scripts/diagnose_dashboard.py > build/dashboard09a.csv
+cmp build/dashboard09a.csv doc/tableau-de-bord.csv
+```
+
 ## Bibliothèque de drones
 
 ### Recette T18 du lot 0.8-A

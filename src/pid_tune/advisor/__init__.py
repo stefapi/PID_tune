@@ -16,7 +16,7 @@ from .controls import STOP_RULES, passages
 from .rules import FIRMWARE, PROFILE, RULES, Observation, evaluate
 
 
-def snapshot(cache, s, cancelled):
+def snapshot(cache, s, cancelled, publish=None):
     timeline = events.analyze_session(cache, s, cancelled)
     records = history(cache, s)
     blocked = {key for key, versions in records.items() if versions[0].blocked}
@@ -25,9 +25,13 @@ def snapshot(cache, s, cancelled):
         return Identity.of(method, e) not in blocked
 
     items = [e for e in timeline.events if eligible(timeline.method, e)]
+    if publish:
+        publish("events", (timeline, items))
     report = diagnostics.analyze_session(
         cache, s, cancelled, timeline=timeline, eligible=eligible
     )
+    if publish:
+        publish("diagnostics", report)
     cards = {
         (c.axis, c.rule): c
         for c in report.cards
@@ -40,6 +44,10 @@ def snapshot(cache, s, cancelled):
         int(data.x[0]), int(data.x[-1]) + 1, (), 0, "Advisor", ("gyroADC[0]",)
     ).encode(data)
     analysis = tracking(cache, s, reference, cancelled=cancelled)
+    if publish:
+        publish("tracking", analysis)
+        if s["family"] != FIRMWARE:
+            return {}, 0, {}, {}
     facts = {}
     for result in analysis.axes:
         axis = result.axis
@@ -69,7 +77,9 @@ def analyze_session(cache, session, objective=None):
     return report
 
 
-def inspect_session(cache, session, cancelled=lambda: False, *, objective=None):
+def inspect_session(
+    cache, session, cancelled=lambda: False, *, objective=None, publish=None
+):
     if objective not in (None, "preserve", "progressive", "responsive"):
         raise ValueError("Objectif inconnu")
     session = rpm_view(cache, session)
@@ -85,7 +95,16 @@ def inspect_session(cache, session, cancelled=lambda: False, *, objective=None):
         elif not session["free_flight_ranges"]:
             missing = "no_free_flight"
         else:
-            facts, excluded, sources, stops = snapshot(cache, session, cancelled)
+            facts, excluded, sources, stops = snapshot(
+                cache, session, cancelled, publish
+            )
+    elif (
+        publish
+        and session["capabilities"]["clock_valid"]
+        and session["free_flight_ranges"]
+    ):
+        # Legacy logs still have useful measurements outside the Advisor scope.
+        snapshot(cache, session, cancelled, publish)
     cards = []
     evidence = {}
     for rule in RULES:

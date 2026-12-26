@@ -433,10 +433,10 @@ class DiagnosticsPanel(QWidget):
     def find_similar(self):
         show_witnesses(self, self.card.proofs[self.proofs.currentIndex()].event)
 
-    def show_advisor(self):
+    def show_advisor(self, checked=False, *, prepared=None, focus=None):
         from .advisor import AdvisorDialog
 
-        dialog = AdvisorDialog(self)
+        dialog = AdvisorDialog(self, prepared, focus)
         if dialog.exec() and dialog.target and dialog.session is self.explorer.session:
             self.open_explorer.emit()
             self.explorer.restore(dialog.target)

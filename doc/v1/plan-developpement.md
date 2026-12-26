@@ -171,11 +171,11 @@ Le [lot 0.2-D](../qualification.md#intégrité-des-exports-et-des-sélections) p
 
 **Objectif.** Rendre le parcours complet utilisable sans connaissance des algorithmes.
 
-1. Assembler la synthèse progressive, ses compteurs et les liens vers les preuves. Stabiliser les neuf espaces, les états vides et les retours de navigation.
-2. Tester clavier, contraste, unités, changements rapides de vol, annulation et redémarrage. Mesurer les budgets de l’architecture sur machine documentée. Optimiser les points bloquants observés.
-3. Faire réaliser les quatre parcours du cahier fonctionnel par des pilotes. Relever les erreurs d’interprétation et le temps nécessaire pour retrouver la preuve. Préparer le guide local et les exemples.
-4. Figer les règles candidates avant le test indépendant. Documenter par famille et régime la précision, le rappel, les effectifs et les incertitudes. Créer le premier paquet autonome de bêta.
-5. Ouvrir le neuvième espace Tuning Advisor. Intégrer le graphe de dépendances, les cinq statuts, le dédoublonnage des curseurs, les blocages par axe, l’essai statique et les fiches avant/après. Activer uniquement les directions qualifiées. Relier la première vérification utile au tableau de bord.
+- **0.9-A · Tableau de bord.** Réalisé en `1.0.0b1.dev1`. [Recette F17 et T19](../qualification.md#tableau-de-bord) sur la synthèse progressive, les compteurs par axe, les états indisponibles, les liens vers les preuves et le retour au tableau.
+- **0.9-B · Navigation et performances.** Stabiliser les accès aux espaces, les états vides et les retours de navigation. Tester clavier, contraste, unités, changements rapides de vol, annulation et redémarrage. Mesurer les budgets de l’architecture sur machine documentée. Optimiser les points bloquants observés.
+- **0.9-C · Parcours pilotes.** Faire réaliser les quatre parcours du cahier fonctionnel par des pilotes. Relever les erreurs d’interprétation et le temps nécessaire pour retrouver la preuve. Préparer le guide local et les exemples.
+- **0.9-D · Qualification et paquet bêta.** Figer les règles candidates avant le test indépendant. Documenter par famille et régime la précision, le rappel, les effectifs et les incertitudes. Créer le premier paquet autonome de bêta.
+- **0.9-E · Tuning Advisor intégré.** Ouvrir le neuvième espace Tuning Advisor. Intégrer le graphe de dépendances, les cinq statuts, le dédoublonnage des curseurs, les blocages par axe, l’essai statique et les fiches avant/après. Activer uniquement les directions qualifiées. Relier la première vérification utile au tableau de bord.
 
 **Démonstration.** Un pilote part du tableau de bord, retrouve un rebond, inspecte un témoin puis compare ses deux vols, sans changer de logiciel ni accéder à Internet. Il explique pourquoi un pic mécanique bloque un conseil d’amortissement, ouvre les preuves et vérifie une autre modification sur un second vol.
 

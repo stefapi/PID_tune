@@ -414,10 +414,28 @@ class NoisePanel(QWidget):
                         )
         self.finished.emit()
 
-    def display(self, n, bounds, unit):
+    def show_acro(self, spec, low, high):
+        self.clear()
+        self.signal.setCurrentIndex(self.signal.findData(spec.source))
+        self.low.setValue(low)
+        self.high.setValue(high)
+        self.conditions = spec.conditions
+        self.pair = spec.pair
+        s = self.ex.session
+        self.display(
+            spec.windows, (s["first_us"], s["last_us"] + 1), "°/s", scope="Acro libre"
+        )
+        self.regimes.setEnabled(True)
+        self.compare_button.setEnabled(bool(self.pair and len(self.pair.rows)))
+        if self.compare_button.isEnabled():
+            self.compare_button.setToolTip(
+                "Comparer les gyros sur les fenêtres communes"
+            )
+
+    def display(self, n, bounds, unit, scope="Tous modes"):
         self.unit = unit
         self.bounds = bounds
-        summary = f"Tous modes · {bounds[0] / 1e6:.3f}–{bounds[1] / 1e6:.3f} s · {n.rate:.2f} Hz · Nyquist {n.rate / 2:.2f} Hz · Δf {n.resolution:.3f} Hz\nHann {n.size} trames · recouvrement 50 % · {len(n.starts)} fenêtres · rejets horloge {n.rejected_clock}, données {n.rejected_missing}"
+        summary = f"{scope} · {bounds[0] / 1e6:.3f}–{bounds[1] / 1e6:.3f} s · {n.rate:.2f} Hz · Nyquist {n.rate / 2:.2f} Hz · Δf {n.resolution:.3f} Hz\nHann {n.size} trames · recouvrement 50 % · {len(n.starts)} fenêtres · rejets horloge {n.rejected_clock}, données {n.rejected_missing}"
         self.summary.setText(summary)
         if not len(n.starts):
             self.summary.setText(

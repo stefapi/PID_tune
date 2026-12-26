@@ -108,7 +108,7 @@ def measures(rows):
 
 
 class AdvisorDialog(QDialog):
-    def __init__(self, panel):
+    def __init__(self, panel, prepared=None, focus=None):
         super().__init__(panel)
         self.panel = panel
         self.explorer = panel.explorer
@@ -175,7 +175,17 @@ class AdvisorDialog(QDialog):
             "¹ Liens vers un geste comparable sans le phénomène observé. Un geste peut servir plusieurs fois. Vérifications exploratoires en Acro libre, sans direction de réglage."
         )
         layout.addWidget(note)
-        self.start()
+        if prepared:
+            self.present(prepared)
+            if focus in self.rows:
+                self.grid.selectRow(self.rows.index(focus))
+        else:
+            self.start()
+
+    def present(self, prepared):
+        self.report, self.stops = prepared
+        self.rules = {r["rule_id"]: r for r in self.report["rules"]}
+        self.refresh()
 
     def start(self):
         self.report = None
@@ -192,9 +202,7 @@ class AdvisorDialog(QDialog):
         if self.session is not self.explorer.session:
             self.reject()
         elif job.result:
-            self.report, self.stops = job.result
-            self.rules = {r["rule_id"]: r for r in self.report["rules"]}
-            self.refresh()
+            self.present(job.result)
         else:
             self.status.setText(job.error or "Analyse indisponible")
 

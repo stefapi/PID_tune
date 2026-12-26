@@ -170,6 +170,14 @@ Chaque espace utilise le même objet immuable `Selection` : session, bornes tem
 
 Une réponse inclut son identifiant de sélection, sa révision, l’identifiant de calcul, les unités, la couverture et les avertissements. Le tableau de bord consomme les mêmes résumés que les vues détaillées. Aucun calcul de diagnostic supplémentaire dans les widgets. Les cartes pointent vers une sélection plus une preuve, par exemple un événement ou un ensemble de fenêtres spectrales. La navigation restaure le contexte sans inclure les données brutes dans les URL.
 
+### Tableau de bord progressif · 0.9-A
+
+`desktop.dashboard` affiche le profil associé, la session et les réglages issus des en-têtes sans attendre les mesures. Une temporisation de 250 ms évite de lancer le calcul sur chaque session traversée. Un seul `SummaryThread` travaille pour le tableau. Une annulation ou un changement de session incrémente sa génération. Chaque publication est vérifiée avant affichage, y compris si le pilote revient sur la première session. La fermeture attend la terminaison par signal Qt.
+
+`advisor.inspect_session` expose une publication facultative des résultats intermédiaires de `snapshot`. La chronologie, les diagnostics avec leurs spectres et le suivi alimentent les vues de détail et les contrôles. Les firmwares hors périmètre Advisor peuvent fournir des mesures indépendantes. `analysis.dashboard` résume les arrêts complets et les puissances de trois bandes pour les trois axes. Les détails reçoivent les résultats en mémoire et rétablissent l’axe, le filtre d’événements ou la bande choisie. Le tableau travaille sur la session Acro libre entière. Le cadrage manuel de Courbes ne change pas cette portée.
+
+Les exclusions de gestes et de paires, les corrections de pôles et le changement de session invalident le tableau. Une modification de bande réutilise les puissances disponibles. La réouverture de la synthèse tient compte des masquages locaux. Le premier contrôle visible à examiner suit l’ordre des règles, sans arbitrage des conflits avant le lot 0.9-E.
+
 ### Invalidation
 
 **Gestes et matériel 0.8-D.** `MultiDialog` transmet les intervalles semi-ouverts de chaque vol, l’axe et la référence à `WitnessDialog`. L’instant natif de l’arrêt moins le début de la session sert au filtrage. Le classement F07 conserve son historique complet et ses exclusions. Seuls les autres vols fournissent des candidats depuis cette entrée. Un UUID commun confirme la machine. Deux UUID distincts bloquent la paire. Si A est sans profil et que plusieurs profils distincts sont sélectionnés, réduire la sélection pour lever l’ambiguïté.

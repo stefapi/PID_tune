@@ -1,5 +1,11 @@
 # Notes de version
 
+## 1.0.0b1.dev1 · Jalon 0.9-A · En développement
+
+- Tableau de bord progressif par axe, du décodage aux contrôles Advisor. Les mesures de la session Acro libre ouvrent leurs vues sources.
+- Trois bandes gyro communes aux axes, retour par Alt+←, annulation et rejet des résultats tardifs après changement de session.
+- [Recette T19](doc/qualification.md#tableau-de-bord) et relevé sur neuf journaux. Cette préversion prépare la bêta intégrée de la 0.9.
+
 ## 1.0.0a8.dev5 · Jalon 0.8-E · En développement
 
 - Fiches avant/après depuis la comparaison, les preuves Advisor et la barre principale. Enregistrement de A avant sélection de B, avec objectif, paramètres observés et preuves.

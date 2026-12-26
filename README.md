@@ -2,13 +2,19 @@
 
 PID Tune importe des journaux Blackbox Betaflight dans une application de bureau Qt sous Linux et Windows ou en ligne de commande. Orangebox décode les vols localement. Le rapport JSON détaille les sessions, les champs disponibles, la cadence, les lacunes temporelles et les balayages CHIRP détectés. Le Tuning Advisor propose des vérifications en ligne de commande. Les directions de réglage restent désactivées.
 
-**Développement 1.0.0a8.dev5 · Fiches avant/après (0.8-E)** — [Notes de version](HISTORY.md) · [Recette de la 0.2 sur les neuf vols](doc/qualification.md#recette-de-la-préversion-100a2)
+**Développement 1.0.0b1.dev1 · Tableau de bord (0.9-A)** — [Notes de version](HISTORY.md) · [Recette de la 0.2 sur les neuf vols](doc/qualification.md#recette-de-la-préversion-100a2)
 
 ## Application de bureau
 
 Ouvrir `dist/PIDTune.exe` sous Windows x64 ou `dist/PIDTune` sous Linux x86-64 après construction. L’exécutable embarque Python, Qt et le décodeur. Il fonctionne hors ligne. Les binaires de `dist/` sont exclus de Git.
 
 Déposer les fichiers sur la fenêtre ou utiliser **Ctrl+O**. Choisir une session dans la liste pour consulter sa synthèse, la répartition des trames, les segments, les réglages et le catalogue des signaux. **Exporter le rapport** enregistre le dernier lot au format JSON. L’annulation est prise en compte entre les blocs de décodage ou d’analyse. Réouvrir les mêmes fichiers réutilise les sessions terminées.
+
+### Lire le tableau de bord
+
+Sélectionner un vol et garder **Tableau de bord** ouvert. Les réglages P/I/D et le contexte apparaissent dès la lecture. Les arrêts, les diagnostics, le gyro, le suivi puis les contrôles Advisor se complètent en arrière-plan sur toute la session Acro libre hors CHIRP. **Annuler** interrompt le calcul. **Actualiser** relance la synthèse.
+
+Cliquer sur une mesure ou utiliser les flèches puis **Entrée**. La ligne des arrêts sélectionne le premier rebond candidat de l’axe s’il existe. La bande gyro se choisit pour les trois axes. Le survol précise le signal et le nombre de fenêtres. **Alt+←** revient au tableau depuis les autres onglets. Les contrôles Advisor restent exploratoires. [Recette sur les neuf journaux](doc/qualification.md#tableau-de-bord).
 
 ### Organiser les vols par drone
 
@@ -216,7 +222,7 @@ Ouvrir **Courbes** puis choisir une vue et, si nécessaire, un axe. **Canaux…*
 - Dans **Canaux…**, cocher les signaux puis glisser les lignes pour les réordonner. Sélectionner une ligne pour régler sa couleur, la masquer ou fixer ses bornes. À unité et échelle identiques, les courbes partagent la même piste sauf si **Piste séparée** est cochée. Les signaux masqués sont exclus du CSV. Les bornes d’affichage ne limitent pas les valeurs exportées.
 - Dans **Modèles**, choisir **Enregistrer sous…**. Les modèles apparaissent avec une étoile dans la liste des vues. **Canaux…** modifie directement le modèle actif après validation. Utiliser **Dupliquer…** avant de créer une variante. **Renommer…** et **Supprimer…** agissent sur le modèle local. Les plages de temps et curseurs restent propres au vol en cours.
 - Rechercher `motorDelta[0,1]` pour tracer la différence entre les commandes des moteurs 0 et 1, `motorMargin` pour la distance à la borne la plus proche ou `acceleration[0]` pour la dérivée du gyro en roulis. Le survol d’un canal dans la liste indique ses sources.
-- Cliquer sur un segment du bandeau de **Synthèse** ou **Courbes**, ou double-cliquer sur une ligne de **Segments**, pour cadrer ses trames. Glisser sur le bandeau pour sélectionner librement. Sa largeur représente le nombre de trames. Le cadre blanc indique la sélection. **Repères** permet de passer au segment précédent ou suivant.
+- Cliquer sur un segment du bandeau de **Tableau de bord** ou **Courbes**, ou double-cliquer sur une ligne de **Segments**, pour cadrer ses trames. Glisser sur le bandeau pour sélectionner librement. Sa largeur représente le nombre de trames. Le cadre blanc indique la sélection. **Repères** permet de passer au segment précédent ou suivant.
 - Dans **Repères → Cadence et lacunes…**, choisir une courbe visible pour consulter ses sources, sa cadence et les plages sans valeur. Double-cliquer sur une lacune pour afficher son voisinage.
 - **Repères → Copier la référence** copie du JSON contenant le nom et l’empreinte du fichier, la session, l’axe, les canaux, les bornes et les curseurs. Pour la relire, ouvrir la même session, copier ce texte et choisir **Ouvrir la référence copiée**. La dernière position est aussi enregistrée localement au changement de session et à la fermeture de la fenêtre.
 - Survoler une courbe pour lire les valeurs de la trame la plus proche. Zoomer avec la molette, glisser avec le bouton gauche pour cadrer ou avec le bouton droit pour déplacer la fenêtre.

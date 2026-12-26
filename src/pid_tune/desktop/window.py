@@ -6,7 +6,7 @@ from contextlib import closing
 from pathlib import Path
 
 from PySide6.QtCore import Qt, QThread, Signal
-from PySide6.QtGui import QIcon, QKeySequence
+from PySide6.QtGui import QIcon, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QFileDialog,
@@ -31,6 +31,7 @@ from .. import __version__
 from ..importer import Library
 from ..storage.exports import atomic_text
 from ..storage.profiles import live_flights, register, rpm_view
+from .dashboard import Dashboard
 from .diagnostics import DiagnosticsPanel
 from .events import EventsPanel, navigate_stop
 from .explorer import Explorer
@@ -157,7 +158,7 @@ class Window(QMainWindow):
         self.setCentralWidget(body)
         layout = QVBoxLayout(body)
         layout.setContentsMargins(24, 18, 24, 16)
-        layout.setSpacing(14)
+        layout.setSpacing(9)
         bar = QHBoxLayout()
         bar.addWidget(label("PID Tune", "brand"))
         bar.addSpacing(10)
@@ -227,7 +228,7 @@ class Window(QMainWindow):
         details = QWidget()
         right = QVBoxLayout(details)
         right.setContentsMargins(18, 8, 0, 0)
-        right.setSpacing(12)
+        right.setSpacing(7)
         self.title = label("Importer un journal de vol", "title")
         self.subtitle = label(
             "Déposez des fichiers .BBL ou .BFL ici, ou utilisez Ctrl+O."
@@ -236,16 +237,19 @@ class Window(QMainWindow):
         right.addWidget(self.title)
         right.addWidget(self.subtitle)
         self.tabs = QTabWidget()
-        summary = QWidget()
+        self.tabs.tabBar().setStyleSheet("QTabBar::tab {padding: 10px 10px;}")
+        summary = self.summary = QWidget()
         section = QVBoxLayout(summary)
-        section.setContentsMargins(0, 14, 0, 0)
-        section.setSpacing(12)
+        section.setContentsMargins(0, 6, 0, 0)
+        section.setSpacing(6)
         cards = QHBoxLayout()
         self.stats = []
         for name in ("Durée", "Cadence", "Trames", "CHIRP"):
             box = QFrame()
             box.setObjectName("card")
             stack = QVBoxLayout(box)
+            stack.setContentsMargins(10, 6, 10, 6)
+            stack.setSpacing(2)
             stack.addWidget(label(name))
             number = label("—", "brand")
             self.stats.append(number)
@@ -255,13 +259,12 @@ class Window(QMainWindow):
         self.coverage = label("", "eyebrow")
         section.addWidget(self.coverage)
         self.overview = Overview()
+        self.overview.setFixedHeight(75)
         section.addWidget(self.overview)
-        self.axes = table("Axe", "Gyro", "Consigne", "Termes", "Suivi en Acro")
-        section.addWidget(self.axes, 1)
         self.settings = table("Réglage", "Valeur brute", "Unité", "État")
         self.segments = table("Début (trame)", "Fin exclue", "Mode", "Sélection")
         self.signals = table("Champ", "Unité", "Facteur")
-        self.tabs.addTab(summary, "Synthèse")
+        self.tabs.addTab(summary, "Tableau de bord")
         self.explorer = Explorer(cache)
         self.explorer.exported.connect(self.export_finished)
         self.overview.selected.connect(self.open_frames)
@@ -305,6 +308,11 @@ class Window(QMainWindow):
         self.tabs.addTab(self.segments, "Segments")
         self.tabs.addTab(self.settings, "Réglages")
         self.tabs.addTab(self.signals, "Signaux")
+        self.dashboard = Dashboard(self)
+        self.dashboard.finished.connect(self.task_finished)
+        section.addWidget(self.dashboard, 1)
+        self.back = QShortcut(QKeySequence("Alt+Left"), self)
+        self.back.activated.connect(lambda: self.tabs.setCurrentWidget(self.summary))
         right.addWidget(self.tabs)
         self.tabs.hide()
         self.notes = label("")
@@ -356,6 +364,7 @@ class Window(QMainWindow):
         if self.multi_dialog is None:
             self.multi_dialog = MultiDialog(self, self.cache, flights, active)
             self.multi_dialog.pairs_changed.connect(self.diagnostics.update_witness)
+            self.multi_dialog.pairs_changed.connect(self.dashboard.invalidate)
             self.multi_dialog.open_proof.connect(self.open_check_proof)
             self.multi_dialog.open_stop.connect(self.open_compared_stop)
         else:
@@ -384,6 +393,8 @@ class Window(QMainWindow):
         except (ValueError, OSError, sqlite3.Error) as exc:
             self.status.setText(f"Bibliothèque indisponible · {exc}")
             return
+        self.dashboard.profile()
+        self.dashboard.draw()
         if (view.get("rpm_poles"), view.get("rpm_origin")) != (
             ex.rpm_session.get("rpm_poles"),
             ex.rpm_session.get("rpm_origin"),
@@ -393,6 +404,7 @@ class Window(QMainWindow):
                 ex.refresh()
             self.noise.refresh_rpm()
             self.diagnostics.poles_changed()
+            self.dashboard.invalidate()
 
     def choose(self):
         paths, _ = QFileDialog.getOpenFileNames(
@@ -461,8 +473,10 @@ class Window(QMainWindow):
             self.close()
 
     def closeEvent(self, event):
+        self.dashboard.cancel()
         if (
-            self.worker
+            self.dashboard.worker
+            or self.worker
             or self.explorer.writer
             or self.pid.worker
             or self.noise.worker
@@ -584,6 +598,7 @@ class Window(QMainWindow):
         self.events_panel.bind()
         self.diagnostics.bind()
         self.noise.bind()
+        self.dashboard.invalidate()
         self.tabs.setVisible(valid)
         self.space.setVisible(not valid)
         self.notes.clear()
@@ -625,22 +640,6 @@ class Window(QMainWindow):
         )
         self.overview.session = s
         self.overview.update()
-        axes = s["capabilities"]["axes"]
-        rows = []
-        for axis, name in zip(
-            ("roll", "pitch", "yaw"), ("Roulis", "Tangage", "Lacet"), strict=True
-        ):
-            a = axes[axis]
-            rows.append(
-                (
-                    name,
-                    "Oui" if a["gyro"] else "—",
-                    "Oui" if a["setpoint"] else "—",
-                    " · ".join(a["contributions"]) or "—",
-                    "Possible" if a["free_flight_tracking"] else "Indisponible",
-                )
-            )
-        fill(self.axes, rows)
         fill(
             self.settings,
             [
