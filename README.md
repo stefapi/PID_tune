@@ -2,13 +2,21 @@
 
 PID Tune importe des journaux Blackbox Betaflight dans une application de bureau Qt sous Linux et Windows ou en ligne de commande. Orangebox décode les vols localement. Le rapport JSON détaille les sessions, les champs disponibles, la cadence, les lacunes temporelles et les balayages CHIRP détectés. Les conseils de réglage restent désactivés à ce stade.
 
-**Préversion 1.0.0a2 · Jalon 0.2** — [Notes de version](HISTORY.md) · [Recette sur les neuf vols](doc/qualification.md#recette-de-la-préversion-100a2)
+**Développement 1.0.0a3.dev1 · Suivi PID (0.3-A)** — [Notes de version](HISTORY.md) · [Recette de la 0.2 sur les neuf vols](doc/qualification.md#recette-de-la-préversion-100a2)
 
 ## Application de bureau
 
 Ouvrir `dist/PIDTune.exe` sous Windows x64 ou `dist/PIDTune` sous Linux x86-64 après construction. L’exécutable embarque Python, Qt et le décodeur. Il fonctionne hors ligne. Les binaires de `dist/` sont exclus de Git.
 
 Déposer les fichiers sur la fenêtre ou utiliser **Ctrl+O**. Choisir une session dans la liste pour consulter sa synthèse, la répartition des trames, les segments, les réglages et le catalogue des signaux. **Exporter le rapport** enregistre le dernier lot au format JSON. L’annulation est prise en compte entre les blocs de décodage ou d’analyse. Réouvrir les mêmes fichiers réutilise les sessions terminées.
+
+### Mesurer le suivi PID
+
+1. Ouvrir un vol, par exemple `data/blackbox/chirp/20250907_aosmini_00.bbl`. Dans **Courbes**, cadrer la plage souhaitée ou choisir **Vol entier**.
+2. Ouvrir **Suivi PID**. Les trois axes sont analysés ensemble. Ajuster si besoin les gaz du mélangeur, l’amplitude absolue et le sens de la consigne. Cliquer sur **Analyser cette plage**.
+3. Lire les durées et les erreurs en °/s. Le survol d’une ligne indique l’effectif et le temps du plus grand écart. Cliquer sur la ligne pour ouvrir cet échantillon dans **Courbes**, repéré par A. Pour revenir, ouvrir **Suivi PID → Revoir la plage analysée**.
+
+La plage affichée en haut suit les courbes. Les résultats restent attachés à la plage du dernier calcul jusqu’à une nouvelle analyse, un changement de filtres ou de session. Seuls les intervalles continus en Acro libre sont retenus. Les filtres d’amplitude et de sens peuvent retenir des durées différentes par axe. Le [protocole de calcul et les résultats de référence](doc/qualification.md#suivi-pid-en-acro-libre) précisent les limites. Ces mesures descriptives sont disponibles dans l’interface et ne figurent pas dans le rapport JSON d’import.
 
 ### Explorer les courbes
 

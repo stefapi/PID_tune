@@ -2,6 +2,26 @@
 
 La [préversion 1.0.0a2](../HISTORY.md) couvre les jalons 0.1 et 0.2 du [plan](v1/plan-developpement.md). Le noyau importe les journaux en lecture seule, l’interface Qt permet de vérifier les résultats et d’exporter des sélections natives.
 
+## Suivi PID en Acro libre
+
+Le lot 0.3-A utilise la méthode `free-tracking-v1`. Une paire de trames successives contribue au calcul si ses deux extrémités se trouvent dans la sélection et dans la même plage Acro libre, sans coupure, avec consigne et gyro filtré valides en °/s. Les deux trames doivent satisfaire chaque filtre actif. Aucune durée n’est extrapolée après la dernière trame. Le nombre de plages indique les suites de paires contiguës, sans présumer qu’elles constituent des manœuvres indépendantes.
+
+- L’erreur signée vaut consigne moins gyro filtré. La RMS est la racine de l’intégrale par trapèzes de cette erreur au carré divisée par la durée retenue. La médiane et le P95 sont les seuils où les poids cumulés de l’erreur absolue atteignent respectivement 50 % et 95 %. Le pic est la première trame atteignant le plus grand écart absolu, avec son signe.
+- Le sens est le signe de la consigne de chaque axe. La consigne nulle correspond exactement à zéro. Les bornes d’amplitude et de gaz sont inclusives. Les gaz utilisent `setpoint[3]` en pourcentage. Le réglage initial de 0 à 100 % désactive ce filtre. Tout filtre de gaz plus restrictif exige des gaz qualifiés.
+- L’ouverture du pic affiche jusqu’à 300 ms avant et 500 ms après, dans les limites du cadrage initial. Le contexte visible peut contenir des trames exclues du calcul. Les valeurs sont descriptives et ne justifient pas, seules, une modification des gains.
+
+**Exemple reproductible.** Sur `20250907_aosmini_00.bbl`, choisir Vol entier puis analyser les trois axes sans filtre. Les sept plages retenues représentent 238 823 trames sur 119,263513 s. Toutes les erreurs du tableau sont en °/s.
+
+| Axe | RMS | Médiane absolue | P95 absolu | Moyenne signée | Pic signé | Instant natif (s) |
+|---|---:|---:|---:|---:|---:|---:|
+| Roulis | 16,44 | 1,20 | 14,70 | +0,40 | +508,60 | 315,137476 |
+| Tangage | 19,25 | 1,40 | 15,50 | +0,64 | +407,20 | 362,142266 |
+| Lacet | 7,98 | 0,90 | 7,80 | −0,03 | +205,00 | 332,258016 |
+
+Avec les gaz entre 30 et 60 %, la durée retenue tombe à 21,544744 s. Les RMS deviennent 8,62, 7,70 et 5,46 °/s. La population de commandes a changé, ce qui empêche d’attribuer cet écart à un effet causal des gaz.
+
+Les [tests numériques](../tests/test_tracking.py) vérifient les signes, les poids sur temps irréguliers, les quantiles, les échantillons isolés, les coupures, les changements de segment et les refus. Avec `PIDCORE_CORPUS=1`, les [tests du corpus](../tests/test_import.py) comparent les RMS à des intégrales indépendantes avec NumPy sur les sept vols modernes. Les deux journaux 3.1.5 signalent l’absence de consignes. Les [tests Qt](../tests/test_desktop.py) vérifient la restauration des curseurs et l’invalidation d’un résultat tardif après changement de vol.
+
 ## Recette de la préversion 1.0.0a2
 
 Le lot 0.2-E ajoute un [banc d’essai](../scripts/benchmark_explorer.py). Depuis la racine du dépôt sous Linux, les deux commandes suivantes rejouent les tests puis produisent le rapport de l’explorateur.

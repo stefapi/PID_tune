@@ -1,5 +1,9 @@
 # Notes de version
 
+## 1.0.0a3.dev1 · Jalon 0.3-A · En développement
+
+Le nouvel onglet **Suivi PID** mesure l’erreur de suivi par axe sur une sélection explicite d’Acro libre. Il permet de filtrer par gaz, amplitude et sens de consigne, de retrouver le pic signé dans les courbes et de restaurer la sélection initiale. La réponse indicielle et l’analyse des termes PID restent à développer. Le changement de version du noyau peut entraîner un nouveau décodage au premier import.
+
 ## 1.0.0a2 · Jalon 0.2 · Préversion
 
 Ouvrir un journal BBL ou BFL et choisir **Courbes**. Les sept vues permettent de comparer les signaux, de poser deux curseurs et de passer de la chronologie à un segment. Les modèles nommés conservent les canaux, leur ordre, leurs couleurs et leurs échelles. Les positions sont mémorisées par contenu du fichier et par session.

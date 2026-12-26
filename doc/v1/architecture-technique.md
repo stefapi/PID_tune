@@ -213,6 +213,10 @@ En V1.0, un événement source produit une liste ordonnée de voisins. La V1.1 p
 
 ### Suivi PID et qualification des résultats
 
+En 0.3-A, `analysis/tracking.py` reçoit la référence versionnée de l’explorateur et des filtres immuables. La méthode `free-tracking-v1` relit les colonnes natives qualifiées, contrôle les ancrages de la référence et intersecte les trames de la sélection avec les plages Acro libres. Chaque paire retenue attribue la moitié de sa durée à chacune de ses extrémités. Les poids sont conservés au double de leur valeur en microsecondes entières pour éviter d’arrondir les demi-intervalles. La moyenne signée et la moyenne des carrés utilisent ces poids. Les quantiles de la valeur absolue suivent la fonction de répartition empirique pondérée, sans interpolation.
+
+Le travailleur Qt de `desktop/tracking.py` conserve le contexte initial pendant le calcul. Un changement de session demande l’interruption et invalide les résultats en attente. Un changement de zoom ne relance aucun calcul. Le tableau conserve l’intervalle analysé et sa référence pour permettre un aller-retour vers le pic. Les statistiques sont en mémoire et ne modifient pas le rapport d’import.
+
 Calculer les statistiques temporelles sur durées valides uniquement. Pondérer les agrégats par durée si le pas varie. Conserver les effectifs par manœuvre pour ne pas assimiler des échantillons adjacents à des répétitions indépendantes. Les résultats d’un changement de signe, d’un arrêt réel et d’une réponse reconstruite portent des identifiants de méthode distincts.
 
 - **F et I** : suivre l’attaque de F avec la variation de consigne et l’évolution de I avec l’erreur persistante. Présenter valeurs et plages, sans inférer un changement de gain. Conserver les axes dont D ou F est explicitement nul.

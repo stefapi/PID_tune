@@ -719,3 +719,81 @@ def test_drop_local_batch_while_exploring(two_flights):
     assert [s["file"] for s in window.entries] == [f.name for f in reversed(flights)]
     window.sessions.setCurrentRow(1)
     assert window.explorer.strip.selection == (5, 25)
+
+
+def run_tracking(panel):
+    loop = QEventLoop()
+    panel.finished.connect(loop.quit)
+    QTimer.singleShot(5000, loop.quit)
+    panel.analyze.click()
+    assert panel.worker is not None
+    loop.exec()
+    panel.finished.disconnect(loop.quit)
+    assert panel.worker is None and panel.result is not None
+
+
+def test_tracking_peak_filters_and_session_change(two_flights):
+    window, flights = two_flights
+    panel = window.pid
+    ex = window.explorer
+    ex.plot.pins = [6, 20]
+    original = ex.reference()
+    window.tabs.setCurrentWidget(panel)
+    run_tracking(panel)
+    assert panel.result.reference == original
+    assert panel.result.free_us > 0
+    peak = panel.result.axes[1].metrics.peak_frame
+    assert 5 <= peak < 25
+    assert panel.table.item(1, 3).text() != "—"
+    assert not panel.grab().isNull()
+    panel.table.cellClicked.emit(1, 3)
+    assert window.tabs.currentWidget() == ex
+    assert ex.axis.currentIndex() == 1 and ex.plot.pins == [peak]
+    ex.plot.reset()
+    window.tabs.setCurrentWidget(panel)
+    assert panel.result.reference == original
+    panel.back.click()
+    assert ex.reference() == original
+    window.tabs.setCurrentWidget(panel)
+    panel.bounds[2].setValue(9000)
+    assert panel.result is None
+    run_tracking(panel)
+    assert all(r.blockers == ("filtered",) for r in panel.result.axes)
+    panel.reset_filters()
+    assert panel.result is None and panel.table.item(0, 3) is None
+    wait_import(window, [flights[1]])
+    run_tracking(panel)
+    assert all(r.metrics is None for r in panel.result.axes)
+    assert "Champ absent" in panel.table.item(0, 1).text()
+
+
+def test_tracking_ignores_outdated_worker(two_flights, monkeypatch):
+    from threading import Event
+
+    from pid_tune.desktop import tracking as module
+
+    window, flights = two_flights
+    panel = window.pid
+    window.tabs.setCurrentWidget(panel)
+    ready, release = Event(), Event()
+    original = module.tracking
+
+    def delay(*args):
+        result = original(*args)
+        ready.set()
+        release.wait(5)
+        return result
+
+    monkeypatch.setattr(module, "tracking", delay)
+    loop = QEventLoop()
+    panel.finished.connect(loop.quit)
+    panel.analyze.click()
+    try:
+        assert ready.wait(2)
+        wait_import(window, [flights[1]])
+    finally:
+        release.set()
+        QTimer.singleShot(5000, loop.quit)
+        loop.exec()
+    assert panel.worker is None and panel.result is None and panel.inputs.isEnabled()
+    assert not panel.back.isEnabled()

@@ -1,0 +1,296 @@
+"""Measure the explicitly selected Explorer range without blocking navigation."""
+
+from math import inf
+from pathlib import Path
+
+from PySide6.QtCore import QSignalBlocker, Qt, QThread, Signal
+from PySide6.QtWidgets import (
+    QAbstractItemView,
+    QComboBox,
+    QDoubleSpinBox,
+    QHBoxLayout,
+    QHeaderView,
+    QLabel,
+    QPushButton,
+    QTableWidget,
+    QTableWidgetItem,
+    QVBoxLayout,
+    QWidget,
+)
+
+from ..analysis.tracking import Filters, Tracking, tracking
+from .explorer import Explorer
+
+LABELS = {"roll": "Roulis", "pitch": "Tangage", "yaw": "Lacet"}
+REASONS = {
+    "invalid_clock": "Horloge ou cadence invalide",
+    "missing_throttle": "Gaz du mélangeur indisponibles",
+    "too_short": "Deux trames au minimum sont nécessaires",
+    "no_free_interval": "Aucun intervalle continu en Acro libre",
+    "filtered": "Aucune paire de trames ne satisfait les filtres",
+    "missing_samples": "Aucune paire de mesures valides",
+    "missing": "Champ absent",
+    "unknown_scale": "Unité non qualifiée",
+}
+
+
+def reason(code: str) -> str:
+    key, _, name = code.partition(":")
+    return " ".join((REASONS.get(key, key), name)).strip()
+
+
+class TrackingThread(QThread):
+    def __init__(self, cache: Path, session: dict, reference: str, filters: Filters):
+        super().__init__()
+        self.cache = cache
+        self.session = session
+        self.reference = reference
+        self.filters = filters
+        self.result: Tracking | None = None
+        self.error = ""
+
+    def run(self):
+        try:
+            self.result = tracking(
+                self.cache,
+                self.session,
+                self.reference,
+                self.filters,
+                self.isInterruptionRequested,
+            )
+        except InterruptedError:
+            self.error = "Analyse annulée"
+        except (OSError, ValueError, KeyError) as exc:
+            self.error = f"Analyse impossible · {exc}"
+
+
+def text_label(text: str = "") -> QLabel:
+    label = QLabel(text)
+    label.setTextFormat(Qt.TextFormat.PlainText)
+    label.setWordWrap(True)
+    return label
+
+
+class TrackingPanel(QWidget):
+    finished = Signal()
+    open_explorer = Signal()
+
+    def __init__(self, explorer: Explorer):
+        super().__init__()
+        self.explorer = explorer
+        self.worker: TrackingThread | None = None
+        self.result: Tracking | None = None
+        layout = QVBoxLayout(self)
+        self.preview = text_label()
+        self.preview.setObjectName("eyebrow")
+        layout.addWidget(self.preview)
+        self.inputs = QWidget()
+        controls = QVBoxLayout(self.inputs)
+        controls.setContentsMargins(0, 0, 0, 0)
+        self.direction = QComboBox()
+        self.direction.addItems(
+            [
+                "Tous les sens",
+                "Consigne positive",
+                "Consigne négative",
+                "Consigne nulle",
+            ]
+        )
+        self.direction.currentIndexChanged.connect(self.clear)
+        self.bounds = []
+        for title, unit, limit in (
+            ("Gaz du mélangeur", " %", 100),
+            ("Amplitude de consigne", " °/s", 10000),
+        ):
+            row = QHBoxLayout()
+            row.addWidget(QLabel(title))
+            for prefix in ("Min  ", "Max  "):
+                box = QDoubleSpinBox()
+                box.setDecimals(1)
+                box.setRange(0, limit)
+                box.setPrefix(prefix)
+                box.setSuffix(unit)
+                box.setAccessibleName(title + " " + prefix)
+                self.bounds.append(box)
+                row.addWidget(box)
+                box.valueChanged.connect(self.clear)
+            controls.addLayout(row)
+        self.bounds[3].setSpecialValueText("Sans plafond")
+        actions = QHBoxLayout()
+        actions.addWidget(self.direction)
+        reset = QPushButton("Réinitialiser")
+        reset.clicked.connect(self.reset_filters)
+        actions.addWidget(reset)
+        self.analyze = QPushButton("Analyser cette plage")
+        self.analyze.setObjectName("primary")
+        self.analyze.clicked.connect(self.start)
+        actions.addWidget(self.analyze)
+        controls.addLayout(actions)
+        layout.addWidget(self.inputs)
+        self.status = text_label()
+        layout.addWidget(self.status)
+        self.table = QTableWidget(3, 8)
+        self.table.setHorizontalHeaderLabels(
+            [
+                "Axe",
+                "Durée (s)",
+                "Plages",
+                "RMS",
+                "Médiane",
+                "P95",
+                "Moyenne",
+                "Pic signé",
+            ]
+        )
+        self.table.verticalHeader().hide()
+        self.table.horizontalHeader().setSectionResizeMode(
+            QHeaderView.ResizeMode.Stretch
+        )
+        self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        self.table.cellClicked.connect(self.open_peak)
+        self.table.cellActivated.connect(self.open_peak)
+        layout.addWidget(self.table, 1)
+        layout.addWidget(
+            text_label(
+                "Erreur = consigne − gyro filtré (°/s). Médiane et P95 sur l’erreur absolue. Cliquez sur un axe pour ouvrir son plus grand écart."
+            )
+        )
+        self.back = QPushButton("Revoir la plage analysée")
+        self.back.clicked.connect(self.restore)
+        layout.addWidget(self.back)
+        explorer.plot.changed.connect(self.update_preview)
+        self.reset_filters()
+
+    def clear(self):
+        self.result = None
+        self.table.clearSpans()
+        self.table.clearContents()
+        self.back.setEnabled(False)
+        self.status.setText(
+            "Acro libre uniquement · les coupures et les passages CHIRP sont exclus."
+        )
+
+    def reset_filters(self):
+        self.direction.setCurrentIndex(0)
+        for box, value in zip(self.bounds, (0, 100, 0, 0), strict=True):
+            box.setValue(value)
+        self.clear()
+
+    def bind(self):
+        if self.worker:
+            self.worker.requestInterruption()
+        self.clear()
+        if self.isVisible():
+            self.prepare()
+
+    def showEvent(self, event):
+        self.prepare()
+
+    def prepare(self):
+        if self.explorer.pending:
+            self.explorer.refresh()
+        self.update_preview()
+
+    def update_preview(self):
+        plot = self.explorer.plot
+        self.analyze.setEnabled(plot.traces is not None)
+        if plot.traces is None:
+            self.preview.setText("Courbes indisponibles")
+        elif plot.traces.by_time:
+            self.preview.setText(
+                f"PLAGE DES COURBES   ·   {plot.start / 1e6:.6f} à {plot.end / 1e6:.6f} s"
+            )
+        else:
+            self.preview.setText("Horloge non monotone · analyse indisponible")
+            self.analyze.setEnabled(False)
+
+    def start(self):
+        ref = self.explorer.reference()
+        if self.worker or not ref:
+            return
+        lo, hi, amin, amax = (box.value() for box in self.bounds)
+        try:
+            filters = Filters(
+                amin,
+                amax or inf,
+                None if (lo, hi) == (0, 100) else (lo, hi),
+                ("all", "positive", "negative", "zero")[self.direction.currentIndex()],
+            )
+        except ValueError as exc:
+            self.status.setText(str(exc))
+            return
+        self.clear()
+        self.inputs.setEnabled(False)
+        self.status.setText("Calcul des erreurs de suivi…")
+        self.worker = TrackingThread(
+            self.explorer.cache, self.explorer.session, ref, filters
+        )
+        self.worker.finished.connect(self.complete)
+        self.worker.start()
+
+    def complete(self):
+        worker = self.worker
+        assert worker is not None
+        self.worker = None
+        worker.deleteLater()
+        self.inputs.setEnabled(True)
+        if self.explorer.session is worker.session:
+            if worker.result:
+                self.display(worker.result)
+            else:
+                self.status.setText(worker.error)
+        self.finished.emit()
+
+    def display(self, result: Tracking):
+        self.result = result
+        self.back.setEnabled(True)
+        self.status.setText(
+            f"Analyse de {result.start_us / 1e6:.6f} à {result.end_us / 1e6:.6f} s · {result.free_us / 1e6:.4f} s en Acro libre avant filtres"
+        )
+        for i, axis in enumerate(result.axes):
+            m = axis.metrics
+            if m:
+                values = [
+                    LABELS[axis.axis],
+                    f"{m.duration_us / 1e6:.4f}",
+                    str(m.runs),
+                    f"{m.rms:.2f}",
+                    f"{m.median_abs:.2f}",
+                    f"{m.p95_abs:.2f}",
+                    f"{m.mean:+.2f}",
+                    f"{m.peak_error:+.2f}",
+                ]
+                tip = f"{m.frames} trames · pic à {m.peak_us / 1e6:.6f} s · trame {m.peak_frame}"
+            else:
+                tip = " · ".join(map(reason, axis.blockers))
+                values = [LABELS[axis.axis], tip]
+                self.table.setSpan(i, 1, 1, 7)
+            for column, value in enumerate(values):
+                item = QTableWidgetItem(value)
+                item.setToolTip(tip)
+                self.table.setItem(i, column, item)
+
+    def restore(self):
+        if self.result:
+            self.open_explorer.emit()
+            self.explorer.restore(self.result.reference)
+
+    def open_peak(self, row: int, column: int):
+        if not self.result:
+            return
+        m = self.result.axes[row].metrics
+        if not m:
+            return
+        self.open_explorer.emit()
+        ex = self.explorer
+        with QSignalBlocker(ex.axis), QSignalBlocker(ex.view):
+            ex.axis.setCurrentIndex(row)
+            ex.view.setCurrentIndex(0)
+        ex.refresh()
+        if ex.plot.traces:
+            ex.plot.pins = [m.peak_frame]
+            ex.plot.set_range(
+                max(self.result.start_us, m.peak_us - 300000),
+                min(self.result.end_us, m.peak_us + 500000),
+            )

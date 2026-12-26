@@ -81,6 +81,8 @@ Le [lot 0.2-D](../qualification.md#intégrité-des-exports-et-des-sélections) p
 4. Construire les vues par axe et la superposition au sein d’une session. Distinguer réponse reconstruite et signal mesuré. Préparer le calcul complexe employé par Bode en 0.5.
 5. Préparer les preuves F18 pour P/I/D, feedforward et radio, avec effectifs, provenance et limites. Associer à chaque cible une mesure de contrepartie, par exemple rebond, bruit D et erreur RMS.
 
+**Avancement.** Le [lot 0.3-A](../qualification.md#suivi-pid-en-acro-libre) couvre le point 1 et une première comparaison des trois axes du point 4. La sélection est explicite et le pic signé est consultable dans les courbes. T02 est rejoué sur le corpus et T12 est amorcé sur les métriques temporelles. Le lot 0.3-B doit isoler Wiener et Welch et qualifier la réponse reconstruite avec les refus de T09 et T12. Les contributions, le couplage, la superposition et les preuves du conseiller restent ouverts.
+
 **Démonstration.** Comparer les trois axes, changer la plage de gaz, retrouver la période de forte erreur. Montrer un cas sans F et un cas où F est enregistré à zéro.
 
 **Sortie · F08–F09, F11, T02, T09, T12.** Vérifier les métriques sur cas synthétiques avec plateau connu puis absent. Une fenêtre unique ou un ton isolé ne produit pas une réponse large bande qualifiée. Les comparaisons entre vols attendent 0.8.

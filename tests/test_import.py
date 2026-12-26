@@ -10,7 +10,10 @@ import pyarrow as pa
 import pytest
 
 from pid_tune import importer
+from pid_tune.analysis.explorer import Traces
+from pid_tune.analysis.navigation import Selection
 from pid_tune.analysis.timeline import timeline
+from pid_tune.analysis.tracking import tracking
 from pid_tune.blackbox.decode import physical
 from pid_tune.blackbox.headers import (
     SIGNATURE,
@@ -144,6 +147,32 @@ def test_short_reference(tmp_path, path, length):
     assert_viewer_data(cache / session["arrow"], expected)
 
 
+def assert_tracking(cache, session, modern):
+    data = Traces(cache / session["arrow"], session, [])
+    ref = Selection(
+        int(data.x[0]), int(data.x[-1]) + 1, (), 0, "Suivi PID", ("gyroADC[0]",)
+    ).encode(data)
+    result = tracking(cache, session, ref)
+    if not modern:
+        for i, axis in enumerate(result.axes):
+            assert axis.metrics is None and f"missing:setpoint[{i}]" in axis.blockers
+        return
+    ranges = [(a, b) for a, b in session["free_flight_ranges"] if b - a > 1]
+    duration = sum(int(data.time[b - 1] - data.time[a]) for a, b in ranges)
+    with pa.memory_map(str(cache / session["arrow"]), "r") as source:
+        table = pa.ipc.open_file(source).read_all()
+        for i, axis in enumerate(result.axes):
+            target = table.column(f"setpoint[{i}]").to_numpy()
+            gyro = table.column(f"gyroADC[{i}]").to_numpy()
+            error = target.astype(float) - gyro
+            area = sum(np.trapezoid(error[a:b] ** 2, data.time[a:b]) for a, b in ranges)
+            m = axis.metrics
+            assert m is not None and m.runs == len(ranges) and m.duration_us == duration
+            assert m.rms == pytest.approx(np.sqrt(area / duration))
+            assert m.peak_error == error[m.peak_frame]
+            assert any(a <= m.peak_frame < b for a, b in ranges)
+
+
 @pytest.mark.skipif(not os.getenv("PIDCORE_CORPUS"), reason="requires local logs")
 @pytest.mark.parametrize(
     ("name", "expected"),
@@ -205,6 +234,7 @@ def test_corpus(tmp_path, name, expected):
     else:
         assert "orangebox_audit" not in s
     assert_viewer_data(cache / s["arrow"], expected)
+    assert_tracking(cache, dict(s, file=name, sha256=record["sha256"]), modern)
     if not modern:
         assert "missing_setpoint" in s["warnings"]
         assert s["chirp"] is None

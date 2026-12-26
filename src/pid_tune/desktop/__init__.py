@@ -51,15 +51,36 @@ def main() -> int:
                 explorer.pin_range()
                 expected = explorer.reference()
                 return
-            app.exit(
-                0
-                if ok
+            if not (
+                ok
                 and expected
                 and window.explorer.reference() == expected
                 and window.explorer.strip.selection == (2, 21)
-                else 1
-            )
+            ):
+                app.exit(1)
+                return
+            window.tabs.setCurrentWidget(window.pid)
+            window.pid.analyze.click()
+            if window.pid.worker is None:
+                app.exit(1)
 
+        def check_tracking():
+            result = window.pid.result
+            ok = bool(
+                result
+                and result.reference == expected
+                and len(result.axes) == 3
+                and all(axis.metrics or axis.blockers for axis in result.axes)
+            )
+            if (
+                result
+                and result.free_us
+                and window.explorer.session["capabilities"]["setpoint_xyz"]
+            ):
+                ok = ok and all(axis.metrics is not None for axis in result.axes)
+            app.exit(0 if ok else 1)
+
+        window.pid.finished.connect(check_tracking)
         window.loaded.connect(check)
     if args.files:
         window.load(args.files)

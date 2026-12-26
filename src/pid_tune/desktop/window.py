@@ -32,6 +32,7 @@ from ..storage.exports import atomic_text
 from .explorer import Explorer
 from .theme import STYLE
 from .timeline import Overview
+from .tracking import TrackingPanel
 
 STATES = {
     "pending": "En attente",
@@ -248,6 +249,12 @@ class Window(QMainWindow):
         )
         self.explorer.plot.changed.connect(self.sync_range)
         self.tabs.addTab(self.explorer, "Courbes")
+        self.pid = TrackingPanel(self.explorer)
+        self.pid.open_explorer.connect(
+            lambda: self.tabs.setCurrentWidget(self.explorer)
+        )
+        self.pid.finished.connect(self.task_finished)
+        self.tabs.addTab(self.pid, "Suivi PID")
         self.tabs.addTab(self.segments, "Segments")
         self.tabs.addTab(self.settings, "Réglages")
         self.tabs.addTab(self.signals, "Signaux")
@@ -327,11 +334,16 @@ class Window(QMainWindow):
     def export_finished(self):
         if not self.explorer.isVisible():
             self.status.setText(self.explorer.message.text())
+        self.task_finished()
+
+    def task_finished(self):
         if self.closing:
             self.close()
 
     def closeEvent(self, event):
-        if self.worker or self.explorer.writer:
+        if self.worker or self.explorer.writer or self.pid.worker:
+            if self.pid.worker:
+                self.pid.worker.requestInterruption()
             if self.explorer.writer:
                 self.explorer.writer.requestInterruption()
             self.closing = True
@@ -417,6 +429,7 @@ class Window(QMainWindow):
         self.overview.selection = None
         self.overview.drag = None
         self.explorer.bind(s if valid else {})
+        self.pid.bind()
         self.tabs.setVisible(valid)
         self.space.setVisible(not valid)
         self.notes.clear()
