@@ -7,6 +7,7 @@ import numpy as np
 
 from ..blackbox.settings import AXES
 from .explorer import Traces
+from .stop_response import BandChange, StopResponse, band_change, measure
 from .timeline import intervals
 
 PROFILE = "acro-events-v1"
@@ -38,6 +39,8 @@ class Event:
     opposite: float | None = None
     gyro_delay_ms: float | None = None
     passage: int = 0
+    response: StopResponse | None = None
+    bands: tuple[BandChange, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -234,7 +237,14 @@ def analyze_session(cache, session, cancelled=lambda: False):
     if not session["capabilities"]["clock_valid"]:
         return Timeline((), (), "clock")
     names = [f"{field}[{i}]" for field in ("setpoint", "gyroADC") for i in range(3)]
-    data = Traces(cache / session["arrow"], session, [*names, "setpoint[3]"])
+    motor_names = [
+        k
+        for k in session["capabilities"]["conversions"]
+        if k.startswith("motorPercent[")
+    ]
+    data = Traces(
+        cache / session["arrow"], session, [*names, "setpoint[3]", *motor_names]
+    )
 
     def axes(field):
         return {
@@ -249,11 +259,44 @@ def analyze_session(cache, session, cancelled=lambda: False):
         if session["capabilities"]["mixer_throttle"]
         else None
     )
-    return detect(
-        data.time.astype(np.int64, copy=False),
-        axes("setpoint"),
-        axes("gyroADC"),
-        gas,
-        session["free_flight_ranges"],
-        cancelled,
-    )
+    time = data.time.astype(np.int64, copy=False)
+    commands, gyros = axes("setpoint"), axes("gyroADC")
+    ranges = session["free_flight_ranges"]
+    timeline = detect(time, commands, gyros, gas, ranges, cancelled)
+    boundaries = {b: "segment" for _, b in ranges}
+    boundaries.update(dict.fromkeys(map(int, data.cuts), "break"))
+    boundaries[len(time)] = "end"
+    events = []
+    for event in timeline.events:
+        if cancelled():
+            raise InterruptedError
+        a, b = event.view
+        sl = slice(a, b)
+        k = event.anchor - a
+        axis = event.axis
+        if event.kind == "stop" and axis in gyros:
+            response = measure(
+                time[sl],
+                commands[axis][sl],
+                gyros[axis][sl],
+                {name: data.values[name][sl] for name in motor_names},
+                k,
+                event.direction,
+                boundaries.get(b, "missing"),
+            )
+            event = replace(event, response=response)
+        elif event.kind == "throttle":
+            bands = tuple(
+                band_change(
+                    name,
+                    time[sl],
+                    commands[name][sl] if name in commands else None,
+                    gyros[name][sl] if name in gyros else None,
+                    k,
+                    session.get("measured_hz"),
+                )
+                for name in AXES
+            )
+            event = replace(event, bands=bands)
+        events.append(event)
+    return replace(timeline, events=tuple(events))

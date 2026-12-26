@@ -1425,8 +1425,34 @@ def check_event_navigation(ex, app):
     panel.jump.click()
     assert ex.plot.pins == [e.anchor]
     assert ex.plot.traces.interval(ex.plot.start, ex.plot.end) == e.view
+    from pid_tune.desktop.events import NAMES, ResponseDialog
+
+    panel.measurement.setCurrentIndex(2)
+    assert panel.rows and all(not q.response.complete for q in panel.rows)
+    event = panel.rows[0]
+    d = ResponseDialog(panel, event, NAMES)
+    assert "nouvelle consigne" in d.summary.text()
+    d.zoom.setCurrentIndex(1)
+    assert d.plot.lines[0].x[0] == 0
+    assert d.plot.lines[0].x[-1] < event.response.duration_ms
+    assert not d.grab().isNull()
+    d.close()
+    panel.jump.click()
+    assert ex.plot.pins[0] == event.anchor and len(ex.plot.pins) == 2
+    assert ex.plot.traces.time[ex.plot.pins[1]] == event.at_us + round(
+        event.response.duration_ms * 1000
+    )
+    panel.measurement.setCurrentIndex(4)
+    d = ResponseDialog(panel, panel.rows[0], NAMES)
+    d.grid.setCurrentCell(0, 0)
+    assert d.motor.currentData() == panel.rows[0].response.contacts[0].motor
+    d.close()
     panel.axis.setCurrentIndex(4)
     assert not panel.rows and not panel.jump.isEnabled()
     panel.reset()
     assert len(panel.rows) == 64
+    panel.kind.setCurrentIndex(3)
+    d = ResponseDialog(panel, panel.rows[0], NAMES)
+    assert d.grid.rowCount() == 3 and not d.grab().isNull()
+    d.close()
     panel.close()

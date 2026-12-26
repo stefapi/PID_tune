@@ -2,6 +2,42 @@
 
 La [préversion 1.0.0a2](../HISTORY.md) couvre les jalons 0.1 et 0.2 du [plan](v1/plan-developpement.md). Le noyau importe les journaux en lecture seule, l’interface Qt permet de vérifier les résultats et d’exporter des sélections natives.
 
+## Réponse après arrêt et variation de gaz
+
+Le profil `acro-stop-v1` du lot 0.6-B mesure la réponse des événements retenus en 0.6-A. Les mesures sont descriptives. Un rebond candidat ne permet pas à lui seul d’attribuer une cause ou de modifier un PID.
+
+### Arrêt et fin d’observation
+
+Le temps zéro est l’entrée dans la bande neutre. La mesure se termine à 250 ms ou plus tôt à la première frontière du segment, coupure, donnée manquante, fin de session ou nouvelle commande. Une valeur absolue de consigne strictement supérieure à 40 °/s pendant au moins 10 ms confirme une nouvelle commande. La mesure s’arrête rétroactivement au début de cette sortie. On conserve la dernière valeur antérieure sur le dernier pas, sans intégrer le premier échantillon de la commande suivante. À 250 ms, si la borne tombe entre deux trames, on interpole linéairement dans le segment. Aucun prolongement à travers une coupure.
+
+Le graphique montre les signaux avant et après l’arrêt et distingue la plage mesurée. Une mesure partielle décrit uniquement la durée indiquée. Elle ne doit pas être classée avec les observations complètes. La mention « contexte partiel » de la chronologie concerne les 150 ms de part et d’autre du geste, indépendamment de la durée de réponse.
+
+- Intégrer par trapèzes l’excès gyro moins consigne, orienté par le signe initial. Le maximum inclut le zéro initial. Le retour est la baisse maximale après ce sommet. La part au-delà de zéro donne le dépassement intégré. Ces angles décrivent l’écart sur un axe, sans reconstruire l’attitude du drone.
+- Mesurer le maximum de vitesse du gyro de sens opposé et la consigne au même instant. Une excursion inverse exige au moins 20 °/s pendant 10 ms. Par précaution, le profil écarte du décompte des rebonds candidats une excursion dont la consigne atteint déjà 20 °/s en sens inverse au pic. Ce contrôle additionnel reste à calibrer. Il ne supprime ni l’événement ni sa mesure.
+- Calculer la RMS temporelle de l’erreur sur la même plage. La stabilisation commence après la dernière sortie de ±20 °/s d’erreur, avec 40 ms au minimum dans cette bande jusqu’à la fin de la mesure. En cas d’interruption, une stabilisation déjà observée reste locale à l’horizon affiché.
+- Utiliser les commandes moteur normalisées par les bornes `motorOutput` du journal. Repérer les intervalles à 2 % ou moins d’une borne pendant 10 ms ou plus, par moteur et par borne. Deux moteurs sont simultanément proches des bornes si leurs intervalles qualifiés se chevauchent pendant une durée positive. Le minimum instantané peut rester inférieur à 2 % sans atteindre les 10 ms. Une marge inconnue ne vaut pas zéro. Aucune déduction de poussée disponible.
+
+### Gaz et énergie spectrale
+
+Pour chaque axe, comparer deux fenêtres contiguës d’environ 250 ms de part et d’autre du franchissement de 20 points de gaz. Les deux fenêtres sont calculées sur la même grille par `hann-noise-v1` avec retrait de moyenne, pondération de Hann et intégration de la densité de puissance de 20 à 90 Hz. Rapporter séparément la puissance moyenne du gyro filtré et celle de la consigne, en (°/s)². Une cadence incompatible avec Nyquist, une dérive d’horloge, un signal absent ou un contexte trop court empêchent la comparaison. Une hausse n’est pas un diagnostic de propwash.
+
+### Recette T05 et cas temporel T16
+
+Reproduire le [rapport par geste et par axe](diagnostic-reponses.csv) avec `.venv/bin/python scripts/diagnose_stops.py > doc/diagnostic-reponses.csv`. Les tests comparent les trames et les mesures aux sept journaux modernes et contrôlent le cadrage dans Qt.
+
+| Observation | Arrêts complets | Interrompus par une commande |
+|---|---:|---:|
+| Arrêts | 83 | 19 |
+| Excursions inverses ≥ 10 ms | 23 | 5 |
+| Rebond candidat après contrôle de la consigne | 23 | 2 |
+| Stabilisation dans la plage observée | 77 | 15 |
+| Au moins une borne moteur prolongée | 41 | 8 |
+| Plusieurs moteurs simultanément | 21 | 5 |
+
+Dans `20250907_aosmini_00.bbl`, le lacet à 319,861193 s illustre la limite du seuil de neutralité. Au pic inverse de 43,4 °/s, la consigne vaut déjà −39,3 °/s. Elle quitte la bande à 137,816 ms. La réponse est partielle et le rebond n’est pas isolé. Les 312 variations de gaz donnent 936 comparaisons sur trois axes. Les 619 hausses de puissance gyro mesurées ne constituent pas un comptage d’anomalies.
+
+Les [tests synthétiques](../tests/test_stop_response.py) vérifient 5° d’excès en 50 ms à 100 °/s, le miroir en sens négatif et l’arrêt du calcul à 70 ms pour quatre cadences. Un même pic de 50 °/s pendant 10 ms est candidat avant la commande et exclu après. Les tests couvrent aussi les seuils de durée, les pas irréguliers, un échantillon manquant, les bornes simultanées et la puissance d’un sinus connu. Les diagnostics complets restent au lot 0.6-C.
+
 ## Événements de vol en Acro libre
 
 Le lot 0.6-A couvre la détection F04 et la navigation initiale F03 et F05. Le profil `acro-events-v1` décrit des gestes candidats, y compris ceux dont la réponse est propre. Il ne qualifie pas un rebond. Les fenêtres du suivi PID et leurs règles de regroupement restent inchangées.

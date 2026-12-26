@@ -319,6 +319,30 @@ def test_corpus(tmp_path, name, expected):
         counts = next(r for r in csv.DictReader(f) if r["file"] == path.name)
     assert len(timeline_events) == int(counts["events"])
     assert len({e.passage for e in timeline_events}) == int(counts["passages"])
+    with (ROOT / "doc/diagnostic-reponses.csv").open() as f:
+        records = {
+            (int(row["frame"]), row["axis"]): row
+            for row in csv.DictReader(f)
+            if row["file"] == path.name
+        }
+    for event in timeline_events:
+        if event.kind == "stop":
+            result = event.response
+            row = records.pop((event.anchor, event.axis))
+            assert result.end == row["end"]
+            assert result.inverse_held == (row["inverse_held"] == "True")
+            assert result.rebound == (row["rebound_candidate"] == "True")
+            assert result.maximum_deg == pytest.approx(
+                float(row["maximum_deg"]), abs=1e-5
+            )
+            assert len(result.contacts) == int(row["contacts"])
+            assert result.trace.observed_ms[-1] == result.duration_ms
+        for band in event.bands:
+            row = records.pop((event.anchor, band.axis))
+            assert (band.reason or "paired") == row["end"]
+            if not band.reason:
+                assert band.gyro[1] == pytest.approx(float(row["gyro_after"]), abs=1e-5)
+    assert not records
     assert s["gaps"] == 0
     assert s["chirp_debug_configured"] and s["chirp_supported_by_family"]
     assert sum(seg["chirp_confirmed"] is True for seg in s["flight_segments"]) >= 6

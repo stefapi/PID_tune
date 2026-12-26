@@ -16,6 +16,7 @@ from ..analysis.navigation import Selection
 from ..blackbox.settings import AXES
 from .maneuvers import number, table
 from .response import label
+from .stop_response import ResponseDialog, status
 from .timeline import Overview
 
 KINDS = {"stop": "Arrêt", "reverse": "Inversion", "throttle": "Variation de gaz"}
@@ -144,10 +145,26 @@ class EventsPanel(QWidget):
         self.axis = combo("Tous les axes", NAMES)
         self.direction = combo("Tous les sens", {1: "Positif", -1: "Négatif"})
         self.gas = combo("Tous les gaz", STATES)
+        self.measurement = combo(
+            "Mesures",
+            {
+                "complete": "Arrêts complets",
+                "partial": "Arrêts partiels",
+                "rebound": "Excursion inverse ≥ 10 ms",
+                "contact": "Borne moteur",
+            },
+        )
         self.order = combo(
             "Chronologie", {"peak": "Amplitude ↓", "duration": "Durée ↓"}
         )
-        self.filters = (self.kind, self.axis, self.direction, self.gas, self.order)
+        self.filters = (
+            self.kind,
+            self.axis,
+            self.direction,
+            self.gas,
+            self.order,
+            self.measurement,
+        )
         for box in self.filters:
             box.currentIndexChanged.connect(self.refresh)
         reset = QPushButton("Réinitialiser")
@@ -163,6 +180,7 @@ class EventsPanel(QWidget):
                 "Amplitude",
                 "Durée (ms)",
                 "Gaz",
+                "Réponse",
             ]
         )
         self.grid.currentCellChanged.connect(self.select)
@@ -180,6 +198,9 @@ class EventsPanel(QWidget):
         row.addWidget(self.previous)
         row.addWidget(self.next)
         row.addStretch()
+        self.inspect = QPushButton("Mesures…")
+        self.inspect.clicked.connect(self.inspect_event)
+        row.addWidget(self.inspect)
         row.addWidget(self.jump)
         layout.addLayout(row)
         self.bind()
@@ -247,6 +268,18 @@ class EventsPanel(QWidget):
                 and not (gas == "recovery" and e.gas and e.gas.recovery)
             ):
                 continue
+            mode = self.measurement.currentData()
+            r = e.response
+            if mode and (
+                not r
+                or not {
+                    "complete": r.complete,
+                    "partial": not r.complete,
+                    "rebound": r.inverse_held,
+                    "contact": bool(r.contacts),
+                }[mode]
+            ):
+                continue
             self.rows.append(e)
         if self.order.currentIndex() == 1:
             self.rows.sort(key=lambda e: (e.axis == "gas", -e.amplitude))
@@ -276,6 +309,7 @@ class EventsPanel(QWidget):
                 f"{e.amplitude:.1f} " + ("pts" if e.axis == "gas" else "°/s"),
                 number(e.duration_ms),
                 state,
+                status(e),
             )
             for j, text in enumerate(fields):
                 cell = QTableWidgetItem(text)
@@ -289,6 +323,9 @@ class EventsPanel(QWidget):
         self.previous.setEnabled(valid and row > 0)
         self.next.setEnabled(valid and row + 1 < len(self.rows))
         self.jump.setEnabled(valid)
+        self.inspect.setEnabled(
+            valid and bool(self.rows[row].response or self.rows[row].bands)
+        )
         self.strip.current = row if valid else -1
         self.strip.selection = self.rows[row].view if valid else None
         self.strip.update()
@@ -331,7 +368,19 @@ class EventsPanel(QWidget):
         self.open_explorer.emit()
         self.explorer.show_frames(first, stop)
 
-    def open_event(self, *_):
+    def inspect_event(self):
+        event = self.rows[self.grid.currentRow()]
+        dialog = ResponseDialog(self, event, NAMES)
+        if (
+            dialog.exec()
+            and self.grid.currentRow() >= 0
+            and self.rows[self.grid.currentRow()] is event
+        ):
+            motor = dialog.motor.currentData() if event.response else None
+            self.open_event(motor=motor)
+        dialog.deleteLater()
+
+    def open_event(self, *_, motor=None):
         row = self.grid.currentRow()
         if row < 0:
             return
@@ -349,12 +398,28 @@ class EventsPanel(QWidget):
             "motorMargin",
         ]
         if e.axis == "gas":
-            names = ["setpoint[3]", "motorMin", "motorMax", "motorMargin"]
+            names = [
+                "setpoint[3]",
+                "motorMargin",
+                *(
+                    f"{field}[{n}]"
+                    for n in range(3)
+                    for field in ("setpoint", "gyroADC")
+                ),
+            ]
+        pins = (e.anchor,)
+        if motor:
+            names.append(motor)
+        if e.response and e.response.command is not None:
+            command_frame = int(
+                data.time.searchsorted(e.at_us + round(e.response.duration_ms * 1000))
+            )
+            pins = (e.anchor, command_frame)
         a, b = e.view
         ref = Selection(
             int(data.x[a]),
             int(data.x[b - 1]) + 1,
-            (e.anchor,),
+            pins,
             i,
             "Événement",
             tuple(names),

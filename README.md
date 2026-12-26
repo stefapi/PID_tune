@@ -2,7 +2,7 @@
 
 PID Tune importe des journaux Blackbox Betaflight dans une application de bureau Qt sous Linux et Windows ou en ligne de commande. Orangebox décode les vols localement. Le rapport JSON détaille les sessions, les champs disponibles, la cadence, les lacunes temporelles et les balayages CHIRP détectés. Les conseils de réglage restent désactivés à ce stade.
 
-**Développement 1.0.0a6.dev1 · Événements de vol (0.6-A)** — [Notes de version](HISTORY.md) · [Recette de la 0.2 sur les neuf vols](doc/qualification.md#recette-de-la-préversion-100a2)
+**Développement 1.0.0a6.dev2 · Réponse après arrêt et variations de gaz (0.6-B)** — [Notes de version](HISTORY.md) · [Recette de la 0.2 sur les neuf vols](doc/qualification.md#recette-de-la-préversion-100a2)
 
 ## Application de bureau
 
@@ -17,6 +17,12 @@ Déposer les fichiers sur la fenêtre ou utiliser **Ctrl+O**. Choisir une sessio
 3. Double-cliquer sur une ligne ou choisir **Ouvrir dans Courbes**. Le curseur marque l’ancre du geste avec 300 ms avant et 500 ms après dans les limites du segment. Un glissement sur la chronologie ouvre une plage libre.
 
 Consulter les [seuils et résultats du rejeu](doc/qualification.md#événements-de-vol-en-acro-libre). Les événements sont des candidats, sans diagnostic automatique à cette étape.
+
+### Mesurer la réponse après un geste
+
+Dans **Événements**, lancer la détection puis choisir un arrêt et ouvrir **Mesures…**. La plage bleue délimite la mesure. Passer à **Mesure seule** pour agrandir la réponse. Sélectionner une ligne du tableau des bornes pour isoler le moteur correspondant. **Ouvrir dans Courbes** retrouve les trames natives et épingle aussi la nouvelle commande si elle interrompt l’observation.
+
+Essayer **Arrêts partiels** sur `20250907_aosmini_00.bbl` et examiner le lacet à 319,861193 s. Pour une variation de gaz, **Mesures…** compare la puissance du gyro et de la consigne avant et après, sur les trois axes. Voir la [recette des mesures](doc/qualification.md#réponse-après-arrêt-et-variation-de-gaz).
 
 ### Examiner le bruit et retrouver un pic
 

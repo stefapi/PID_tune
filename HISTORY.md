@@ -1,5 +1,9 @@
 # Notes de version
 
+## 1.0.0a6.dev2 · Jalon 0.6-B · En développement
+
+L’onglet Événements mesure la rotation résiduelle, le retour, le pic inverse, l’erreur RMS, la stabilisation et la proximité des bornes moteur. Le graphique indique où une nouvelle commande interrompt la mesure. Les variations de gaz donnent accès aux puissances de 20 à 90 Hz du gyro et de la consigne avant et après le geste.
+
 ## 1.0.0a6.dev1 · Jalon 0.6-A · En développement
 
 L’onglet Événements repère les arrêts, les inversions et les variations de gaz dans les segments Acro libre. Les filtres et les repères temporels donnent accès aux trames natives. Le rejeu retrouve les 102 arrêts historiques et 312 variations de gaz.
