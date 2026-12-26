@@ -23,6 +23,7 @@ from .comparison import ComparisonDialog, conditions
 from .contributions import ContributionsDialog
 from .evidence import EvidenceDialog
 from .explorer import Explorer
+from .maneuvers import ManeuverDialog
 from .response import ResponseDialog, reason
 
 LABELS = {"roll": "Roulis", "pitch": "Tangage", "yaw": "Lacet"}
@@ -152,6 +153,9 @@ class TrackingPanel(QWidget):
         self.response = QPushButton("Welch et Wiener…")
         self.response.clicked.connect(self.open_response)
         navigation.addWidget(self.response)
+        self.gestures = QPushButton("Gestes…")
+        self.gestures.clicked.connect(self.open_gestures)
+        navigation.addWidget(self.gestures)
         self.details = QPushButton("Contributions et couplage…")
         self.details.clicked.connect(self.open_details)
         navigation.addWidget(self.details)
@@ -179,6 +183,7 @@ class TrackingPanel(QWidget):
         self.table.clearContents()
         self.back.setEnabled(False)
         self.response.setEnabled(False)
+        self.gestures.setEnabled(False)
         self.details.setEnabled(False)
         self.compare.setEnabled(False)
         self.proofs.setEnabled(False)
@@ -300,6 +305,7 @@ class TrackingPanel(QWidget):
         self.details.setEnabled(any(a.contributions for a in result.axes))
         # The detail view also explains missing channels on older logs.
         self.response.setEnabled(True)
+        self.gestures.setEnabled(usable)
         self.status.setText(
             f"Analyse de {result.start_us / 1e6:.6f} à {result.end_us / 1e6:.6f} s · {result.free_us / 1e6:.4f} s en Acro libre avant filtres"
             f"\nAxes disponibles · suivi {sum(a.metrics is not None for a in result.axes)}/3 · Welch {sum(bool(a.response and a.response.spectrum.accepted.any()) for a in result.axes)}/3 · Wiener {sum(bool(a.response and a.response.step) for a in result.axes)}/3"
@@ -341,6 +347,10 @@ class TrackingPanel(QWidget):
             next((i for i, a in enumerate(analysis.axes) if a.contributions), 0)
         )
         self.navigate(dialog, analysis)
+
+    def open_gestures(self):
+        if self.result:
+            self.navigate(ManeuverDialog(self, self.result, LABELS), self.result)
 
     def open_response(self):
         analysis = self.result

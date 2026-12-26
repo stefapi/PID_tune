@@ -309,6 +309,7 @@ def test_aos_mini_model_and_native_csv(app, tmp_path):
     reopened.show()
     assert reopened.views["Moteurs AOS"] == ex.views["Moteurs AOS"]
     assert reopened.reference() == reference
+    check_maneuver_navigation(reopened)
     check_noise_navigation(reopened)
     reopened.close()
 
@@ -1323,3 +1324,33 @@ def test_partial_response_regions(two_flights):
     missing = ResponseDialog(panel, panel.result)
     assert "setpoint[0]" in missing.direct.text()
     assert not missing.inspect.isEnabled() and not missing.open_button.isEnabled()
+
+
+def check_maneuver_navigation(ex):
+    from pid_tune.analysis.tracking import tracking
+    from pid_tune.desktop.maneuvers import ManeuverDialog
+    from pid_tune.desktop.tracking import LABELS
+
+    ex.plot.reset()
+    result = tracking(ex.cache, ex.session, ex.reference())
+    d = ManeuverDialog(ex, result, LABELS)
+    d.show()
+    assert len(d.items) == 6 and len(d.result.groups) == 6
+    assert d.plot.lines and not d.grab().isNull()
+    d.tabs.setCurrentIndex(1)
+    assert d.freq.rowCount() == 20
+    d.exclude.click()
+    assert len(d.result.groups) == 5 and len(result.axes[0].maneuvers) == 13
+    d.reset.click()
+    assert len(d.result.groups) == 6
+    d.gas.setCurrentIndex(3)
+    assert not d.items and not d.open_button.isEnabled() and not d.freq.rowCount()
+    d.gas.setCurrentIndex(0)
+    d.kind.setCurrentIndex(1)
+    assert len(d.items) == 7 and d.items[0].rebound is not None
+    d.axis.setCurrentIndex(2)
+    d.events.setCurrentCell(1, 0)
+    e = d.items[1]
+    d.open_button.click()
+    assert d.target == (2, e.first, e.stop)
+    d.close()

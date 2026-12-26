@@ -11,6 +11,7 @@ from ..blackbox.settings import AXES
 from .contributions import Contributions, contributions
 from .evidence import Evidence, evidence
 from .explorer import Traces
+from .maneuvers import Maneuver, detect
 from .navigation import Selection
 from .response import Response, reconstruct, welch
 
@@ -85,6 +86,7 @@ class AxisResult:
     contributions: Contributions | None = None
     trace: PeakTrace | None = None
     evidence: tuple[Evidence, ...] = ()
+    maneuvers: tuple[Maneuver, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -149,11 +151,15 @@ def tracking(
         if caps["axes"][axis]["tracking"]
         for field in ("setpoint", "gyroADC")
     ]
-    if filters.throttle is not None and caps["mixer_throttle"]:
+    if caps["mixer_throttle"]:
         signals.append("setpoint[3]")
     signals.extend(f"axis{k}[{i}]" for i in range(3) for k in "PIDF")
     signals.extend(f"rcCommand[{i}]" for i in range(3))
-    signals.append("rssi")
+    signals.extend(["rssi", "motorMargin"])
+    motors = [k for k in caps["conversions"] if k.startswith("motorHz[")]
+    if session.get("parameters", {}).get("dshot_bidir", {}).get("value") == 0:
+        motors = []
+    signals.extend(motors)
     traces = Traces(cache / session["arrow"], session, signals)
     selected = Selection.decode(reference, traces)
     first, stop = traces.interval(selected.start, selected.end)
@@ -173,8 +179,10 @@ def tracking(
         return traces.values[name][first:stop].astype(np.float64, copy=False)
 
     eligible = np.ones(len(time), dtype=bool)
-    if filters.throttle is not None and caps["mixer_throttle"]:
-        throttle = samples("setpoint[3]")
+    margin = samples("motorMargin") if "motorMargin" in traces.values else None
+    throttle = samples("setpoint[3]") if caps["mixer_throttle"] else None
+    motor_values = [traces.values[k][first:stop] for k in motors]
+    if filters.throttle is not None and throttle is not None:
         eligible = (throttle >= filters.throttle[0]) & (throttle <= filters.throttle[1])
     angular = {
         axis: (samples(f"setpoint[{i}]"), samples(f"gyroADC[{i}]"))
@@ -270,6 +278,21 @@ def tracking(
                 response=response,
                 contributions=detail,
                 evidence=observations,
+                maneuvers=detect(
+                    time,
+                    target,
+                    gyro,
+                    pairs,
+                    first,
+                    response.spectrum,
+                    {k: v[0] for k, v in angular.items() if k != axis},
+                    throttle,
+                    margin,
+                    motor_values,
+                    cancelled,
+                )
+                if response
+                else (),
             )
         )
     return Tracking(

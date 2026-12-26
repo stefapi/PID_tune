@@ -178,6 +178,13 @@ def assert_tracking(cache, session, modern):
             np.testing.assert_array_equal(trace.target, target[trace.first : stop])
             np.testing.assert_array_equal(trace.gyro, gyro[trace.first : stop])
             assert trace.time_ms[m.peak_frame - trace.first] == 0
+            for e in axis.maneuvers:
+                assert any(a <= e.first < e.anchor < e.stop <= b for a, b in ranges)
+                assert e.time_ms[e.anchor - e.first] == 0
+                assert e.at_us == data.time[e.anchor] and e.throttle is not None
+                assert (e.rebound is not None) == (e.kind == "stop")
+                np.testing.assert_array_equal(e.target, target[e.first : e.stop])
+                np.testing.assert_array_equal(e.gyro, gyro[e.first : e.stop])
             detail = axis.contributions
             assert detail and detail.i_limit is None
             ff = detail.terms[-1]

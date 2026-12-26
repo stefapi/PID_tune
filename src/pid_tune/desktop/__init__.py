@@ -77,7 +77,17 @@ def main() -> int:
                 and result.free_us
                 and window.explorer.session["capabilities"]["setpoint_xyz"]
             ):
+                from .maneuvers import ManeuverDialog
                 from .response import ResponseDialog
+                from .tracking import LABELS
+
+                candidates = ManeuverDialog(window.pid, result, LABELS)
+                ok = (
+                    ok
+                    and window.pid.gestures.isEnabled()
+                    and not candidates.open_button.isEnabled()
+                )
+                candidates.deleteLater()
 
                 diagnostic = ResponseDialog(window.pid, result)
                 ok = (

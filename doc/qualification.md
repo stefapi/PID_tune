@@ -2,6 +2,44 @@
 
 La [préversion 1.0.0a2](../HISTORY.md) couvre les jalons 0.1 et 0.2 du [plan](v1/plan-developpement.md). Le noyau importe les journaux en lecture seule, l’interface Qt permet de vérifier les résultats et d’exporter des sélections natives.
 
+## Gestes candidats en Acro libre
+
+Le profil exploratoire [acro-gestures-v1](../src/pid_tune/analysis/maneuvers.py) complète le suivi PID. Les seuils de détection et d’influence sont à calibrer. Les résultats restent distincts des contributions de la 0.3-C, de la qualification de Welch, des reconstructions de Wiener et des faits du conseiller.
+
+### Sélection temporelle
+
+- Partir des paires admissibles du suivi en Acro libre. Respecter les filtres de la sélection, les valeurs manquantes, les interruptions et les segments. Un filtre appliqué à la consigne avant détection peut retirer le neutre. Pour comparer les sens, préférer le filtre du dialogue.
+- Déclencher uniquement sur la consigne. Le neutre exige |consigne| ≤ 20 °/s pendant au moins 50 ms. Un état fort exige au moins 100 °/s dans le même sens pendant 10 ms. Passer du neutre à un état fort ou inversement en 60 ms au plus définit une attaque ou un arrêt. Deux états forts opposés séparés de 120 ms au plus sans neutre stable définissent une inversion. Le changement RMS de consigne par rapport au début de transition doit atteindre 20 °/s.
+- Centrer le contexte sur la première trame du nouvel état. La largeur visée vaut la moitié de la fenêtre de Welch, soit 512 trames autour de 2 kHz. Un contexte tronqué peut alimenter les mesures temporelles. Le spectre exige le contexte complet et une dérive maximale d’un demi-échantillon. Fusionner transitivement les contextes qui partagent une trame sur le même axe avant les filtres locaux. Exclure un groupe retire tous ses candidats de cet axe, y compris les autres familles, jusqu’à réintégration ou fermeture.
+- Le pic signé concerne la consigne après l’attaque ou l’inversion et avant l’arrêt. L’erreur RMS porte sur le contexte. L’écart de transition est la moyenne temporelle de consigne moins gyro, orientée selon le signe de la variation. L’intégration est trapézoïdale. Pendant les 50 ms de neutre après un arrêt, relever le maximum gyro opposé au sens initial, avec plancher à zéro, et compter les alternances de signe hors de ±5 °/s. Ce comptage ne prouve pas une oscillation entretenue.
+- Les gaz et les tr/min mécaniques sont des moyennes du contexte pour les canaux disponibles. Le régime exige une conversion qualifiée et des valeurs valides. La marge est la plus petite distance aux bornes de sortie moteur. Une borne atteinte ne démontre pas une saturation du contrôleur. L’axe est dit isolé si les deux autres consignes restent à 20 °/s ou moins. Les quartiles RMS par classe de gaz décrivent les candidats inclus, sans hypothèse d’indépendance.
+
+### Répétabilité fréquentielle
+
+1. Sur les fenêtres complètes d’une même famille, retirer les moyennes et appliquer Hann. Étudier les raies positives jusqu’à 80 Hz, communes aux indices pairs du Welch initial. La résolution et la sélection changent entre les deux estimations. Les votes historiques sur quatre blocs restent ceux de la sélection d’origine.
+2. Moyenne arithmétique des auto et interspectres dans chaque groupe, puis somme sur les groupes. Calculer H = Sxy/Sxx et la cohérence quadratique. Chaque groupe apporte une part w de la puissance d’entrée. L’effectif pondéré vaut 1/Σw². Recalculer H sans chaque groupe et retenir la plus grande variation relative en module complexe, |H sans groupe − H| / |H|.
+3. Exiger une puissance d’entrée cumulée au moins égale au maximum de 10⁻¹² en unités FFT et de 10⁻⁵ du pic de la bande, trois groupes spectraux, aucune part au-dessus de 50 %, un effectif pondéré ≥ 2,5, une cohérence ≥ 0,80 et une variation maximale ≤ 15 %. Le premier échec est affiché. Estimer le retard apparent par pente de phase déroulée sur cinq raies consécutives retenues. Une forte répétabilité locale ne valide ni une coupure ni un modèle large bande.
+
+### Recette T12 et T27
+
+Reproduire le [tableau par vol, axe et famille](diagnostic-gestes.csv) depuis la racine. Sans l’option, le diagnostic reproduit toujours les 27 lignes historiques à l’identique.
+
+```sh
+.venv/bin/python scripts/diagnose_response.py --maneuvers > build/gestes.csv
+```
+
+| Famille | Candidats | Gaz moyens sous 30 % | Borne atteinte | Autre consigne au-dessus de 20 °/s |
+|---|---:|---:|---:|---:|
+| Attaques | 103 | 103 | 95 | 41 |
+| Arrêts | 68 | 67 | 56 | 24 |
+| Inversions | 0 | 0 | 0 | 0 |
+
+Ces effectifs comptent des transitions par axe. Une manœuvre peut inclure plusieurs transitions. Six vols modernes contribuent. Aucun candidat sur les portions Acro de `8.bbl` selon ces seuils. Les deux fichiers historiques ne fournissent pas la consigne. Le corpus renseigne très peu les gaz intermédiaires et aucun geste à gaz élevés.
+
+Sur le tangage de `20250907_apex5_00.bbl`, les huit attaques appartiennent à huit groupes. Le diagnostic local retient 13 des 20 raies examinées, dont les cinq également retenues par Welch sur cette grille. Les huit contextes touchent une borne moteur. La comparaison décrit ces conditions et ne justifie pas de préférence générale entre méthodes.
+
+**Faux positifs et limites.** Un pic gyro isolé, une impulsion de consigne de 5 ms ou un retour au neutre de 35 ms ne doivent pas déclencher les transitions correspondantes. Les [tests synthétiques](../tests/test_maneuvers.py) vérifient ces cas, les inversions, le retrait groupé et un retard imposé de 3 ms. Sur quatre attaques de 120, 900, 120 et 120 °/s avec gyro identique à la consigne, le vote historique accepte 18 raies sur 20. Une attaque apporte 94,94 % de la puissance, soit un effectif pondéré de 1,11. Le transfert est exact dans cet exemple, mais sa répétabilité serait surestimée en comptant les quatre gestes à parts égales. Le contrôle par groupe refuse les 20 raies. Les 65 candidats avec commandes secondaires peuvent être pris à tort pour des gestes isolés. Sans annotations indépendantes, les taux de faux positifs et de gestes manqués restent inconnus.
+
 ## Couverture du suivi
 
 Le lot 0.5-A sépare la disponibilité du suivi temporel, du transfert de Welch et de l’échelon Wiener. Le compteur Welch exige au moins une fréquence qualifiée par axe. Une raie isolée reste un point. Une bande continue depuis zéro s’arrête à la raie précédant le premier rejet. Une composante continue rejetée laisse cette bande indéfinie, même si d’autres fréquences sont exploitables. Aucun trou n’est interpolé.

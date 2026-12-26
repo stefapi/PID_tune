@@ -1,5 +1,9 @@
 # Notes de version
 
+## 1.0.0a5.dev2 · Jalon 0.5-B · En développement
+
+Le suivi PID repère les attaques, arrêts et inversions candidats en Acro libre. Le pilote peut examiner et exclure des groupes de gestes, consulter la dispersion par gaz et comparer la répétabilité fréquentielle au vote historique. Le premier import peut entraîner un redécodage.
+
 ## 1.0.0a5.dev1 · Jalon 0.5-A · En développement
 
 Le suivi affiche séparément les mesures temporelles, la couverture de Welch et la disponibilité de Wiener. Le détail par axe rend les bandes et les rejets navigables et expose la cohérence brute quand elle est définie. Le profil de calcul reste inchangé. Le premier import peut entraîner un redécodage.

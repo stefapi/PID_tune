@@ -9,6 +9,7 @@ from pathlib import Path
 import numpy as np
 
 from pid_tune.analysis.explorer import Traces
+from pid_tune.analysis.maneuvers import influence
 from pid_tune.analysis.navigation import Selection
 from pid_tune.analysis.response import (
     MIN_BAND_HZ,
@@ -121,7 +122,34 @@ def audit(t, axis, r):
     return result
 
 
-def rows(cache, paths):
+def review(axis):
+    if not axis.response:
+        yield {"status": ",".join(axis.blockers) or "no_rate"}
+        return
+    for kind in ("attack", "stop", "reverse"):
+        events = [e for e in axis.maneuvers if e.kind == kind]
+        v = influence(events, axis.response.spectrum)
+        yield {
+            "status": "ok" if events else "no_candidate",
+            "kind": kind,
+            "events": len(events),
+            "groups": len({e.group for e in events}),
+            "rail_contact": sum(e.margin is not None and e.margin <= 0 for e in events),
+            "margin_unknown": sum(e.margin is None for e in events),
+            "secondary_over20": sum(
+                any(p > 20 for _, p in e.secondary) for e in events
+            ),
+            "gas_under30": sum(e.gas_band == 0 for e in events),
+            "spectral_groups": len(v.groups) if v else 0,
+            "retained": int(v.accepted.sum()) if v else None,
+            "welch_retained": int(v.historical.sum()) if v else None,
+            "intersection": int((v.accepted & v.historical).sum()) if v else None,
+            "dominant_rejections": int((v.reasons == "dominant").sum()) if v else None,
+            "delay_bins": int(np.isfinite(v.delay_ms).sum()) if v else None,
+        }
+
+
+def rows(cache, paths, maneuvers=False):
     with closing(Library(cache)) as library:
         for path in paths:
             record = library.import_file(path)
@@ -144,6 +172,15 @@ def rows(cache, paths):
                     int(t.x[0]), int(t.x[-1]) + 1, (), 0, "Suivi PID", ("gyroADC[0]",)
                 ).encode(t)
                 for i, a in enumerate(tracking(cache, s, ref).axes):
+                    if maneuvers:
+                        for item in review(a):
+                            yield {
+                                "file": path.name,
+                                "session": s["index"],
+                                "axis": a.axis,
+                                **item,
+                            }
+                        continue
                     diag = (
                         audit(t, i, a.response)
                         if a.response
@@ -160,6 +197,11 @@ def rows(cache, paths):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cache", type=Path, default=ROOT / "build" / "response-audit")
+    parser.add_argument(
+        "--maneuvers",
+        action="store_true",
+        help="Report candidate groups and spectral influence per axis and family",
+    )
     parser.add_argument("files", type=Path, nargs="*")
     args = parser.parse_args()
     data = list(
@@ -171,6 +213,7 @@ if __name__ == "__main__":
                 ROOT / "good_tune.BBL",
                 ROOT / "stock_tune.BFL",
             ],
+            args.maneuvers,
         )
     )
     writer = csv.DictWriter(
