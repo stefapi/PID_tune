@@ -63,6 +63,7 @@ def preset(session: dict, mode: int, axis: int) -> list[str]:
             f"setpoint[{axis}]",
             "rcCommand[3]",
             "setpoint[3]",
+            *(["rssi"] if "rssi" in catalog else []),
         ]
     return ["vbatLatest", "amperageLatest", "power"]
 

@@ -187,6 +187,22 @@ def assert_tracking(cache, session, modern):
                 any(a <= item.span.first < item.span.stop <= b for a, b in ranges)
                 for item in (*detail.gestures, *detail.transverse)
             )
+            assert len(axis.evidence) == 5
+            p, _, d, f, radio = axis.evidence
+            assert p.primary.value == m.rms and d.counterpart.count == detail.windows
+            if "rcCommand[0]" in session["fields"]:
+                assert radio.paired and radio.counterpart.value == pytest.approx(m.rms)
+                assert "term_zero" in f.limits
+            else:
+                assert not radio.paired and "missing_rc" in radio.limits
+            for item in axis.evidence:
+                for measure in (item.primary, item.counterpart, *item.context):
+                    assert 0 <= measure.count <= measure.eligible
+                    assert (measure.value is None) == (measure.count == 0)
+                    assert all(
+                        any(a <= left < right <= b for a, b in ranges)
+                        for left, right in measure.ranges
+                    )
             response = axis.response
             assert response is not None
             spectrum = response.spectrum

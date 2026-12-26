@@ -2,6 +2,28 @@
 
 La [préversion 1.0.0a2](../HISTORY.md) couvre les jalons 0.1 et 0.2 du [plan](v1/plan-developpement.md). Le noyau importe les journaux en lecture seule, l’interface Qt permet de vérifier les résultats et d’exporter des sélections natives.
 
+## Mesures pour le Tuning Advisor
+
+Le lot 0.3-E prépare les entrées F18 sur la sélection courante en Acro libre. Tous les chiffres reposent sur les trames natives admises par le suivi. L’affichage donne les effectifs séparément pour chaque ligne. Les paires de trames ne sont pas assimilées à des gestes indépendants.
+
+| Cible | Mesure principale | Contrepartie | Axes avec les deux valeurs sur 21 |
+|---|---|---|---:|
+| P | Erreur RMS pondérée par durée | Rebond médian après arrêt | 15 |
+| I | Médiane des variations absolues de I pendant une erreur persistante | Médiane de l’écart absolu à la valeur de départ 100 ms après l’épisode | 21 |
+| D | Médiane des pics absolus de D pendant les arrêts | Puissance moyenne de D entre 100 et 400 Hz | 15 |
+| F | Médiane des pics absolus de F à l’attaque | Médiane des valeurs absolues des erreurs moyennes signées à l’attaque | 16 |
+| Radio | P95 des intervalles entre variations de commande RC | Erreur RMS pondérée sur les paires RC valides | 18 |
+
+Les effectifs viennent des sept journaux modernes entiers sans filtre, à raison de trois axes par journal. Les deux anciens sans consigne restent exclus. Les gestes suivent les [critères de la 0.3-C](#contributions-et-couplage). Un retour de I sans suivi continu à +100 ms est exclu de la seule contrepartie. Les fenêtres de puissance D sont comptées avant et après contrôle de l’horloge. La RMS du terme est affichée séparément. Les données moteur et la répétabilité restent à confronter avant toute décision.
+
+Les 16 cas mesurables pour F ont un signal nul et un poids configuré à zéro. Sur `8.bbl`, F est actif mais les attaques admissibles manquent, de même que les champs RC et RSSI. Le corpus ne valide donc aucune direction de réglage.
+
+**Radio.** Une variation est datée à la seconde trame d’une paire finie où la commande change. Deux variations consécutives forment un intervalle candidat. Toute coupure, donnée absente ou exclusion entre elles l’invalide. La plage consultable inclut la trame précédant la première variation. La médiane et le P95 utilisent une interpolation linéaire. Les gestes, la quantification et le lissage modifient ces durées. Elles ne donnent ni la cadence des paquets ni un taux de perte. Le RSSI minimal est brut, sans seuil de qualité. Les indicateurs RX disponibles participent déjà à l’exclusion des états non sûrs en amont.
+
+**Recette.** Sur `20250907_aosmini_00.bbl` en roulis, vérifier sept arrêts, un pic D absolu médian de 67 unités brutes, 473 fenêtres de bruit et un rebond médian de 7,2 °/s. Pour la radio, 4 849 des 4 851 intervalles sont retenus, avec une médiane de 6,992 ms et un P95 de 66,4434 ms. Pour les médianes et le P95, l’interface sélectionne la première observation la plus proche de la valeur agrégée. Toutes les plages restent consultables.
+
+Les [tests numériques](../tests/test_evidence.py) couvrent le zéro, les champs absents, le retour I incomplet, la dérive temporelle, les coupures et les commandes constantes. La recette sur corpus vérifie les plages et les effectifs. Les tests Qt ouvrent les trames du terme sélectionné.
+
 ## Superposition des analyses PID
 
 Le lot 0.3-D compare les trois axes sur la sélection courante ou un axe de deux analyses d’une seule session. Les filtres conditionnent tous les résultats. Les mesures de deux sélections peuvent partager des trames et ne constituent pas nécessairement des répétitions indépendantes.

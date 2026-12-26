@@ -962,3 +962,39 @@ def test_comparison_pin_filters_navigation_and_session(two_flights, monkeypatch)
     assert ex.strip.selection == (trace.first, trace.first + len(trace.gyro))
     wait_import(window, [flights[1]])
     assert panel.baseline is None and not panel.compare.isEnabled()
+
+
+def test_advisor_evidence_navigation_and_missing_radio(two_flights, monkeypatch):
+    from pid_tune.desktop.evidence import EvidenceDialog
+
+    window, _ = two_flights
+    panel = window.pid
+    window.tabs.setCurrentWidget(panel)
+    run_tracking(panel)
+    assert panel.proofs.isEnabled()
+
+    def inspect(dialog):
+        for i in range(5):
+            dialog.family.setCurrentIndex(i)
+            dialog.axis.setCurrentIndex(i % 3)
+            assert not dialog.grab().isNull()
+        assert "Commande RC absente" in dialog.limits.text()
+        assert not dialog.open_button.isEnabled()
+        dialog.family.setCurrentIndex(0)
+        dialog.axis.setCurrentIndex(1)
+        dialog.table.setCurrentCell(2, 0)
+        assert "axisP[1]" in dialog.origin.text()
+        assert dialog.open_button.isEnabled()
+        dialog.open_button.click()
+        return dialog.result()
+
+    monkeypatch.setattr(EvidenceDialog, "exec", inspect)
+    panel.proofs.click()
+    ex = window.explorer
+    assert window.tabs.currentWidget() == ex
+    assert (ex.axis.currentIndex(), ex.view.currentIndex()) == (1, 1)
+    assert ex.strip.selection == tuple(
+        panel.result.axes[1].evidence[0].context[0].ranges[0]
+    )
+    panel.bounds[2].setValue(1)
+    assert not panel.proofs.isEnabled()

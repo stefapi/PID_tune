@@ -62,6 +62,8 @@ class Contributions:
     transverse: tuple[Transverse, ...]
     isolation_available: bool
     simultaneous_us: int
+    band_spans: tuple[Span, ...]
+    candidate_windows: int
     method: str = "acro-contributions-v1"
 
 
@@ -106,9 +108,9 @@ def _term(name, values, dt):
     )
 
 
-def _damping(time, gyro, d, dt, rate):
+def _damping(time, gyro, d, dt, rate, first):
     if d is None:
-        return None, None, 0
+        return None, None, (), 0
     valid = (dt > 0) & np.isfinite(d[:-1]) & np.isfinite(d[1:])
     change = np.diff(gyro)
     moving = valid & (change != 0)
@@ -117,26 +119,30 @@ def _damping(time, gyro, d, dt, rate):
         float(dt[moving & (change * d[1:] < 0)].sum() / duration) if duration else None
     )
     if not rate or not 800 < rate <= 100000:
-        return opposition, None, 0
+        return opposition, None, (), 0
     size = round(rate / 4)
     taper = np.hanning(size)
     freq = np.fft.rfftfreq(size, 1 / rate)
     band = (freq >= 100) & (freq <= 400)
     power = 0.0
-    count = 0
+    spans = []
+    candidates = 0
     for a, b in _runs(valid):
         for start in range(a, b + 2 - size, size):
+            candidates += 1
             sl = slice(start, start + size)
             clock = (time[sl] - time[start]) * (rate / 1e6)
             if np.max(np.abs(clock - np.arange(size))) > 0.5:
                 continue
             x = d[sl]
             power += float(np.sum(abs(np.fft.rfft((x - x.mean()) * taper)[band]) ** 2))
-            count += 1
+            spans.append(_span(time, first, start, start + size - 1))
+    count = len(spans)
     return (
         opposition,
         float(2 * power / (size * np.sum(taper**2) * count)) if count else None,
-        count,
+        tuple(spans),
+        candidates,
     )
 
 
@@ -213,7 +219,9 @@ def contributions(
 ) -> Contributions:
     dt = np.where(pairs, np.diff(time), 0)
     summary = tuple(_term(k, terms.get(k), dt) for k in "PIDF")
-    opposition, power, count = _damping(time, gyro, terms.get("D"), dt, rate)
+    opposition, power, band_spans, candidates = _damping(
+        time, gyro, terms.get("D"), dt, rate, first
+    )
     near = None
     if i_limit and i_limit > 0 and summary[1].duration_us:
         x = terms["I"]
@@ -259,11 +267,13 @@ def contributions(
         ff_weight,
         opposition,
         power,
-        count,
+        len(band_spans),
         near,
         i_limit,
         gestures,
         tuple(transverse),
         available,
         simultaneous,
+        band_spans,
+        candidates,
     )

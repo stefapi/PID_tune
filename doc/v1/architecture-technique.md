@@ -262,6 +262,14 @@ La synthèse assemble les résultats disponibles par sélection. Prioriser la le
 
 **Limite de responsabilité.** Le diagnostic décrit les phénomènes. Le module Python `advisor` décide quelles vérifications ou orientations afficher en utilisant des faits typés. Il ne communique ni avec la carte ni avec un service distant. Les textes sont construits à partir de libellés localisés, des unités et des raisons retournées par les règles. La CLI de test et l’interface partagent ce moteur.
 
+#### Entrées du suivi PID en 0.3-E
+
+Le travailleur de suivi appelle `analysis/evidence.py` sur les mêmes paires filtrées que les contributions. Les commandes RC et le RSSI sont projetés lorsqu’ils existent. La méthode `acro-evidence-v1` produit cinq objets `Evidence` par axe mesurable. Un axe sans suivi conserve ses blocages et une collection vide. La provenance complète associe la référence native et les filtres de `Tracking`, l’axe, la cible, la méthode et la clé de mesure. Le triplet affiché dans la vue est local à cette sélection.
+
+Une fiche contient une mesure principale, sa contrepartie, le contexte, les paramètres résolus par composante et les codes de limites. Chaque `Measurement` porte une unité, le nombre de cas retenus et candidats, la nature des cas, les champs et les intervalles absolus de trames [début, fin exclue[. Les paires adjacentes sont regroupées en plages continues. Les fenêtres D conservent leurs bornes après contrôle de l’horloge. Les deux quantiles radio partagent le même tableau d’intervalles. Les valeurs sont calculées hors du fil Qt et le sélecteur accède à une plage à la fois.
+
+La propriété `paired` signifie uniquement que les deux valeurs sont calculables. Les cas peuvent être différents et une mesure peut valoir zéro. Aucun statut de diagnostic, de confiance ou d’action n’en découle. Les fiches restent en mémoire avec l’analyse et ne modifient pas le rapport JSON d’import.
+
 #### Contrat et exécution des règles
 
 Chaque règle déclare son identifiant et sa révision, famille, versions de firmware qualifiées, paramètres canoniques, unités et prérequis, minimum de couverture documenté, contre-indications, portée par axe et régime, métrique attendue, indicateurs secondaires et jeux de tests. Une règle de contrôle peut être livrée avant la qualification d’une direction. Les règles sont des fonctions pures revues avec le code et regroupées en un jeu versionné. Les réglages du log ne sont jamais interprétés comme des expressions exécutables.

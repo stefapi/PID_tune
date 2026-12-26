@@ -79,6 +79,7 @@ def main() -> int:
             ):
                 ok = ok and all(
                     axis.metrics is not None
+                    and len(axis.evidence) == 5
                     and axis.trace is not None
                     and len(axis.trace.time_ms) >= 2
                     and axis.contributions is not None

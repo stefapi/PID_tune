@@ -1,5 +1,9 @@
 # Notes de version
 
+## 1.0.0a3.dev5 · Jalon 0.3-E · En développement
+
+Le suivi PID présente les mesures préparatoires au Tuning Advisor par axe, leurs contreparties, les paramètres lus, les effectifs et les plages sources. La vue Radio ajoute le RSSI brut quand il est enregistré. Aucun conseil automatique n’est activé. Un redécodage peut avoir lieu au premier import.
+
 ## 1.0.0a3.dev4 · Jalon 0.3-D · En développement
 
 Le suivi PID permet de superposer les axes ou deux sélections de la session en cours. Les pics mesurés, les transferts de Welch et les échelons reconstruits ont chacun leur vue. Les fenêtres et pics restent accessibles dans les courbes natives. Une nouvelle version du noyau peut entraîner un redécodage au premier import.

@@ -9,6 +9,7 @@ import numpy as np
 
 from ..blackbox.settings import AXES
 from .contributions import Contributions, contributions
+from .evidence import Evidence, evidence
 from .explorer import Traces
 from .navigation import Selection
 from .response import Response, reconstruct, welch
@@ -83,6 +84,7 @@ class AxisResult:
     response: Response | None = None
     contributions: Contributions | None = None
     trace: PeakTrace | None = None
+    evidence: tuple[Evidence, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -150,6 +152,8 @@ def tracking(
     if filters.throttle is not None and caps["mixer_throttle"]:
         signals.append("setpoint[3]")
     signals.extend(f"axis{k}[{i}]" for i in range(3) for k in "PIDF")
+    signals.extend(f"rcCommand[{i}]" for i in range(3))
+    signals.append("rssi")
     traces = Traces(cache / session["arrow"], session, signals)
     selected = Selection.decode(reference, traces)
     first, stop = traces.interval(selected.start, selected.end)
@@ -179,6 +183,7 @@ def tracking(
     }
     parameters = session.get("parameters", {})
     weights = parameters.get("ff_weight", {}).get("value") or {}
+    rssi = samples("rssi") if "rssi" in traces.values else None
     results = []
     for i, axis in enumerate(AXES):
         if cancelled():
@@ -242,6 +247,21 @@ def tracking(
             parameters.get("iterm_limit", {}).get("value"),
         )
         metrics = _measure(time, error, pairs, first)
+        rc = f"rcCommand[{i}]"
+        observations = evidence(
+            session,
+            axis,
+            i,
+            time,
+            first,
+            pairs,
+            error,
+            metrics.rms,
+            detail,
+            samples(rc) if rc in traces.values else None,
+            rssi,
+            terms,
+        )
         results.append(
             AxisResult(
                 axis,
@@ -249,6 +269,7 @@ def tracking(
                 trace=_peak_trace(time, target, gyro, pairs, first, metrics),
                 response=response,
                 contributions=detail,
+                evidence=observations,
             )
         )
     return Tracking(

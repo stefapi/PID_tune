@@ -21,6 +21,7 @@ from PySide6.QtWidgets import (
 from ..analysis.tracking import Filters, Tracking, tracking
 from .comparison import ComparisonDialog, conditions
 from .contributions import ContributionsDialog
+from .evidence import EvidenceDialog
 from .explorer import Explorer
 from .response import ResponseDialog
 
@@ -177,6 +178,9 @@ class TrackingPanel(QWidget):
         row.addWidget(self.pin)
         self.reference_label = text_label()
         row.addWidget(self.reference_label, 1)
+        self.proofs = QPushButton("Mesures Advisor…")
+        self.proofs.clicked.connect(self.open_evidence)
+        row.addWidget(self.proofs)
         self.compare = QPushButton("Superposer…")
         self.compare.clicked.connect(self.open_comparison)
         row.addWidget(self.compare)
@@ -192,6 +196,7 @@ class TrackingPanel(QWidget):
         self.response.setEnabled(False)
         self.details.setEnabled(False)
         self.compare.setEnabled(False)
+        self.proofs.setEnabled(False)
         self.pin.setEnabled(self.baseline is not None)
         self.status.setText(
             "Acro libre uniquement · les coupures et les passages CHIRP sont exclus."
@@ -215,6 +220,16 @@ class TrackingPanel(QWidget):
                 or (self.result and any(a.metrics for a in self.result.axes))
             )
         )
+
+    def open_evidence(self):
+        analysis = self.result
+        if not analysis:
+            return
+        dialog = EvidenceDialog(self, analysis, self.explorer.session)
+        dialog.axis.setCurrentIndex(
+            next((i for i, a in enumerate(analysis.axes) if a.evidence), 0)
+        )
+        self.navigate(dialog, analysis)
 
     def open_comparison(self):
         analysis = self.result
@@ -296,6 +311,7 @@ class TrackingPanel(QWidget):
         usable = any(a.metrics for a in result.axes)
         self.pin.setEnabled(usable or self.baseline is not None)
         self.compare.setEnabled(usable)
+        self.proofs.setEnabled(usable)
         self.details.setEnabled(any(a.contributions for a in result.axes))
         self.response.setEnabled(any(a.response for a in result.axes))
         self.status.setText(
@@ -352,19 +368,21 @@ class TrackingPanel(QWidget):
     def navigate(self, dialog, analysis: Tracking):
         if dialog.exec() and self.result is analysis and dialog.target:
             axis, start, end = dialog.target
-            self.show_axis(axis)
+            self.show_axis(
+                axis, dialog.preset if isinstance(dialog, EvidenceDialog) else 0
+            )
             self.explorer.plot.pins.clear()
             if isinstance(dialog, ComparisonDialog) and dialog.peak_frame is not None:
                 self.explorer.plot.pins.append(dialog.peak_frame)
             self.explorer.show_frames(start, end)
         dialog.deleteLater()
 
-    def show_axis(self, row: int):
+    def show_axis(self, row: int, preset: int = 0):
         self.open_explorer.emit()
         ex = self.explorer
         with QSignalBlocker(ex.axis), QSignalBlocker(ex.view):
             ex.axis.setCurrentIndex(row)
-            ex.view.setCurrentIndex(0)
+            ex.view.setCurrentIndex(preset)
         ex.refresh()
 
     def open_peak(self, row: int, column: int):

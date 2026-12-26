@@ -2,7 +2,7 @@
 
 PID Tune importe des journaux Blackbox Betaflight dans une application de bureau Qt sous Linux et Windows ou en ligne de commande. Orangebox décode les vols localement. Le rapport JSON détaille les sessions, les champs disponibles, la cadence, les lacunes temporelles et les balayages CHIRP détectés. Les conseils de réglage restent désactivés à ce stade.
 
-**Développement 1.0.0a3.dev4 · Superposition des analyses PID (0.3-D)** — [Notes de version](HISTORY.md) · [Recette de la 0.2 sur les neuf vols](doc/qualification.md#recette-de-la-préversion-100a2)
+**Développement 1.0.0a3.dev5 · Mesures pour le Tuning Advisor (0.3-E)** — [Notes de version](HISTORY.md) · [Recette de la 0.2 sur les neuf vols](doc/qualification.md#recette-de-la-préversion-100a2)
 
 ## Application de bureau
 
@@ -17,6 +17,12 @@ Déposer les fichiers sur la fenêtre ou utiliser **Ctrl+O**. Choisir une sessio
 3. Lire les durées et les erreurs en °/s. Le survol d’une ligne indique l’effectif et le temps du plus grand écart. Cliquer sur la ligne pour ouvrir cet échantillon dans **Courbes**, repéré par A. Pour revenir, ouvrir **Suivi PID → Revoir la plage analysée**.
 
 La plage affichée en haut suit les courbes. Les résultats restent attachés à la plage du dernier calcul jusqu’à une nouvelle analyse, un changement de filtres ou de session. Seuls les intervalles continus en Acro libre sont retenus. Les filtres d’amplitude et de sens peuvent retenir des durées différentes par axe. Le [protocole de calcul et les résultats de référence](doc/qualification.md#suivi-pid-en-acro-libre) précisent les limites. Ces mesures descriptives sont disponibles dans l’interface et ne figurent pas dans le rapport JSON d’import.
+
+### Vérifier les mesures du futur conseiller
+
+Après **Analyser cette plage**, ouvrir **Mesures Advisor…** et choisir l’axe puis P, I, D, feedforward ou radio. Chaque fiche associe une mesure à une contrepartie, par exemple le pic de D à l’arrêt et sa puissance entre 100 et 400 Hz. Vérifier les effectifs et les motifs d’indisponibilité avant de comparer les valeurs.
+
+Cliquer sur une ligne, choisir une plage source puis **Ouvrir dans Courbes**. Pour une médiane ou un P95, la plage proposée est celle dont la valeur est la plus proche du résultat. Une valeur nulle est une observation. Un tiret indique un calcul indisponible. Les [critères et résultats du corpus](doc/qualification.md#mesures-pour-le-tuning-advisor) précisent les limites. Ces fiches restent descriptives.
 
 ### Superposer les axes ou deux sélections d’un vol
 
