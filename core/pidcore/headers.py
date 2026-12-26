@@ -1,6 +1,5 @@
 """Blackbox session boundaries and conservative, firmware-aware metadata."""
 
-import mmap
 import re
 from collections.abc import Iterator
 from dataclasses import dataclass
@@ -36,33 +35,36 @@ class Session:
 
 
 def sessions(path: Path) -> Iterator[Session]:
-    if not path.stat().st_size:
+    size = path.stat().st_size
+    if not size:
         raise ValueError("empty file")
-    with (
-        path.open("rb") as source,
-        mmap.mmap(source.fileno(), 0, access=mmap.ACCESS_READ) as buf,
-    ):
-        start = buf.find(SIGNATURE)
-        if start < 0:
+    with path.open("rb") as source:
+        starts: list[int] = []
+        tail = b""
+        while block := source.read(1024**2):
+            data = tail + block
+            base = source.tell() - len(data)
+            starts.extend(base + m.start() for m in re.finditer(SIGNATURE, data))
+            tail = data[1 - len(SIGNATURE) :]
+        if not starts:
             raise ValueError("missing Blackbox signature")
-        while start >= 0:
-            following = buf.find(SIGNATURE, start + len(SIGNATURE))
-            end = following if following >= 0 else len(buf)
+        for i, start in enumerate(starts):
+            end = starts[i + 1] if i + 1 < len(starts) else size
+            source.seek(start)
             pos = start
             headers = {}
-            while pos < end and buf[pos : pos + 2] == b"H ":
-                nl = buf.find(b"\n", pos, min(end, pos + 16384))
-                if nl < 0:
+            while pos < end:
+                line = source.readline(min(16384, end - pos))
+                if not line.startswith(b"H ") or not line.endswith(b"\n"):
                     break
-                key, sep, value = buf[pos + 2 : nl].partition(b":")
+                key, sep, value = line[2:].partition(b":")
                 if not sep:
                     break
                 headers[key.decode("utf8", "replace").strip()] = value.decode(
                     "utf8", "replace"
                 ).strip()
-                pos = nl + 1
+                pos = source.tell()
             yield Session(start, end, headers, pos)
-            start = following
 
 
 def nominal_hz(h: dict[str, str]) -> float | None:

@@ -22,7 +22,7 @@ from .predictors import predictor_map
 from .tools import _trycast
 from .types import FieldDef, FrameType, Headers
 
-MAX_FRAME_SIZE = 256
+BLOCK_SIZE = 256 * 1024
 
 _log = logging.getLogger(__name__)
 
@@ -75,12 +75,13 @@ class Reader:
         with open(self._path, "rb") as f:
             f.seek(start)
             self._update_headers(f)
-            f.seek(start + self._header_size)
-            size = self._log_pointers[index] - start - self._header_size if index < self.log_count else None
-            self._frame_data = f.read(size) if size is not None else f.read()
+            self._start = start + self._header_size
+            end = self._log_pointers[index] if index < self.log_count else f.seek(0, 2)
+            self._frame_data_len = end - self._start
+        self._block_start = 0
+        self._frame_data = b""
         self._log_index = index
         self._frame_data_ptr = 0
-        self._frame_data_len = len(self._frame_data)
         self._build_field_defs()
         _log.info("Log #{:d} out of {:d} (start: 0x{:X}, size: {:d})"
                   .format(self._log_index, self.log_count, start, self._frame_data_len))
@@ -88,7 +89,7 @@ class Reader:
     def _update_headers(self, f: BinaryIO):
         start = f.tell()
         while True:
-            line = f.readline()
+            line = f.readline(16384)
             if not line:
                 # nothing left to read
                 break
@@ -117,11 +118,18 @@ class Reader:
     def _find_pointers(self, f: BinaryIO):
         start = f.tell()
         marker = b"H Product:Blackbox flight data recorder by Nicholas Sherlock"
-        content = f.read()
-        pos = content.find(marker)
-        while pos >= 0:
-            self._log_pointers.append(start + pos)
-            pos = content.find(marker, pos + len(marker))
+        tail = b""
+        while True:
+            chunk = f.read(BLOCK_SIZE)
+            if not chunk:
+                break
+            content = tail + chunk
+            pos = content.find(marker)
+            while pos >= 0:
+                self._log_pointers.append(start - len(tail) + pos)
+                pos = content.find(marker, pos + len(marker))
+            start += len(chunk)
+            tail = content[1 - len(marker):]
 
     def _build_field_defs(self):
         """Use the read headers to populate the `field_defs` property.
@@ -209,32 +217,59 @@ class Reader:
         """
         return dict(self._field_defs)
 
+    def _refill(self):
+        self._block_start += self._frame_data_ptr
+        self._frame_data_ptr = 0
+        remaining = self._frame_data_len - self._block_start
+        if remaining <= 0:
+            self._frame_data = b""
+            raise StopIteration
+        with open(self._path, "rb") as source:
+            source.seek(self._start + self._block_start)
+            self._frame_data = source.read(min(BLOCK_SIZE, remaining))
+        if not self._frame_data:
+            raise StopIteration
+
     def value(self) -> int:
-        """Get current byte value.
-        """
+        if self._frame_data_ptr >= len(self._frame_data):
+            self._refill()
         return self._frame_data[self._frame_data_ptr]
 
     def has_subsequent(self, data: bytes) -> bool:
-        """Return `True` if upcoming bytes equal ``data``.
-        """
+        if self._frame_data_ptr + len(data) > len(self._frame_data):
+            self._refill()
         return self._frame_data[self._frame_data_ptr:self._frame_data_ptr + len(data)] == data
 
     def tell(self) -> int:
-        """IO protocol
-        """
-        return self._frame_data_ptr
+        return self._block_start + self._frame_data_ptr
 
     def seek(self, n: int):
-        """IO protocol
-        """
-        self._frame_data_ptr = n
+        if not 0 <= n <= self._frame_data_len:
+            raise ValueError("outside session")
+        if not self._block_start <= n <= self._block_start + len(self._frame_data):
+            self._block_start = n
+            self._frame_data = b""
+        self._frame_data_ptr = n - self._block_start
 
-    def __iter__(self) -> Iterator[Optional[int]]:
+    def next_intra(self, start: int) -> int:
+        """Find the next possible I frame without decoding garbage byte by byte."""
+        self.seek(start)
+        while self.tell() < len(self):
+            if self._frame_data_ptr >= len(self._frame_data):
+                self._refill()
+            index = self._frame_data.find(b"I", self._frame_data_ptr)
+            if index >= 0:
+                self._frame_data_ptr = index
+                break
+            self._frame_data_ptr = len(self._frame_data)
+        return self.tell()
+
+    def __iter__(self) -> Iterator[int]:
         return self
 
-    def __next__(self) -> Optional[int]:
-        if self._frame_data_ptr >= self._frame_data_len:
-            raise StopIteration
+    def __next__(self) -> int:
+        if self._frame_data_ptr >= len(self._frame_data):
+            self._refill()
         byte = self._frame_data[self._frame_data_ptr]
         self._frame_data_ptr += 1
         return byte

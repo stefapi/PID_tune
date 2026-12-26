@@ -59,7 +59,7 @@ def test_clock_and_chirp():
     )
     result = timeline(data, Session(0, 0, MODERN, 0))
     assert result["continuous_ranges"] == [[0, 3], [3, 4], [4, 5], [5, 6]]
-    assert result["armed_ranges"] == [[0, 4]]
+    assert result["armed_ranges"] == [[0, 3], [3, 4]]
     assert result["chirp"][0]["start"] == 1
     assert "invalid_clock" in result["warnings"]
     assert timeline(data, Session(0, 0, {}, 0))["chirp"] is None
@@ -79,7 +79,7 @@ def test_interrupted_mixed_import(tmp_path, monkeypatch):
             writer.write_batch(batch)
             if len(attempts) == 2:
                 raise KeyboardInterrupt
-        return []
+        return [], [], True
 
     monkeypatch.setattr(importer, "write_orange", interrupted)
     cache = tmp_path / "cache"

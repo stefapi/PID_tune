@@ -120,15 +120,15 @@ def orange_blocks(
     rows = (frame.data for frame in parser.frames() if frame.type.value in {"I", "P"})
     names = session.names
     while group := list(itertools.islice(rows, block_size)):
-        yield pa.record_batch(
-            [
-                pa.array(
-                    [row[i] if i < len(row) else None for row in group], type=pa.int64()
-                )
-                for i in range(len(names))
-            ],
-            names=names,
+        # Transpose once. Slow fields are absent until the first valid S frame.
+        columns = [
+            pa.array(col, type=pa.int64()) for col in itertools.zip_longest(*group)
+        ]
+        columns.extend(
+            pa.nulls(len(group), type=pa.int64())
+            for _ in range(len(names) - len(columns))
         )
+        yield pa.record_batch(columns, names=names)
 
 
 LEGACY_SHA256 = "95bfe9382c03c46c840ff1326a254122f7d2fef5fbef2fafe466774ae15ba1e5"
@@ -259,7 +259,9 @@ class Comparison:
         }
 
 
-def write_orange(path: Path, session: Session, output: Path, raw: Path | None) -> list:
+def write_orange(
+    path: Path, session: Session, output: Path, raw: Path | None
+) -> tuple[list, list, bool]:
     """Persist only Orangebox data. Retain raw integers temporarily for an audit."""
     from contextlib import ExitStack
 
@@ -267,7 +269,7 @@ def write_orange(path: Path, session: Session, output: Path, raw: Path | None) -
     with ExitStack() as stack:
         writer = None
         raw_writer = None
-        for batch in orange_blocks(path, session, 8192, parser=parser):
+        for batch in orange_blocks(path, session, 4096, parser=parser):
             normalized = physical(batch, session)
             if writer is None:
                 writer = stack.enter_context(
@@ -282,9 +284,7 @@ def write_orange(path: Path, session: Session, output: Path, raw: Path | None) -
                 raw_writer.write_batch(batch)
         if writer is None:
             raise ValueError("no main frames")
-    if parser.invalid_frame_count:
-        raise ValueError(f"Orangebox rejected {parser.invalid_frame_count} frames")
-    return parser.event_ranges
+    return parser.event_ranges, parser.damage, parser.complete
 
 
 def compare_reference(

@@ -34,10 +34,16 @@ def _signed_vb(data: Iterator[int], ctx: Optional[Context] = None) -> DecodedVal
 # noinspection PyUnusedLocal
 @map_to(1, decoder_map)
 def _unsigned_vb(data: Iterator[int], ctx: Optional[Context] = None) -> DecodedValue:
-    shift, result = 0, 0
-    for i in range(5):
+    result = next(data)
+    if result < 128:
+        return result
+    result &= 0x7f
+    shift = 7
+    for i in range(4):
         byte = next(data)
-        result = result | ((byte & ~0x80) << shift)
+        if shift == 28 and byte > 15:
+            raise ValueError("variable-length integer exceeds uint32")
+        result |= (byte & 0x7f) << shift
         if byte < 128:
             # reached final byte
             return result

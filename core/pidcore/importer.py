@@ -19,9 +19,9 @@ from .decoders import (
     write_orange,
 )
 from .headers import Session, parameters, sessions
-from .timeline import timeline
+from .timeline import file_timeline
 
-CACHE_VERSION = 5
+CACHE_VERSION = 6
 
 
 def snapshot(path: Path, target: Path) -> str:
@@ -63,7 +63,7 @@ def decode_session(
         if raw:
             stack.callback(raw.unlink, missing_ok=True)
         try:
-            events = write_orange(path, session, output, raw)
+            events, damage, complete = write_orange(path, session, output, raw)
         except (
             ArithmeticError,
             LookupError,
@@ -73,7 +73,9 @@ def decode_session(
             StopIteration,
         ) as exc:
             raise ValueError(f"Orangebox: {exc}") from exc
-        if exe and raw:
+        if exe and raw and damage:
+            comparison = {"status": "skipped_corrupt_input"}
+        elif exe and raw:
             source_path = (
                 legacy_copy(path, session, events, adaptations) if legacy else path
             )
@@ -84,13 +86,24 @@ def decode_session(
                 comparison = compare_reference(
                     source_path, session, exe, candidate, audit
                 )
-    with pa.memory_map(str(output), "r") as source:
-        table = pa.ipc.open_file(source).read_all()
-        result = timeline(table, session)
-        result["fields"] = {
-            field.name: {k.decode(): v.decode() for k, v in field.metadata.items()}
-            for field in table.schema
+    cuts = {item["frame"] for item in damage if item["recovered"]}
+    result = file_timeline(output, session, cuts)
+    result["damage"] = [
+        {
+            "offset": session.data_start + item["start"],
+            "bytes": item["end"] - item["start"],
+            "after_frames": item["frame"],
+            "reason": item["reason"],
+            "resume_offset": session.data_start + item["end"]
+            if item["recovered"]
+            else None,
         }
+        for item in damage
+    ]
+    if damage:
+        result["warnings"].append("damaged_stream")
+    if not complete:
+        result["warnings"].append("missing_end_marker")
     result["decoder"] = "orangebox"
     result["events"] = [
         {"type": int(kind), "offset": session.data_start + start, "bytes": end - start}
@@ -99,7 +112,9 @@ def decode_session(
     if comparison is not None:
         result["reference_adaptations"] = adaptations
         result["orangebox_audit" if audit else "orangebox_sample"] = comparison
-        if comparison["status"] not in {"sample_agrees", "full_agreement"}:
+        if comparison["status"] == "skipped_corrupt_input":
+            result["warnings"].append("comparison_skipped")
+        elif comparison["status"] not in {"sample_agrees", "full_agreement"}:
             result["warnings"].append("decoder_disagreement")
     result["capabilities"] = {
         "inspect": True,
@@ -163,9 +178,15 @@ class Library:
         }
         if s.data_start >= s.end or "time" not in s.names:
             return dict(report, status="error", error="missing header or data")
-        local = work / f"{s.offset}.bbl"
+        # A single-session snapshot already provides a private decoder input.
+        local = (
+            src
+            if s.offset == 0 and s.end == src.stat().st_size
+            else work / f"{s.offset}.bbl"
+        )
         temp = local.with_suffix(".arrow")
-        extract(src, s, local)
+        if local != src:
+            extract(src, s, local)
         try:
             with local.open("rb") as f:
                 f.seek(s.data_start - s.offset)
@@ -193,7 +214,8 @@ class Library:
         except (ValueError, RuntimeError, pa.ArrowException) as exc:
             return dict(report, status="error", error=str(exc))
         finally:
-            local.unlink(missing_ok=True)
+            if local != src:
+                local.unlink(missing_ok=True)
             temp.unlink(missing_ok=True)
 
     def import_file(self, path: Path, seen: set[str] | None = None) -> dict:
@@ -201,7 +223,7 @@ class Library:
             raise ValueError("expected .BBL or .BFL")
         with tempfile.TemporaryDirectory(dir=self.cache) as directory:
             work = Path(directory)
-            src = work / "source.bin"
+            src = work / "source.bbl"
             sha = snapshot(path, src)
             if seen is not None and sha in seen:
                 return {"file": path.name, "sha256": sha, "duplicate": True}

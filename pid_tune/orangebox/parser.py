@@ -19,6 +19,7 @@ from typing import Iterator, List, Optional
 
 from .context import Context
 from .events import event_map
+from .decoders import _signed_vb
 from .reader import Reader
 from .types import Event, EventParser, EventType, FieldDef, Frame, FrameType, Headers
 
@@ -54,6 +55,7 @@ class Parser:
         :param index: The selected log index
         """
         self._events = []
+        self.damage = []
         self.event_ranges = []  # (type, start, end) relative to frame data
         self._end_of_log = False
         reader = self._reader
@@ -76,86 +78,142 @@ class Parser:
         return Parser(Reader(path, log_index))
 
     def frames(self) -> Iterator[Frame]:
-        """Return an iterator for the current frames.
-
-        :rtype: Iterator[Frame]
-        """
-        field_defs = self._reader.field_defs
-        last_slow = None  # type: Optional[Frame]
-        ctx = self._ctx  # type: Context
+        """Resume only from an independently decodable I frame after damage."""
+        defs = self._reader.field_defs
         reader = self._reader
-        last_frame_pos = 0
-        last_frame_is_corrupt = False
-        for byte in reader:
+        ctx = self._ctx
+        types = {ord(t.value): t for t in defs}
+        types[ord("E")] = FrameType.EVENT
+        last_slow = ()
+        main_count = 0
+        last_time = None
+        damage = None
+        names = [field.name for field in defs[FrameType.INTRA]]
+        time_index = names.index("time")
+        loop_index = names.index("loopIteration") if "loopIteration" in names else None
+        plan = None
+        if loop_index == 0 and time_index == 1:
+            plan = self._inter_plan(defs.get(FrameType.INTER, []))
+        while reader.tell() < len(reader):
+            start = reader.tell()
             try:
-                ftype = FrameType(chr(byte))
-            except ValueError:
-                if not last_frame_is_corrupt:
-                    reader.seek(last_frame_pos + 1)
+                ftype = types.get(next(reader))
+                if ftype is None:
+                    raise ValueError("invalid frame marker")
+                ctx.frame_type = ftype
+                if ftype == FrameType.EVENT:
+                    if not self._parse_event_frame(reader):
+                        raise ValueError("unknown event")
+                    ctx.read_frame_count += 1
+                    if self._end_of_log:
+                        break
+                    continue
+                if ftype == FrameType.INTER:
+                    if ctx.last_iter < 0:
+                        raise ValueError("P without I")
+                    if plan:
+                        frame = self._parse_inter(plan, reader)
+                    else:
+                        frame = self._parse_frame(defs[ftype], reader)
+                else:
+                    frame = self._parse_frame(defs[ftype], reader)
+
+                if reader.tell() < len(reader) and reader.value() not in types:
+                    raise ValueError("invalid frame boundary")
+                if ftype == FrameType.SLOW:
+                    last_slow = frame.data
+                    ctx.read_frame_count += 1
+                    continue
+                if ftype in (FrameType.GPS, FrameType.GPS_HOME):
+                    ctx.add_frame(frame)
+                    ctx.read_frame_count += 1
+                    yield frame
+                    continue
+
+                iteration = frame.data[loop_index] if loop_index is not None else main_count
+                time = frame.data[time_index]
+                if damage is not None:
+                    # An ASCII I may also occur inside arbitrary field data.
+                    if (ftype != FrameType.INTRA or loop_index is None or iteration % ctx.i_interval
+                            or (last_time is not None and time <= last_time)
+                            or iteration <= ctx.last_iter):
+                        raise ValueError("implausible recovery anchor")
+                    damage.update(end=start, recovered=True)
+                    damage = None
+                if ftype == FrameType.INTER and time <= last_time:
+                    raise ValueError("invalid predicted clock")
+            except (StopIteration, ValueError, IndexError, KeyError) as exc:
+                if damage is None:
+                    damage = {"start": start, "end": len(reader), "frame": main_count,
+                              "reason": str(exc) or "truncated frame", "recovered": False}
+                    self.damage.append(damage)
                     ctx.invalid_frame_count += 1
-                last_frame_is_corrupt = True
+                    last_slow = ()
+                    ctx.gps_home = ()
+                reader.next_intra(start + 1)
                 continue
 
-            ctx.frame_type = ftype
-            last_frame_is_corrupt = False
-            last_frame_pos = reader.tell() - 1
-
-            if ftype == FrameType.EVENT:
-                # parse event frame (event frames do not depend on field defs)
-                if not self._parse_event_frame(reader):
-                    ctx.invalid_frame_count += 1
-                ctx.read_frame_count += 1
-                if self._end_of_log:
-                    _log.info(
-                        "Frames: total: {total:d}, parsed: {parsed:d}, skipped: {skipped:d} invalid: {invalid:d} ({invalid_percent:.2f}%)"
-                        .format(**ctx.stats))
-                    break
-                continue
-
-            if ftype not in field_defs:
-                _log.warning("No field def found for frame type {!r}".format(ftype))
-                ctx.invalid_frame_count += 1
-                ctx.read_frame_count += 1
-                continue
-
-            # decode INTRA or INTER frame
-            frame = self._parse_frame(field_defs[ftype], reader)
-
-            if ftype == FrameType.SLOW:
-                # store this frame to append it to the subsequent non-SLOW frame
-                last_slow = frame
-                ctx.read_frame_count += 1
-                continue
-
-            # GPS and home records have no loopIteration. They must never
-            # change the clock or predictor history of the I/P stream.
-            if ftype in (FrameType.GPS, FrameType.GPS_HOME):
-                ctx.add_frame(frame)
-                ctx.read_frame_count += 1
-                yield frame
-                continue
-
-            # Preserve time and counter discontinuities for the timeline.
-            ctx.last_iter = ctx.get_current_value_by_name(ftype, "loopIteration")
-
-            if last_slow is not None:
-                # append data from previous SLOW frame
-                frame = Frame(ftype, frame.data + last_slow.data)
-
-            try:
-                if reader.tell() < len(reader):
-                    FrameType(chr(reader.value()))
-            except ValueError:
-                _log.debug("Dropping {:s} Frame #{:d} because it's corrupt"
-                           .format(ftype.value, ctx.read_frame_count + 1))
-                ctx.invalid_frame_count += 1
-                continue
+            ctx.last_iter = iteration
+            last_time = time
             ctx.read_frame_count += 1
             ctx.add_frame(frame)
-            yield frame
+            main_count += 1
+            yield Frame(ftype, frame.data + last_slow) if last_slow else frame
+
+    @staticmethod
+    def _inter_plan(fields):
+        """Group consecutive signed residuals with the same prediction."""
+        if len(fields) < 2 or [(f.encoding, f.predictor) for f in fields[:2]] != [(9, 6), (0, 2)]:
+            return None
+        plan = []
+        i = 2
+        while i < len(fields):
+            field = fields[i]
+            end = i + 1
+            if field.encoding == 0 and field.predictor in (1, 3):
+                while (end < len(fields) and fields[end].encoding == 0
+                       and fields[end].predictor == field.predictor):
+                    end += 1
+                plan.append((i, end, field.predictor, None))
+            else:
+                if field.encoding in (7, 8):
+                    end = i + (3 if field.encoding == 7 else 4)
+                elif field.encoding == 6:
+                    while end < min(i + 8, len(fields)) and fields[end].encoding == 6:
+                        end += 1
+                else:
+                    return None
+                if end > len(fields) or any(f.predictor != 1 or f.encoding != field.encoding
+                                            for f in fields[i:end]):
+                    return None
+                plan.append((i, end, 1, field.decoderfun))
+            i = end
+        return plan
+
+    def _parse_inter(self, plan, reader):
+        ctx = self._ctx
+        prev, older = ctx.past_frames[0].data, ctx.past_frames[1].data
+        values = [prev[0] + 1 + ctx.count_skipped_frames(),
+                  2 * prev[1] - older[1] + _signed_vb(reader)]
+        for start, end, predictor, decoder in plan:
+            if decoder:
+                ctx.field_index = start
+                group = decoder(reader, ctx)
+                if start + 1 == end:
+                    values.append(prev[start] + group)
+                else:
+                    for i, delta in enumerate(group, start):
+                        values.append(prev[i] + delta)
+            elif predictor == 1:
+                for i in range(start, end):
+                    values.append(prev[i] + _signed_vb(reader))
+            else:
+                for i in range(start, end):
+                    values.append(int((prev[i] + older[i]) / 2) + _signed_vb(reader))
+        return Frame(FrameType.INTER, tuple(values))
 
     def _parse_frame(self, fdefs: List[FieldDef], reader: Reader) -> Frame:
-        result = ()
+        result = []
         ctx = self._ctx
         ctx.field_index = 0
         field_count = ctx.field_def_counts[ctx.frame_type]
@@ -167,17 +225,15 @@ class Parser:
             rawvalue = fdef.decoderfun(reader, ctx)
             # apply predictions
             if isinstance(rawvalue, tuple):
-                value = ()
                 for v in rawvalue:
                     fdef = fdefs[ctx.field_index]
-                    value += (fdef.predictorfun(v, ctx),)
+                    result.append(fdef.predictorfun(v, ctx))
                     ctx.field_index += 1
-                result += value
             else:
                 value = fdef.predictorfun(rawvalue, ctx)
                 ctx.field_index += 1
-                result += (value,)
-        return Frame(ctx.frame_type, result)
+                result.append(value)
+        return Frame(ctx.frame_type, tuple(result))
 
     def _parse_event_frame(self, reader: Reader) -> bool:
         start = reader.tell() - 1
@@ -206,6 +262,10 @@ class Parser:
         :type: dict
         """
         return dict(self._headers)
+
+    @property
+    def complete(self) -> bool:
+        return self._end_of_log
 
     @property
     def invalid_frame_count(self) -> int:

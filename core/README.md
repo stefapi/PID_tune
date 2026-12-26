@@ -30,6 +30,36 @@ Sans option, le cache réside dans `~/.cache/pid-tune-core`. Prévoir environ 3 
 
 Ctrl+C interrompt le lot (130). Relancer la commande reprend les sessions terminées. SQLite référence les fichiers Arrow IPC après fermeture et renommage. La clé inclut le hash source, l’offset et les versions du noyau, du cache et des décodeurs. Incrémenter `CACHE_VERSION` si la sémantique change sans changement de version logicielle. Les anciennes entrées restent sur disque. Un changement incompatible de structure SQLite nécessitera un nouvel index. Les fichiers sources permettent de reconstruire intégralement le cache.
 
+## Récupération des sessions endommagées
+
+Le lecteur conserve les trames complètes avant une coupure et renvoie `partial` si une partie du flux est lisible. Une session sans trame principale exploitable reste en erreur. Les autres sessions du fichier sont traitées indépendamment. Les originaux ne sont jamais réécrits.
+
+- `missing_end_marker` signale une fin de session sans marqueur de clôture valide, y compris si la dernière trame semble complète.
+- `damaged_stream` indique une ou plusieurs plages écartées. Chaque élément de `damage` donne la position absolue `offset` en octets, la longueur `bytes`, la raison `reason`, le nombre de trames conservées avant l’incident `after_frames` et la position de reprise `resume_offset` ou `null`. La longueur écartée peut dépasser la taille du défaut.
+- Après une erreur, le lecteur ignore les trames prédictives P jusqu’à une trame I décodable dont le compteur respecte l’intervalle déclaré, avec horodatage et compteur en progression. Les champs lents restent inconnus jusqu’au prochain état S. Une reprise sépare les plages continues même quand l’horodatage semble régulier. L’armement et les balayages sont segmentés aux coupures.
+- En mode comparaison, `skipped_corrupt_input` signale que le flux présentant des plages rejetées n’a pas été transmis au décodeur externe. Le résultat ne compte pas comme un accord de décodage.
+
+La détection repose sur la structure du flux. Une altération qui produit encore des valeurs plausibles peut passer inaperçue. Une reprise n’atteste pas l’intégrité du vol. Le [test de récupération](tests/test_recovery.py) utilise une copie des 1 500 000 premiers octets de `8.bbl`. Il remplace 100 octets à partir de la position 450 000, vérifie la reprise à 451 158 et compare les valeurs conservées à l’extrait initial. Il reste 39 065 trames sur 39 097.
+
+## Performances de l’import autonome
+
+Depuis `core/`, sous Linux, lancer un processus avec un cache de session vide.
+
+```bash
+uv run --locked python scripts/benchmark_import.py ../data/blackbox/chirp/20250918_aosmini_01.bbl
+```
+
+L’option `--core` permet de viser le dossier `core/` d’une autre révision avec le même interpréteur. La mesure inclut la création du processus et la production du JSON. Le script échantillonne la mémoire résidente du processus dans `/proc` toutes les 10 ms. Le cache disque du système reste actif.
+
+| Révision | Durée | Pic de mémoire résidente échantillonné |
+|---|---:|---:|
+| `ecc0b7e` | 18,85 s | 243,0 Mio |
+| Orangebox `0.3.0+pidtune.3` | 9,76 s | 106,2 Mio |
+
+Mesure locale indicative sur 659 380 trames, six balayages. Une seconde exécution avec le script du dépôt a donné 10,34 s et 106,3 Mio. Les résultats varient selon la machine et la charge.
+
+Le lecteur utilise des blocs de 256 Kio et regroupe les résidus qui partagent un prédicteur. Arrow reçoit 4 096 trames par lot. Deux passages sur les colonnes utiles calculent la cadence médiane puis les plages et les balayages. La mémoire dépend encore des événements, des intervalles distincts et des ruptures à rapporter. L’audit facultatif conserve en plus une copie temporaire des entiers et un index temporel complet. Le cache version 6 force un nouveau décodage des anciennes entrées.
+
 ## Vérification
 
 ```bash
@@ -89,8 +119,8 @@ Orangebox applique l’arithmétique uint32 au prédicteur de gaz des anciens jo
 
 Les neuf sessions avec données obtiennent `full_agreement`. Aucun horodatage orphelin et aucun écart de valeur observée ne subsistent. Pour chacun des sept vols récents, la première trame précède le premier état S. Ses cinq champs lents sont conservés comme valeurs nulles dans Arrow et comptés dans `unobserved_slow`. L’avertissement `incomplete_arming` signale cette incertitude. Les 42 balayages sont retrouvés sans trou temporel détecté sur les sept vols. Les deux anciens vols manquent de consignes. Les 788 intervalles longs de `stock_tune.BFL` sont communs aux deux décodages.
 
-**Décision pour le jalon 0.1.** Orangebox est retenu comme décodeur principal pour les configurations testées de Betaflight 3.1.5, 2025.12.0-beta et 2025.12.3-alpha. Les neuf empreintes du visualiseur concordent, sans rejet. Le contrôle C complète ce résultat et dépend d’Orangebox pour repérer les événements. Ces essais ne couvrent pas toutes les variantes de firmware et d’encodage. Une session rejetée ne publie aucun cache et les suivantes restent accessibles. Le réglage reste bloqué. Le calcul temporel et le lecteur Orangebox utilisent encore de la mémoire proportionnelle à la session.
+**Décision pour le jalon 0.1.** Orangebox est retenu comme décodeur principal pour les configurations testées de Betaflight 3.1.5, 2025.12.0-beta et 2025.12.3-alpha. Les neuf empreintes du visualiseur concordent, sans rejet. Le contrôle C complète ce résultat et dépend d’Orangebox pour repérer les événements. Ces essais ne couvrent pas toutes les variantes de firmware et d’encodage. Une session rejetée ne publie aucun cache et les suivantes restent accessibles. Le réglage reste bloqué. Les limites de la récupération et les mesures de mémoire sont précisées ci-dessus.
 
 ## Inventaire initial
 
-Le dépôt porte une [licence BSD-2-Clause](../LICENSE). Le décodeur [Orangebox](../pid_tune/orangebox/__init__.py) 0.3.0+pidtune.2 est sous GPL-3.0-or-later. Le binaire externe n’est pas livré avec ce noyau. Vérifier sa provenance et les conditions de diffusion de l’ensemble avant distribution. Les dépendances directes sont NumPy (BSD-3-Clause) et PyArrow (Apache-2.0). Les outils de développement sont pytest, Ruff et mypy (MIT). Les versions sont fixées dans [uv.lock](uv.lock).
+Le dépôt porte une [licence BSD-2-Clause](../LICENSE). Le décodeur [Orangebox](../pid_tune/orangebox/__init__.py) 0.3.0+pidtune.3 est sous GPL-3.0-or-later. Le binaire externe n’est pas livré avec ce noyau. Vérifier sa provenance et les conditions de diffusion de l’ensemble avant distribution. Les dépendances directes sont NumPy (BSD-3-Clause) et PyArrow (Apache-2.0). Les outils de développement sont pytest, Ruff et mypy (MIT). Les versions sont fixées dans [uv.lock](uv.lock).
