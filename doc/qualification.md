@@ -1,10 +1,10 @@
-# Noyau de la refonte · jalon 0.1 en cours
+# Qualification du noyau et de l’interface de bureau
 
 Ce premier incrément du [plan](v1/plan-developpement.md) importe les journaux en lecture seule et produit un rapport JSON. Il fonctionne depuis le dépôt sans lancer l’interface historique. Le numéro Python est `1.0.0a1`.
 
 ## Bureau Linux et Windows
 
-La [fenêtre Qt](../src/pid_tune/desktop/) utilise le même import que la CLI. Le bandeau coloré est proportionnel au nombre de trames. Les traits verticaux signalent les interruptions. L’onglet Signaux inventorie les colonnes, leurs unités et leurs facteurs de conversion. Les courbes interactives relèvent du jalon 0.2.
+La [fenêtre Qt](../src/pid_tune/desktop/) utilise le même import que la CLI. Le bandeau coloré est proportionnel au nombre de trames. Les traits verticaux signalent les interruptions. L’onglet Signaux inventorie les colonnes, leurs unités et leurs facteurs de conversion. Le premier incrément du jalon 0.2 ajoute l’onglet Courbes.
 
 Le [guide de construction](../README.md#application-de-bureau) décrit les commandes locales. La suite suivante inclut les tests Qt hors écran, le changement de session et l’export JSON. Le test du binaire doit suivre la construction sur chaque système cible.
 
@@ -16,6 +16,16 @@ uv run --locked --extra desktop --group bundle python scripts/check_desktop.py
 **Essais locaux.** PyInstaller 6.22.3 a produit deux exécutables x86-64 avec PySide6 Essentials 6.12.1. Le binaire Linux a été construit avec CPython 3.14.11 et testé hors écran et sous X11 virtuel. Pour Windows, la construction et le lancement ont utilisé CPython Windows 3.14.8 sous Wine, avec les roues Windows du verrou uv. Les deux binaires ont ouvert un extrait de 256 trames depuis un dossier temporaire avec un nom de fichier accentué. Sur le corpus complet, les neuf fichiers Arrow sont identiques octet pour octet et les neuf rapports de session en cache sont égaux, pour 4 514 766 trames et 42 balayages.
 
 **Limites.** La qualification sur poste Windows natif et la vérification des dialogues et du glisser-déposer sur les deux bureaux restent à effectuer. Le binaire Linux dépend des bibliothèques graphiques et de la compatibilité système de la distribution. Les exécutables autonomes extraient leurs composants dans un répertoire temporaire au démarrage. Il faut donc suffisamment d’espace et un emplacement autorisant l’exécution. Ces builds de développement sont non signés. Vérifier les conditions de diffusion des dépendances, dont Qt, PySide6 et Orangebox, avant publication.
+
+## Explorateur de courbes
+
+Le lot 0.2-A lit les colonnes Arrow nécessaires à la vue courante. Les trames sont conservées en mémoire pour consulter les valeurs natives, déplacer les curseurs et exporter. Le chargement de la vue est synchrone. La mémoire dépend donc de la durée du vol et du nombre de canaux choisis. Le tracé conserve les extrêmes dans leur ordre temporel et sépare les plages aux interruptions et aux valeurs absentes.
+
+**Recette T11 partielle.** Ouvrir `data/blackbox/chirp/20250907_aosmini_00.bbl`. Dans Courbes, saisir le début natif 198,158 s et la durée 300 ms, puis cadrer. Poser deux curseurs et passer à Moteurs. Les deux repères restent en place. La fenêtre [198 158 000, 198 458 000[ µs contient 601 trames. Les six colonnes du CSV ont été vérifiées sur les 601 lignes contre les données Arrow, avec un premier temps de 198 158 323 µs et un dernier de 198 457 950 µs.
+
+Les [tests numériques](../tests/test_explorer.py) vérifient notamment les pics voisins de signes opposés, les coupures, les cellules vides, les noms de colonnes sensibles, les horloges non monotones et l’annulation sans remplacement du fichier existant. Les [tests Qt](../tests/test_desktop.py) vérifient les curseurs, le changement de vue, l’export et la réouverture d’une sélection personnalisée avec un signal absent.
+
+**Périmètre.** Les sept vues proposent une première sélection de courbes. L’erreur correspond à la consigne moins le gyro du même axe et nécessite des unités angulaires connues. Le nom de la somme PID énumère uniquement les contributions disponibles. Les commandes en pourcentage et les fréquences mécaniques se sélectionnent via Canaux si les conversions sont disponibles. La vue Alimentation conserve les champs bruts quand les unités électriques sont inconnues. Une seule sélection personnalisée persiste dans `explorer.ini` du répertoire de cache. Les modèles nommés, les échelles manuelles, les calculs complémentaires et les références persistantes de plage restent à développer.
 
 ## Essai local
 

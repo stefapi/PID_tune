@@ -23,6 +23,8 @@ if __name__ == "__main__":
             "PIDTune",
             "--paths",
             "src",
+            "--distpath",
+            os.environ.get("PIDTUNE_DIST_DIR", "dist"),
             "--specpath",
             f"build/{sys.platform}",
             "--workpath",

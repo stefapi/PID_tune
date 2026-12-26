@@ -27,6 +27,7 @@ from PySide6.QtWidgets import (
 )
 
 from ..importer import Library
+from .explorer import Explorer
 from .theme import STYLE
 from .timeline import Overview
 
@@ -236,6 +237,9 @@ class Window(QMainWindow):
         self.segments = table("Début (trame)", "Fin exclue", "Mode", "Sélection")
         self.signals = table("Champ", "Unité", "Facteur")
         self.tabs.addTab(summary, "Synthèse")
+        self.explorer = Explorer(cache)
+        self.explorer.exported.connect(self.export_finished)
+        self.tabs.addTab(self.explorer, "Courbes")
         self.tabs.addTab(self.segments, "Segments")
         self.tabs.addTab(self.settings, "Réglages")
         self.tabs.addTab(self.signals, "Signaux")
@@ -296,8 +300,14 @@ class Window(QMainWindow):
             self.worker.requestInterruption()
             self.stop.setEnabled(False)
 
+    def export_finished(self):
+        if self.closing:
+            self.close()
+
     def closeEvent(self, event):
-        if self.worker:
+        if self.worker or self.explorer.writer:
+            if self.explorer.writer:
+                self.explorer.writer.requestInterruption()
             self.closing = True
             self.cancel()
             event.ignore()
@@ -349,6 +359,7 @@ class Window(QMainWindow):
             return
         s = self.entries[index]
         valid = bool(s.get("frames"))
+        self.explorer.bind(s if valid else {})
         self.tabs.setVisible(valid)
         self.space.setVisible(not valid)
         self.notes.clear()

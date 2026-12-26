@@ -61,7 +61,7 @@ L’interface et la CLI appellent les mêmes cas d’usage. Les calculs numériq
 | Calcul | NumPy, SciPy, structures de données typées | Traces colonnaires, FFT, intégrales, détection et distances |
 | Distribution | PyInstaller, exécutable autonome par plateforme | Embarquer Python, Qt, Orangebox et les dépendances numériques |
 | Interface | PySide6 Essentials, Qt Widgets et QThread | Rendu, événements, progression et annulation coopérative |
-| Signaux | QPainter pour la vue des segments, tracés interactifs à qualifier en 0.2 | Curseur et zoom partagés, superpositions, tracés discontinus |
+| Signaux | QPainter pour les segments et les courbes interactives | Curseur et zoom partagés, superpositions, tracés discontinus |
 | Stockage | SQLite via sqlite3, Arrow IPC par session et bloc | Index transactionnel, annotations durables, tableaux binaires recréables et lisibles par segments |
 | Tests | pytest, Qt hors écran, test du binaire autonome | Comparaison numérique, cas limites, contrats et parcours hors ligne |
 
@@ -70,6 +70,8 @@ L’interface et la CLI appellent les mêmes cas d’usage. Les calculs numériq
 ```text
 src/pid_tune/
   desktop/            fenêtre Qt, synthèse et consultation des sessions
+    explorer.py       sélection, navigation et export CSV en arrière-plan
+    plot.py           tracé Qt et curseurs synchronisés
   cli.py              arguments, sorties JSON et codes de retour
   importer.py         orchestration par fichier et par session
   blackbox/
@@ -79,6 +81,7 @@ src/pid_tune/
     decode.py         lots Arrow et conversion des valeurs physiques
     audit.py          comparaison optionnelle avec le décodeur externe
   analysis/
+    explorer.py       projection Arrow, calculs, réduction et export natif
     timeline.py       cadence, armement et balayages CHIRP
     continuity.py     contrôle des compteurs et reprises
     flight_modes.py   segmentation et exclusions du vol libre
@@ -281,7 +284,7 @@ Clé de calcul Advisor = sélection canonique + versions des règles et du dicti
 
 Le fil graphique reste propriétaire des widgets. Un `QThread` crée sa propre instance de `Library` et ouvre la connexion SQLite dans ce fil. Il envoie la progression à la fenêtre et rend le rapport à la fin de la tâche. Une fermeture en cours d’import demande l’annulation et attend la fin du travail avant de détruire la fenêtre.
 
-Les contrats ci-dessous décrivent les opérations Python prévues pour la V1. La première interface couvre l’import, la progression, l’annulation, la consultation des sessions et l’export JSON. Les autres opérations suivent le plan de développement.
+Les contrats ci-dessous décrivent les opérations Python prévues pour la V1. La première interface couvre l’import, la progression, l’annulation, la consultation des sessions, les courbes interactives et les exports JSON et CSV. Les autres opérations suivent le plan de développement.
 
 | Opération | Comportement |
 |---|---|

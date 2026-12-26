@@ -31,6 +31,10 @@ def main() -> int:
 
         def check():
             ok = window.report.get("status") == "completed" and window.tabs.isVisible()
+            if ok:
+                window.tabs.setCurrentWidget(window.explorer)
+                plot = window.explorer.plot
+                ok = plot.traces is not None and not plot.grab().isNull()
             app.exit(0 if ok else 1)
 
         window.loaded.connect(check)

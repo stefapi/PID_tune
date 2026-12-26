@@ -1,12 +1,23 @@
 # pid_tune
 
-Le jalon 0.1 de la refonte importe des journaux Blackbox Betaflight dans une application de bureau Qt sous Linux et Windows ou en ligne de commande. Orangebox décode les vols localement. Le rapport JSON détaille les sessions, les champs disponibles, la cadence, les lacunes temporelles et les balayages CHIRP détectés. Les conseils de réglage restent désactivés à ce stade.
+PID Tune importe des journaux Blackbox Betaflight dans une application de bureau Qt sous Linux et Windows ou en ligne de commande. Orangebox décode les vols localement. Le rapport JSON détaille les sessions, les champs disponibles, la cadence, les lacunes temporelles et les balayages CHIRP détectés. Les conseils de réglage restent désactivés à ce stade.
 
 ## Application de bureau
 
 Ouvrir `dist/PIDTune.exe` sous Windows x64 ou `dist/PIDTune` sous Linux x86-64 après construction. L’exécutable embarque Python, Qt et le décodeur. Il fonctionne hors ligne. Les binaires de `dist/` sont exclus de Git.
 
 Déposer les fichiers sur la fenêtre ou utiliser **Ctrl+O**. Choisir une session dans la liste pour consulter sa synthèse, la répartition des trames, les segments, les réglages et le catalogue des signaux. **Exporter le rapport** enregistre le dernier lot au format JSON. L’annulation est prise en compte entre les blocs de décodage ou d’analyse. Réouvrir les mêmes fichiers réutilise les sessions terminées.
+
+### Explorer les courbes
+
+Ouvrir **Courbes** puis choisir une vue et, si nécessaire, un axe. **Canaux…** recherche les signaux et mémorise une sélection personnalisée de huit canaux au maximum. Un canal absent reste indiqué lors du changement de vol.
+
+- Survoler une courbe pour lire les valeurs de la trame la plus proche. Zoomer avec la molette, glisser avec le bouton gauche pour cadrer ou avec le bouton droit pour déplacer la fenêtre.
+- Cliquer deux fois à des endroits distincts pour poser A et B. **Entre A et B** cadre les deux trames incluses. Un troisième clic commence une nouvelle mesure. **Vol entier** réinitialise la plage et les curseurs.
+- Pour une sélection précise, saisir le début en secondes sur l’horloge du journal et la durée en millisecondes, puis cliquer sur **Cadrer**. En cas de retour ou de répétition des horodatages, la navigation utilise les indices de trames.
+- **Exporter CSV…** exporte les trames natives de la plage affichée. Les temps d’origine et relatifs au début de la session sont exprimés en microsecondes. Les cellules manquantes restent vides.
+
+Voir les [contrôles et limites de la première version de l’explorateur](doc/qualification.md#explorateur-de-courbes).
 
 ### Construire sous Windows
 
@@ -19,7 +30,20 @@ Installer [uv](https://docs.astral.sh/uv/), ouvrir PowerShell à la racine du d�
 
 Le script construit l’exécutable avec PyInstaller et vérifie son démarrage et le décodage de 256 trames. Pour lancer la version de développement directement, utiliser `uv run --locked --extra desktop pid-tune-gui`.
 
-### Construire sous Linux
+### Générer l’exécutable Windows depuis Linux
+
+Sur Linux x86-64, installer [uv](https://docs.astral.sh/uv/), Wine 64 bits (`wine64` ou `wine` et `wineserver`), Xvfb, `xvfb-run`, `xauth` et `flock`. Avec uv déjà installé, les commandes suivantes conviennent à Debian.
+
+```bash
+sudo apt install wine wine64 xvfb xauth util-linux
+./build-windows.sh
+```
+
+Lancer le script sans privilèges administrateur. Le premier lancement nécessite Internet. Le script prépare un préfixe Wine privé et CPython Windows x64 dans `build/wine/`, puis installe les dépendances Windows verrouillées par `uv.lock`. Les compilations suivantes réutilisent cet environnement. Aucune session graphique ni activation de `.venv` n’est nécessaire.
+
+PyInstaller et le test de démarrage utilisent le même affichage virtuel. Le script remplace `dist/PIDTune.exe` uniquement après avoir vérifié sous Wine le décodage de 256 trames de `data/blackbox/chirp/8.bbl` et la création du cache Arrow. Un essai sur Windows reste utile pour valider l’interface et les pilotes natifs.
+
+### Générer l’exécutable Linux
 
 ```bash
 uv run --locked --extra desktop --group bundle python scripts/build_desktop.py
@@ -27,7 +51,7 @@ uv run --locked --extra desktop --group bundle python scripts/check_desktop.py
 ./dist/PIDTune
 ```
 
-Construire sur le système cible. Le [workflow GitHub Actions](.github/workflows/desktop.yml) propose des tâches Windows et Linux à déclencher manuellement ou avec un tag `v*` ou `refonte-*`. Le contrôle du binaire est obligatoire avant la création des artefacts. La [qualification](doc/qualification.md#bureau-linux-et-windows) décrit les limites des essais.
+Le [workflow GitHub Actions](.github/workflows/desktop.yml) propose des tâches Windows et Linux à déclencher manuellement ou avec un tag `v*` ou `refonte-*`. Le contrôle du binaire est obligatoire avant la création des artefacts. La [qualification](doc/qualification.md#bureau-linux-et-windows) décrit les limites des essais.
 
 ## Lancer depuis les sources
 

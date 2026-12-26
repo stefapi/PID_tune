@@ -63,6 +63,8 @@ L’intégration du conseiller ajoute une provision de **5 à 9 semaines-personn
 4. Ajouter l’export CSV natif par colonnes et intervalle, les unités, la protection des champs sensibles et les erreurs d’écriture. Préparer les commandes de navigation directe à un horodatage.
 5. Donner une référence stable à chaque plage, indicateur et signal pour que le conseiller puisse rouvrir ses preuves au bon instant. Vérifier la restauration après changement de vue.
 
+**Avancement.** Le [lot 0.2-A](../qualification.md#explorateur-de-courbes) livre les premières vues, le catalogue, les curseurs et le CSV natif. La suite doit compléter les calculs et les modèles nommés, permettre le réglage des couleurs et échelles, puis restaurer les sélections par référence stable. L’énergie par bande reste prévue en 0.4.
+
 **Démonstration.** Sur AOS Mini, retrouver 198,158 s, épingler deux curseurs, afficher les moteurs, sauvegarder la vue puis exporter 300 ms de données. Rouvrir la vue sur un log incomplet.
 
 **Sortie · F01–F03, F05, F10, T01–T03, T11.** Les pics courts survivent au changement de résolution. La sélection CSV contient les trames natives attendues. Navigation, redémarrage et deuxième import n’altèrent ni les notes existantes ni les originaux. Mesurer une première fois latence et mémoire.

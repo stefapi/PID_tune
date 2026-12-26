@@ -12,7 +12,8 @@ from pathlib import Path
 
 def main():
     root = Path(__file__).resolve().parents[1]
-    binary = root / "dist" / ("PIDTune.exe" if sys.platform == "win32" else "PIDTune")
+    dist = root / os.environ.get("PIDTUNE_DIST_DIR", "dist")
+    binary = dist / ("PIDTune.exe" if sys.platform == "win32" else "PIDTune")
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
         flight = work / "Essai été.bbl"
