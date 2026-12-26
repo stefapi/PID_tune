@@ -265,6 +265,8 @@ class Window(QMainWindow):
         self.noise.finished.connect(self.task_finished)
         self.tabs.addTab(self.noise, "Filtres et bruit")
         self.events_panel = EventsPanel(self.explorer)
+        self.events_panel.sessions = self.entries
+        self.events_panel.select_session.connect(self.select_witness_session)
         self.events_panel.open_explorer.connect(
             lambda: self.tabs.setCurrentWidget(self.explorer)
         )
@@ -455,6 +457,12 @@ class Window(QMainWindow):
             )
         self.save.setEnabled(bool(self.report))
         self.loaded.emit()
+
+    def select_witness_session(self, session):
+        for index, item in enumerate(self.entries):
+            if item is session:
+                self.sessions.setCurrentRow(index)
+                break
 
     def select(self, index: int):
         if index < 0:

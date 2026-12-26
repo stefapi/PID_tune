@@ -1560,3 +1560,66 @@ def check_event_reviews(ex, app):
     assert not panel.rows and diagnostics.rows[0].count == card.count
     panel.close()
     diagnostics.close()
+
+
+@pytest.mark.skipif(not os.getenv("PIDCORE_CORPUS"), reason="requires local logs")
+def test_witness_sessions_and_anchor(tmp_path, app, monkeypatch):
+    from contextlib import closing
+
+    from pid_tune.analysis.witnesses import load
+    from pid_tune.desktop.witnesses import WitnessDialog
+    from pid_tune.importer import Library
+
+    w = Window(tmp_path)
+    w.show()
+    w.welcome.hide()
+    w.split.show()
+    root = Path(__file__).resolve().parents[1] / "data/blackbox/chirp"
+    with closing(Library(tmp_path)) as lib:
+        for file in ("20250907_aosmini_00.bbl", "20250918_aosmini_00.bbl", "8.bbl"):
+            r = lib.import_file(root / file)
+            s = dict(r["sessions"][0], file=file, sha256=r["sha256"])
+            w.entries.append(s)
+            w.sessions.addItem(file)
+    assert load(tmp_path, w.entries[-1]).reason == "no_stops"
+    w.sessions.setCurrentRow(0)
+    v = w.events_panel
+    w.tabs.setCurrentWidget(v)
+    v.scan.click()
+    assert v.worker.wait(10000)
+    app.processEvents()
+    v.grid.selectRow(next(i for i, e in enumerate(v.rows) if e.anchor == 396786))
+    assert v.similar.isEnabled()
+
+    def inspect(d):
+        def wait():
+            assert d.worker.wait(10000)
+            app.processEvents()
+            assert d.worker is None
+
+        wait()
+        assert len(d.rows) == 1
+        d.sessions.item(0).setSelected(True)
+        wait()
+        assert len(d.rows) == 1
+        d.rejected.setChecked(True)
+        assert sum("machine" in c.refusals for c in d.rows) == 13
+        d.rejected.setChecked(False)
+        d.confirm.setChecked(True)
+        d.strict.setChecked(True)
+        assert len(d.rows) == 3
+        d.grid.selectRow(
+            next(
+                i for i, c in enumerate(d.rows) if c.candidate.identity.anchor == 78559
+            )
+        )
+        assert "plafonné" in d.detail.text()
+        d.open_stop()
+        return d.result()
+
+    monkeypatch.setattr(WitnessDialog, "exec", inspect)
+    v.find_similar()
+    assert w.sessions.currentRow() == 1
+    assert w.explorer.plot.pins == [78559]
+    assert w.tabs.currentWidget() is w.explorer
+    w.close()

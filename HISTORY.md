@@ -1,5 +1,9 @@
 # Notes de version
 
+## 1.0.0a7.dev1 · Jalon 0.7-A · En développement
+
+Depuis un arrêt, rechercher les autres gestes admissibles dans le même vol ou dans les sessions sélectionnées. Les filtres de consigne et de gaz, les exclusions et les recouvrements justifient chaque refus. Le mode strict, les écarts de réglages et la navigation vers la trame native aident à vérifier les candidats.
+
 ## 1.0.0a6.dev5 · Jalon 0.6-E · En développement
 
 L’option `--advisor` ajoute les vérifications de sept familles de réglages au rapport JSON des sessions. Huit règles associent les paramètres du journal aux preuves de vol et aux motifs d’abstention. Les exclusions locales sont prises en compte sur les gestes concernés. Les orientations de réglage restent désactivées.

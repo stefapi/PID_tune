@@ -143,11 +143,11 @@ Le [lot 0.2-D](../qualification.md#intégrité-des-exports-et-des-sélections) p
 
 **Objectif.** Faire de la comparaison d’un événement réel la fonction distinctive du produit.
 
-1. Chercher dans le même vol puis dans les sessions ouvertes. Écarter les fenêtres recouvrantes et incompatibles. Justifier les refus par critère.
-2. Classer au plus cinq témoins visibles par proximité des entrées. Inclure forme de décélération, autres axes et contexte moteur antérieur. Afficher critères inconnus et pics plafonnés. Conserver la variante stricte.
-3. Construire juxtaposition et superposition alignées à t₀. Calculer les écarts sur horizon commun et permettre inversion A/B, exclusion et sélection manuelle.
-4. Raccorder les témoins aux diagnostics. Évaluer les paires à l’aveugle des réponses gyro sur des annotations pilotes.
-5. Relier les cartes aux passages sources, aux gestes témoins et aux contre-exemples. Invalider le conseil après exclusion d’une preuve et signaler un témoin absent. Vérifier que le simple masquage d’un conseil ne modifie pas les preuves.
+- **0.7-A · Recherche et admissibilité.** [Recette T06 et T07](../qualification.md#recette-t06-et-t07) sur les recherches locales et intersessions, les refus par critère, le mode strict et la navigation. Le banc retrouve les effectifs de 31 et 26 paires disjointes.
+- **0.7-B · Classement.** Classer au plus cinq témoins visibles par proximité des entrées. Inclure forme de décélération, autres axes et contexte moteur antérieur. Afficher critères inconnus et pics plafonnés. Conserver la variante stricte.
+- **0.7-C · Comparaison alignée.** Construire juxtaposition et superposition alignées à t₀. Calculer les écarts sur horizon commun et permettre inversion A/B, exclusion et sélection manuelle.
+- **0.7-D · Diagnostics et qualification.** Raccorder les témoins aux diagnostics. Évaluer les paires à l’aveugle des réponses gyro sur des annotations pilotes.
+- **0.7-E · Preuves du conseil.** Relier les cartes aux passages sources, aux gestes témoins et aux contre-exemples. Invalider le conseil après exclusion d’une preuve et signaler un témoin absent. Vérifier que le simple masquage d’un conseil ne modifie pas les preuves.
 
 **Démonstration.** Reprendre les AOS à 198,158 s et 39,240 s. Montrer soit une paire admissible et ses critères, soit son rejet motivé. Ouvrir KayouMini sans arrêt rapide et vérifier le retour vers l’explorateur.
 

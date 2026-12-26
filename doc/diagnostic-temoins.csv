@@ -1,0 +1,23 @@
+profile,a,b,strict,stops_a,stops_b,pairs,plateau,disjoint,prototype,refusals
+acro-witness-v1,20250907_aosmini_00.bbl,20250907_aosmini_00.bbl,0,16,16,10,6,,,axis=80 direction=60 peak=58
+acro-witness-v1,20250907_aosmini_00.bbl,20250907_aosmini_00.bbl,1,16,16,5,5,,,axis=80 direction=60 duration=14 peak=82
+acro-witness-v1,20250907_aosmini_00.bbl,20250918_aosmini_00.bbl,0,16,13,20,13,7,7,axis=132 direction=86 duration=29 peak=102 regime=16
+acro-witness-v1,20250907_aosmini_00.bbl,20250918_aosmini_00.bbl,1,16,13,17,12,6,6,axis=132 direction=86 duration=42 gas=16 peak=138 regime=16
+acro-witness-v1,20250907_aosmini_00.bbl,20250918_aosmini_01.bbl,0,16,26,34,29,8,8,axis=272 direction=216 duration=16 gas=16 peak=209 regime=16
+acro-witness-v1,20250907_aosmini_00.bbl,20250918_aosmini_01.bbl,1,16,26,30,27,7,7,axis=272 direction=216 duration=80 gas=16 peak=262 regime=16
+acro-witness-v1,20250907_apex5_00.bbl,20250907_apex5_00.bbl,0,23,23,51,26,,,axis=130 direction=120 gas=22 overlap=2 peak=76 regime=22
+acro-witness-v1,20250907_apex5_00.bbl,20250907_apex5_00.bbl,1,23,23,46,23,,,axis=130 direction=120 gas=22 overlap=2 peak=96 regime=22
+acro-witness-v1,20250907_flipmini_00.bbl,20250907_flipmini_00.bbl,0,11,11,2,2,,,axis=40 direction=30 peak=26
+acro-witness-v1,20250907_flipmini_00.bbl,20250907_flipmini_00.bbl,1,11,11,2,2,,,axis=40 direction=30 peak=39
+acro-witness-v1,20250907_flipmini_00.bbl,20250908_flipmini_00.bbl,0,11,13,15,14,8,8,axis=95 direction=71 gas=11 peak=53 regime=11
+acro-witness-v1,20250907_flipmini_00.bbl,20250908_flipmini_00.bbl,1,11,13,12,12,6,6,axis=95 direction=71 duration=11 gas=22 peak=88 regime=11
+acro-witness-v1,20250908_flipmini_00.bbl,20250908_flipmini_00.bbl,0,13,13,6,6,,,axis=56 direction=42 gas=12 peak=23 regime=12
+acro-witness-v1,20250908_flipmini_00.bbl,20250908_flipmini_00.bbl,1,13,13,5,5,,,axis=56 direction=42 duration=12 gas=23 peak=45 regime=12
+acro-witness-v1,20250918_aosmini_00.bbl,20250918_aosmini_00.bbl,0,13,13,10,5,,,axis=42 direction=22 duration=21 overlap=5 peak=44 regime=12
+acro-witness-v1,20250918_aosmini_00.bbl,20250918_aosmini_00.bbl,1,13,13,6,4,,,axis=42 direction=22 duration=23 gas=12 overlap=5 peak=53 regime=12
+acro-witness-v1,20250918_aosmini_00.bbl,20250918_aosmini_01.bbl,0,13,26,46,37,8,8,axis=173 direction=187 duration=56 gas=13 peak=180 regime=37
+acro-witness-v1,20250918_aosmini_00.bbl,20250918_aosmini_01.bbl,1,13,26,37,31,7,7,axis=173 direction=187 duration=92 gas=38 peak=213 regime=37
+acro-witness-v1,20250918_aosmini_01.bbl,20250918_aosmini_01.bbl,0,26,26,35,34,,,axis=175 direction=165 duration=24 gas=25 overlap=11 peak=177 regime=25
+acro-witness-v1,20250918_aosmini_01.bbl,20250918_aosmini_01.bbl,1,26,26,31,30,,,axis=175 direction=165 duration=91 gas=25 overlap=11 peak=184 regime=25
+acro-witness-v1,8.bbl,8.bbl,0,0,0,0,0,,,
+acro-witness-v1,8.bbl,8.bbl,1,0,0,0,0,,,

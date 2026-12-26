@@ -10,6 +10,38 @@ Dans `20250907_aosmini_00.bbl`, ouvrir la première preuve du constat de contrô
 
 Les tests vérifient la révision concurrente, les sessions distinctes, le changement de nom, la restauration, la réassociation explicite après changement de profil et l’actualisation des diagnostics sur un vol réel. Les fiches [de relecture indépendante](annotations/README.md) couvrent toutes les plages Acro libres des sept fichiers récents. Les tests du comparateur utilisent des décisions simulées, dont des plages négatives et des correspondances ambiguës. Aucune précision ni aucun rappel sur annotations humaines ne sont disponibles à ce stade.
 
+## Recherche de gestes témoins
+
+### Périmètre de la 0.7-A
+
+Le profil exploratoire `acro-witness-v1` examine les arrêts de `acro-events-v1`. Il cherche d’abord dans la session courante. L’utilisateur peut sélectionner d’autres sessions ouvertes, puis confirmer qu’il s’agit de la même machine. Changer la sélection annule cette confirmation. Les réglages décodés sont consultables pour chaque paire. Le nom de machine seul ne confirme ni le matériel ni le profil PID.
+
+L’éligibilité est symétrique. Chaque refus est conservé, donc la somme des refus peut dépasser le nombre de paires. Les règles s’appliquent dans les deux sens.
+
+- Utiliser les consignes d’axe `setpoint` en °/s dans les plages Acro libres et les gaz du mélangeur qualifiés. Retenir le même axe, le même sens et le même profil de détection. Écarter les annotations « exclu » et « mal classé ».
+- Identifier une session par son empreinte source et son décalage. Ignorer le geste lui-même. Dans la même session, refuser tout recouvrement des vues natives d’inspection, qui vont au maximum de −300 à +500 ms autour de chaque arrêt. Deux intervalles adjacents restent disjoints. Entre sessions, les horloges sont indépendantes.
+- Exiger 150 ms de consigne antérieure continue. Intégrer les gaz par trapèzes sur les 150 ms précédant t₀ avec interpolation à gauche. Exiger des valeurs dans [0, 100] et la même classe de gaz. Un minimum ≤ 5 % définit les gaz bas. Au-dessus, une étendue < 10 points indique des gaz maintenus, sinon variables. Cette classe exclut la reprise postérieure à t₀, contrairement au contexte général de l’onglet Événements.
+- L’écart de pic est la différence absolue divisée par le plus grand pic. Les limites inclusives sont de 20 %, 30 ms de différence de durée pic-retour et 10 points de gaz moyens. Le mode strict utilise 10 %, 15 ms et 5 points. Un plateau d’au moins 10 ms est signalé sur la paire, car le début de la décélération reste ambigu.
+- Aucun gyro, terme PID, contact moteur, rebond ou résultat après arrêt n’intervient dans la recherche. Les sorties sont accessibles après sélection dans Courbes. Un refus reste inspectable, hors décompte des témoins admissibles.
+
+### Recette T06 et T07
+
+Charger ensemble `20250907_aosmini_00.bbl` et `20250918_aosmini_00.bbl`. Dans le premier vol, détecter les événements et sélectionner l’arrêt de roulis à 317,580229 s sur l’horloge du journal, soit 198,157899 s depuis le début (trame 396786). Cliquer sur **Trouver un geste similaire**. Un autre arrêt du premier vol passe les filtres usuels. Ajouter le second vol, vérifier les refus avant confirmation de la machine, puis confirmer et activer le mode strict. Trois candidats restent visibles, dont celui à 39,239838 s dans le second vol (trame 78559).
+
+Les deux pics valent −700 °/s et les deux moyennes de gaz 0 %. Les retours apparents durent 149,800 et 149,804 ms. Les deux pics sont plafonnés. Les 0,004 ms de différence sont inférieures à la période d’échantillonnage. Ne pas interpréter cette proximité comme une mesure précise du geste. Ouvrir le candidat dans Courbes et contrôler le curseur sur la trame 78559. KayouMini ne fournit aucun arrêt et reste navigable.
+
+Reproduire le [relevé des paires et des refus](diagnostic-temoins.csv) avec `python scripts/diagnose_witnesses.py > doc/diagnostic-temoins.csv` dans un environnement du projet sans annotation sur ce cache. Le banc présume la même machine pour les quatre couples de fichiers du prototype, uniquement pour cette comparaison.
+
+| Couple | Admissibles | Strictes | Sans réutilisation | Sans réutilisation strictes |
+|---|---:|---:|---:|---:|
+| AOS 07/09 et 18/09 vol 00 | 20 | 17 | 7 | 6 |
+| AOS 07/09 et 18/09 vol 01 | 34 | 30 | 8 | 7 |
+| AOS 18/09 vols 00 et 01 | 46 | 37 | 8 | 7 |
+| Flip Mini 07/09 et 08/09 | 15 | 12 | 8 | 6 |
+| **Total** | **115** | **96** | **31** | **26** |
+
+Dans chaque session prise séparément, on compte au total 114 paires non ordonnées, dont 95 strictes. Sur les 115 possibilités intervols, 93 ont au moins un pic plafonné. Le banc calcule la taille maximale d’un ensemble de paires sans réutiliser de geste dans chaque couple de vols. Les effectifs correspondent au [prototype](v1-fpvpidlab.md). Cela ne garantit ni les mêmes associations individuelles ni une similitude validée par des pilotes. Dans l’interface, les candidats sont encore présentés par session et chronologie. Le classement par forme de consigne appartient au lot suivant.
+
 ## Moteur de conseil en ligne de commande
 
 Le profil `acro-advisor-v1` du lot 0.6-E examine les plages Acro libres de chaque session décodée. L’option `--advisor` ajoute `sessions[].advisor` au rapport d’import. La validation est limitée aux en-têtes Betaflight 2025.12.x reconnus par le dictionnaire du projet. Cette compatibilité concerne la lecture des réglages. Aucune direction de réglage n’est qualifiée.

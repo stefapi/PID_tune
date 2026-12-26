@@ -25,6 +25,7 @@ from .maneuvers import number, table
 from .response import label
 from .stop_response import ResponseDialog, status
 from .timeline import Overview
+from .witnesses import WitnessDialog
 
 KINDS = {"stop": "Arrêt", "reverse": "Inversion", "throttle": "Variation de gaz"}
 NAMES = {"roll": "Roulis", "pitch": "Tangage", "yaw": "Lacet", "gas": "Gaz"}
@@ -117,11 +118,13 @@ class EventWorker(QThread):
 
 class EventsPanel(QWidget):
     reviewed = Signal()
+    select_session = Signal(object)
     finished = Signal()
     open_explorer = Signal()
 
     def __init__(self, explorer):
         super().__init__()
+        self.sessions = []
         self.explorer = explorer
         self.worker = None
         self.result = None
@@ -221,6 +224,9 @@ class EventsPanel(QWidget):
         row.addWidget(self.previous)
         row.addWidget(self.next)
         row.addStretch()
+        self.similar = QPushButton("Trouver un geste similaire…")
+        self.similar.clicked.connect(self.find_similar)
+        row.addWidget(self.similar)
         self.edit = QPushButton("Annoter…")
         self.edit.clicked.connect(self.annotate)
         row.addWidget(self.edit)
@@ -456,6 +462,13 @@ class EventsPanel(QWidget):
         self.edit.setEnabled(
             valid and not self.failure and bool(self.explorer.session.get("sha256"))
         )
+        self.similar.setEnabled(
+            valid
+            and self.rows[row].kind == "stop"
+            and not self.review(self.rows[row]).blocked
+            and not self.failure
+            and bool(self.explorer.session.get("sha256"))
+        )
         self.previous.setEnabled(valid and row > 0)
         self.next.setEnabled(valid and row + 1 < len(self.rows))
         self.jump.setEnabled(valid)
@@ -469,7 +482,10 @@ class EventsPanel(QWidget):
         if not valid:
             return
         e = self.rows[row]
-        extra = [f"t₀ · trame {e.anchor} · {e.at_us / 1e6:.6f} s"]
+        relative = (e.at_us - self.explorer.session["first_us"]) / 1e6
+        extra = [
+            f"t₀ · trame {e.anchor} · {e.at_us / 1e6:.6f} s · {relative:.3f} s depuis le début"
+        ]
         if e.kind == "stop":
             extra.append(
                 "Pic → retour au neutre" + (" · plateau ≥ 10 ms" if e.plateau else "")
@@ -506,6 +522,36 @@ class EventsPanel(QWidget):
     def open_range(self, first, stop):
         self.open_explorer.emit()
         self.explorer.show_frames(first, stop)
+
+    def find_similar(self):
+        session = self.explorer.session
+        dialog = WitnessDialog(
+            self,
+            self.explorer.cache,
+            session,
+            self.rows[self.grid.currentRow()],
+            self.sessions,
+        )
+        if dialog.exec() and dialog.target and session is self.explorer.session:
+            target, stop = dialog.target
+            if target is not session:
+                self.select_session.emit(target)
+            if target is self.explorer.session:
+                self.open_explorer.emit()
+                data = self.explorer.plot.traces
+                if data is not None:
+                    i = AXES.index(stop.identity.axis)
+                    a, b = stop.view
+                    ref = Selection(
+                        int(data.x[a]),
+                        int(data.x[b - 1]) + 1,
+                        (stop.identity.anchor,),
+                        i,
+                        "Témoin",
+                        (f"setpoint[{i}]", f"gyroADC[{i}]", "setpoint[3]"),
+                    )
+                    self.explorer.restore(ref.encode(data))
+        dialog.deleteLater()
 
     def inspect_event(self):
         event = self.rows[self.grid.currentRow()]

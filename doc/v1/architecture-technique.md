@@ -211,6 +211,12 @@ Le protocole indépendant passe par `scripts/review_events.py` et `analysis.revi
 
 ### Témoins
 
+En 0.7-A, `analysis.witnesses.load` projette le temps et les quatre consignes. Le détecteur d’événements reçoit les axes sans gyro. Les gaz antérieurs et les dernières révisions d’annotations enrichissent les arrêts dans un second temps. Les descripteurs ne conservent aucune série de réponse. La fonction pure `compare` calcule les écarts et tous les motifs de refus. `search` déduplique les sessions par empreinte et offset. La [recette](../qualification.md#recherche-de-gestes-témoins) décrit les seuils.
+
+Le dialogue Qt charge les descripteurs des sessions demandées dans un travailleur interruptible. Leur durée de vie se limite à l’ouverture du dialogue. Changer les seuils ne relit pas les fichiers. Le retour vers Courbes vérifie la session active avant de restaurer la sélection native. Le banc de qualification calcule séparément un maximum de paires disjointes pour comparer les effectifs historiques.
+
+**Classement prévu à partir de la 0.7-B**
+
 Filtrer d’abord par métadonnées et tolérances de F07. Sur une grille commune de −150 ms à t₀, calculer l’écart quadratique des consignes orientées et normalisées par le plus grand pic. Conserver l’écart absolu de pic comme variable distincte. Comparer la pente, les gaz et les commandes secondaires sur les mêmes temps. Respecter les pics plafonnés. Ne déformer aucune série dans le temps.
 
 Pour le premier prototype, ordonner par moyenne des écarts normalisés sur les critères obligatoires, à poids égaux, avec règle de départage déterministe par session et t₀. Afficher chaque contribution. Pour un critère optionnel, ne le faire entrer dans le classement que s’il est disponible pour tous les candidats de la recherche. Sinon le présenter en contexte. Un critère obligatoire absent rend la paire manuelle. Aucun pourcentage de « similarité » tant que la distance n’est pas calibrée.
