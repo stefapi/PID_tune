@@ -56,6 +56,7 @@ class Parser:
         """
         self._events = []
         self.damage: list[dict] = []
+        self.event_frames: list[int] = []
         self.event_ranges: list[
             tuple[EventType, int, int]
         ] = []  # (type, start, end) relative to frame data
@@ -107,6 +108,9 @@ class Parser:
                 if ftype == FrameType.EVENT:
                     if not self._parse_event_frame(reader):
                         raise ValueError("unknown event")
+                    self.event_frames.append(main_count)
+                    if main_count and self._events[-1].type == EventType.LOGGING_RESUME:
+                        last_slow = ()
                     ctx.read_frame_count += 1
                     if self._end_of_log:
                         break

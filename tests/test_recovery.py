@@ -39,7 +39,9 @@ def test_recover_at_intra_and_reset_slow(tmp_path):
     with closing(Library(cache)) as lib:
         s = lib.import_file(path)["sessions"][0]
     assert s["status"] == "partial"
-    assert s["continuous_ranges"] == [[0, 2], [2, 5]]
+    assert s["continuous_ranges"] == [[0, 2], [2, 4], [4, 5]]
+    assert s["missing_frames"] == 4
+    assert s["free_flight_ranges"] == [[0, 2], [4, 5]]
     assert s["armed_ranges"] == [[0, 2], [4, 5]]
     (damage,) = s["damage"]
     assert damage["offset"] == 3 + len(HEADER + PREFIX)
@@ -124,6 +126,7 @@ def test_recovery_real_excerpt(tmp_path):
         result = lib.import_file(path)["sessions"][0]
     assert original["frames"] == 39097
     assert result["frames"] == 39065
+    assert result["missing_frames"] == 32
     gap, tail = result["damage"]
     assert gap["offset"] == 449965 and gap["resume_offset"] == 451158
     assert tail["resume_offset"] is None
@@ -145,3 +148,23 @@ def test_recovery_real_excerpt(tmp_path):
             }
         valid = column.is_valid()
         assert column.filter(valid).equals(retained[name].filter(valid))
+
+
+def test_logging_resume_event_anchors_next_frame_and_resets_slow(tmp_path):
+    path = tmp_path / "resume.bbl"
+    resume = b"E\x0e\x04\x14"
+    path.write_bytes(HEADER + PREFIX + resume + b"I\x04\x14\x00S\x01P\x02\x02" + END)
+    with closing(Library(tmp_path / "cache")) as lib:
+        record = lib.import_file(path)["sessions"][0]
+    event, end = record["events"]
+    assert event == {
+        "offset": len(HEADER + PREFIX),
+        "bytes": 4,
+        "frame": 2,
+        "type": 14,
+        "data": {"loopIteration": 4, "time": 20},
+    }
+    assert end["frame"] == 4
+    assert record["logging_pauses"] == 1 and record["missing_frames"] == 0
+    assert record["armed_ranges"] == [[0, 2], [3, 4]]
+    assert record["free_flight_ranges"] == [[0, 2], [3, 4]]

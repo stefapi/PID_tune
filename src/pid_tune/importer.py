@@ -27,7 +27,19 @@ def write_orange(
         lambda batch: physical(batch, session),
         raw,
     )
-    return parser.event_ranges, parser.damage, parser.complete
+    events = [
+        {
+            "type": int(kind),
+            "start": start,
+            "end": end,
+            "frame": frame,
+            "data": event.data,
+        }
+        for (kind, start, end), frame, event in zip(
+            parser.event_ranges, parser.event_frames, parser.events, strict=True
+        )
+    ]
+    return events, parser.damage, parser.complete
 
 
 def decode_session(
@@ -62,7 +74,14 @@ def decode_session(
             comparison = {"status": "skipped_corrupt_input"}
         elif exe and raw:
             source_path = (
-                legacy_copy(path, session, events, adaptations) if legacy else path
+                legacy_copy(
+                    path,
+                    session,
+                    [(e["type"], e["start"], e["end"]) for e in events],
+                    adaptations,
+                )
+                if legacy
+                else path
             )
             if legacy:
                 stack.callback(source_path.unlink, missing_ok=True)
@@ -73,7 +92,7 @@ def decode_session(
                 )
     cuts = {item["frame"] for item in damage if item["recovered"]}
     with projected_batches(output, COLUMNS) as (schema, batches):
-        result = summarize(batches, schema.names, session, cuts)
+        result = summarize(batches, schema.names, session, cuts, events)
         result["fields"] = {
             field.name: {k.decode(): v.decode() for k, v in field.metadata.items()}
             for field in schema
@@ -96,8 +115,14 @@ def decode_session(
         result["warnings"].append("missing_end_marker")
     result["decoder"] = "orangebox"
     result["events"] = [
-        {"type": int(kind), "offset": session.data_start + start, "bytes": end - start}
-        for kind, start, end in events
+        {
+            "type": e["type"],
+            "offset": session.data_start + e["start"],
+            "bytes": e["end"] - e["start"],
+            "frame": e["frame"],
+            "data": e["data"],
+        }
+        for e in events
     ]
     if comparison is not None:
         result["reference_adaptations"] = adaptations
@@ -108,6 +133,7 @@ def decode_session(
             result["warnings"].append("decoder_disagreement")
     result["capabilities"] = {
         "inspect": True,
+        "free_flight": bool(result["free_flight_ranges"]),
         "clock_valid": not {"invalid_clock", "unexpected_sample_rate"}.intersection(
             result["warnings"]
         ),

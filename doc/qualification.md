@@ -22,12 +22,26 @@ Sans option, le cache réside dans `~/.cache/pid-tune-core`. Prévoir environ 3 
 
 - `empty` indique un marqueur de fin immédiat. `error` signale un échec local. L’import continue.
 - `partial` indique des réserves dans `warnings`. Le code 0 accepte ces réserves. Même un statut `decoded` ne qualifie pas encore un vol pour le réglage.
-- `chirp: null` indique une détection indisponible. Une liste vide signifie qu’aucun balayage n’a été confirmé selon la convention testée. Sur le corpus 2025.12, le détecteur utilise le mode debug 97, le bit 64 et une excursion de phase d’au moins 30 000 unités. L’axe est estimé par la dispersion des consignes.
-- `continuous_ranges` sépare les retours, répétitions et intervalles supérieurs à 1,5 fois la médiane des durées positives. Croiser ces plages avec les intervalles d’armement et de CHIRP avant toute mesure. Un trou peut correspondre à une pause d’enregistrement.
-- `events` liste les types d’événements, positions absolues en octets et longueurs dans le fichier original. Les trames GPS ne sont pas incluses dans les mesures.
+- `chirp: null` indique une détection indisponible. Une liste vide signifie qu’aucun balayage n’a été confirmé selon la convention testée. Sur le corpus 2025.12, le détecteur utilise le mode debug 97, l’armement, le bit 6 (masque 64) et une excursion de phase d’au moins 30 000 unités. L’axe est estimé par la dispersion des consignes.
+- `continuous_ranges` sépare les retours, répétitions et intervalles supérieurs à 1,5 fois la médiane des durées positives. Les ruptures du compteur, les reprises et les dommages au flux séparent aussi ces plages.
+- `events` liste les types d’événements, positions absolues en octets et longueurs dans le fichier original. Chaque événement conserve son contenu décodé dans `data`. Son indice `frame` désigne la prochaine trame principale ou le nombre total de trames en fin de session. Les trames GPS ne sont pas incluses dans les mesures.
 - `fields` décrit les colonnes Arrow. La valeur stockée est la valeur du décodeur multipliée par `raw_scale`. Les eRPM restent bruts. Le dictionnaire de paramètres est partiel. `unsupported` indique une interprétation non prise en charge par le noyau.
 
 Ctrl+C interrompt le lot (130). Relancer la commande reprend les sessions terminées. SQLite référence les fichiers Arrow IPC après fermeture et renommage. La clé inclut le hash source, l’offset et les versions du noyau, du cache et des décodeurs. Incrémenter `CACHE_VERSION` si la sémantique change sans changement de version logicielle. Les anciennes entrées restent sur disque. Un changement incompatible de structure SQLite nécessitera un nouvel index. Les fichiers sources permettent de reconstruire intégralement le cache.
+
+## Segmentation des vols
+
+Le lot 0.1-A produit les données de chronologie de F03. `flight_segments` couvre chaque trame principale une seule fois. `start` est inclus, `end` est exclu et `last_us` est le temps de la dernière trame incluse. `flags` conserve le masque observé. `armed`, `mode`, `chirp_requested` et `excluded` en donnent l’interprétation et le motif d’exclusion éventuel.
+
+- **Vol libre.** Une fenêtre doit tenir entièrement dans une seule plage de `free_flight_ranges`. Même deux plages adjacentes peuvent être séparées par une transition. Le filtre retient les trames armées en Acro, sans demande CHIRP ni alerte de réception ou de failsafe dans les champs présents. Une horloge invalide ou une cadence hors tolérance bloque la sélection. Angle, Horizon, autres assistances, masques contradictoires et états inconnus restent inspectables.
+- **Limite.** Le masque RC renseigne les modes demandés. L’absence de mode stabilisé permet d’inférer Acro. Elle ne prouve ni le décollage ni la qualité du geste. `capabilities.free_flight` signale la présence de plages candidates. Vérifier séparément les signaux nécessaires à chaque mesure, notamment les consignes absentes des deux anciens journaux.
+- **Transitions.** Un événement de mode E30 en désaccord avec l’état lent rend celui-ci incertain jusqu’à concordance. Un désarmement E15 annule immédiatement une indication d’armement périmée. Après une reprise E14 en cours de session, les champs lents restent inconnus jusqu’à la prochaine trame S.
+- **CHIRP.** `chirp_supported_by_family` indique si la famille connaît CHIRP, sans garantir les options compilées sur la carte. `chirp_debug_configured` décrit l’en-tête. Sur un segment demandé, `chirp_confirmed` vaut vrai si un balayage détecté le couvre, faux si le contrôle échoue et `null` si la vérification est indisponible. Toute demande est exclue du vol libre, même sans confirmation.
+- **Continuité.** `interruptions` donne l’indice de reprise, les écarts de temps et de boucle et les motifs cumulés. `counter_returns` concerne les horodatages et `loop_counter_returns` le compteur de boucles. `missing_frames` estime les trames attendues absentes entre compteurs croissants alignés selon les intervalles I/P. La valeur est inconnue si la cadence d’enregistrement ou le compteur manque. Une reprise explicite E14 après le début du journal compte dans `logging_pauses` et ne contribue pas aux pertes. Sans événement, la cause exacte d’une lacune reste inconnue.
+
+Les masques modernes suivent les révisions Betaflight [9d3558c3f](https://github.com/betaflight/betaflight/blob/9d3558c3f/src/main/fc/rc_modes.h) et [db7df6e48](https://github.com/betaflight/betaflight/blob/db7df6e48/src/main/fc/rc_modes.h). La [table historique du visualiseur](https://github.com/betaflight/betaflight-app/blob/9ed9a74d7091c3e2293f3f89437ae9cf1c62e28a/src/blackbox-viewer/flightlog_fielddefs.ts#L77-L114) s’applique avec le [retrait d’ANTIGRAVITY jusqu’en 3.1.6](https://github.com/betaflight/betaflight-app/blob/9ed9a74d7091c3e2293f3f89437ae9cf1c62e28a/src/blackbox-viewer/flightlog_fielddefs.ts#L458-L463). En 3.1.5, le bit 6 correspond à HEADADJ.
+
+**Contrôle T03.** Sur 4 514 766 trames, 2 673 586 appartiennent à 843 plages candidates, sans recouvrement avec les 42 balayages confirmés. Les 788 écarts temporels de `stock_tune.BFL` séparent 789 plages sans trame manquante d’après le compteur. Les [tests synthétiques](../tests/test_segmentation.py) couvrent notamment les transitions absentes du corpus et vérifient que le découpage des blocs Arrow ne change pas les résultats.
 
 ## Récupération des sessions endommagées
 
@@ -69,7 +83,7 @@ Comparaison sur le même vol avec des caches de session vides, NumPy 2.5.5 et Py
 
 Chaque ligne correspond à une exécution locale. Les trois lectures donnent 659 380 trames et six balayages. Les tests de corpus comparent séparément les valeurs aux empreintes du visualiseur.
 
-Le lecteur utilise des blocs de 256 Kio et regroupe les résidus qui partagent un prédicteur. Arrow reçoit 4 096 trames par lot. Deux passages sur les colonnes utiles calculent la cadence médiane puis les plages et les balayages. La mémoire dépend encore des événements, des intervalles distincts et des ruptures à rapporter. L’audit facultatif conserve en plus une copie temporaire des entiers et un index temporel complet. Le cache version 6 force un nouveau décodage des anciennes entrées.
+Le lecteur utilise des blocs de 256 Kio et regroupe les résidus qui partagent un prédicteur. Arrow reçoit 4 096 trames par lot. Deux passages sur les colonnes utiles calculent la cadence médiane puis les plages et les balayages. La mémoire dépend encore des événements, des intervalles distincts et des ruptures à rapporter. L’audit facultatif conserve en plus une copie temporaire des entiers et un index temporel complet. Le cache version 7 force un nouveau décodage des anciennes entrées.
 
 ## Vérification
 
@@ -134,4 +148,4 @@ Les neuf sessions avec données obtiennent `full_agreement`. Aucun horodatage or
 
 ## Inventaire initial
 
-Le dépôt porte une [licence BSD-2-Clause](../LICENSE). Le décodeur [Orangebox](../src/pid_tune/blackbox/orangebox/__init__.py) 0.3.0+pidtune.4 est sous GPL-3.0-or-later. Le binaire externe n’est pas livré avec ce noyau. Vérifier sa provenance et les conditions de diffusion de l’ensemble avant distribution. Les dépendances directes sont NumPy (BSD-3-Clause) et PyArrow (Apache-2.0). Les outils de développement sont pytest, Ruff et mypy (MIT). Les versions sont fixées dans [uv.lock](../uv.lock).
+Le dépôt porte une [licence BSD-2-Clause](../LICENSE). Le décodeur [Orangebox](../src/pid_tune/blackbox/orangebox/__init__.py) 0.3.0+pidtune.5 est sous GPL-3.0-or-later. Le binaire externe n’est pas livré avec ce noyau. Vérifier sa provenance et les conditions de diffusion de l’ensemble avant distribution. Les dépendances directes sont NumPy (BSD-3-Clause) et PyArrow (Apache-2.0). Les outils de développement sont pytest, Ruff et mypy (MIT). Les versions sont fixées dans [uv.lock](../uv.lock).

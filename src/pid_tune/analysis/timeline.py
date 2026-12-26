@@ -8,9 +8,11 @@ import numpy as np
 import pyarrow as pa
 
 from ..blackbox.headers import Session, nominal_hz
+from .continuity import Continuity
+from .flight_modes import ARM, CHIRP, LOGGING_RESUME, STATE_FIELDS, FlightModes
 
 AXES = [f"setpoint[{i}]" for i in range(3)]
-COLUMNS = ["time", "flightModeFlags", "debug[0]", *AXES]
+COLUMNS = ["time", "loopIteration", *STATE_FIELDS, "debug[0]", *AXES]
 Batches = Callable[[], Iterator[pa.RecordBatch]]
 
 
@@ -73,7 +75,11 @@ def _clock(batches: Batches):
 
 
 def summarize(
-    batches: Batches, names: list[str], session: Session, breaks: set[int]
+    batches: Batches,
+    names: list[str],
+    session: Session,
+    breaks: set[int],
+    events: list[dict] | None = None,
 ) -> dict:
     result, period = _clock(batches)
     nominal = nominal_hz(session.headers)
@@ -94,12 +100,10 @@ def summarize(
     has_flags = "flightModeFlags" in names and session.family != "unknown"
     if not has_flags:
         warnings.add("unknown_arming")
-    detect = (
-        has_flags
-        and session.family == "2025.12.x"
-        and session.headers.get("debug_mode") == "97"
-        and "debug[0]" in names
-    )
+    modern = session.family == "2025.12.x"
+    debug = session.headers.get("debug_mode")
+    configured = debug == "97" if modern and debug is not None else None
+    detect = has_flags and configured is True and "debug[0]" in names
     axes = all(n in names for n in AXES)
     armed: list[list[int]] = []
     sweeps: list[dict] = []
@@ -107,26 +111,31 @@ def summarize(
     offset = 0
     last = result["first_us"]
     active: dict = {}
-    pending = iter(sorted(b for b in breaks if b > 0))
-    cut = next(pending, None)
+    events = events or []
+    continuity = Continuity(
+        session.headers,
+        breaks,
+        {e["frame"] for e in events if e["type"] == LOGGING_RESUME},
+    )
+    modes = FlightModes(session, events)
 
     def finish():
         if not active:
             return
         size = active["end"] - active["start"]
         if active["high"] - active["low"] < 30000 or size < 2:
-            warnings.add("unconfirmed_chirp")
-        else:
-            axis = None
-            if axes:
-                variance = active["squares"] / size - (active["sums"] / size) ** 2
-                std = np.sqrt(np.maximum(0, variance))
-                if max(std) > 2 * sorted(std)[1]:
-                    axis = ("roll", "pitch", "yaw")[int(np.argmax(std))]
-            sweeps.append(
-                {key: active[key] for key in ("start", "end", "start_us", "last_us")}
-                | {"axis": axis}
-            )
+            active.clear()
+            return
+        axis = None
+        if axes:
+            variance = active["squares"] / size - (active["sums"] / size) ** 2
+            std = np.sqrt(np.maximum(0, variance))
+            if max(std) > 2 * sorted(std)[1]:
+                axis = ("roll", "pitch", "yaw")[int(np.argmax(std))]
+        sweeps.append(
+            {key: active[key] for key in ("start", "end", "start_us", "last_us")}
+            | {"axis": axis}
+        )
         active.clear()
 
     for batch in batches():
@@ -134,22 +143,15 @@ def summarize(
         if not len(times):
             continue
         delta = np.diff(times, prepend=last)
-        boundary = delta <= 0
-        if period:
-            boundary |= delta > 1.5 * period
-        if not offset:
-            boundary[0] = False
-        while cut is not None and cut < offset + len(times):
-            boundary[cut - offset] = True
-            cut = next(pending, None)
+        boundary = continuity.boundaries(batch, offset, delta, period)
+        trusted = modes.add(batch, offset, boundary, times)
         cuts = np.flatnonzero(boundary)
         edges.extend((cuts + offset).tolist())
         last = int(times[-1])
         if has_flags:
-            column = batch.column("flightModeFlags")
-            if column.null_count:
+            if (trusted < 0).any():
                 warnings.add("incomplete_arming")
-            flags = column.fill_null(0).to_numpy()
+            flags = np.maximum(trusted, 0)
             if detect:
                 phase = batch.column("debug[0]").to_numpy()
                 rates = [batch.column(name).to_numpy() for name in AXES] if axes else []
@@ -157,14 +159,16 @@ def summarize(
             left = 0
             for right in [*cuts.tolist(), len(times)]:
                 if right > left:
-                    for a, b in intervals((flags[left:right] & 1) != 0):
+                    for a, b in intervals((flags[left:right] & ARM) != 0):
                         start = offset + left + a
                         if armed and armed[-1][1] == start and not boundary[left + a]:
                             armed[-1][1] = offset + left + b
                         else:
                             armed.append([start, offset + left + b])
                     if detect:
-                        for a, b in intervals((flags[left:right] & 64) != 0):
+                        for a, b in intervals(
+                            (flags[left:right] & (ARM | CHIRP)) == (ARM | CHIRP)
+                        ):
                             a += left
                             b += left
                             if active and active["end"] != offset + a:
@@ -194,15 +198,43 @@ def summarize(
         offset += len(times)
     finish()
     edges.append(offset)
+    result.update(continuity.report())
+    clock_error = next(
+        (w for w in ("invalid_clock", "unexpected_sample_rate") if w in warnings), None
+    )
+    result.update(modes.report(clock_error, sweeps if detect else None))
+    for key in (
+        "loop_counter_returns",
+        "duplicate_loops",
+        "missing_frames",
+        "logging_pauses",
+    ):
+        if result[key]:
+            warnings.add(key)
+    if any("unexpected_counter" in item["reasons"] for item in result["interruptions"]):
+        warnings.add("unexpected_counter")
+    if result["missing_frames"] is None:
+        warnings.add("unknown_counter_schedule")
+    if any(
+        seg["chirp_requested"] and not seg["chirp_confirmed"]
+        for seg in result["flight_segments"]
+    ):
+        warnings.add("unconfirmed_chirp")
     result.update(
         nominal_hz=nominal,
         continuous_ranges=[[a, b] for a, b in itertools.pairwise(edges)],
         armed_ranges=armed if has_flags else None,
+        chirp_supported_by_family=modern if session.family != "unknown" else None,
+        chirp_debug_configured=configured,
         chirp=sweeps if detect else None,
         warnings=sorted(warnings),
     )
     return result
 
 
-def timeline(data: pa.Table, session: Session) -> dict:
-    return summarize(lambda: iter(data.to_batches()), data.column_names, session, set())
+def timeline(
+    data: pa.Table, session: Session, *, events: list[dict] | None = None
+) -> dict:
+    return summarize(
+        lambda: iter(data.to_batches()), data.column_names, session, set(), events
+    )

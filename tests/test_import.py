@@ -124,6 +124,20 @@ def test_corpus(tmp_path, name, expected):
     (s,) = [r for r in records if r["status"] != "empty"]
     assert s["status"] != "error", s.get("error")
     assert s["decoder"] == "orangebox"
+    assert s["missing_frames"] == s["loop_counter_returns"] == s["duplicate_loops"] == 0
+    assert s["free_flight_frames"] > 0
+    cursor = 0
+    breaks = {item["frame"] for item in s["interruptions"]}
+    for segment in s["flight_segments"]:
+        assert cursor == segment["start"] < segment["end"]
+        cursor = segment["end"]
+        breaks.discard(cursor)
+    assert cursor == s["frames"] and not breaks
+    for start, end in s["free_flight_ranges"]:
+        assert any(a <= start < end <= b for a, b in s["armed_ranges"])
+        assert all(end <= c["start"] or start >= c["end"] for c in s["chirp"] or [])
+    if name == "stock_tune.BFL":
+        assert s["gaps"] == 788
     assert s["frames"] == expected["frames"] and expected["rejected"] == 0
     if exe:
         audit = s["orangebox_audit"]
@@ -152,6 +166,9 @@ def test_corpus(tmp_path, name, expected):
         assert s["chirp"] is None
         return
     assert s["gaps"] == 0
+    assert s["chirp_debug_configured"] and s["chirp_supported_by_family"]
+    assert sum(seg["chirp_confirmed"] is True for seg in s["flight_segments"]) >= 6
+    assert "unconfirmed_chirp" not in s["warnings"]
     if exe:
         assert audit["unobserved_slow"]["flightModeFlags"] == 1
     assert [x["axis"] for x in s["chirp"]] == ["roll", "pitch", "yaw"] * 2

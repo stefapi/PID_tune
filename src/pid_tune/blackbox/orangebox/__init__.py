@@ -16,4 +16,4 @@
 
 from .parser import Parser as Parser
 
-__version__ = "0.3.0+pidtune.4"
+__version__ = "0.3.0+pidtune.5"
