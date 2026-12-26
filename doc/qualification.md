@@ -2,6 +2,28 @@
 
 La [préversion 1.0.0a2](../HISTORY.md) couvre les jalons 0.1 et 0.2 du [plan](v1/plan-developpement.md). Le noyau importe les journaux en lecture seule, l’interface Qt permet de vérifier les résultats et d’exporter des sélections natives.
 
+## Branches gyro et D
+
+Le lot 0.4-D utilise la table `bf-filter-chain-v1`. Une version, un identifiant de révision ou une famille non reconnus conduisent à la liste brute des clés de filtrage identifiées. Une donnée absente, invalide ou ambiguë reste inconnue quand elle est nécessaire. Le code de type 0 désigne un PT1. Une fréquence statique nulle ne désactive pas LPF 1 si le minimum dynamique est positif.
+
+### Ordre vérifié dans les sources Betaflight
+
+| Révision du corpus | Chaîne gyro logicielle | Branche D |
+|---|---|---|
+| 3.1.5 · 4646f9d | [LPF 1 puis notches 1 et 2](https://github.com/betaflight/betaflight/blob/4646f9d/src/main/sensors/gyro.c#L413-L415) | [Roulis et tangage](https://github.com/betaflight/betaflight/blob/4646f9d/src/main/flight/pid.c#L272-L286) · dérivée de la consigne pondérée moins le gyro, gain D et TPA, notch puis LPF 1 |
+| 2025.12.0-beta · 9d3558c3f | [LPF 2 ou moyenne, RPM, notches 1 et 2, LPF 1, notch dynamique](https://github.com/betaflight/betaflight/blob/9d3558c3f/src/main/sensors/gyro_filter_impl.c#L33-L84) | [Gyro filtré, notch, LPF 1, LPF 2](https://github.com/betaflight/betaflight/blob/9d3558c3f/src/main/flight/pid.c#L1184-L1197), puis dérivée inversée et gain |
+| 2025.12.3-alpha · db7df6e48 | [Même ordre gyro](https://github.com/betaflight/betaflight/blob/db7df6e48/src/main/sensors/gyro_filter_impl.c) | [Même ordre D](https://github.com/betaflight/betaflight/blob/db7df6e48/src/main/flight/pid.c) |
+
+L’activation est celle déduite de l’en-tête. Les options de compilation, l’état instantané de la télémétrie et les corrections internes du firmware ne sont pas observés. Le [filtre RPM](https://github.com/betaflight/betaflight/blob/9d3558c3f/src/main/flight/rpm_filter.c#L73-L100) requiert DShot bidirectionnel et au moins un poids positif parmi les harmoniques demandées. Les notches, les biquads, le FIR historique et les filtres adaptatifs n’ont pas de courbe dans ce lot.
+
+### Réponse théorique et recette T14
+
+La cadence gyro nominale vaut 10⁶ / looptime en Hz. La cadence PID la divise par pid_process_denom. La [préparation des filtres modernes](https://github.com/betaflight/betaflight/blob/9d3558c3f/src/main/sensors/gyro_init.c#L239-L251) utilise la première pour LPF 2 gyro, la seconde pour le reste de la chaîne. En 3.1.5 les filtres gyro utilisent la cadence gyro et ceux de D la cadence PID. La précision dépend de l’arrondi de la période enregistrée.
+
+Pour un PT d’ordre n, k = 2π × coupure × correction / cadence et H(z) = [k / (1 + k − z⁻¹)]ⁿ. Les [coefficients Betaflight](https://github.com/betaflight/betaflight/blob/9d3558c3f/src/main/common/filter.c) correspondent à une correction de 1, 1,553773974 ou 1,961459177. La courbe s’arrête à quatre fois la coupure ou à Nyquist si cette limite est inférieure. Le [test numérique](../tests/test_chain.py) compare le transfert complexe à la FFT de 1 024 échantillons de réponse impulsionnelle obtenus par récurrence à 4 et 8 kHz, avec une tolérance absolue de 10⁻⁸.
+
+Sur les neuf fichiers, contrôler six configurations modernes de la première révision, une de la seconde et deux historiques. Sur le premier AOS Mini, LPF 2 gyro est un PT1 à 800 Hz échantillonné à 8 kHz et LPF 2 D un PT3 à 120 Hz échantillonné à 4 kHz. Sur `8.bbl`, LPF 1 gyro est désactivé malgré le maximum de 550 Hz et LPF 1 D est dynamique entre 90 et 180 Hz. La mesure avant/après reste globale. L’essai de variantes relève du lot 0.4-E.
+
 ## Gyro avant et après filtrage
 
 Le lot 0.4-C mesure la chaîne entre `gyroUnfilt[i]` et `gyroADC[i]` en °/s sur le même axe et les mêmes trames. La méthode `gyro-pair-h1-v1` reprend la sélection du spectrogramme, tous modes confondus. Chaque fenêtre conserve son horodatage natif et ses contrôles de continuité. Un échantillon manquant dans l’un des signaux exclut la fenêtre des deux moyennes. Aucun décalage temporel n’est corrigé artificiellement.

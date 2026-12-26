@@ -1,5 +1,9 @@
 # Notes de version
 
+## 1.0.0a4.dev4 · Jalon 0.4-D · En développement
+
+La vue Chaîne de filtrage présente les branches gyro et D de trois révisions Betaflight, les réglages source et la réponse théorique des PT statiques. Les autres révisions conservent une liste sans ordre supposé. Le dictionnaire passe en version 3 et entraîne un redécodage au premier import.
+
 ## 1.0.0a4.dev3 · Jalon 0.4-C · En développement
 
 Le panneau Filtres et bruit compare les gyros sur les fenêtres communes. Il distingue le rapport des densités, l’atténuation par transfert et le retard de groupe apparent. Les repères du journal sont superposables aux courbes. Une nouvelle version du noyau peut entraîner un redécodage au premier import.

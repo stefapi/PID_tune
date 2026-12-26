@@ -97,13 +97,19 @@ def main() -> int:
                 app.exit(1)
 
         def check_noise():
+            from .chain import ChainDialog
+
             panel = window.noise
+            dialog = ChainDialog(panel, panel.ex.session)
             ok = (
                 panel.result is None
                 and "Aucune fenêtre complète" in panel.summary.text()
                 and not panel.jump.isEnabled()
                 and not panel.regimes.isEnabled()
                 and not panel.compare_button.isEnabled()
+                and panel.chain_button.isEnabled()
+                and len(dialog.result.stages) == 9
+                and bool(dialog.plot.lines)
             )
             app.exit(0 if ok else 1)
 

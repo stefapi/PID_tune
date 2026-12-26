@@ -2,7 +2,7 @@
 
 PID Tune importe des journaux Blackbox Betaflight dans une application de bureau Qt sous Linux et Windows ou en ligne de commande. Orangebox décode les vols localement. Le rapport JSON détaille les sessions, les champs disponibles, la cadence, les lacunes temporelles et les balayages CHIRP détectés. Les conseils de réglage restent désactivés à ce stade.
 
-**Développement 1.0.0a4.dev3 · Gyro avant et après filtrage (0.4-C)** — [Notes de version](HISTORY.md) · [Recette de la 0.2 sur les neuf vols](doc/qualification.md#recette-de-la-préversion-100a2)
+**Développement 1.0.0a4.dev4 · Chaînes gyro et D (0.4-D)** — [Notes de version](HISTORY.md) · [Recette de la 0.2 sur les neuf vols](doc/qualification.md#recette-de-la-préversion-100a2)
 
 ## Application de bureau
 
@@ -18,6 +18,12 @@ Déposer les fichiers sur la fenêtre ou utiliser **Ctrl+O**. Choisir une sessio
 4. Ajuster la bande en Hz, initialement 20–90 Hz, puis choisir **Maximum de la bande**. **Ouvrir la fenêtre dans Courbes** cadre les trames natives, place un curseur au centre et ajoute la puissance locale calculée. Le préréglage **Filtrage** inclut par défaut la puissance du gyro filtré entre 20 et 90 Hz.
 
 Le résultat reste celui de la dernière analyse. Relancer le calcul après avoir recadré les courbes. Une composante de pilotage peut contribuer à la puissance observée. La [qualification spectrale](doc/qualification.md#spectres-et-puissance-locale) précise les unités, les effets de fenêtre et les limites.
+
+### Lire la configuration des filtres
+
+Dans **Filtres et bruit → Chaîne de filtrage…**, sélectionner un étage pour lire ses paramètres Blackbox et sa cadence nominale. Aucun calcul de spectre préalable n’est nécessaire. Sur `20250907_aosmini_00.bbl`, comparer le LPF 2 du gyro et celui de la branche D. Sur `8.bbl`, le LPF 1 de D varie de 90 à 180 Hz avec les gaz.
+
+Les flèches indiquent la position des étages, y compris ceux désactivés. La courbe théorique est disponible pour les PT1, PT2 et PT3 statiques compatibles. Les filtres adaptatifs conservent leurs réglages. Pour une révision non vérifiée, une liste brute remplace le schéma. Voir les [révisions et limites](doc/qualification.md#branches-gyro-et-d).
 
 ### Mesurer l’effet de la chaîne de filtrage
 

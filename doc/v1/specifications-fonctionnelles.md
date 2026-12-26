@@ -187,6 +187,13 @@ Sélection commune à F09, F12 et F13 : axe, session, intervalle, mode, plage d
 
 Pour les mesures de réponse, afficher « plateau indéterminé », « seuil non atteint » ou « durée insuffisante » si nécessaire. Une courbe simulée ou reconstruite reste distinguée d’un échantillon de vol. Toutes les métriques conservent leur méthode et les exclusions.
 
+#### Suivi partiel et gestes comparables · 0.5
+
+1. Donner un état indépendant aux mesures temporelles, au transfert de Welch, aux reconstructions Wiener et FIR expérimentales et à la référence CHIRP. Garder les résultats disponibles lors d’un refus. Pour chaque axe, indiquer durée, nombre de fenêtres, résolution, bandes continues et premier motif de rupture. Une raie isolée reste consultable. La fin de couverture ne désigne aucune coupure.
+2. Repérer sur la consigne les attaques, inversions et arrêts candidats, dont les rotations rapides en roulis ou tangage. Regrouper les fenêtres d’un même geste. Afficher avant et après le geste la consigne et le gyro, le sens, les gaz, les axes secondaires, le régime et la saturation si connus. Permettre l’exclusion et le retour aux trames. Expliquer quels gestes comparables manquent.
+3. Par famille de gestes, afficher erreur RMS et erreur d’attaque, retard apparent avec bande de calcul, rebond après relâchement si consigne stabilisée, oscillations et dispersion selon les gaz. Montrer le poids des gestes dominants. Un seul geste documente un cas local. La recherche de gestes similaires entre vols reste en 0.7.
+4. Distinguer pour chaque reconstruction prédiction sur gestes réservés et réponse indicielle inférée. Montrer méthode, effectif indépendant, dispersion, sensibilité et limites. Masquer séparément une montée, un pic ou une stabilisation non identifiables. Un bon suivi lent ne valide pas un pic rapide. Une reconstruction expérimentale ne justifie aucun conseil à elle seule.
+
 ### F12 · Analyser les filtres, le bruit et les résonances
 
 1. Choisir gyro brut, gyro filtré, D ou tout signal numérique adapté. Basculer entre amplitude FFT, densité de puissance, spectrogramme temporel, cartes fréquence × gaz et fréquence × RPM par moteur. Afficher fréquence en Hz, intensité, unité, résolution, couverture par case et limites de Nyquist. Une cellule sélectionnée ouvre les plages contributrices.
@@ -201,6 +208,8 @@ Pour les mesures de réponse, afficher « plateau indéterminé », « seuil non
 - Choisir une répétition ou une référence issue de répétitions compatibles. Afficher leur dispersion et la raison du rejet d’un balayage incomplet. Sélectionner le vol libre de la même session en priorité. Une autre session nécessite contrôle de la machine, des réglages, du mode et du régime.
 - Superposer les courbes de gain et phase, afficher séparément la cohérence, les bandes disponibles et l’écart complexe sur les fréquences communes uniquement. Montrer les points retenus sur les courbes et le nombre de fréquences sur le total. S’il n’y a aucun point commun, conserver les courbes séparées sans synthèse numérique.
 - Signaler le feedforward, les changements de profil et les données de régime absentes. Expliquer qu’une différence peut venir de la voie de consigne ou des conditions de vol. Les deux méthodes ne sont pas déclarées équivalentes. Les marges, le réglage automatique et la compensation de F restent hors de ce calcul V1.
+
+- En 0.5, vérifier le point d’injection et le chemin de F avant un écart numérique. Si les transferts ne sont pas comparables, montrer les résultats séparés avec le motif. Garder les balayages hors apprentissage du modèle de vol libre.
 
 ### F14 · Diagnostiquer et justifier chaque constat
 
@@ -322,6 +331,8 @@ Depuis F12 ou un conseil, ouvrir une copie de travail de la configuration. Compa
 | T24 · Variante statique | F20 | Comparer un filtre connu à une référence numérique. Une variante identique donne un écart nul. Entrée inconnue ou décimée → théorie seule. Vérifier réinitialisation et intégrité de la configuration |
 | T25 · Vérification | F21 | Un changement vérifiable améliore la cible et dégrade un indicateur secondaire. Afficher le compromis. Plusieurs changements ou régimes disjoints empêchent l’attribution |
 | T26 · Réévaluation | F18–F21 | Rouvrir après redémarrage, corriger une métadonnée puis changer de règle. Préserver la fiche initiale, invalider les résultats dérivés et reproduire le classement à entrées identiques |
+| T27 · Suivi partiel | F11, F13 | Rejouer les 21 couples modernes et les deux logs sans consigne. Vérifier la navigation sur bandes disjointes, un geste dominant et des gestes répétés, avec et sans saturation. Un refus Wiener conserve les observations valides |
+| T28 · Identification causale | F11, F13 | Exciter un retard pur et des systèmes amortis par les consignes réelles. Comparer FIR et Wiener avec bruit, saturation et trous. Interdire toute fuite entre ajustement et test. Refuser un faux pic ou un pic dépendant du modèle malgré une bonne prédiction lente |
 
 **Avant d’afficher une détection comme fiable**, faire annoter indépendamment des plages entières comprenant des cas négatifs, arbitrer les désaccords et garder une machine hors calibration. Calculer précision et rappel par famille, axe et régime avec rapprochement un à un des événements. Objectif initial proposé de 90 % de précision pour les arrêts qualifiés, avec rappel, effectif et intervalle publiés. Décider du rappel minimal et de la tolérance d’horodatage après mesure de l’accord humain, avant évaluation finale. Faute de validation, utiliser le mot « candidat ».
 

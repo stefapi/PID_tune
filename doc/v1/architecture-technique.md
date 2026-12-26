@@ -250,6 +250,8 @@ Convertir la télémétrie électrique selon le facteur d’enregistrement du fi
 
 Décrire la chaîne gyro et D par un graphe d’étages issu d’une table versionnée par famille de firmware et options. Chaque étage porte son statut, les paramètres d’en-tête et, si connu, un modèle de réponse. Pour les filtres dynamiques, montrer une enveloppe conditionnée au régime ou aux gaz. Ne pas attribuer une fonction de transfert fixe à un filtre adaptatif. En l’absence de description vérifiée, retourner la liste des réglages connue et un statut d’ordre inconnu.
 
+En 0.4-D, `analysis.chain.chain` sélectionne la topologie par famille, version et identifiant de révision. `Layout` porte les deux chemins ordonnés. `Stage` sépare l’activation déclarée, les clés du dictionnaire et la possibilité de calculer une réponse. `Stage.transfer` évalue le transfert complexe nominal des seuls PT statiques compatibles. La cadence est déduite des en-têtes de boucle, indépendamment de la décimation Blackbox. La vue Qt lit ces données sans charger Arrow. Les plages adaptatives sont celles configurées, sans reconstruction de leur trajectoire instantanée. Voir la [qualification](../qualification.md#branches-gyro-et-d).
+
 Pour la chaîne mesurable, estimer H entre gyro avant et après filtrage. Convention d’atténuation positive en réduction, −20 log₁₀ du module de H. Retard de groupe apparent = −dφ/dω, phase déroulée en radians sur bande contiguë cohérente, régression locale documentée et horodatages alignés. Indiquer les bornes de régression. Le rapport de puissances reste une comparaison énergétique distincte si H ne peut être estimé.
 
 Le lot 0.4-C implémente `gyro-pair-h1-v1` dans `analysis/filtering.py`. Pendant l’analyse d’un canal gyro qualifié, `NoiseThread` projette également son homologue de même axe. La grille de `Noise` reste intacte pour les cartes de régime. `FilterResponse.rows` identifie les lignes où les deux signaux ont toutes leurs valeurs. Le calcul accumule trois spectres par lots de 64 fenêtres, sans conserver de seconde matrice temps-fréquence. La fonction `estimate_transfer` est commune au suivi PID et à la comparaison gyro. Les critères de qualification et l’usage des résultats sont spécifiques à chaque analyse.
@@ -313,6 +315,15 @@ Exemple de contrat de sortie fictif, volontairement limité à un contrôle bloq
   "guard_metrics": ["d_band_power", "tracking_rms"]
 }
 ```
+
+#### Identification en vol libre · 0.5
+
+Le [diagnostic de référence](../diagnostic-welch-wiener.md) et son CSV figent les résultats du profil initial. Versionner le profil suivant séparément. Chaque résultat porte méthode, axe, trames, exclusions, domaine valide et motifs par métrique. Séparer spectres bruts, masque de qualification, mesures temporelles, prédictions FIR et courbes reconstruites. Le refus d’une branche laisse les autres consultables.
+
+- Détecter les gestes sur l’entrée seule par variation et énergie locale de consigne. Conserver les marges temporelles dans chaque segment. Fusionner les recouvrements avant tout découpage et annoter sens, amplitude, gaz, couplage et saturation. La qualification du rebond exige un retour de consigne stable. Les annotations restent candidates jusqu’à validation.
+- Agréger Sxx, Syy et Sxy en unités linéaires. Par fréquence, publier la contribution de chaque geste à Sxx, l’effectif pondéré (Σw)²/Σw² et la dispersion du transfert complexe en retirant successivement chaque geste. Cet effectif ne garantit pas l’indépendance. Comparer au vote historique par quarts. Conserver la cohérence brute pour inspection. Dérouler la phase et estimer sa pente uniquement sur des bandes contiguës étayées. Traiter le gain continu séparément en cas de centrage.
+- Comparer Wiener à un FIR causal par moindres carrés pénalisés sur les différences des coefficients. Borner la mémoire selon le rang utile de l’entrée. Former les retards par segment et exclure les amorces sans historique. Ajuster ordre et pénalité sur des groupes de gestes distincts du test final. Aucun échantillon de contexte partagé entre lots. Versionner partition, ordre, pénalité et prétraitement. Examiner résidus, corrélation avec l’entrée, erreur prédictive face à une référence simple et sensibilité des métriques au modèle. S’abstenir quand plusieurs réponses contradictoires expliquent les données.
+- Réserver CHIRP à la confrontation indépendante sur points d’injection compatibles et fréquences communes. Consigner séparément les résultats sur vols tenus à l’écart. Transmettre au conseiller les bornes, exclusions et faits qualifiés. Exclure les extrapolations et toute déduction de marge à partir du seul suivi.
 
 #### Essai statique indépendant
 

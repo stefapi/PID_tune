@@ -1,6 +1,6 @@
 # pid_tune · Plan de développement de la refonte
 
-[Spécifications F01 à F21 et recette T01 à T26](specifications-fonctionnelles.md) · [Architecture et migration](architecture-technique.md) · [Démonstrateur existant](../arrets_v1.html)
+[Spécifications F01 à F21 et recette T01 à T28](specifications-fonctionnelles.md) · [Architecture et migration](architecture-technique.md) · [Démonstrateur existant](../arrets_v1.html)
 
 ## 1. Trajectoire proposée
 
@@ -14,16 +14,16 @@ La première livraison permet de lire et de qualifier les données dans une fen�
 | 0.2 | Naviguer, personnaliser les courbes et exporter en CSV | 0.1 | 3–4 sem. |
 | 0.3 | Mesurer le suivi PID et constituer les preuves du conseiller | 0.2 | 3–5 sem. |
 | 0.4 | Explorer le bruit et essayer un filtre statique hors ligne | 0.2 et briques FFT de 0.3 | 5–8 sem. |
-| 0.5 | Comparer CHIRP et vol libre, qualifier les limites de mesure | 0.3 et 0.4 | 3–5 sem. |
+| 0.5 | Suivi partiel, gestes, FIR expérimental et confrontation CHIRP | 0.3 et 0.4 | 6–10 sem. |
 | 0.6 | Examiner les diagnostics et les premiers conseils par règle | 0.2 à 0.5 | 5–8 sem. |
 | 0.7 | Relier les conseils aux témoins et aux contre-exemples | 0.6 | 3–4 sem. |
 | 0.8 | Gérer les profils et vérifier une modification entre vols | 0.3 à 0.7 | 4–7 sem. |
 | 0.9 | Arbitrer les conseils dans le Tuning Advisor et finaliser les neuf espaces | 0.8 | 3–6 sem. |
 | 1.0 | Qualifier les conseils et distribuer la suite hors ligne | 0.9 et validation indépendante | 3–5 sem. |
 
-**Estimation de cadrage** : 35 à 57 semaines-personnes jusqu’à la 1.0, pour une personne expérimentée à temps plein, incluant tests et documentation à chaque jalon, première distribution Linux et sans calendrier imposé. Ce n’est pas un engagement de date. Les délais de collecte de vols, de disponibilité des pilotes, une éventuelle réécriture du décodeur et un portage natif supplémentaire ne sont pas inclus. Réestimer après 0.1 puis 0.5. Le passage dépend des preuves de qualité ci-dessous.
+**Estimation de cadrage** : 38 à 62 semaines-personnes jusqu’à la 1.0, pour une personne expérimentée à temps plein, incluant tests et documentation à chaque jalon, première distribution Linux et sans calendrier imposé. Ce n’est pas un engagement de date. Les délais de collecte de vols, de disponibilité des pilotes, une éventuelle réécriture du décodeur et un portage natif supplémentaire ne sont pas inclus. Réestimer après 0.1 puis 0.5. Le passage dépend des preuves de qualité ci-dessous.
 
-L’intégration du conseiller ajoute une provision de **5 à 9 semaines-personnes** aux 30 à 48 initiales. Elle se répartit entre les essais de filtres en 0.4, le moteur de règles en 0.6, le suivi avant/après en 0.8, l’interface et les conflits en 0.9, puis la qualification en 1.0. Les preuves et témoins réutilisent les travaux déjà prévus en 0.3, 0.5 et 0.7. Cette provision suppose une première gamme limitée d’étages statiques vérifiés et des conseils qualitatifs.
+La 0.5 inclut une provision supplémentaire estimée à 3 à 5 semaines-personnes pour la sélection des gestes, le FIR et les essais hors apprentissage. L’intégration du conseiller ajoute une provision de **5 à 9 semaines-personnes** aux 30 à 48 initiales. Elle se répartit entre les essais de filtres en 0.4, le moteur de règles en 0.6, le suivi avant/après en 0.8, l’interface et les conflits en 0.9, puis la qualification en 1.0. Les preuves et témoins réutilisent les travaux déjà prévus en 0.3, 0.5 et 0.7. Cette provision suppose une première gamme limitée d’étages statiques vérifiés et des conseils qualitatifs.
 
 ## 2. Règles communes
 
@@ -97,13 +97,13 @@ Le [lot 0.2-D](../qualification.md#intégrité-des-exports-et-des-sélections) p
 4. Représenter les branches gyro et D par famille de firmware vérifiée. Prévoir une liste de repli quand l’ordre ou le modèle est inconnu.
 5. Livrer F20 depuis la vue Filtres. Comparer un étage statique de référence et une variante manuelle sur un signal synthétique puis sur une entrée compatible. Montrer le mode théorique seul sur un log décimé. Refuser toute modification du profil réel.
 
-**Avancement.** Le [lot 0.4-A](../qualification.md#spectres-et-puissance-locale) couvre le point 1, les bases de T13 et le lien avec les signaux calculés de F10. Le [lot 0.4-B](../qualification.md#cartes-de-régime-et-pics-persistants) couvre le point 2 et complète T13 avec les cartes, l’index des fenêtres, les pôles locaux, les trois premiers rangs et les pics candidats. Le [lot 0.4-C](../qualification.md#gyro-avant-et-après-filtrage) couvre le point 3 et la mesure de T14 sur un filtre connu. Le prochain lot 0.4-D porte sur le point 4, la représentation des branches gyro et D par famille de firmware et la liste de repli. La simulation statique du point 5 reste à développer.
+**Avancement.** Le [lot 0.4-A](../qualification.md#spectres-et-puissance-locale) couvre le point 1, les bases de T13 et le lien avec les signaux calculés de F10. Le [lot 0.4-B](../qualification.md#cartes-de-régime-et-pics-persistants) couvre le point 2 et complète T13 avec les cartes, l’index des fenêtres, les pôles locaux, les trois premiers rangs et les pics candidats. Le [lot 0.4-C](../qualification.md#gyro-avant-et-après-filtrage) couvre le point 3 et la mesure de T14 sur un filtre connu. Le [lot 0.4-D](../qualification.md#branches-gyro-et-d) couvre le point 4 sur trois révisions vérifiées et complète T14 par la réponse des PT statiques et le repli sans ordre. Le lot 0.4-E reste à développer pour la comparaison de variantes du point 5 (F20, T24).
 
 **Démonstration.** Sur une rampe simulée puis une Blackbox, distinguer une harmonique moteur d’un pic fixe, ouvrir les trames de la cellule et afficher la couverture. Retirer le nombre de pôles et constater la disparition des mesures mécaniques.
 
 **Sortie · F09–F10, F12, F20, T09, T13–T14, T24.** Conversion électrique/mécanique validée, cellules sans données distinctes des zéros, bande de Nyquist respectée. Les modèles théoriques et les mesures de chaîne sont identifiables séparément.
 
-### 0.5 · CHIRP et identification fréquentielle
+### 0.5 · Suivi en vol libre, identification et CHIRP
 
 **Objectif.** Évaluer ce qu’un vol ordinaire permet réellement de retrouver.
 
@@ -113,9 +113,17 @@ Le [lot 0.2-D](../qualification.md#intégrité-des-exports-et-des-sélections) p
 4. Rejouer les [42 lignes du banc](../vols_chirp.csv), qui correspondent à sept vols, trois axes et deux sélections. Ces 42 résultats sont distincts des 42 balayages physiques.
 5. Publier les bandes, motifs de rejet et conditions d’excitation comme faits consommables par le conseiller. Tester qu’une cohérence faible en vol libre ne déclenche pas à elle seule une recommandation de coupure.
 
+**Découpage et recette.** Partir du [diagnostic Welch et Wiener](../diagnostic-welch-wiener.md). Les cinq points précédents sont répartis entre les lots suivants.
+
+- **0.5-A · Disponibilité et couverture.** Rejouer le profil initial, dissocier les états d’affichage, exposer cohérences, bandes, trous et motifs par axe. Conserver les mesures directes en cas de refus. T09 et T27.
+- **0.5-B · Gestes en vol libre.** Détecter, regrouper et inspecter les gestes sur consigne. Mesurer attaque, arrêt, rebond et dispersion par régime. Tester l’influence d’un geste dominant face au vote par quarts et documenter les faux positifs. T12 et T27.
+- **0.5-C · Référence CHIRP.** Traiter les répétitions, exclusions et points d’injection. Livrer Bode, pente de phase et couverture sur bandes continues pour chaque voie. T03 et T15.
+- **0.5-D · FIR expérimental.** Comparer causalité, prédiction et sensibilité de FIR et Wiener sur systèmes connus puis gestes réservés. Rapporter biais, faux pics et taux de refus par métrique. Si la qualification échoue, garder le modèle au banc et publier ses limites. T28.
+- **0.5-E · Confrontation.** Rejouer les 42 lignes, comparer uniquement les domaines équivalents, vérifier les refus et les faits transmis au conseiller. Documenter les limites sur machines ou vols indépendants absents. T15, T27 et T28.
+
 **Démonstration.** Ouvrir KayouMini, isoler les deux répétitions de roulis et superposer le vol libre. Montrer un autre cas sans intersection valide. Justifier chaque fréquence retenue ou écartée.
 
-**Sortie · F03, F08–F09, F11, F13, T03, T09, T12, T15.** Aucun point hors domaine commun ne contribue à la synthèse. Réconcilier les différences avec le banc historique. Réévaluer les seuils et la charge restante. L’autotuning n’est pas un critère de passage.
+**Sortie · F03, F08–F09, F11, F13, T03, T09, T12, T15, T27–T28.** Aucun point hors domaine commun ne contribue à la synthèse. Réconcilier les différences avec le banc historique. Réévaluer les seuils et la charge restante. L’autotuning n’est pas un critère de passage.
 
 ### 0.6 · Flight Events, Diagnostics et moteur de conseil
 
@@ -171,7 +179,7 @@ Le [lot 0.2-D](../qualification.md#intégrité-des-exports-et-des-sélections) p
 
 **Démonstration.** Un pilote part du tableau de bord, retrouve un rebond, inspecte un témoin puis compare ses deux vols, sans changer de logiciel ni accéder à Internet. Il explique pourquoi un pic mécanique bloque un conseil d’amortissement, ouvre les preuves et vérifie une autre modification sur un second vol.
 
-**Sortie · F01–F21, T01–T26.** Aucun résultat périmé après changement de contexte. Les mesures non qualifiées restent identifiées. Chaque écart de performance ou de compatibilité est corrigé ou inscrit comme limite avec responsable et décision de livraison.
+**Sortie · F01–F21, T01–T28.** Aucun résultat périmé après changement de contexte. Les mesures non qualifiées restent identifiées. Chaque écart de performance ou de compatibilité est corrigé ou inscrit comme limite avec responsable et décision de livraison.
 
 ### 1.0 · Première version publique
 
@@ -183,7 +191,7 @@ Le [lot 0.2-D](../qualification.md#intégrité-des-exports-et-des-sélections) p
 4. Produire paquet, empreintes, notes de version, guide de démarrage et procédure de signalement reproductible sans partage automatique des logs.
 5. Rejouer les cas de référence par règle sur le paquet installé. Publier la matrice des contrôles et directions qualifiés par firmware. Vérifier que toutes les autres règles s’abstiennent, qu’aucune cible numérique n’est proposée et qu’aucune action ne peut écrire sur la carte.
 
-**Décision de publication.** Les neuf espaces et les quatre parcours sont disponibles, T01 à T26 ont un résultat consigné, les tests bloquants passent et les limites restantes sont visibles. Bloquer la publication pour corruption de données, mauvaise unité silencieuse, mélange CHIRP/vol libre, diagnostic sans preuve présenté comme certain, conseil contradictoire ou hors contexte, proposition de valeur cible, perte de l’état de référence A, ou échec d’un parcours principal sur cible annoncée. Qualifier Windows séparément avant d’en annoncer le support.
+**Décision de publication.** Les neuf espaces et les quatre parcours sont disponibles, T01 à T28 ont un résultat consigné, les tests bloquants passent et les limites restantes sont visibles. Bloquer la publication pour corruption de données, mauvaise unité silencieuse, mélange CHIRP/vol libre, diagnostic sans preuve présenté comme certain, conseil contradictoire ou hors contexte, proposition de valeur cible, perte de l’état de référence A, ou échec d’un parcours principal sur cible annoncée. Qualifier Windows séparément avant d’en annoncer le support.
 
 ## 4. Traçabilité et éléments à préparer
 
@@ -199,9 +207,9 @@ Le [lot 0.2-D](../qualification.md#intégrité-des-exports-et-des-sélections) p
 | F08 Couverture et annotations | 0.3 | 0.9 | T07, T08 |
 | F09 Analyse scientifique | 0.3 | 0.5 | T09 |
 | F10 Explorateur et CSV | 0.2 | 0.4 | T11 |
-| F11 Suivi PID | 0.3 | 0.5 | T12 |
+| F11 Suivi PID | 0.3 | 0.5 | T12, T27–T28 |
 | F12 Filtres et bruit | 0.4 | 0.4 | T13, T14 |
-| F13 CHIRP et vol libre | 0.5 | 0.5 | T15 |
+| F13 CHIRP et vol libre | 0.5 | 0.5 | T15, T27–T28 |
 | F14 Diagnostics | 0.6 | 0.7 | T16 |
 | F15 Multivol | 0.8 | 0.8 | T17 |
 | F16 Profils | 0.8 | 0.8 | T18 |

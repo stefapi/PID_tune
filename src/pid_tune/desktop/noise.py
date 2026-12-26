@@ -21,6 +21,7 @@ from ..analysis.filtering import compare, gyro_channels
 from ..analysis.navigation import Selection
 from ..analysis.noise import Noise, analyze
 from ..analysis.regimes import channels, conditions
+from .chain import ChainDialog
 from .filtering import FilterDialog
 from .regimes import RegimeDialog
 from .response import label
@@ -233,6 +234,9 @@ class NoisePanel(QWidget):
         top = QHBoxLayout()
         self.signal = QComboBox()
         top.addWidget(self.signal, 1)
+        self.chain_button = QPushButton("Chaîne de filtrage…")
+        self.chain_button.clicked.connect(self.open_chain)
+        top.addWidget(self.chain_button)
         self.compare_button = QPushButton("Gyro avant / après…")
         self.compare_button.clicked.connect(self.open_pair)
         top.addWidget(self.compare_button)
@@ -292,6 +296,7 @@ class NoisePanel(QWidget):
         self.bind()
 
     def bind(self):
+        self.chain_button.setEnabled(bool(self.ex.session))
         self.local_poles = None
         if self.worker:
             self.worker.requestInterruption()
@@ -483,6 +488,9 @@ class NoisePanel(QWidget):
         self.readout.setText(
             f"{n.centers_us[i] / 1e6:.6f} s · trames {n.starts[i]}–{n.starts[i] + n.size - 1} · {n.frequency[j]:.3f} Hz · PSD locale {n.psd[i, j]:.5g} {u}/Hz\n{energy} · PSD moyenne {self.mean[j]:.5g} {u}/Hz · amplitude {n.amplitude[j]:.5g} {self.unit}"
         )
+
+    def open_chain(self):
+        ChainDialog(self, self.ex.session).exec()
 
     def open_pair(self):
         n = self.result

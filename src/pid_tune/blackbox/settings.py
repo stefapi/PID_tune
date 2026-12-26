@@ -3,7 +3,7 @@
 import re
 from dataclasses import dataclass
 
-DICTIONARY_VERSION = 2
+DICTIONARY_VERSION = 3
 AXES = ("roll", "pitch", "yaw")
 
 
@@ -17,6 +17,12 @@ class Setting:
 
 # Labels are part of the schema. Never infer an axis from a short vector.
 SETTINGS = {
+    "looptime": Setting("µs", legacy=""),
+    "pid_process_denom": Setting("count", legacy=""),
+    "rpm_filter_weights": Setting("%", ("1", "2", "3")),
+    "rpm_filter_fade_range_hz": Setting("Hz"),
+    "gyro_lpf1_dyn_expo": Setting(),
+    "dterm_lpf1_dyn_expo": Setting(),
     **{f"{axis}PID": Setting("raw", ("P", "I", "D"), legacy="") for axis in AXES},
     "ff_weight": Setting("raw", AXES),
     "d_max": Setting("raw", AXES),
@@ -94,6 +100,15 @@ def _parse(key: str, spec: Setting, raw: str) -> tuple[str, int | dict | None]:
 def resolve(headers: dict[str, str], family: str) -> dict:
     result: dict[str, dict] = {}
     definitions = SETTINGS
+    if family == "unknown":
+        # Preserve historical spellings as raw evidence, without decoding them.
+        definitions = SETTINGS | {
+            spec.legacy: spec
+            for key, spec in SETTINGS.items()
+            if key.startswith(("gyro_", "dterm_"))
+            and spec.legacy in headers
+            and spec.legacy
+        }
     if family == "3.1.x":
         # Separate scalar roll/pitch and yaw settings, not modern triplets.
         definitions = SETTINGS | {

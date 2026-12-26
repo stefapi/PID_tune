@@ -43,7 +43,7 @@ def test_desktop_session_selection_and_export(app, tmp_path, monkeypatch):
     assert window.sessions.count() == 3
     assert window.sessions.currentRow() == 1 and window.tabs.isVisible()
     assert window.stats[2].text() == "256"
-    assert window.settings.rowCount() == 51
+    assert window.settings.rowCount() == 57
     assert not window.overview.grab().isNull()
     window.sessions.setCurrentRow(0)
     assert not window.tabs.isVisible() and window.title.text() == "Erreur"
@@ -1152,3 +1152,20 @@ def test_filter_dialog_weak_signal_and_unknown_config(app):
         d.tabs.setCurrentIndex(tab)
         assert not d.grab().isNull()
     d.close()
+
+
+def test_chain_without_spectrum(two_flights):
+    from pid_tune.desktop.chain import ChainDialog
+
+    window, _ = two_flights
+    panel = window.noise
+    assert panel.chain_button.isEnabled()
+    dialog = ChainDialog(panel, panel.ex.session)
+    assert dialog.table.rowCount() == 9 and dialog.plot.lines
+    dialog.table.setCurrentCell(7, 0)
+    assert not dialog.plot.lines and "90,180" in dialog.sources.text()
+    dialog.table.setCurrentCell(8, 0)
+    assert dialog.plot.lines and "4000 Hz" in dialog.sources.text()
+    unknown = ChainDialog(panel, dict(panel.ex.session, firmware=None))
+    assert "Ordre inconnu" in unknown.title.text()
+    assert "gyro_lpf2" in unknown.findChild(widgets.QPlainTextEdit).toPlainText()
