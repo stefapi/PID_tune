@@ -215,11 +215,11 @@ En 0.7-A, `analysis.witnesses.load` projette le temps et les quatre consignes. L
 
 Le dialogue Qt charge les descripteurs des sessions demandées dans un travailleur interruptible. Leur durée de vie se limite à l’ouverture du dialogue. Changer les seuils ne relit pas les fichiers. Le retour vers Courbes vérifie la session active avant de restaurer la sélection native. Le banc de qualification calcule séparément un maximum de paires disjointes pour comparer les effectifs historiques.
 
-**Classement prévu à partir de la 0.7-B**
+**Classement 0.7-B**
 
-Filtrer d’abord par métadonnées et tolérances de F07. Sur une grille commune de −150 ms à t₀, calculer l’écart quadratique des consignes orientées et normalisées par le plus grand pic. Conserver l’écart absolu de pic comme variable distincte. Comparer la pente, les gaz et les commandes secondaires sur les mêmes temps. Respecter les pics plafonnés. Ne déformer aucune série dans le temps.
+Le travailleur de recherche projette également les canaux de contexte qualifiés. `analysis.witness_inputs` conserve par arrêt quatre séries de 151 points à temps fixes et deux moyennes optionnelles antérieures à la grille. La tension par cellule nécessite une tension en volts et un nombre de cellules connu. L’import actuel ne fournit pas ce dernier. Les mesures brutes restent hors calcul. Les tableaux natifs sont libérés après extraction.
 
-Pour le premier prototype, ordonner par moyenne des écarts normalisés sur les critères obligatoires, à poids égaux, avec règle de départage déterministe par session et t₀. Afficher chaque contribution. Pour un critère optionnel, ne le faire entrer dans le classement que s’il est disponible pour tous les candidats de la recherche. Sinon le présenter en contexte. Un critère obligatoire absent rend la paire manuelle. Aucun pourcentage de « similarité » tant que la distance n’est pas calibrée.
+`analysis.witness_ranking.rank` applique les filtres symétriques, écarte les profils incomplets et détermine les critères communs à toute la liste avant le tri. Le résultat sépare les correspondances classées et les refus. La propriété `visible` limite la restitution à cinq candidats. Chaque composante conserve l’écart physique, son unité, sa normalisation et sa participation à la distance. Le dialogue Qt affiche les contributions et superpose les entrées de −150 à 0 ms, sans lire les réponses. Le mode strict recalcule la liste et les critères communs en mémoire. Voir la [méthode de calcul](../qualification.md#classement-des-témoins-en-07-b).
 
 En V1.0, un événement source produit une liste ordonnée de voisins. La V1.1 pourra appliquer une affectation bipartite de coût minimal, avec possibilité de rester sans paire, sur le même ensemble de candidats. Ne jamais réutiliser les sorties à expliquer pour sélectionner le groupe contrôle.
 

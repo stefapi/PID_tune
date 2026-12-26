@@ -144,7 +144,7 @@ Le [lot 0.2-D](../qualification.md#intégrité-des-exports-et-des-sélections) p
 **Objectif.** Faire de la comparaison d’un événement réel la fonction distinctive du produit.
 
 - **0.7-A · Recherche et admissibilité.** [Recette T06 et T07](../qualification.md#recette-t06-et-t07) sur les recherches locales et intersessions, les refus par critère, le mode strict et la navigation. Le banc retrouve les effectifs de 31 et 26 paires disjointes.
-- **0.7-B · Classement.** Classer au plus cinq témoins visibles par proximité des entrées. Inclure forme de décélération, autres axes et contexte moteur antérieur. Afficher critères inconnus et pics plafonnés. Conserver la variante stricte.
+- **0.7-B · Classement.** [Recette du classement](../qualification.md#recette-du-classement) sur 102 arrêts. Cinq témoins visibles au maximum, détail des contributions, superposition des consignes, contexte moteur antérieur et mode strict. Les tensions par cellule restent inconnues sur le corpus. Les poids sont exploratoires.
 - **0.7-C · Comparaison alignée.** Construire juxtaposition et superposition alignées à t₀. Calculer les écarts sur horizon commun et permettre inversion A/B, exclusion et sélection manuelle.
 - **0.7-D · Diagnostics et qualification.** Raccorder les témoins aux diagnostics. Évaluer les paires à l’aveugle des réponses gyro sur des annotations pilotes.
 - **0.7-E · Preuves du conseil.** Relier les cartes aux passages sources, aux gestes témoins et aux contre-exemples. Invalider le conseil après exclusion d’une preuve et signaler un témoin absent. Vérifier que le simple masquage d’un conseil ne modifie pas les preuves.

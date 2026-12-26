@@ -179,7 +179,7 @@ wheels = [
 
 [[package]]
 name = "pid-tune"
-version = "1.0.0a7.dev1"
+version = "1.0.0a7.dev2"
 source = { editable = "." }
 dependencies = [
     { name = "numpy" },

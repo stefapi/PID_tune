@@ -1567,7 +1567,7 @@ def test_witness_sessions_and_anchor(tmp_path, app, monkeypatch):
     from contextlib import closing
 
     from pid_tune.analysis.witnesses import load
-    from pid_tune.desktop.witnesses import WitnessDialog
+    from pid_tune.desktop.witnesses import DistanceDialog, WitnessDialog
     from pid_tune.importer import Library
 
     w = Window(tmp_path)
@@ -1614,6 +1614,14 @@ def test_witness_sessions_and_anchor(tmp_path, app, monkeypatch):
             )
         )
         assert "plafonné" in d.detail.text()
+        assert [c.candidate.identity.anchor for c in d.rows] == [540200, 78559, 437103]
+        assert d.explain.isEnabled() and "hors calcul" in d.detail.text()
+        details = DistanceDialog(d, d.origin, d.ranking.visible[1])
+        assert details.grid.rowCount() == 8
+        assert details.grid.item(7, 3).text() == "Hors calcul"
+        assert len(details.plot.lines) == 2
+        assert not details.grab().isNull()
+        details.close()
         d.open_stop()
         return d.result()
 

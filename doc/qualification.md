@@ -40,7 +40,49 @@ Reproduire le [relevé des paires et des refus](diagnostic-temoins.csv) avec `py
 | Flip Mini 07/09 et 08/09 | 15 | 12 | 8 | 6 |
 | **Total** | **115** | **96** | **31** | **26** |
 
-Dans chaque session prise séparément, on compte au total 114 paires non ordonnées, dont 95 strictes. Sur les 115 possibilités intervols, 93 ont au moins un pic plafonné. Le banc calcule la taille maximale d’un ensemble de paires sans réutiliser de geste dans chaque couple de vols. Les effectifs correspondent au [prototype](v1-fpvpidlab.md). Cela ne garantit ni les mêmes associations individuelles ni une similitude validée par des pilotes. Dans l’interface, les candidats sont encore présentés par session et chronologie. Le classement par forme de consigne appartient au lot suivant.
+Dans chaque session prise séparément, on compte au total 114 paires non ordonnées, dont 95 strictes. Sur les 115 possibilités intervols, 93 ont au moins un pic plafonné. Le banc calcule la taille maximale d’un ensemble de paires sans réutiliser de geste dans chaque couple de vols. Les effectifs correspondent au [prototype](v1-fpvpidlab.md). Cela ne garantit ni les mêmes associations individuelles ni une similitude validée par des pilotes. Le classement 0.7-B traite chaque arrêt indépendamment de ce calcul de cardinalité.
+
+### Classement des témoins en 0.7-B
+
+Le profil expérimental `acro-witness-distance-v1` classe les arrêts qui passent les filtres de la 0.7-A. Les cinq plus petites distances sont visibles, avec le nombre total admissible. L’onglet des refus conserve les raisons par paire. La distance compare les entrées et n’est pas une probabilité de similitude. Les réponses gyro, le rebond et les termes PID ne sont jamais chargés pour le classement.
+
+**Calcul de la distance**
+
+L’origine est le retour au neutre de chaque geste. Les quatre consignes sont interpolées linéairement de −150 à 0 ms inclus, par pas de 1 ms. Chaque segment doit contenir les données natives nécessaires, sans coupure ni valeur manquante. La consigne de l’axe principal est orientée par le sens du geste. Les autres restent signées dans le repère du drone. Le calcul ne décale ni ne dilate les gestes.
+
+On note P le plus grand des deux pics absolus. Les six écarts obligatoires reçoivent le même poids.
+
+| Critère | Écart mesuré | Diviseur |
+|---|---|---|
+| Pic | Différence absolue des pics | P |
+| Forme | RMS des différences entre consignes principales | P |
+| Pente | RMS des différences de pente sur toutes les sécantes de 10 ms | P / 0,010 s |
+| Deux axes secondaires | Une RMS des différences par axe | P pour chaque axe |
+| Gaz | RMS des différences en points | 100 points |
+
+La pente sur 10 ms réduit la sensibilité aux marches de la commande radio. La durée pic-retour reste un filtre d’admissibilité. Elle n’ajoute pas de poids dans la distance. Si le pic est plafonné, l’ambiguïté reste signalée quel que soit le rang.
+
+Deux critères optionnels décrivent les 100 ms **précédant** la grille, de −250 à −150 ms, fin exclue. Pour chacun, l’écart absolu entre les moyennes est divisé par la plus grande des deux moyennes.
+
+- **Régime moteur** — moyenne en Hz mécaniques sur les moteurs et les trames, si les eRPM sont étalonnés, le nombre de pôles connu et le DShot bidirectionnel actif. Un moteur manquant ou une mesure électrique hors de ]0, 1 200 000] tr/min rend ce critère indisponible.
+- **Tension par cellule** — moyenne en volts divisée par un nombre de cellules connu. Aucune estimation du nombre de cellules à partir de la tension du pack. Le corpus ne fournit pas les deux entrées qualifiées. Ce chemin est couvert sur données synthétiques.
+
+Un critère optionnel entre dans le calcul uniquement s’il est disponible pour la source et **tous** les candidats admissibles, y compris ceux au-delà des cinq affichés. Sinon, les écarts connus restent visibles hors calcul. Une consigne obligatoire absente empêche le classement. La distance est la moyenne des écarts normalisés retenus. Dans **Détail du classement**, chaque contribution est l’écart normalisé divisé par le nombre de critères retenus. La somme avant arrondi redonne la distance. Les égalités sont départagées par priorité à la session source, puis par empreinte, offset, temps natif et indice de trame.
+
+### Recette du classement
+
+Exécuter `python scripts/diagnose_witness_ranking.py > doc/classement-temoins.csv` dans l’environnement du projet, sur un cache de recette sans exclusion. Le [relevé des rangs](classement-temoins.csv) regroupe les trois vols AOS et les deux Flip Mini selon les couples historiques. Les autres vols sont examinés séparément. Chaque ligne représente une recherche orientée depuis un arrêt. Un candidat peut donc apparaître dans plusieurs listes.
+
+| Sur 102 arrêts | Normal | Strict |
+|---|---:|---:|
+| Arrêts avec au moins un candidat | 84 | 72 |
+| Arrêts avec plus de cinq candidats | 32 | 29 |
+| Candidatures admissibles | 458 | 382 |
+| Candidatures affichées | 299 | 254 |
+
+Toutes les listes non vides du corpus utilisent le régime moteur. Aucune n’utilise la tension par cellule. Les tests couvrent les égalités, l’inversion A/B à critères identiques, les entrées manquantes, les cadences de 1, 2 et 4 kHz et l’invariance du classement au remplacement du gyro par du bruit. Sur le corpus, un second passage avec les trois voies gyro filtrées remplacées en mémoire par du bruit gaussien a reproduit les 204 lignes du relevé, distances publiées comprises.
+
+Avec les **deux seuls vols AOS** de la recette T06, l’arrêt à 198,158 s a trois candidats en mode strict. Celui à 269,741 s du second vol arrive premier (0,03122), celui à 39,240 s deuxième (0,06279) et celui à 218,289 s du premier vol troisième (0,07102). Avec le troisième AOS, la liste contient cinq candidats et la trame 78559 passe au quatrième rang. Aucun de ces rangs ne constitue un verdict de réglage. La pertinence des poids reste à évaluer sur des gestes relus indépendamment.
 
 ## Moteur de conseil en ligne de commande
 

@@ -3,6 +3,7 @@
 import sqlite3
 from collections import Counter
 
+import numpy as np
 from PySide6.QtCore import QThread, Signal
 from PySide6.QtWidgets import (
     QAbstractItemView,
@@ -15,13 +16,30 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
 )
 
-from ..analysis.witnesses import LIMITS, load, search, source
+from ..analysis.witness_inputs import GRID_US
+from ..analysis.witness_ranking import rank
+from ..analysis.witnesses import LIMITS, load, source
 from .maneuvers import table
 from .response import label
+from .series import COLORS, Curves, Series
 from .stop_response import fill
 
 AXIS_NAMES = {"roll": "Roulis", "pitch": "Tangage", "yaw": "Lacet"}
+CRITERIA = {
+    **AXIS_NAMES,
+    "shape": "Forme",
+    "peak": "Pic",
+    "slope": "Pente sur 10 ms",
+    "gas": "Gaz",
+    "motor_hz": "Régime moteur",
+    "cell_v": "Tension par cellule",
+}
 REASONS = {
+    **{
+        "missing_" + axis: "Consigne indisponible · " + name
+        for axis, name in AXIS_NAMES.items()
+    },
+    "missing_inputs": "Consignes incomplètes",
     "overlap": "Fenêtres recouvrantes",
     "machine": "Machine à confirmer",
     "excluded": "Geste exclu ou mal classé",
@@ -87,6 +105,65 @@ class LoadWorker(QThread):
                 self.errors.append(f"{session['file']} · {exc}")
 
 
+class DistanceDialog(QDialog):
+    def __init__(self, parent, origin, match):
+        super().__init__(parent)
+        self.setWindowTitle("Détail du classement · consignes avant arrêt")
+        self.resize(920, 700)
+        layout = QVBoxLayout(self)
+        b = match.comparison.candidate
+        info = label()
+        n = sum(p.used for p in match.components)
+        info.setText(
+            f"Distance {match.distance:.5f} · moyenne de {n} écarts normalisés à poids égaux. Plus elle est faible, plus les entrées sont proches. Les critères optionnels doivent être connus pour toute la liste."
+        )
+        layout.addWidget(info)
+        self.grid = table(["Critère", "Écart mesuré", "Normalisé", "Contribution"])
+        lines = []
+        for part in match.components:
+            lines.append(
+                [
+                    CRITERIA[part.key],
+                    f"{part.difference:.3f} {part.unit}"
+                    if part.difference is not None
+                    else "Inconnu",
+                    f"{part.normalized:.5f}" if part.normalized is not None else "—",
+                    f"{part.normalized / n:.5f}" if part.used else "Hors calcul",
+                ]
+            )
+        fill(self.grid, lines)
+        layout.addWidget(self.grid, 1)
+        caption = label()
+        caption.setText(
+            "Source en turquoise · candidat en orange · axe principal orienté dans le sens du geste, axes secondaires signés en °/s, gaz en %. Aucun signal gyro."
+        )
+        layout.addWidget(caption)
+        self.plot = Curves()
+        names = [
+            AXIS_NAMES[origin.identity.axis],
+            *(
+                name
+                for axis, name in AXIS_NAMES.items()
+                if axis != origin.identity.axis
+            ),
+            "Gaz %",
+        ]
+        self.plot.display(
+            [
+                Series(
+                    GRID_US / 1000,
+                    tuple(np.asarray(v) for v in stop.inputs.series),
+                    COLORS[i],
+                )
+                for i, stop in enumerate((origin, b))
+            ],
+            names,
+            "ms",
+            "",
+        )
+        layout.addWidget(self.plot, 1)
+
+
 class WitnessDialog(QDialog):
     def __init__(self, parent, cache, session, event, sessions):
         super().__init__(parent)
@@ -146,6 +223,8 @@ class WitnessDialog(QDialog):
         layout.addWidget(self.status)
         self.grid = table(
             [
+                "Rang",
+                "Distance",
                 "Session",
                 "t₀ relatif (s)",
                 "Axe",
@@ -163,6 +242,9 @@ class WitnessDialog(QDialog):
         row = QHBoxLayout()
         self.open_button = QPushButton("Ouvrir dans Courbes")
         self.open_button.clicked.connect(self.open_stop)
+        self.explain = QPushButton("Détail du classement…")
+        self.explain.clicked.connect(self.show_distance)
+        row.addWidget(self.explain)
         self.settings = QPushButton("Différences de réglages…")
         self.settings.clicked.connect(self.show_settings)
         close = QPushButton("Fermer")
@@ -252,25 +334,32 @@ class WitnessDialog(QDialog):
         else:
             notes.insert(0, "Source · gaz inconnus ou historique incomplet")
         confirmed = set(self.pools) if self.confirm.isChecked() else set()
-        results = [
-            c
-            for c in search(
-                origin, pools, strict=self.strict.isChecked(), confirmed=confirmed
-            )
-            if "self" not in c.refusals
-        ]
-        counts = Counter(k for c in results for k in c.refusals)
-        valid = sum(c.eligible for c in results)
-        self.rows = [c for c in results if c.eligible != self.rejected.isChecked()]
+        self.origin = origin
+        self.ranking = rank(
+            origin, pools, strict=self.strict.isChecked(), confirmed=confirmed
+        )
+        counts = Counter(k for c in self.ranking.refused for k in c.refusals)
+        valid = len(self.ranking.matches)
+        total = valid + len(self.ranking.refused)
+        self.rows = (
+            list(self.ranking.refused)
+            if self.rejected.isChecked()
+            else [m.comparison for m in self.ranking.visible]
+        )
         limits = [n / 2 if self.strict.isChecked() else n for n in LIMITS]
-        text = f"{valid} / {len(results)} candidats admissibles · ordre chronologique par session · seuils {limits[0]:g} %, {limits[1]:g} ms, {limits[2]:g} points"
+        mode = (
+            "Refus par session"
+            if self.rejected.isChecked()
+            else f"Distance croissante · lignes affichées {len(self.rows)}"
+        )
+        text = f"{valid} / {total} admissibles · {mode} · seuils {limits[0]:g} %, {limits[1]:g} ms, {limits[2]:g} points"
         if not valid:
             text = "Aucun témoin admissible · " + text
         if counts:
             notes.append(" · ".join(f"{REASONS[k]} ({n})" for k, n in counts.items()))
         self.status.setText("\n".join([text, *notes]))
         lines = []
-        for c in self.rows:
+        for i, c in enumerate(self.rows):
             b = c.candidate
             s = self.pools[b.source].session
             verdict = (
@@ -282,6 +371,8 @@ class WitnessDialog(QDialog):
             )
             lines.append(
                 [
+                    str(i + 1) if c.eligible else "—",
+                    f"{self.ranking.visible[i].distance:.5f}" if c.eligible else "—",
                     f"{s['file']} · {s['index']}",
                     f"{(b.identity.at_us - s['first_us']) / 1e6:.3f}",
                     AXIS_NAMES[b.identity.axis],
@@ -298,6 +389,7 @@ class WitnessDialog(QDialog):
 
     def select(self, row, *_):
         self.detail.clear()
+        self.explain.setEnabled(row >= 0 and self.rows[row].eligible)
         self.open_button.setEnabled(row >= 0)
         self.settings.setEnabled(row >= 0)
         if row < 0:
@@ -312,9 +404,34 @@ class WitnessDialog(QDialog):
         ]
         if self.event.plateau or b.plateau:
             lines.append("Pic plafonné · la durée du retour est ambiguë.")
+        if c.eligible:
+            parts = self.ranking.visible[row].components
+            context = []
+            for p in parts[-2:]:
+                a_value = getattr(self.origin.inputs, p.key)
+                b_value = getattr(b.inputs, p.key)
+                unknown = "inconnue" if p.key == "cell_v" else "inconnu"
+                value = " → ".join(
+                    f"{v:.2f} {p.unit}" if v is not None else unknown
+                    for v in (a_value, b_value)
+                )
+                if a_value is None and b_value is None:
+                    value = unknown
+                context.append(
+                    f"{CRITERIA[p.key]} {value}"
+                    + (" (hors calcul)" if not p.used else "")
+                )
+            lines.append(" · ".join(context))
         if c.refusals:
             lines.append(" · ".join(REASONS[k] for k in c.refusals))
         self.detail.setText("\n".join(lines))
+
+    def show_distance(self):
+        d = DistanceDialog(
+            self, self.origin, self.ranking.visible[self.grid.currentRow()]
+        )
+        d.exec()
+        d.deleteLater()
 
     def show_settings(self):
         from PySide6.QtWidgets import QPlainTextEdit

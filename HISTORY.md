@@ -1,5 +1,9 @@
 # Notes de version
 
+## 1.0.0a7.dev2 · Jalon 0.7-B · En développement
+
+La recherche présente jusqu’à cinq gestes témoins par distance croissante. Le détail superpose les entrées avant l’arrêt et explique le poids de chaque écart. Le régime moteur antérieur et la tension par cellule ne comptent que si toute la liste dispose de données qualifiées.
+
 ## 1.0.0a7.dev1 · Jalon 0.7-A · En développement
 
 Depuis un arrêt, rechercher les autres gestes admissibles dans le même vol ou dans les sessions sélectionnées. Les filtres de consigne et de gaz, les exclusions et les recouvrements justifient chaque refus. Le mode strict, les écarts de réglages et la navigation vers la trame native aident à vérifier les candidats.

@@ -1,6 +1,6 @@
 """Symmetric eligibility gates for Acro stops. No response channels are loaded."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 
 import numpy as np
 
@@ -8,6 +8,7 @@ from ..blackbox.settings import AXES
 from ..storage.annotations import Identity, history
 from . import events
 from .explorer import Traces
+from .witness_inputs import Inputs, extract, optional_channels
 
 PROFILE = "acro-witness-v1"
 LIMITS = (20.0, 30.0, 10.0)
@@ -25,6 +26,7 @@ class Stop:
     plateau: bool
     blocked: bool
     complete_input: bool
+    inputs: Inputs = field(default_factory=Inputs)
 
 
 @dataclass(frozen=True)
@@ -94,8 +96,11 @@ def load(cache, session, cancelled=lambda: False):
     ranges = session["free_flight_ranges"]
     if not ranges:
         return Pool(session, (), "no_acro")
+    optional = optional_channels(session)
     data = Traces(
-        cache / session["arrow"], session, [f"setpoint[{i}]" for i in range(4)]
+        cache / session["arrow"],
+        session,
+        [f"setpoint[{i}]" for i in range(4)] + optional,
     )
     commands = {
         axis: data.values[k]
@@ -114,7 +119,10 @@ def load(cache, session, cancelled=lambda: False):
         if cancelled():
             raise InterruptedError
         if e.kind == "stop":
-            stops.append(describe(session, timeline.method, e, time, gas, records))
+            stop = describe(session, timeline.method, e, time, gas, records)
+            stops.append(
+                replace(stop, inputs=extract(session, data, e, commands, gas, optional))
+            )
     return Pool(session, tuple(stops), "" if stops else "no_stops")
 
 
