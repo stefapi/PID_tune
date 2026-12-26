@@ -93,12 +93,31 @@ def load_views(settings: QSettings) -> dict[str, list[Track]]:
     return views
 
 
+def write_settings(settings: QSettings, values: dict[str, str]) -> bool:
+    # QSettings retains the first error on an instance. A new handle lets a
+    # later attempt succeed once the directory becomes writable again.
+    writer = QSettings(settings.fileName(), QSettings.Format.IniFormat)
+    previous = {key: writer.value(key) for key in values}
+    if writer.status() != QSettings.Status.NoError:
+        return False
+    for key, value in values.items():
+        writer.setValue(key, value)
+    writer.sync()
+    if writer.status() == QSettings.Status.NoError:
+        return True
+    # Roll back Qt's shared in-memory cache too. A subsequent sync must not
+    # publish a model change the user was told had failed.
+    for key, old in previous.items():
+        if old is None:
+            writer.remove(key)
+        else:
+            writer.setValue(key, old)
+    return False
+
+
 def save_views(settings: QSettings, views: dict[str, list[Track]]) -> bool:
-    settings.setValue(
-        "views/v1", json.dumps({k: [asdict(t) for t in v] for k, v in views.items()})
-    )
-    settings.sync()
-    return settings.status() == QSettings.Status.NoError
+    payload = json.dumps({k: [asdict(t) for t in v] for k, v in views.items()})
+    return write_settings(settings, {"views/v1": payload})
 
 
 class ChannelDialog(QDialog):

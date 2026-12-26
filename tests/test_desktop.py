@@ -428,3 +428,264 @@ def test_navigation_during_second_import(app, tmp_path, monkeypatch):
     assert window.worker is None and ex.strip.selection == (5, 42)
     assert ex.view.currentIndex() == 2
     window.close()
+
+
+@pytest.fixture
+def two_flights(app, tmp_path):
+    root = Path(__file__).resolve().parents[1]
+    flights = []
+    for src, size in [
+        (root / "data/blackbox/chirp/8.bbl", 15063),
+        (root / "good_tune.BBL", 10036),
+    ]:
+        path = tmp_path / src.name
+        with src.open("rb") as f:
+            path.write_bytes(f.read(size) + b"E\xffEnd of log\x00")
+        flights.append(path)
+    originals = [f.read_bytes() for f in flights]
+    window = Window(tmp_path / "cache")
+    window.show()
+    wait_import(window, [flights[0]])
+    window.tabs.setCurrentWidget(window.explorer)
+    window.explorer.show_frames(5, 25)
+    yield window, flights
+    window.close()
+    assert [f.read_bytes() for f in flights] == originals
+
+
+def run_csv(ex):
+    loop = QEventLoop()
+    ex.exported.connect(loop.quit)
+    QTimer.singleShot(5000, loop.quit)
+    ex.export()
+    loop.exec()
+    ex.exported.disconnect(loop.quit)
+    assert ex.writer is None
+
+
+@pytest.mark.parametrize("stage", ["confirm", "path"])
+def test_csv_keeps_confirmed_flight_and_interval(
+    two_flights, tmp_path, monkeypatch, stage
+):
+    window, flights = two_flights
+    ex = window.explorer
+    expected = tmp_path / "expected.csv"
+    data = ex.plot.traces
+    assert data.export(expected, ex.plot.start, ex.plot.end) == 20
+    output = tmp_path / "confirmed.csv"
+
+    def confirm(parent, title, preview):
+        assert "20 trames natives" in preview and "5 colonnes" in preview
+        if stage == "confirm":
+            wait_import(window, [flights[1]])
+        return widgets.QMessageBox.StandardButton.Yes
+
+    def choose(*args):
+        if stage == "path":
+            wait_import(window, [flights[1]])
+        return str(output), ""
+
+    monkeypatch.setattr(widgets.QMessageBox, "question", confirm)
+    monkeypatch.setattr(widgets.QFileDialog, "getSaveFileName", choose)
+    run_csv(ex)
+    assert ex.session["file"] == flights[1].name
+    assert output.read_bytes() == expected.read_bytes()
+    assert ex.strip.selection == (0, 256)
+
+
+def test_locked_csv_keeps_previous_file_and_allows_retry(
+    two_flights, tmp_path, monkeypatch
+):
+    window, flights = two_flights
+    ex = window.explorer
+    output = tmp_path / "vol.csv"
+    output.write_bytes(b"old")
+    monkeypatch.setattr(
+        widgets.QMessageBox,
+        "question",
+        lambda *_: widgets.QMessageBox.StandardButton.Yes,
+    )
+    monkeypatch.setattr(
+        widgets.QFileDialog, "getSaveFileName", lambda *_: (str(output), "")
+    )
+    before = set(tmp_path.iterdir())
+
+    def denied(self, target):
+        assert target == output
+        raise PermissionError("locked")
+
+    with output.open("rb"), monkeypatch.context() as patch:
+        if os.name != "nt":
+            # POSIX allows replacing an open file. Reproduce the Windows error.
+            patch.setattr(Path, "replace", denied)
+        run_csv(ex)
+    assert "Écriture impossible" in ex.message.text()
+    assert flights[0].name in ex.message.text()
+    assert output.read_bytes() == b"old" and set(tmp_path.iterdir()) == before
+    assert ex.csv.isEnabled()
+    run_csv(ex)
+    assert len(output.read_bytes().splitlines()) == 21
+
+
+@pytest.mark.parametrize(
+    "operation", ["choose", "save", "rename", "delete", "coverage"]
+)
+def test_stale_dialog_cannot_edit_new_flight(two_flights, monkeypatch, operation):
+    from pid_tune.desktop.details import Coverage
+    from pid_tune.desktop.views import ChannelDialog, tracks
+
+    window, flights = two_flights
+    ex = window.explorer
+    ex.change_model("save", "Premier")
+    views = ex.views.copy()
+
+    def change_session(*args, **kwargs):
+        wait_import(window, [flights[1]])
+
+    def edit(dialog):
+        change_session()
+        dialog.result_tracks = tracks(["axisF[0]"])
+        return True
+
+    def rename(*args, **kwargs):
+        change_session()
+        return "Nouveau nom", True
+
+    def delete(*args):
+        change_session()
+        return widgets.QMessageBox.StandardButton.Yes
+
+    def coverage(dialog):
+        change_session()
+        dialog.target = (0, 10)
+        return True
+
+    monkeypatch.setattr(ChannelDialog, "exec", edit)
+    monkeypatch.setattr(Coverage, "exec", coverage)
+    monkeypatch.setattr(widgets.QInputDialog, "getText", rename)
+    monkeypatch.setattr(widgets.QMessageBox, "question", delete)
+    if operation == "choose":
+        ex.choose()
+    elif operation == "coverage":
+        ex.inspect_channels()
+    else:
+        ex.manage_model(operation)
+    assert ex.session["file"] == flights[1].name
+    assert ex.views == views
+    assert ex.strip.selection == (0, 256)
+    assert "opération annulée" in ex.message.text()
+
+
+def test_json_snapshot_and_failed_write(two_flights, tmp_path, monkeypatch):
+    window, flights = two_flights
+    original = window.report
+    output = tmp_path / "report.json"
+
+    def select(*args):
+        wait_import(window, [flights[1]])
+        return str(output), ""
+
+    monkeypatch.setattr(widgets.QFileDialog, "getSaveFileName", select)
+    window.export()
+    assert window.report != original
+    assert json.loads(output.read_text(encoding="utf-8")) == original
+    before = output.read_bytes()
+    names = set(tmp_path.iterdir())
+
+    def fail(report, out, **kwargs):
+        out.write("partial")
+        raise OSError("disk full")
+
+    messages = []
+    monkeypatch.setattr(json, "dump", fail)
+    monkeypatch.setattr(
+        widgets.QMessageBox, "warning", lambda *args: messages.append(args[-1])
+    )
+    window.export()
+    assert messages == ["disk full"]
+    assert output.read_bytes() == before and set(tmp_path.iterdir()) == names
+
+
+def test_settings_error_preserves_models_and_retries_positions(
+    two_flights, tmp_path, monkeypatch
+):
+    from PySide6.QtCore import QSettings
+
+    from pid_tune.desktop.views import ChannelDialog, load_views, tracks
+
+    window, flights = two_flights
+    ex = window.explorer
+    ex.change_model("save", "Avant")
+    original = ex.views.copy()
+    key = ex.position_key()
+    reference = ex.reference()
+
+    def edit(dialog):
+        dialog.result_tracks = tracks(["gyroADC[2]"])
+        return True
+
+    monkeypatch.setattr(ChannelDialog, "exec", edit)
+
+    def cancel(*args):
+        return widgets.QMessageBox.StandardButton.Cancel
+
+    monkeypatch.setattr(widgets.QMessageBox, "warning", cancel)
+    with monkeypatch.context() as failure:
+        failure.setattr(QSettings, "status", lambda _: QSettings.Status.AccessError)
+        ex.choose()
+        assert "impossible" in ex.message.text()
+        ex.change_model("delete")
+        assert ex.views == original
+        wait_import(window, [flights[1]])
+        assert window.position_warning.isVisible()
+        assert ex.unsaved[key] == reference
+        wait_import(window, [flights[0]])
+        assert ex.reference() == reference
+        assert not window.close()
+        assert window.isVisible()
+    assert ex.remember()
+    assert not window.position_warning.isVisible()
+    assert ex.settings.value(key) == reference
+    assert load_views(ex.settings) == original and not ex.unsaved
+
+
+def test_settings_real_write_failure_and_recovery(app, tmp_path):
+    from PySide6.QtCore import QSettings
+
+    from pid_tune.desktop.views import write_settings
+
+    parent = tmp_path / "blocked"
+    parent.write_bytes(b"untouched")
+    settings = QSettings(str(parent / "explorer.ini"), QSettings.Format.IniFormat)
+    assert not write_settings(settings, {"views/v1": "unpublished"})
+    assert parent.read_bytes() == b"untouched"
+    assert not settings.contains("views/v1")
+    parent.rename(tmp_path / "moved")
+    parent.mkdir()
+    assert write_settings(settings, {"positions/v1/flight": "position"})
+    assert settings.value("positions/v1/flight") == "position"
+    assert not settings.contains("views/v1")
+
+
+def test_reference_does_not_follow_edited_model(two_flights, monkeypatch):
+    from pid_tune.desktop.views import ChannelDialog, tracks
+
+    window, _ = two_flights
+    ex = window.explorer
+    ex.change_model("save", "Pilotage")
+    ex.plot.pins = [6, 20]
+    old = ex.reference()
+    before = ex.selection()
+
+    def edit(dialog):
+        dialog.result_tracks = tracks(["motor[0]"])
+        return True
+
+    monkeypatch.setattr(ChannelDialog, "exec", edit)
+    ex.choose()
+    assert ex.selection() == ["motor[0]"]
+    ex.plot.reset()
+    ex.restore(old)
+    assert ex.selection() == before and ex.plot.pins == [6, 20]
+    assert ex.strip.selection == (5, 25)
+    assert ex.views["Pilotage"] == tracks(["motor[0]"])

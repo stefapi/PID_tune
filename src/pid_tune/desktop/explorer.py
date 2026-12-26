@@ -25,7 +25,7 @@ from ..analysis.navigation import Selection
 from .details import Coverage
 from .plot import Plot
 from .timeline import Overview
-from .views import ChannelDialog, Track, load_views, save_views, tracks
+from .views import ChannelDialog, Track, load_views, save_views, tracks, write_settings
 
 PRESETS = (
     "Suivi PID",
@@ -67,34 +67,47 @@ def preset(session: dict, mode: int, axis: int) -> list[str]:
     return ["vbatLatest", "amperageLatest", "power"]
 
 
+def export_source(data: Traces) -> str:
+    session = data.session
+    return f"{session.get('file', 'Journal')} · session {session.get('index', '—')}"
+
+
 class ExportThread(QThread):
-    def __init__(self, plot: Plot, path: Path):
+    def __init__(self, data: Traces, start: int, end: int, path: Path):
         super().__init__()
-        self.data = plot.traces
-        self.start_us = plot.start
-        self.end_us = plot.end
+        self.data = data
+        self.range_start = start
+        self.range_end = end
         self.path = path
         self.result = ""
 
     def run(self):
         try:
-            assert self.data
             count = self.data.export(
-                self.path, self.start_us, self.end_us, self.isInterruptionRequested
+                self.path,
+                self.range_start,
+                self.range_end,
+                self.isInterruptionRequested,
             )
             self.result = f"{count} trames exportées dans {self.path.name}"
+        except InterruptedError:
+            self.result = "Export annulé"
+        except PermissionError:
+            self.result = f"Écriture impossible · {self.path.name} · vérifiez les droits et fermez le fichier s’il est ouvert."
         except (OSError, ValueError) as exc:
-            self.result = str(exc)
+            self.result = f"Export impossible · {exc}"
 
 
 class Explorer(QWidget):
     exported = Signal()
+    positions_pending = Signal(bool)
 
     def __init__(self, cache: Path):
         super().__init__()
         self.cache = cache
         self.session: dict = {}
         self.reference_tracks: list[Track] = []
+        self.unsaved: dict[str, str] = {}
         self.pending = False
         self.writer: ExportThread | None = None
         self.settings = QSettings(
@@ -198,10 +211,13 @@ class Explorer(QWidget):
     def position_key(self):
         return f"positions/v1/{self.session['sha256']}/{self.session['offset']}"
 
-    def remember(self):
+    def remember(self) -> bool:
         if text := self.reference():
-            self.settings.setValue(self.position_key(), text)
-            self.settings.sync()
+            self.unsaved[self.position_key()] = text
+        if self.unsaved and write_settings(self.settings, self.unsaved):
+            self.unsaved.clear()
+        self.positions_pending.emit(bool(self.unsaved))
+        return not self.unsaved
 
     def copy_reference(self):
         if text := self.reference():
@@ -272,7 +288,7 @@ class Explorer(QWidget):
         data = self.plot.traces
         if data and data.channels:
             dialog = Coverage(self, data, self.plot.start, self.plot.end)
-            if dialog.exec() and dialog.target and self.plot.traces is data:
+            if dialog.exec() and dialog.target and self.dialog_current(data):
                 self.show_frames(*dialog.target)
             dialog.deleteLater()
 
@@ -345,13 +361,19 @@ class Explorer(QWidget):
         self.views = updated
         self.fill_models(name)
 
+    def dialog_current(self, data: Traces | None) -> bool:
+        if self.plot.traces is data:
+            return True
+        self.message.setText("La vue a changé · opération annulée")
+        return False
+
     def manage_model(self, action: str):
+        data = self.plot.traces
         current = self.view.currentData() or ""
         if action == "delete":
-            if (
-                QMessageBox.question(self, "Supprimer ce modèle ?", current)
-                == QMessageBox.StandardButton.Yes
-            ):
+            if QMessageBox.question(
+                self, "Supprimer ce modèle ?", current
+            ) == QMessageBox.StandardButton.Yes and self.dialog_current(data):
                 self.change_model(action)
             return
         initial = (
@@ -360,19 +382,22 @@ class Explorer(QWidget):
         name, ok = QInputDialog.getText(
             self, "Modèle de courbes", "Nom du modèle", text=initial
         )
-        if ok:
+        if ok and self.dialog_current(data):
             self.change_model(action, name)
 
     def choose(self):
+        data = self.plot.traces
+        key = self.view.currentData() or ""
         dialog = ChannelDialog(self, self.session, self.layout_tracks())
-        if dialog.exec():
-            key = self.view.currentData() or ""
-            self.views[key] = dialog.result_tracks
-            self.custom = [t.name for t in self.views[""]]
-            self.fill_models(key)
-            if not save_views(self.settings, self.views):
+        if dialog.exec() and self.dialog_current(data):
+            updated = {**self.views, key: dialog.result_tracks}
+            if save_views(self.settings, updated):
+                self.views = updated
+                self.custom = [t.name for t in self.views[""]]
+                self.fill_models(key)
+            else:
                 self.message.setText(
-                    "Modifications en mémoire uniquement · écriture impossible"
+                    "Écriture impossible · la vue précédente est conservée"
                 )
         dialog.deleteLater()
 
@@ -428,7 +453,8 @@ class Explorer(QWidget):
         )
 
         if first_load and self.session.get("sha256"):
-            text = self.settings.value(self.position_key(), "")
+            key = self.position_key()
+            text = self.unsaved.get(key) or self.settings.value(key, "")
             if isinstance(text, str) and text:
                 self.restore(text)
 
@@ -499,11 +525,18 @@ class Explorer(QWidget):
         data = self.plot.traces
         if not data:
             return
+        # Modal dialogs run nested event loops. An import may replace the
+        # active traces and range while either dialog is open.
+        start, end = self.plot.start, self.plot.end
         names = [k for k in data.channels if not sensitive(k)]
-        a, b = data.interval(self.plot.start, self.plot.end)
+        if not names:
+            self.message.setText("Aucun signal exportable dans cette sélection")
+            return
+        a, b = data.interval(start, end)
         preview = (
+            f"{export_source(data)} · trames {a} à {b - 1}\n"
             f"{b - a} trames natives · {len(names) + 2} colonnes\nTemps natif et relatif en µs\n"
-            + ", ".join(names)
+            + ", ".join(f"{name} [{data.channels[name].unit}]" for name in names)
         )
         if len(names) != len(data.channels):
             preview += "\nLes champs sensibles sont exclus."
@@ -517,13 +550,15 @@ class Explorer(QWidget):
         )
         if path:
             self.csv.setText("Annuler CSV")
-            self.writer = ExportThread(self.plot, Path(path))
+            self.writer = ExportThread(data, start, end, Path(path))
             self.writer.finished.connect(self.finished)
             self.writer.start()
 
     def finished(self):
         assert self.writer
-        self.message.setText(self.writer.result)
+        self.message.setText(
+            f"{export_source(self.writer.data)} · {self.writer.result}"
+        )
         self.writer.deleteLater()
         self.writer = None
         self.csv.setText("Exporter CSV…")

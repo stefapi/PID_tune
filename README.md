@@ -21,7 +21,8 @@ Ouvrir **Courbes** puis choisir une vue et, si nécessaire, un axe. **Canaux…*
 - Survoler une courbe pour lire les valeurs de la trame la plus proche. Zoomer avec la molette, glisser avec le bouton gauche pour cadrer ou avec le bouton droit pour déplacer la fenêtre.
 - Cliquer deux fois à des endroits distincts pour poser A et B. Survoler le relevé pour lire les écarts B − A par canal. **Entre A et B** cadre les deux trames incluses. Un troisième clic commence une nouvelle mesure. **Vol entier** réinitialise la plage et les curseurs.
 - Pour une sélection précise, saisir le début en secondes sur l’horloge du journal et la durée en millisecondes, puis cliquer sur **Cadrer**. En cas de retour ou de répétition des horodatages, la navigation utilise les indices de trames.
-- **Exporter CSV…** exporte les trames natives de la plage affichée. Les temps d’origine et relatifs au début de la session sont exprimés en microsecondes. Les cellules manquantes restent vides.
+- **Exporter CSV…** exporte les trames natives de la plage affichée. Les temps d’origine et relatifs au début de la session sont exprimés en microsecondes. Les cellules manquantes restent vides. Vérifier le fichier, le numéro de session, les trames et les colonnes dans l’aperçu. Même si un import se termine entre-temps, le CSV reprend la sélection confirmée. Si une erreur survient ou si vous annulez avant le remplacement, le fichier précédent reste intact.
+- Si la session change pendant l’édition de canaux ou de modèles, l’application annule cette modification. Si elle ne peut pas enregistrer les préférences, elle conserve le modèle précédent. Les positions en attente restent en mémoire et l’application réessaie de les enregistrer au prochain changement de session ou à la fermeture.
 
 Voir les [contrôles et limites de la première version de l’explorateur](doc/qualification.md#explorateur-de-courbes).
 

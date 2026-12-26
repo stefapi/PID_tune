@@ -27,6 +27,7 @@ from PySide6.QtWidgets import (
 )
 
 from ..importer import Library
+from ..storage.exports import atomic_text
 from .explorer import Explorer
 from .theme import STYLE
 from .timeline import Overview
@@ -259,6 +260,12 @@ class Window(QMainWindow):
         split.addWidget(details)
         split.setSizes([280, 800])
         split.setStretchFactor(1, 1)
+        self.position_warning = label(
+            "Position non enregistrée · conservée en mémoire jusqu’au prochain essai"
+        )
+        self.position_warning.hide()
+        self.explorer.positions_pending.connect(self.position_warning.setVisible)
+        layout.addWidget(self.position_warning)
         self.status = label("Analyse locale   ·   BBL / BFL")
         layout.addWidget(self.status)
 
@@ -307,6 +314,8 @@ class Window(QMainWindow):
             self.stop.setEnabled(False)
 
     def export_finished(self):
+        if not self.explorer.isVisible():
+            self.status.setText(self.explorer.message.text())
         if self.closing:
             self.close()
 
@@ -318,7 +327,21 @@ class Window(QMainWindow):
             self.cancel()
             event.ignore()
         else:
-            self.explorer.remember()
+            if (
+                not self.explorer.remember()
+                and QMessageBox.warning(
+                    self,
+                    "Positions non enregistrées",
+                    "Impossible d’écrire explorer.ini. Quitter et perdre les dernières positions ?",
+                    QMessageBox.StandardButton.Discard
+                    | QMessageBox.StandardButton.Cancel,
+                    QMessageBox.StandardButton.Cancel,
+                )
+                != QMessageBox.StandardButton.Discard
+            ):
+                self.closing = False
+                event.ignore()
+                return
             event.accept()
 
     def open_frames(self, first: int, stop: int):
@@ -468,6 +491,7 @@ class Window(QMainWindow):
         self.notes.setText("   ·   ".join(NOTES.get(w, w) for w in s["warnings"]))
 
     def export(self):
+        report = self.report
         path, _ = QFileDialog.getSaveFileName(
             self, "Exporter le rapport", "rapport.json", "JSON (*.json)"
         )
@@ -476,11 +500,9 @@ class Window(QMainWindow):
                 target = Path(path)
                 if target.suffix.lower() != ".json":
                     raise ValueError("Choisissez un fichier .json")
-                target.write_text(
-                    json.dumps(
-                        self.report, ensure_ascii=False, indent=2, allow_nan=False
-                    ),
-                    encoding="utf-8",
-                )
+                with atomic_text(target) as out:
+                    json.dump(
+                        report, out, ensure_ascii=False, indent=2, allow_nan=False
+                    )
             except (OSError, ValueError) as exc:
                 QMessageBox.warning(self, "Export impossible", str(exc))

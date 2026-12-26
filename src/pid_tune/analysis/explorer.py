@@ -6,11 +6,11 @@ from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from itertools import combinations
 from pathlib import Path
-from tempfile import NamedTemporaryFile
 
 import numpy as np
 
 from ..storage.arrow import projected_batches
+from ..storage.exports import atomic_text
 
 HELD = {
     "flightModeFlags",
@@ -244,31 +244,20 @@ class Traces:
         for name in names:
             held = " held" if name in HELD else ""
             headers.append(_safe_header(f"{name} [{self.channels[name].unit}]{held}"))
-        with NamedTemporaryFile(
-            mode="w", dir=target.parent, encoding="utf-8", newline="", delete=False
-        ) as out:
-            temp = Path(out.name)
-            try:
-                writer = csv.writer(out)
-                writer.writerow(headers)
-                for pos in range(a, b, 4096):
-                    if cancelled():
-                        raise InterruptedError("Export annulé")
-                    block = slice(pos, min(pos + 4096, b))
-                    t = self.time[block]
-                    columns = [t.tolist(), (t - self.time[0]).tolist()]
-                    for k in names:
-                        values = self.values[k][block]
-                        cells = values.tolist()
-                        for i in np.flatnonzero(~np.isfinite(values)):
-                            cells[i] = None
-                        columns.append(cells)
-                    writer.writerows(zip(*columns, strict=True))
-                out.close()
+        with atomic_text(target, cancelled) as out:
+            writer = csv.writer(out)
+            writer.writerow(headers)
+            for pos in range(a, b, 4096):
                 if cancelled():
                     raise InterruptedError("Export annulé")
-                temp.replace(target)
-            finally:
-                out.close()
-                temp.unlink(missing_ok=True)
+                block = slice(pos, min(pos + 4096, b))
+                t = self.time[block]
+                columns = [t.tolist(), (t - self.time[0]).tolist()]
+                for k in names:
+                    values = self.values[k][block]
+                    cells = values.tolist()
+                    for i in np.flatnonzero(~np.isfinite(values)):
+                        cells[i] = None
+                    columns.append(cells)
+                writer.writerows(zip(*columns, strict=True))
         return b - a

@@ -172,6 +172,10 @@ En 0.2-C, `analysis/navigation.py` encode une sélection versionnée en JSON. Le
 
 Les bandeaux émettent des intervalles de trames. `Explorer.show_frames` les convertit dans le repère du tracé. En sens inverse, le signal de changement du tracé pilote le cadrage des deux bandeaux. Les statistiques de disponibilité sont calculées à la demande sur les tableaux déjà chargés. Leur coût est linéaire en nombre de trames affichées avant réduction.
 
+En 0.2-D, le dialogue CSV conserve la référence aux tableaux `Traces` et les bornes qui ont servi à l’aperçu. Le changement de vue remplace ces tableaux sans les modifier. Le travailleur d’export ne relit donc aucun widget. Le rapport JSON conserve de même le lot d’origine. Les deux exports utilisent `storage/exports.py` pour écrire un fichier temporaire dans le dossier cible, le fermer puis le publier par remplacement. Une erreur ou une annulation avant publication déclenche le nettoyage du temporaire. Les dialogues qui modifient une vue exigent au contraire que les courbes d’origine soient toujours actives.
+
+Les modèles sont appliqués après synchronisation réussie de QSettings. En cas d’échec, les valeurs précédentes sont rétablies dans le cache partagé de Qt. Les positions non enregistrées sont conservées en mémoire par session et réessayées ensemble à la prochaine sauvegarde.
+
 | Calcul | Convention de départ | Cas limite |
 |---|---|---|
 | Somme PID | Addition des termes disponibles sur le même axe et au même instant | Nommer les termes inclus, signaler si incomplet ou si les limites de mixage sont inconnues |

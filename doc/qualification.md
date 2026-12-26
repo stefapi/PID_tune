@@ -49,6 +49,15 @@ Le lot 0.2-C relie les bandeaux de synthèse et de courbes à la plage affichée
 - La cadence affichée correspond au nombre de paires adjacentes valides divisé par leur durée cumulée, hors interruptions. Sans paire exploitable ou avec une horloge non monotone, elle reste indéterminée. Les états maintenus ont une cadence source inconnue. Les plages sans valeur et les interruptions sont comptées séparément. La liste montre les 500 premières de chaque catégorie et le double-clic ouvre jusqu’à dix trames de contexte de chaque côté.
 - Le contrôle des exécutables ouvre l’extrait de 256 trames, relance l’import du même fichier, choisit la vue Moteurs et cadre les trames 2 à 20 incluses. Il compare la référence après rechargement du cache. Ce contrôle a été exécuté sous Linux et sous Wine. Il reste à le reproduire sur Windows natif.
 
+### Intégrité des exports et des sélections
+
+Le lot 0.2-D corrige un changement silencieux de vol pendant l’export CSV. Les [tests Qt](../tests/test_desktop.py) utilisent des extraits de `8.bbl` et de `good_tune.BBL` et vérifient que leurs octets restent intacts.
+
+- Cadrer les trames 5 à 24 incluses du premier extrait. Terminer l’import du second pendant la confirmation, puis répéter pendant le choix du fichier. Avant correction, l’export reprenait 256 trames et 3 colonnes du second vol. Dans les deux cas, le CSV corrigé est identique octet pour octet à celui des 20 trames et 5 colonnes du premier vol.
+- Le rapport JSON reste associé au lot initial. Une erreur simulée après écriture partielle laisse le rapport existant intact. Le test CSV simule un refus de remplacement sous Linux et maintient la cible ouverte sous Windows. Un essai complémentaire avec CPython Windows sous Wine a retourné `PermissionError` (code Windows 5) à la publication. Le fichier précédent et son contenu ont été préservés, puis la nouvelle tentative a réussi après fermeture du fichier.
+- Terminer un autre import pendant l’édition des canaux, la création, le renommage ou la suppression d’un modèle ou le choix d’une lacune. La validation du dialogue initial ne doit modifier ni la nouvelle sélection ni les modèles. Une référence antérieure à la modification d’un modèle restaure les anciens signaux sans écraser la nouvelle définition.
+- Simuler un accès refusé aux préférences et vérifier la reprise après rétablissement des droits. Un test utilise un fichier à la place du dossier de destination pour provoquer une erreur réelle. Les positions en attente restent disponibles en mémoire et une fermeture avec perte de positions demande confirmation.
+
 ## Essai local
 
 L’import utilise la copie Python d’Orangebox incluse dans le dépôt. Installer uv pour gérer Python et les dépendances verrouillées. L’import ordinaire fonctionne sans Node, sans recherche de binaire dans le PATH et sans processus de décodage externe. Les fichiers Arrow sont toujours issus d’Orangebox, y compris pendant une comparaison.

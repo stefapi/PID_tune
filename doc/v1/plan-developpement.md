@@ -65,6 +65,8 @@ L’intégration du conseiller ajoute une provision de **5 à 9 semaines-personn
 
 **Avancement.** Le [lot 0.2-A](../qualification.md#explorateur-de-courbes) livre les premières vues, le catalogue, les curseurs et le CSV natif. Le [lot 0.2-B](../qualification.md#modèles-et-canaux-calculés) ajoute les calculs moteurs, les poids PID, l’accélération, la puissance conditionnelle, les modèles nommés, les couleurs et les échelles. Le scénario AOS Mini est automatisé. Le [lot 0.2-C](../qualification.md#navigation-et-références-de-session) relie les segments aux courbes, restaure les sélections et curseurs par référence stable et détaille les lacunes et la cadence par canal. Le test des exécutables exerce la navigation pendant un second import sous Linux et sous Wine. La vérification sur un poste Windows natif reste ouverte. L’énergie par bande reste prévue en 0.4.
 
+Le [lot 0.2-D](../qualification.md#intégrité-des-exports-et-des-sélections) protège les exports CSV et JSON lors des changements de session, invalide les dialogues devenus obsolètes et traite les échecs de sauvegarde des modèles et positions. Le lot 0.2-E reste consacré aux mesures de performance, à la recette multiplateforme et à la préparation de la livraison.
+
 **Démonstration.** Sur AOS Mini, retrouver 198,158 s, épingler deux curseurs, afficher les moteurs, sauvegarder la vue puis exporter 300 ms de données. Rouvrir la vue sur un log incomplet.
 
 **Sortie · F01–F03, F05, F10, T01–T03, T11.** Les pics courts survivent au changement de résolution. La sélection CSV contient les trames natives attendues. Navigation, redémarrage et deuxième import n’altèrent ni les notes existantes ni les originaux. Mesurer une première fois latence et mémoire.
