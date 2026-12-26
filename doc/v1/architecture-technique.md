@@ -498,6 +498,12 @@ Partager des objets Python entre le noyau et Qt. Utiliser JSON pour les exports 
 | Zoom et changement de témoin sur cache chaud | 95e percentile < 200 ms sur 50 actions, données affichées comprises |
 | Annulation | Retour visuel immédiat, fin du traitement concerné sous 2 s |
 
+### Essais pilotes hors ligne
+
+Le module Qt `desktop.guide` embarque les consignes et les points de contrôle de la 0.9-C. Les deux exemples externes empruntent la même voie d’import que les vols du pilote. Le chronomètre monotone est volontaire et indépendant des temps de vol. Le filtre Qt intercepte F8 pendant l’exercice, y compris dans les dialogues de preuve. Le signalement est manuel.
+
+Chaque sauvegarde explicite écrit atomiquement un JSON de schéma 1 dans `pilot-tests/` sous la racine du cache. Les observations sont séparées des profils, annotations et contrôles Advisor. Le [script de synthèse](../../scripts/summarize_pilots.py) agrège les effectifs et les temps sans recopier les notes. Le [protocole T20](../parcours-pilotes.md) précise les limites de ces mesures.
+
 ### Qualification du conseiller
 
 Construire pour chaque famille une matrice de cas positifs, contradictoires, incomplets et sans changement justifié. Utiliser des signaux synthétiques contrôlés et des extraits de vols séparés de la calibration. Tester l’invariance à l’ordre des règles, la reproductibilité, les alias, les réglages partagés, les cycles, les masquages et l’impossibilité de publier une direction avec blocage. Les tests de contrat rejettent tout champ d’action chiffrée ou d’écriture. Une règle non qualifiée reste limitée au contrôle. Les sept journaux ne suffisent pas à valider toutes les directions. Suivre T21 à T26 du cahier fonctionnel.

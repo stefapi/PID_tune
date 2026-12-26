@@ -36,6 +36,7 @@ dist/
 *.arrow
 index.sqlite
 index.sqlite-*
+pilot-tests/
 
 # Éditeurs
 .idea/

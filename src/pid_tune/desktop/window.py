@@ -36,6 +36,7 @@ from .dashboard import Dashboard
 from .diagnostics import DiagnosticsPanel
 from .events import NAMES, EventsPanel, navigate_stop
 from .explorer import Explorer
+from .guide import Guide
 from .multiflight import MultiDialog
 from .noise import NoisePanel
 from .profiles import ProfilesDialog
@@ -223,6 +224,9 @@ class Window(QMainWindow):
         self.browse = QPushButton("Choisir des fichiers BBL ou BFL")
         self.browse.clicked.connect(self.choose)
         start.addWidget(self.browse, 0, center)
+        self.guide_button = QPushButton("Guide et exemples · F2")
+        self.guide_button.clicked.connect(self.open_guide)
+        start.addWidget(self.guide_button, 0, center)
         start.addStretch()
         layout.addWidget(self.welcome, 1)
         self.split = split = QSplitter()
@@ -327,6 +331,12 @@ class Window(QMainWindow):
         self.navigation.setMenu(menu)
         self.help_key = QShortcut(QKeySequence("F1"), self)
         self.help_key.activated.connect(self.navigation.showMenu)
+        self.guide: Guide | None = None
+        self.guide_action = menu.addAction("Guide et exemples")
+        self.guide_action.setShortcut(QKeySequence("F2"))
+        self.guide_action.triggered.connect(self.open_guide)
+        self.addAction(self.guide_action)
+        menu.addSeparator()
         self.routes = []
         for i in range(6):
             action = menu.addAction(self.tabs.tabText(i))
@@ -389,6 +399,18 @@ class Window(QMainWindow):
         layout.addWidget(self.position_warning)
         self.status = label("Analyse locale   ·   BBL / BFL")
         layout.addWidget(self.status)
+
+    def open_guide(self):
+        if self.guide is None:
+            self.guide = Guide(self)
+            self.guide.running.connect(
+                lambda active: self.navigation.setText(
+                    "Preuve · F8" if active else "Accès · F1"
+                )
+            )
+        self.guide.show()
+        self.guide.raise_()
+        self.guide.activateWindow()
 
     def update_routes(self):
         active = bool(self.explorer.session)
@@ -613,6 +635,8 @@ class Window(QMainWindow):
                 self.closing = False
                 event.ignore()
                 return
+            if self.guide is not None:
+                self.guide.shutdown()
             event.accept()
 
     def open_frames(self, first: int, stop: int):

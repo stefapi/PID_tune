@@ -1,5 +1,11 @@
 # Notes de version
 
+## 1.0.0b1.dev3 · Jalon 0.9-C · En développement
+
+- Guide hors ligne par F2, quatre parcours et accès aux deux exemples AOS Mini depuis le dépôt ou un dossier local.
+- Chronométrage facultatif, signalement de preuve par F8, qualification des interprétations et synthèse des essais sans les notes libres.
+- [Protocole T20](doc/parcours-pilotes.md) disponible. Campagne auprès de pilotes à réaliser.
+
 ## 1.0.0b1.dev2 · Jalon 0.9-B · En développement
 
 - Aperçu de l’en-tête pendant l’import, menu des neuf accès par F1 et historique des onglets propre au vol.

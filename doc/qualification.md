@@ -2,6 +2,12 @@
 
 La [préversion 1.0.0a2](../HISTORY.md) couvre les jalons 0.1 et 0.2 du [plan](v1/plan-developpement.md). Le noyau importe les journaux en lecture seule, l’interface Qt permet de vérifier les résultats et d’exporter des sélections natives.
 
+## Parcours pilotes
+
+### Préparation de T20 · 0.9-C
+
+Le [protocole d’essai](parcours-pilotes.md) décrit les quatre tâches, les preuves à signaler, les erreurs à relever et la vérification du redémarrage. Aucune mesure humaine disponible. Les tests automatisés couvrent le guide hors ligne, l’ouverture des exemples, la conservation du lot en cas de dossier incomplet, le signalement dans un dialogue modal, le cas sans preuve, l’erreur d’écriture et la fermeture. La synthèse est vérifiée sur des relevés synthétiques. Le contrôle des exécutables ouvre le guide avant l’import d’un extrait de 256 trames. Le contrôle complémentaire du bouton d’exemple sous Linux avec Qt hors écran et un cache vide a retrouvé 507 783 trames sur A et 602 761 sur B. Les empreintes SHA-256 des deux originaux sont identiques avant et après lecture.
+
 ## Navigation et performances
 
 ### Recette 0.9-B

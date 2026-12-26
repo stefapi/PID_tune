@@ -27,6 +27,14 @@ def main() -> int:
 
         if not args.files:
             return 2
+        window.open_guide()
+        guide = window.guide
+        if guide is None or guide.picker.count() != 4:
+            return 1
+        guide.reveal()
+        if "rebonds" not in guide.instructions.toPlainText():
+            return 1
+        guide.close()
         QTimer.singleShot(90000, lambda: window.cancel())
 
         expected: str | None = None

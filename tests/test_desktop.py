@@ -2235,3 +2235,109 @@ def test_navigation_contrast(app, tmp_path):
         )
         assert (high + 0.05) / (low + 0.05) >= 4.5, widget
     w.close()
+
+
+def test_offline_guide_examples_and_shortcut(app, tmp_path, monkeypatch):
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+
+    from pid_tune.desktop import guide
+
+    w = Window(tmp_path)
+    w.show()
+    w.activateWindow()
+    app.processEvents()
+    QTest.keyClick(w, Qt.Key.Key_F2)
+    g = w.guide
+    assert g.isVisible() and g.picker.count() == 4
+    for i, expected in enumerate(("8 arrêts", "800 Hz", "84 composantes", "109,50")):
+        g.picker.setCurrentIndex(i)
+        assert expected not in g.instructions.toPlainText()
+        g.help_button.click()
+        assert expected in g.instructions.toPlainText()
+    paths = []
+    monkeypatch.setattr(w, "load", paths.extend)
+    g.examples.click()
+    assert [p.name for p in paths] == list(guide.EXAMPLES) and all(
+        p.is_file() for p in paths
+    )
+    assert not g.isVisible()
+    w.guide_button.click()
+    monkeypatch.setattr(guide.sys, "frozen", True, raising=False)
+    monkeypatch.setattr(guide.sys, "executable", str(tmp_path / "PIDTune.exe"))
+    monkeypatch.setattr(
+        widgets.QFileDialog, "getExistingDirectory", lambda *_: str(tmp_path)
+    )
+    (tmp_path / guide.EXAMPLES[0]).touch()
+    g.examples.click()
+    assert len(paths) == 2 and "conservé" in g.info.text()
+    assert not (tmp_path / "pilot-tests").exists()
+    w.close()
+
+
+def test_pilot_timing_modal_and_no_proof(app, tmp_path, monkeypatch):
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+
+    from pid_tune.desktop import guide
+
+    w = Window(tmp_path)
+    w.show()
+    w.open_guide()
+    g = w.guide
+    ticks = iter([10, 1_520_000_010, 2_000_000_000, 5_000_000_000])
+    monkeypatch.setattr(guide, "monotonic_ns", lambda: next(ticks))
+    g.begin.click()
+    assert not g.isVisible() and not g.picker.isEnabled()
+    dialog = widgets.QDialog(w)
+    dialog.setModal(True)
+    dialog.show()
+    app.processEvents()
+    QTest.keyClick(dialog, Qt.Key.Key_F8)
+    assert g.proof_ms == 1520 and not g.isVisible()
+    assert not (tmp_path / "pilot-tests").exists()
+    dialog.close()
+    w.open_guide()
+    g.save.click()
+    assert not (tmp_path / "pilot-tests").exists()
+    g.outcome.setCurrentIndex(2)
+    g.notes.setPlainText("Le pilote confond consigne et gyro.")
+    g.save.click()
+    folder = tmp_path / "pilot-tests"
+    (first,) = folder.glob("*.json")
+    report = json.loads(first.read_text())
+    assert report["proof_ms"] == 1520 and report["outcome"] == "error"
+    assert not report["guide_seen"] and report["exercise"] == 1
+    g.picker.setCurrentIndex(3)
+    g.begin.click()
+    w.open_guide()
+    g.help_button.click()
+    g.stop.click()
+    g.notes.setPlainText("Référence introuvable")
+    g.save.click()
+    (second,) = set(folder.glob("*.json")) - {first}
+    missing = json.loads(second.read_text())
+    assert missing["guide_seen"] and missing["exercise"] == 4
+    assert missing["proof_ms"] is None and missing["elapsed_ms"] == 3000
+    assert missing["outcome"] == "no_proof"
+    w.close()
+
+
+def test_pilot_retry_and_close(tmp_path, app):
+    w = Window(tmp_path)
+    w.show()
+    w.open_guide()
+    g = w.guide
+    g.begin.click()
+    g.finish(True)
+    g.outcome.setCurrentIndex(1)
+    g.notes.setPlainText("Observation")
+    folder = tmp_path / "pilot-tests"
+    folder.touch()
+    g.save.click()
+    assert "Échec" in g.info.text() and g.notes.toPlainText() == "Observation"
+    g.discard.click()
+    assert not g.notes.toPlainText()
+    g.begin.click()
+    w.close()
+    assert g.start_ns is None and folder.read_bytes() == b""
