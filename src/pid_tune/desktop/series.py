@@ -45,15 +45,22 @@ class Curves(QWidget):
                 painter.setPen(QColor("#c1cee1"))
                 painter.drawText(self.rect(), Qt.AlignmentFlag.AlignCenter, self.empty)
 
-    def draw(self, p):
+    def background_guides(self, p, left, width, start, end):
+        pass
+
+    def x_geometry(self):
         left = 95
-        w = max(1, self.width() - left - 48)
+        return left, max(1, self.width() - left - 48)
+
+    def draw(self, p):
+        left, w = self.x_geometry()
         h = (self.height() - 28) / len(self.labels)
         start = min(line.x[0] for line in self.lines)
         end = max(line.x[-1] for line in self.lines)
         if self.bounds is not None:
             start, end = self.bounds
         span = max(end - start, 1e-9)
+        self.background_guides(p, left, w, start, end)
         ticks = 4 if start < 0 else 5
         for j in range(ticks + 1):
             pos = int(left + j * w / ticks)
@@ -75,6 +82,12 @@ class Curves(QWidget):
             values.extend(
                 line.blocks.ravel() for line in self.lines if line.blocks is not None
             )
+            values = [y for y in values if np.isfinite(y).any()]
+            if not values:
+                p.setPen(QColor("#b8c5d9"))
+                p.drawText(6, int(top + h / 2), name)
+                p.drawText(left + 8, int(top + h / 2), "Indisponible sur cette bande")
+                continue
             lo = min(float(np.nanmin(y)) for y in values)
             hi = max(float(np.nanmax(y)) for y in values)
             if name == "Cohérence":

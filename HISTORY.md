@@ -1,5 +1,9 @@
 # Notes de version
 
+## 1.0.0a4.dev3 · Jalon 0.4-C · En développement
+
+Le panneau Filtres et bruit compare les gyros sur les fenêtres communes. Il distingue le rapport des densités, l’atténuation par transfert et le retard de groupe apparent. Les repères du journal sont superposables aux courbes. Une nouvelle version du noyau peut entraîner un redécodage au premier import.
+
 ## 1.0.0a4.dev2 · Jalon 0.4-B · En développement
 
 Les cartes fréquence × gaz, fréquence × tr/min et fréquence × eRPM réutilisent les fenêtres du spectrogramme. Elles affichent la couverture, les trois premiers rangs de rotation lorsque la conversion est connue et les candidats fixes ou proches de ces rangs. Les fenêtres contributrices restent accessibles dans Courbes. La nouvelle version du noyau peut entraîner un redécodage au premier import.

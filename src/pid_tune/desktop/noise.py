@@ -17,9 +17,11 @@ from PySide6.QtWidgets import (
 )
 
 from ..analysis.explorer import HELD, Traces, catalogue, sensitive
+from ..analysis.filtering import compare, gyro_channels
 from ..analysis.navigation import Selection
 from ..analysis.noise import Noise, analyze
 from ..analysis.regimes import channels, conditions
+from .filtering import FilterDialog
 from .regimes import RegimeDialog
 from .response import label
 from .series import Curves, Series
@@ -35,13 +37,15 @@ class NoiseThread(QThread):
         self.reference = ex.reference()
         self.result: Noise | None = None
         self.error = ""
+        self.pair = None
 
     def run(self):
         try:
+            keys = gyro_channels(self.name, self.session)
             data = Traces(
                 self.cache / self.session["arrow"],
                 self.session,
-                [self.name, *channels(self.session)],
+                [self.name, *keys, *channels(self.session)],
             )
             selection = Selection.decode(self.reference, data)
             self.bounds = (selection.start, selection.end)
@@ -55,6 +59,13 @@ class NoiseThread(QThread):
             self.conditions = conditions(
                 result, self.session, data.values, self.isInterruptionRequested
             )
+            if keys and len(result.starts):
+                self.pair = compare(
+                    result,
+                    data.values[keys[0]],
+                    data.values[keys[1]],
+                    self.isInterruptionRequested,
+                )
             self.result = result
         except InterruptedError:
             self.error = "Analyse annulée"
@@ -222,6 +233,9 @@ class NoisePanel(QWidget):
         top = QHBoxLayout()
         self.signal = QComboBox()
         top.addWidget(self.signal, 1)
+        self.compare_button = QPushButton("Gyro avant / après…")
+        self.compare_button.clicked.connect(self.open_pair)
+        top.addWidget(self.compare_button)
         self.run_button = QPushButton("Analyser cette plage")
         self.run_button.setObjectName("primary")
         self.run_button.clicked.connect(self.start)
@@ -327,6 +341,9 @@ class NoisePanel(QWidget):
 
     def clear(self):
         self.result = None
+        self.pair = None
+        self.compare_button.setEnabled(False)
+        self.compare_button.setToolTip("Analyser un gyro avec les deux signaux en °/s.")
         self.regimes.setEnabled(False)
         self.conditions = None
         self.power = None
@@ -366,6 +383,22 @@ class NoisePanel(QWidget):
                 self.conditions = job.conditions
                 self.display(job.result, job.bounds, job.unit)
                 self.regimes.setEnabled(self.result is not None)
+                if self.result:
+                    self.pair = job.pair
+                    if self.pair and len(self.pair.rows):
+                        self.compare_button.setEnabled(True)
+                        self.compare_button.setToolTip(
+                            "Comparer les gyros sur les fenêtres communes"
+                        )
+                    elif job.name.startswith(("gyroADC[", "gyroUnfilt[")):
+                        self.summary.setText(
+                            self.summary.text()
+                            + (
+                                " · Aucune fenêtre commune valide"
+                                if self.pair
+                                else " · Paire gyro avant/après absente ou unités inconnues"
+                            )
+                        )
         self.finished.emit()
 
     def display(self, n, bounds, unit):
@@ -450,6 +483,17 @@ class NoisePanel(QWidget):
         self.readout.setText(
             f"{n.centers_us[i] / 1e6:.6f} s · trames {n.starts[i]}–{n.starts[i] + n.size - 1} · {n.frequency[j]:.3f} Hz · PSD locale {n.psd[i, j]:.5g} {u}/Hz\n{energy} · PSD moyenne {self.mean[j]:.5g} {u}/Hz · amplitude {n.amplitude[j]:.5g} {self.unit}"
         )
+
+    def open_pair(self):
+        n = self.result
+        if not n or not self.pair or not len(self.pair.rows):
+            return
+        axis = int(self.signal.currentData()[-2])
+        dialog = FilterDialog(self, n, self.pair, self.ex.session, axis, self.bounds)
+        if dialog.exec() and self.result is n and dialog.target:
+            self.select(*dialog.target)
+            self.show_window(())
+        dialog.deleteLater()
 
     def open_regimes(self):
         n = self.result

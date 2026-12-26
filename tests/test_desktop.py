@@ -1072,6 +1072,38 @@ def check_noise_navigation(ex):
     assert "eRPM[0]" in ex.selection()
     j = panel.window_box.value() - 1
     assert ex.strip.selection == (n.starts[j], n.starts[j] + n.size)
+    from pid_tune.desktop.filtering import FilterDialog
+
+    assert panel.compare_button.isEnabled()
+    pair = panel.pair
+    assert len(pair.rows) == 2013
+    np.testing.assert_allclose(pair.after, n.psd.mean(axis=0))
+    assert np.isfinite(pair.delay_ms).sum() == 21
+    assert pair.delay_ms[10] == pytest.approx(1.303, abs=0.001)
+
+    def choose_pair(dialog):
+        dialog.show()
+        for tab in range(3):
+            dialog.tabs.setCurrentIndex(tab)
+            assert not dialog.grab().isNull()
+        dialog.zoom.setCurrentIndex(1)
+        dialog.bin.setValue(10)
+        assert "Régression" in dialog.readout.text()
+        dialog.overlay.click()
+        assert not dialog.response.markers
+        dialog.bin.setValue(0)
+        assert "Nyquist" in dialog.readout.text()
+        dialog.source.setValue(3)
+        dialog.open_button.click()
+        return dialog.result()
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(FilterDialog, "exec", choose_pair)
+        panel.compare_button.click()
+    assert ex.strip.selection == (n.starts[2], n.starts[2] + n.size)
+    assert {"gyroADC[0]", "gyroUnfilt[0]"} <= set(ex.selection())
+    panel.signal.setCurrentIndex(panel.signal.findData("axisD[0]"))
+    assert not panel.compare_button.isEnabled() and panel.pair is None
     panel.close()
 
 
@@ -1101,4 +1133,22 @@ def test_regime_dialog_local_poles_and_empty_cells(app):
     d.poles.setValue(0)
     assert d.grid.mode == "gas" and not d.mode.model().item(1).isEnabled()
     assert np.isnan(d.grid.rotation).all()
+    d.close()
+
+
+def test_filter_dialog_weak_signal_and_unknown_config(app):
+    import numpy as np
+
+    from pid_tune.analysis.filtering import compare
+    from pid_tune.analysis.noise import spectra
+    from pid_tune.desktop.filtering import FilterDialog
+
+    x = np.zeros(2000)
+    n = spectra(np.arange(len(x)) * 1000, x, 1000, [(0, len(x))])
+    d = FilterDialog(None, n, compare(n, x, x), {"family": "unknown"}, 1, (0, 2000000))
+    d.show()
+    assert not d.overlay.isEnabled() and "insuffisante" in d.readout.text()
+    for tab in range(3):
+        d.tabs.setCurrentIndex(tab)
+        assert not d.grab().isNull()
     d.close()

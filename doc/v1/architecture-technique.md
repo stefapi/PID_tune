@@ -252,6 +252,10 @@ Décrire la chaîne gyro et D par un graphe d’étages issu d’une table versi
 
 Pour la chaîne mesurable, estimer H entre gyro avant et après filtrage. Convention d’atténuation positive en réduction, −20 log₁₀ du module de H. Retard de groupe apparent = −dφ/dω, phase déroulée en radians sur bande contiguë cohérente, régression locale documentée et horodatages alignés. Indiquer les bornes de régression. Le rapport de puissances reste une comparaison énergétique distincte si H ne peut être estimé.
 
+Le lot 0.4-C implémente `gyro-pair-h1-v1` dans `analysis/filtering.py`. Pendant l’analyse d’un canal gyro qualifié, `NoiseThread` projette également son homologue de même axe. La grille de `Noise` reste intacte pour les cartes de régime. `FilterResponse.rows` identifie les lignes où les deux signaux ont toutes leurs valeurs. Le calcul accumule trois spectres par lots de 64 fenêtres, sans conserver de seconde matrice temps-fréquence. La fonction `estimate_transfer` est commune au suivi PID et à la comparaison gyro. Les critères de qualification et l’usage des résultats sont spécifiques à chaque analyse.
+
+Le dialogue de comparaison partage un curseur et une plage fréquentielle entre ses trois vues. Les fenêtres sont adressées par leur indice dans la grille d’origine. Les marqueurs proviennent des paramètres gyro résolus du journal. Leur présence ne décrit ni l’ordre réel des étages ni la fréquence instantanée d’un filtre dynamique. La [qualification](../qualification.md#gyro-avant-et-après-filtrage) détaille les seuils et le protocole de contrôle.
+
 ### CHIRP et comparaison fréquentielle
 
 Détecter l’activité par des règles de firmware versionnées combinant états de vol et indices de balayage. Ne pas fixer un index de debug universel. Documenter l’axe explicite ou inféré et rejeter les ambiguïtés. Conserver chaque répétition séparément. Estimer H par répétition, puis comparer les valeurs complexes avant agrégation. Pour le corpus actuel, conserver à titre expérimental la règle du [banc CHIRP](../vols_chirp.py) sur deux répétitions, cohérence ≥ 0,8 et désaccord relatif ≤ 15 %. Une répétition unique ne mesure pas la répétabilité.

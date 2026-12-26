@@ -2,6 +2,36 @@
 
 La [préversion 1.0.0a2](../HISTORY.md) couvre les jalons 0.1 et 0.2 du [plan](v1/plan-developpement.md). Le noyau importe les journaux en lecture seule, l’interface Qt permet de vérifier les résultats et d’exporter des sélections natives.
 
+## Gyro avant et après filtrage
+
+Le lot 0.4-C mesure la chaîne entre `gyroUnfilt[i]` et `gyroADC[i]` en °/s sur le même axe et les mêmes trames. La méthode `gyro-pair-h1-v1` reprend la sélection du spectrogramme, tous modes confondus. Chaque fenêtre conserve son horodatage natif et ses contrôles de continuité. Un échantillon manquant dans l’un des signaux exclut la fenêtre des deux moyennes. Aucun décalage temporel n’est corrigé artificiellement.
+
+### Calcul et limites
+
+- Après retrait de la moyenne et pondération par Hann, calculer les FFT X avant et Y après. Moyenner en unités linéaires les densités unilatérales Sxx, Syy et Sxy, avec le produit conjugué de X par Y. Le rapport énergétique 10 log₁₀(Sxx/Syy) reste disponible quand les deux densités sont positives.
+- Le transfert H1 vaut Sxy/Sxx. L’atténuation vaut −20 log₁₀|H1| en dB. La cohérence vaut |Sxy|²/(Sxx Syy). Une atténuation positive indique une réduction. Les deux grandeurs en dB peuvent diverger en présence de composantes incohérentes.
+- Seuils exploratoires du transfert : au moins huit fenêtres communes, cohérence ≥ 0,80 et chaque densité au moins égale au maximum de 10⁻¹² et de 10⁻⁸ fois son propre pic spectral. Exclure le continu et Nyquist. Les fenêtres se chevauchent de moitié et ne constituent pas huit essais indépendants.
+- Dérouler la phase séparément sur chaque bande contiguë qualifiée. Le retard en ms est −1 000 fois la pente des moindres carrés de la phase en radians en fonction de 2πf. La régression est centrée sur cinq raies consécutives, deux de chaque côté. Aux bords et autour des trous la mesure est masquée. Les bornes exactes figurent dans la vue. Un retard apparent peut varier avec les conditions de vol et la décimation.
+- Les traits pointillés représentent les fréquences configurées des LPF, des notches statiques et le minimum RPM. Les zones colorées indiquent les étendues configurées du LPF1 dynamique et du notch dynamique lorsqu’elles sont connues et actives. Une configuration inconnue ne donne aucun repère. Aucune mesure n’est attribuée à un étage isolé.
+
+### Recette T14
+
+Les [tests numériques](../tests/test_filtering.py) appliquent un FIR symétrique de coefficients 0,25 / 0,50 / 0,25 précédé de deux échantillons de retard. Le module théorique est cos²(πf/Fs) et le retard total vaut trois échantillons. À 1, 2 et 4 kHz, le contrôle entre 20 Hz et 35 % de la cadence impose un écart inférieur à 0,12 dB et 0,12 ms. Les autres cas couvrent les valeurs absentes, les signaux indépendants ou silencieux, une fenêtre unique, le passage de phase à ±π, les interruptions de bande et un firmware inconnu.
+
+Sur les sept vols modernes entiers, les 21 paires conservent toutes les fenêtres du gyro filtré. Les densités Syy concordent avec les moyennes du spectrogramme initial. Les deux journaux historiques ne fournissent pas la paire qualifiée. Les chiffres ci-dessous décrivent les vols du dépôt et ne constituent pas des objectifs de réglage.
+
+| Vol | Fenêtres communes | Raies H1 / retard en roulis | Retard près de 40 Hz, roulis / tangage / lacet (ms) |
+|---|---:|---:|---|
+| 20250907_aosmini_00 | 2 013 | 25 / 21 | 1,303 / 1,326 / 1,963 |
+| 20250907_apex5_00 | 2 363 | 24 / 20 | 1,451 / 1,431 / 2,092 |
+| 20250907_flipmini_00 | 1 953 | 25 / 21 | 1,566 / 1,405 / 2,122 |
+| 20250908_flipmini_00 | 2 258 | 26 / 22 | 1,374 / 1,460 / 1,921 |
+| 20250918_aosmini_00 | 2 392 | 24 / 20 | 1,633 / 1,621 / 1,931 |
+| 20250918_aosmini_01 | 2 618 | 23 / 19 | 1,483 / 1,733 / 2,016 |
+| 8.bbl | 1 607 | 27 / 15 | 1,549 / 1,658 / 1,792 |
+
+Sur le premier AOS Mini en roulis, sélectionner la raie 10 à 40,049 Hz. Vérifier la cohérence de 0,9962, l’atténuation de 0,05845 dB et la régression sur 32,04–48,06 Hz. À 200 Hz, le transfert est masqué et le rapport de puissance reste consultable.
+
 ## Cartes de régime et pics persistants
 
 Le lot 0.4-B réutilise les fenêtres de la [0.4-A](#spectres-et-puissance-locale). Tous les modes sont inclus dans la sélection. Les résultats décrivent les associations observées sur un signal, un axe et un moteur choisis.

@@ -49,7 +49,7 @@ class Response:
     method: str = "welch-wiener-v1"
 
 
-def _transfer(xx, yy, xy):
+def estimate_transfer(xx, yy, xy):
     gain = np.divide(xy, xx, out=np.full_like(xy, np.nan), where=xx > 0)
     coherence = np.divide(
         abs(xy) ** 2, xx * yy, out=np.zeros_like(xx), where=(xx * yy) > 0
@@ -125,8 +125,8 @@ def welch(
     total = max(1, len(starts))
     power = xx.sum(0) / total
     cross = xy.sum(0) / total
-    h, coh = _transfer(power, yy.sum(0) / total, cross)
-    local, quality = _transfer(xx, yy, xy)
+    h, coh = estimate_transfer(power, yy.sum(0) / total, cross)
+    local, quality = estimate_transfer(xx, yy, xy)
     scale = np.maximum(1, counts[:, None])
     xx /= scale
     xy /= scale
