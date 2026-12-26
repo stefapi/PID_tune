@@ -2,7 +2,7 @@
 
 PID Tune importe des journaux Blackbox Betaflight dans une application de bureau Qt sous Linux et Windows ou en ligne de commande. Orangebox décode les vols localement. Le rapport JSON détaille les sessions, les champs disponibles, la cadence, les lacunes temporelles et les balayages CHIRP détectés. Les conseils de réglage restent désactivés à ce stade.
 
-**Développement 1.0.0a4.dev1 · Filtres et bruit (0.4-A)** — [Notes de version](HISTORY.md) · [Recette de la 0.2 sur les neuf vols](doc/qualification.md#recette-de-la-préversion-100a2)
+**Développement 1.0.0a4.dev2 · Gaz, régimes moteur et pics persistants (0.4-B)** — [Notes de version](HISTORY.md) · [Recette de la 0.2 sur les neuf vols](doc/qualification.md#recette-de-la-préversion-100a2)
 
 ## Application de bureau
 
@@ -18,6 +18,15 @@ Déposer les fichiers sur la fenêtre ou utiliser **Ctrl+O**. Choisir une sessio
 4. Ajuster la bande en Hz, initialement 20–90 Hz, puis choisir **Maximum de la bande**. **Ouvrir la fenêtre dans Courbes** cadre les trames natives, place un curseur au centre et ajoute la puissance locale calculée. Le préréglage **Filtrage** inclut par défaut la puissance du gyro filtré entre 20 et 90 Hz.
 
 Le résultat reste celui de la dernière analyse. Relancer le calcul après avoir recadré les courbes. Une composante de pilotage peut contribuer à la puissance observée. La [qualification spectrale](doc/qualification.md#spectres-et-puissance-locale) précise les unités, les effets de fenêtre et les limites.
+
+### Relier un pic au régime moteur
+
+1. Sur le premier AOS Mini, choisir **Vol entier** puis **Filtres et bruit → Roulis · Gyro avant filtrage**. Cliquer sur **Analyser cette plage** puis **Gaz, RPM et pics…**.
+2. Choisir **Gaz du mélangeur**, **Régime mécanique** ou **Télémétrie électrique**, puis le moteur. Quand le nombre de pôles manque, saisir une valeur paire connue du moteur dans **Pôles locaux**. Revenir à zéro pour retirer l’hypothèse. Elle disparaît au changement de session.
+3. Examiner les rangs H1 à H3 et les pics candidats. Cliquer sur une ligne pour voir les classes correspondantes, ou dans la carte pour lire la densité et le nombre de fenêtres. Le gris indique une classe sans données.
+4. Parcourir les fenêtres avec **Source** puis **Ouvrir dans Courbes**. La fenêtre la plus intense de la cellule est présélectionnée. Les signaux de commande ou de télémétrie associés accompagnent les trames natives.
+
+Une même composante peut suivre plusieurs moteurs dont les régimes sont proches. Les [seuils et résultats de qualification](doc/qualification.md#cartes-de-régime-et-pics-persistants) restent exploratoires.
 
 ### Mesurer le suivi PID
 

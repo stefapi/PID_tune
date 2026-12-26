@@ -2,6 +2,44 @@
 
 La [préversion 1.0.0a2](../HISTORY.md) couvre les jalons 0.1 et 0.2 du [plan](v1/plan-developpement.md). Le noyau importe les journaux en lecture seule, l’interface Qt permet de vérifier les résultats et d’exporter des sélections natives.
 
+## Cartes de régime et pics persistants
+
+Le lot 0.4-B réutilise les fenêtres de la [0.4-A](#spectres-et-puissance-locale). Tous les modes sont inclus dans la sélection. Les résultats décrivent les associations observées sur un signal, un axe et un moteur choisis.
+
+### Conversion et couverture
+
+- Utiliser la moyenne des gaz du mélangeur `setpoint[3]` si chaque valeur est comprise entre 0 et 100 %. Les 40 classes ont une largeur de 2,5 points. Aucune conversion des gaz en régime.
+- Pour la famille 2025.12.x, le champ `eRPM[i]` qualifié en centaines de tours électriques par minute est multiplié par 100. Une échelle inconnue ou un DShot bidirectionnel explicitement désactivé exclut la conversion. Chaque échantillon de la fenêtre doit être strictement positif et inférieur ou égal à 1 200 000 eRPM. Ce plafond exploratoire sert à écarter des valeurs aberrantes. Une fenêtre rejetée pour un moteur ne disqualifie pas les autres.
+- Avec P pôles, le régime mécanique vaut eRPM / (P/2) et H1 vaut ce régime divisé par 60 en Hz. Le journal prime. À défaut, l’utilisateur peut renseigner une valeur paire de 2 à 254 pour la session. Sans valeur, seules les données électriques et les gaz restent accessibles selon leur disponibilité.
+- Classes de 1 000 tr/min ou 5 000 eRPM, élargies par multiples entiers pour ne pas dépasser 60 classes. Borne inférieure incluse, supérieure exclue sauf pour la dernière classe. La PSD par raie est la moyenne linéaire des fenêtres de la classe, convertie en dB pour le rendu. Le gris signale l’absence de fenêtres. Les zéros mesurés restent au plancher coloré.
+- H1, H2 et H3 sont tracées à partir de la rotation moyenne mesurée pour chaque classe, sans relier les lacunes ni replier les valeurs au-delà de Nyquist. Sur la carte de gaz, la population de rotation peut être plus petite que celle de la PSD. Les deux effectifs sont indiqués dans la cellule.
+
+### Détection exploratoire
+
+Pour chaque maximum local, estimer le fond par la médiane des raies distantes de 6 à 15 pas de chaque côté. Exclure les 15 premières et dernières raies. Retenir un relief de 6 dB ou plus, dans au moins quatre classes et la moitié des classes admissibles. Une classe compte une fois, quel que soit son nombre de fenêtres. Ces effectifs ne sont pas des répétitions indépendantes.
+
+Un candidat fixe peut varier de ±1 raie autour d’un centre commun. La recherche d’une association à H1, H2 ou H3 est réservée à la carte mécanique. Tolérance de deux raies ou 4 % de la fréquence attendue, selon la plus grande valeur. Le rang attendu doit parcourir au moins six pas et le pic observé au moins quatre. Les classes où ce rang sort de la bande testable sont exclues du dénominateur.
+
+Le tableau donne les médianes de largeur à mi-puissance, de densité, de relief et d’amplitude. Pour chaque classe, l’amplitude correspond à la moyenne quadratique des amplitudes crête corrigées de Hann sur la raie détectée. Une raie mobile pendant une fenêtre peut s’étaler. Un candidat fixe justifie éventuellement une inspection mécanique. Une proximité harmonique ne permet pas d’isoler un moteur fautif.
+
+### Recette T13
+
+Les [tests numériques](../tests/test_regimes.py) confrontent une rampe de 110 à 310 Hz à sa deuxième harmonique et une raie fixe de 720 Hz. Un sinus de crête 7 à 180 Hz vérifie séparément l’amplitude. Les tests couvrent les moteurs non consécutifs, les fenêtres vides ou de puissance nulle, les données manquantes, l’échelle inconnue, Nyquist et le retrait des pôles. Le test Qt vérifie la désactivation du mode mécanique et l’ouverture de la fenêtre native avec son champ moteur.
+
+Sur les sept vols modernes entiers, en roulis avant filtrage, toutes les fenêtres spectrales disposent de télémétrie admissible pour les quatre moteurs. Les seuils ont été ajustés sur ces mêmes vols. Il s’agit d’une recette de reproductibilité, sans validation indépendante de la classification.
+
+| Vol | Pôles | Fenêtres | Classes proches H1 / admissibles, moteur 1 | Moteurs avec candidat H1 |
+|---|---:|---:|---:|---|
+| 20250907_aosmini_00 | 12 | 2 013 | 20 / 33 | 1, 3 |
+| 20250907_apex5_00 | 14 | 2 363 | 15 / 25 | 1, 3 |
+| 20250907_flipmini_00 | 14 | 1 953 | 17 / 31 | 1, 3 |
+| 20250908_flipmini_00 | 14 | 2 258 | 22 / 31 | 1, 3 |
+| 20250918_aosmini_00 | 12 | 2 392 | 22 / 32 | 1, 2, 3 |
+| 20250918_aosmini_01 | 12 | 2 618 | 16 / 31 | 1, 3 |
+| 8.bbl | 12 | 1 607 | 11 / 12 | 1, 2, 3, 4 |
+
+Sur le premier AOS Mini, moteur 1, la raie proche de H1 parcourt 124,2 à 596,7 Hz. Une autre composante entre 204,2 et 212,3 Hz reste présente dans 21 des 35 classes occupées. Les origines de ces deux observations restent à vérifier.
+
 ## Spectres et puissance locale
 
 Le lot 0.4-A utilise la méthode `hann-noise-v1`. Les valeurs sont exprimées dans l’unité du canal, par exemple °/s pour le gyro ou unités brutes du contrôleur pour D. La sélection inclut tous les modes. Les moyennes sur vol entier incluent donc aussi les manœuvres, les passages au sol et les balayages CHIRP enregistrés.

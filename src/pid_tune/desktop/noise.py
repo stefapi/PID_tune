@@ -19,14 +19,11 @@ from PySide6.QtWidgets import (
 from ..analysis.explorer import HELD, Traces, catalogue, sensitive
 from ..analysis.navigation import Selection
 from ..analysis.noise import Noise, analyze
+from ..analysis.regimes import channels, conditions
+from .regimes import RegimeDialog
 from .response import label
 from .series import Curves, Series
-
-FLOOR = -120
-
-
-def db(power):
-    return 10 * np.log10(np.maximum(power, 10 ** (FLOOR / 10)))
+from .spectral_colors import FLOOR, db, spectral_palette
 
 
 class NoiseThread(QThread):
@@ -41,16 +38,24 @@ class NoiseThread(QThread):
 
     def run(self):
         try:
-            data = Traces(self.cache / self.session["arrow"], self.session, [self.name])
+            data = Traces(
+                self.cache / self.session["arrow"],
+                self.session,
+                [self.name, *channels(self.session)],
+            )
             selection = Selection.decode(self.reference, data)
             self.bounds = (selection.start, selection.end)
             self.unit = data.channels[self.name].unit.replace("deg", "°")
-            self.result = analyze(
+            result = analyze(
                 data,
                 self.name,
                 *data.interval(*self.bounds),
                 self.isInterruptionRequested,
             )
+            self.conditions = conditions(
+                result, self.session, data.values, self.isInterruptionRequested
+            )
+            self.result = result
         except InterruptedError:
             self.error = "Analyse annulée"
         except (ValueError, KeyError, OSError) as exc:
@@ -148,25 +153,7 @@ class Heatmap(QWidget):
             if self.image.size() != area.size():
                 pixels = self.raster(w, h)
                 img = QImage(pixels.data, w, h, w, QImage.Format.Format_Indexed8)
-                palette = [QColor("#414854").rgb()]
-                stops = np.array(
-                    [
-                        [11, 17, 45],
-                        [55, 42, 128],
-                        [23, 153, 174],
-                        [119, 230, 167],
-                        [255, 217, 96],
-                        [255, 103, 63],
-                    ]
-                )
-                colors = np.stack(
-                    [
-                        np.interp(np.linspace(0, 5, 255), np.arange(6), channel)
-                        for channel in stops.T
-                    ],
-                    axis=1,
-                )
-                palette.extend(QColor(*map(int, rgb)).rgb() for rgb in colors)
+                palette = spectral_palette()
                 img.setColorTable(palette)
                 self.image = img.copy()
                 self.palette_colors = palette
@@ -272,6 +259,9 @@ class NoisePanel(QWidget):
         self.readout = label()
         layout.addWidget(self.readout)
         row = QHBoxLayout()
+        self.regimes = QPushButton("Gaz, RPM et pics…")
+        self.regimes.clicked.connect(self.open_regimes)
+        row.addWidget(self.regimes)
         self.strong = QPushButton("Maximum de la bande")
         self.strong.clicked.connect(self.maximum)
         row.addWidget(self.strong)
@@ -288,6 +278,7 @@ class NoisePanel(QWidget):
         self.bind()
 
     def bind(self):
+        self.local_poles = None
         if self.worker:
             self.worker.requestInterruption()
         self.signal.clear()
@@ -336,6 +327,8 @@ class NoisePanel(QWidget):
 
     def clear(self):
         self.result = None
+        self.regimes.setEnabled(False)
+        self.conditions = None
         self.power = None
         self.map.display(None, None)
         for plot in (self.fft, self.psd):
@@ -370,7 +363,9 @@ class NoisePanel(QWidget):
             if job.result is None:
                 self.summary.setText(job.error)
             else:
+                self.conditions = job.conditions
                 self.display(job.result, job.bounds, job.unit)
+                self.regimes.setEnabled(self.result is not None)
         self.finished.emit()
 
     def display(self, n, bounds, unit):
@@ -456,10 +451,34 @@ class NoisePanel(QWidget):
             f"{n.centers_us[i] / 1e6:.6f} s · trames {n.starts[i]}–{n.starts[i] + n.size - 1} · {n.frequency[j]:.3f} Hz · PSD locale {n.psd[i, j]:.5g} {u}/Hz\n{energy} · PSD moyenne {self.mean[j]:.5g} {u}/Hz · amplitude {n.amplitude[j]:.5g} {self.unit}"
         )
 
+    def open_regimes(self):
+        n = self.result
+        if not n or not self.conditions:
+            return
+        dialog = RegimeDialog(
+            self,
+            n,
+            self.conditions,
+            f"{self.signal.currentText()} · {self.bounds[0] / 1e6:.2f}–{self.bounds[1] / 1e6:.2f} s",
+            self.unit,
+            self.local_poles,
+        )
+        accepted = dialog.exec()
+        if self.result is n:
+            self.local_poles = dialog.local_poles()
+            if accepted and dialog.target:
+                row, column, extras = dialog.target
+                self.select(row, column)
+                self.show_window(extras)
+        dialog.deleteLater()
+
     def navigate(self):
+        self.show_window(())
+
+    def show_window(self, extras):
         n = self.result
         data = self.ex.plot.traces
-        if n and data and self.power is not None:
+        if n and data:
             first = int(n.starts[self.window_box.value() - 1])
             name = self.signal.currentData()
             band = f"bandPower({self.low.value()},{self.high.value()}):{name}"
@@ -474,13 +493,16 @@ class NoisePanel(QWidget):
                 if match
                 else [name]
             )
+            if self.power is not None:
+                names.append(band)
+            names.extend(key for key in extras if key not in names)
             ref = Selection(
                 int(data.time[first]),
                 int(data.time[first + n.size - 1]) + 1,
                 (first + n.size // 2,),
                 axis,
                 "Filtrage",
-                (*names, band),
+                tuple(names),
             ).encode(data)
             self.open_explorer.emit()
             self.ex.restore(ref)

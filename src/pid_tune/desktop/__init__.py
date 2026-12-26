@@ -102,6 +102,7 @@ def main() -> int:
                 panel.result is None
                 and "Aucune fenêtre complète" in panel.summary.text()
                 and not panel.jump.isEnabled()
+                and not panel.regimes.isEnabled()
             )
             app.exit(0 if ok else 1)
 

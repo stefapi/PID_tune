@@ -1,5 +1,9 @@
 # Notes de version
 
+## 1.0.0a4.dev2 · Jalon 0.4-B · En développement
+
+Les cartes fréquence × gaz, fréquence × tr/min et fréquence × eRPM réutilisent les fenêtres du spectrogramme. Elles affichent la couverture, les trois premiers rangs de rotation lorsque la conversion est connue et les candidats fixes ou proches de ces rangs. Les fenêtres contributrices restent accessibles dans Courbes. La nouvelle version du noyau peut entraîner un redécodage au premier import.
+
 ## 1.0.0a4.dev1 · Jalon 0.4-A · En développement
 
 Nouvel onglet Filtres et bruit avec spectrogramme temporel, densité de puissance, amplitude FFT et accès aux trames de chaque fenêtre. La puissance sur une bande choisie devient un signal calculé de l’explorateur. La nouvelle version du noyau peut entraîner un redécodage au premier import.

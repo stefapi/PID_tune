@@ -1055,4 +1055,50 @@ def check_noise_navigation(ex):
     ex.restore(ref)
     assert key in ex.plot.traces.values
     assert np.isfinite(ex.plot.traces.values[key]).any()
+    from pid_tune.desktop.regimes import RegimeDialog
+
+    assert panel.regimes.isEnabled()
+
+    def choose(dialog):
+        dialog.mode.setCurrentIndex(1)
+        assert dialog.grid.mode == "rpm"
+        assert not dialog.grab().isNull()
+        dialog.open_button.click()
+        return dialog.result()
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(RegimeDialog, "exec", choose)
+        panel.open_regimes()
+    assert "eRPM[0]" in ex.selection()
+    j = panel.window_box.value() - 1
+    assert ex.strip.selection == (n.starts[j], n.starts[j] + n.size)
     panel.close()
+
+
+def test_regime_dialog_local_poles_and_empty_cells(app):
+    import numpy as np
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+
+    from pid_tune.analysis.noise import spectra
+    from pid_tune.analysis.regimes import Conditions
+    from pid_tune.desktop.regimes import RegimeDialog
+
+    n = spectra(np.arange(1000) * 1000, np.zeros(1000), 1000, [(0, 1000)])
+    c = Conditions(np.zeros(7), {"eRPM[5]": np.arange(1, 8) * 9000.0}, None)
+    d = RegimeDialog(None, n, c, "Roulis", "°/s", None)
+    d.show()
+    assert not d.grab().isNull()
+    assert not d.mode.model().item(1).isEnabled()
+    QTest.mouseClick(d.chart, Qt.MouseButton.LeftButton, pos=d.chart.area().center())
+    assert not d.open_button.isEnabled() and "aucune fenêtre" in d.cell.text()
+    d.mode.setCurrentIndex(2)
+    assert d.grid.mode == "electrical"
+    d.poles.setValue(12)
+    d.mode.setCurrentIndex(1)
+    assert d.grid.mode == "rpm" and np.isfinite(d.grid.rotation).any()
+    assert not d.grab().isNull()
+    d.poles.setValue(0)
+    assert d.grid.mode == "gas" and not d.mode.model().item(1).isEnabled()
+    assert np.isnan(d.grid.rotation).all()
+    d.close()

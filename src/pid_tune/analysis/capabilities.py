@@ -7,6 +7,14 @@ import pyarrow.compute as pc
 
 from ..blackbox.settings import AXES
 
+ERPM_SCALE = {"2025.12.x": 100}
+
+
+def pole_pairs(poles: int) -> int:
+    if type(poles) is not int or not 2 <= poles <= 254 or poles % 2:
+        raise ValueError("Nombre de pôles pair requis entre 2 et 254")
+    return poles // 2
+
 
 def convert(batch: pa.RecordBatch, conversion: dict) -> pa.Array:
     """Apply a reported conversion on demand without replacing native columns."""
@@ -70,7 +78,7 @@ def capabilities(result: dict, settings: dict, family: str) -> dict:
             unit = "%"
         else:
             output = f"motorHz[{match[2]}]"
-            if family != "2025.12.x":
+            if family not in ERPM_SCALE:
                 unavailable[output] = "unknown_erpm_scale"
                 continue
             if poles is None:
@@ -78,7 +86,7 @@ def capabilities(result: dict, settings: dict, family: str) -> dict:
                 continue
             # 2025.12 Blackbox stores hundreds of electrical revolutions per minute.
             origin = 0
-            factor = 100 / (60 * (poles // 2))
+            factor = ERPM_SCALE[family] / (60 * pole_pairs(poles))
             unit = "Hz"
         derived[output] = {
             "source": name,
