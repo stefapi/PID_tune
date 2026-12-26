@@ -2,7 +2,7 @@
 
 PID Tune importe des journaux Blackbox Betaflight dans une application de bureau Qt sous Linux et Windows ou en ligne de commande. Orangebox décode les vols localement. Le rapport JSON détaille les sessions, les champs disponibles, la cadence, les lacunes temporelles et les balayages CHIRP détectés. Les conseils de réglage restent désactivés à ce stade.
 
-**Développement 1.0.0a3.dev1 · Suivi PID (0.3-A)** — [Notes de version](HISTORY.md) · [Recette de la 0.2 sur les neuf vols](doc/qualification.md#recette-de-la-préversion-100a2)
+**Développement 1.0.0a3.dev2 · Welch et Wiener (0.3-B)** — [Notes de version](HISTORY.md) · [Recette de la 0.2 sur les neuf vols](doc/qualification.md#recette-de-la-préversion-100a2)
 
 ## Application de bureau
 
@@ -17,6 +17,16 @@ Déposer les fichiers sur la fenêtre ou utiliser **Ctrl+O**. Choisir une sessio
 3. Lire les durées et les erreurs en °/s. Le survol d’une ligne indique l’effectif et le temps du plus grand écart. Cliquer sur la ligne pour ouvrir cet échantillon dans **Courbes**, repéré par A. Pour revenir, ouvrir **Suivi PID → Revoir la plage analysée**.
 
 La plage affichée en haut suit les courbes. Les résultats restent attachés à la plage du dernier calcul jusqu’à une nouvelle analyse, un changement de filtres ou de session. Seuls les intervalles continus en Acro libre sont retenus. Les filtres d’amplitude et de sens peuvent retenir des durées différentes par axe. Le [protocole de calcul et les résultats de référence](doc/qualification.md#suivi-pid-en-acro-libre) précisent les limites. Ces mesures descriptives sont disponibles dans l’interface et ne figurent pas dans le rapport JSON d’import.
+
+### Examiner la réponse du drone
+
+Après **Analyser cette plage**, ouvrir **Welch et Wiener…** et choisir l’axe à examiner. La sélection et les filtres sont ceux du calcul de suivi. Commencer par un vol entier. Un extrait de 300 ms est trop court pour cette analyse.
+
+- **Transfert de Welch** affiche le gain, la phase et la cohérence du suivi consigne → gyro filtré. Les interruptions du tracé signalent des fréquences rejetées. **Fréquences** donne la densité de puissance de la consigne et le motif de chaque rejet.
+- **Échelon reconstruit** affiche une estimation expérimentale de la réponse à une commande unitaire lorsque le vol fournit une excitation suffisamment large et répétable. Une bande trop étroite empêche de donner un temps de montée ou un dépassement fiable. Les mesures d’erreur temporelles restent consultables.
+- Choisir une fenêtre en bas du dialogue et cliquer sur **Ouvrir la fenêtre dans Courbes** pour examiner les trames correspondantes. **Revoir la plage analysée** restaure le cadrage initial.
+
+Les [critères et résultats de qualification](doc/qualification.md#welch-et-wiener) détaillent les limites de cette reconstruction en boucle fermée.
 
 ### Explorer les courbes
 

@@ -1,5 +1,9 @@
 # Notes de version
 
+## 1.0.0a3.dev2 · Jalon 0.3-B · En développement
+
+Le suivi PID inclut les spectres de Welch, la qualification par fréquence et une reconstruction expérimentale de Wiener. L’utilisateur peut ouvrir les fenêtres retenues dans les courbes. Les chiffres de montée, dépassement et stabilisation restent masqués en cas d’excitation ou de répétabilité insuffisante. Sur les sept vols modernes entiers du corpus, les bandes retenues restent trop étroites. Les mesures temporelles du lot 0.3-A restent disponibles. La nouvelle version du noyau peut provoquer un redécodage au premier import.
+
 ## 1.0.0a3.dev1 · Jalon 0.3-A · En développement
 
 Le nouvel onglet **Suivi PID** mesure l’erreur de suivi par axe sur une sélection explicite d’Acro libre. Il permet de filtrer par gaz, amplitude et sens de consigne, de retrouver le pic signé dans les courbes et de restaurer la sélection initiale. La réponse indicielle et l’analyse des termes PID restent à développer. Le changement de version du noyau peut entraîner un nouveau décodage au premier import.

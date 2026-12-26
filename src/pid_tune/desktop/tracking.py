@@ -20,6 +20,7 @@ from PySide6.QtWidgets import (
 
 from ..analysis.tracking import Filters, Tracking, tracking
 from .explorer import Explorer
+from .response import ResponseDialog
 
 LABELS = {"roll": "Roulis", "pitch": "Tangage", "yaw": "Lacet"}
 REASONS = {
@@ -158,7 +159,12 @@ class TrackingPanel(QWidget):
         )
         self.back = QPushButton("Revoir la plage analysée")
         self.back.clicked.connect(self.restore)
-        layout.addWidget(self.back)
+        navigation = QHBoxLayout()
+        navigation.addWidget(self.back)
+        self.response = QPushButton("Welch et Wiener…")
+        self.response.clicked.connect(self.open_response)
+        navigation.addWidget(self.response)
+        layout.addLayout(navigation)
         explorer.plot.changed.connect(self.update_preview)
         self.reset_filters()
 
@@ -167,6 +173,7 @@ class TrackingPanel(QWidget):
         self.table.clearSpans()
         self.table.clearContents()
         self.back.setEnabled(False)
+        self.response.setEnabled(False)
         self.status.setText(
             "Acro libre uniquement · les coupures et les passages CHIRP sont exclus."
         )
@@ -245,6 +252,7 @@ class TrackingPanel(QWidget):
     def display(self, result: Tracking):
         self.result = result
         self.back.setEnabled(True)
+        self.response.setEnabled(any(a.response for a in result.axes))
         self.status.setText(
             f"Analyse de {result.start_us / 1e6:.6f} à {result.end_us / 1e6:.6f} s · {result.free_us / 1e6:.4f} s en Acro libre avant filtres"
         )
@@ -276,18 +284,37 @@ class TrackingPanel(QWidget):
             self.open_explorer.emit()
             self.explorer.restore(self.result.reference)
 
-    def open_peak(self, row: int, column: int):
-        if not self.result:
+    def open_response(self):
+        analysis = self.result
+        if not analysis:
             return
-        m = self.result.axes[row].metrics
-        if not m:
-            return
+        dialog = ResponseDialog(self, analysis)
+        dialog.axis.setCurrentIndex(
+            next((i for i, a in enumerate(analysis.axes) if a.response), 0)
+        )
+        if dialog.exec() and self.result is analysis and dialog.target:
+            axis, start, end = dialog.target
+            self.show_axis(axis)
+            self.explorer.plot.pins.clear()
+            self.explorer.show_frames(start, end)
+        dialog.deleteLater()
+
+    def show_axis(self, row: int):
         self.open_explorer.emit()
         ex = self.explorer
         with QSignalBlocker(ex.axis), QSignalBlocker(ex.view):
             ex.axis.setCurrentIndex(row)
             ex.view.setCurrentIndex(0)
         ex.refresh()
+
+    def open_peak(self, row: int, column: int):
+        if not self.result:
+            return
+        m = self.result.axes[row].metrics
+        if not m:
+            return
+        self.show_axis(row)
+        ex = self.explorer
         if ex.plot.traces:
             ex.plot.pins = [m.peak_frame]
             ex.plot.set_range(

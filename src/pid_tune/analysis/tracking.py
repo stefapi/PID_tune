@@ -10,6 +10,7 @@ import numpy as np
 from ..blackbox.settings import AXES
 from .explorer import Traces
 from .navigation import Selection
+from .response import Response, reconstruct, welch
 
 
 @dataclass(frozen=True)
@@ -50,6 +51,7 @@ class AxisResult:
     axis: str
     metrics: Metrics | None
     blockers: tuple[str, ...] = ()
+    response: Response | None = None
 
 
 @dataclass(frozen=True)
@@ -153,7 +155,8 @@ def tracking(
             results.append(AxisResult(axis, None, tuple(blockers)))
             continue
         target = samples(f"setpoint[{i}]")
-        error = target - samples(f"gyroADC[{i}]")
+        gyro = samples(f"gyroADC[{i}]")
+        error = target - gyro
         finite = np.isfinite(error)
         amp = np.abs(target)
         valid = (
@@ -177,7 +180,15 @@ def tracking(
             )
             results.append(AxisResult(axis, None, (reason,)))
             continue
-        results.append(AxisResult(axis, _measure(time, error, pairs, first)))
+        rate = session.get("measured_hz")
+        response = (
+            reconstruct(welch(time, target, gyro, pairs, rate, first, cancelled))
+            if rate and 1 <= rate <= 100000
+            else None
+        )
+        results.append(
+            AxisResult(axis, _measure(time, error, pairs, first), response=response)
+        )
     return Tracking(
         reference, filters, tuple(results), free_us, selected.start, selected.end
     )

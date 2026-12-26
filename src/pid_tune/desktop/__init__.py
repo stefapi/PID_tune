@@ -77,7 +77,12 @@ def main() -> int:
                 and result.free_us
                 and window.explorer.session["capabilities"]["setpoint_xyz"]
             ):
-                ok = ok and all(axis.metrics is not None for axis in result.axes)
+                ok = ok and all(
+                    axis.metrics is not None
+                    and axis.response is not None
+                    and axis.response.refusal == "few_windows"
+                    for axis in result.axes
+                )
             app.exit(0 if ok else 1)
 
         window.pid.finished.connect(check_tracking)

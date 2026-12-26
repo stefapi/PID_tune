@@ -2,6 +2,45 @@
 
 La [préversion 1.0.0a2](../HISTORY.md) couvre les jalons 0.1 et 0.2 du [plan](v1/plan-developpement.md). Le noyau importe les journaux en lecture seule, l’interface Qt permet de vérifier les résultats et d’exporter des sélections natives.
 
+## Welch et Wiener
+
+La version de développement `1.0.0a3.dev2` utilise le profil exploratoire `welch-wiener-v1`. Les critères ci-dessous sont des choix de calcul à calibrer. Le transfert décrit la relation consigne → gyro filtré en boucle fermée, feedforward compris. Il ne permet pas à lui seul de conclure à une marge de stabilité ni de conseiller un gain.
+
+### Fenêtres et critères
+
+- Les fenêtres restent dans un seul intervalle valide de suivi, avec les mêmes filtres de sens, d’amplitude et de gaz. Leur taille N est la puissance de deux supérieure ou égale à une demi-seconde à la cadence mesurée. Le pas est N/2. Les horodatages doivent croître et rester à moins d’un demi-échantillon inclus de la grille uniforme ancrée sur la première trame. Aucun rééchantillonnage ne franchit une lacune.
+- La fenêtre de Hann est appliquée sans retrait de moyenne pour garder la composante continue. La densité unilatérale est divisée par la cadence et la somme des carrés de la fenêtre. Seules les fréquences strictement entre zéro et Nyquist sont doublées. H = Sxy/Sxx avec Sxy = moyenne de conj(X)Y. Un retard du gyro donne une phase négative aux basses fréquences.
+- Au moins 12 fenêtres sont nécessaires. La densité d’entrée minimale est le maximum de 10⁻¹² (°/s)²/Hz et de 10⁻⁵ fois le pic spectral d’entrée. La cohérence globale doit atteindre 0,80. Au moins trois des quatre blocs de fenêtres consécutives doivent atteindre le seuil d’excitation, une cohérence de 0,70 et un écart complexe relatif au transfert global de 15 % au plus. Les fréquences rejetées ne sont pas reliées entre elles. Le tableau indique les votes et les motifs.
+- La reconstruction exige un gain continu positif qualifié et une bande sans trou depuis zéro jusqu’à au moins 80 Hz. La bande doit aussi couvrir l’inverse du temps de montée en secondes. La régularisation vaut 10⁻⁵ fois le maximum de Sxx. La multiplier par dix ne doit pas déplacer la réponse de plus de 5 % du plateau. Les quatre reconstructions par bloc doivent rester à moins de 15 % du plateau de la courbe globale. Leur enveloppe montre une dispersion temporelle, sans prétendre estimer un intervalle de confiance entre manœuvres.
+- Sur environ 100 ms, le plateau est la médiane du dernier quart. Il doit être positif, rester stable à ±2 % sur ce quart et être compatible à 10 % près avec le gain continu. Les premiers franchissements de 10 et 90 % sont interpolés linéairement entre échantillons adjacents. Le dépassement est rapporté au plateau. La stabilisation correspond au premier échantillon après la dernière sortie de la bande ±2 %, avec au moins 20 ms de maintien observé.
+
+### Résultats T09 et T12
+
+Les [tests numériques](../tests/test_response.py) vérifient la puissance intégrée, le gain 0,75 et le signe de phase pour un retard de six échantillons à 2 kHz. Ils couvrent également le ton isolé, une fenêtre unique, le manque d’excitation, les changements de gain, les coupures, les valeurs manquantes, la dérive de l’horloge et l’absence de plateau.
+
+Sur un système synthétique amorti, la réponse impulsionnelle est proportionnelle à exp(−90t) sin(200t), normalisée et retardée de 3 ms. Avec 116 fenêtres de bruit blanc déterministe, les résultats sont les suivants.
+
+| Grandeur | Système connu | Reconstruction |
+|---|---:|---:|
+| Plateau | 1,000 | 0,997 |
+| Montée 10–90 % | 6,74 ms | 6,73 ms |
+| Dépassement | 24,33 % | 24,42 % |
+| Stabilisation à ±2 % | 41,5 ms | 41,0 ms |
+
+Sur le corpus, choisir **Vol entier**, réinitialiser les filtres et analyser chaque session. Les effectifs ci-dessous excluent les passages CHIRP. Le nombre de fréquences inclut la composante continue et ne garantit pas une bande contiguë.
+
+| Journal | Fenêtres retenues | Rejets d’horloge | Fréquences qualifiées roulis / tangage / lacet |
+|---|---:|---:|---:|
+| 20250907_aosmini_00 | 417 | 39 | 2 / 5 / 2 |
+| 20250907_apex5_00 | 613 | 35 | 7 / 11 / 3 |
+| 20250907_flipmini_00 | 435 | 0 | 3 / 6 / 3 |
+| 20250908_flipmini_00 | 591 | 0 | 2 / 2 / 3 |
+| 20250918_aosmini_00 | 611 | 41 | 4 / 6 / 4 |
+| 20250918_aosmini_01 | 747 | 0 | 4 / 5 / 3 |
+| 8.bbl | 301 | 0 | 6 / 6 / 6 |
+
+Les 21 combinaisons vol/axe ont une bande continue insuffisante pour publier les chiffres de Wiener avec ce profil. Les deux journaux historiques ne contiennent pas de consigne directe. La validation sur système synthétique ne constitue donc pas encore une validation de ces chiffres en vol réel.
+
 ## Suivi PID en Acro libre
 
 Le lot 0.3-A utilise la méthode `free-tracking-v1`. Une paire de trames successives contribue au calcul si ses deux extrémités se trouvent dans la sélection et dans la même plage Acro libre, sans coupure, avec consigne et gyro filtré valides en °/s. Les deux trames doivent satisfaire chaque filtre actif. Aucune durée n’est extrapolée après la dernière trame. Le nombre de plages indique les suites de paires contiguës, sans présumer qu’elles constituent des manœuvres indépendantes.

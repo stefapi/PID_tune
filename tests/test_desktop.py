@@ -797,3 +797,69 @@ def test_tracking_ignores_outdated_worker(two_flights, monkeypatch):
         loop.exec()
     assert panel.worker is None and panel.result is None and panel.inputs.isEnabled()
     assert not panel.back.isEnabled()
+
+
+def test_response_dialog_and_native_window(two_flights, monkeypatch):
+    from dataclasses import replace
+
+    import numpy as np
+
+    from pid_tune.analysis.response import reconstruct, welch
+    from pid_tune.desktop.response import ResponseDialog
+
+    window, _ = two_flights
+    panel = window.pid
+    window.tabs.setCurrentWidget(panel)
+    run_tracking(panel)
+    initial = panel.result
+    dialog = ResponseDialog(panel, initial)
+    assert "Durée insuffisante" in dialog.info.text()
+    assert dialog.table.item(0, 2).text() == "—"
+    assert not dialog.open_button.isEnabled()
+    dialog.close()
+
+    rate = 2000
+    x = np.random.default_rng(42).standard_normal(60000)
+    t = np.arange(200) / rate
+    impulse = np.exp(-90 * t) * np.sin(200 * t)
+    y = np.convolve(x, np.r_[np.zeros(6), impulse / impulse.sum()])[: len(x)]
+    response = reconstruct(
+        welch(np.arange(len(x)) * 500, x, y, np.ones(len(x) - 1, bool), rate)
+    )
+    axis = replace(initial.axes[0], response=response)
+    dialog = ResponseDialog(panel, replace(initial, axes=(axis, *initial.axes[1:])))
+    dialog.show()
+    assert "montée" in dialog.info.text()
+    assert dialog.windows.count() == 116
+    for i in range(3):
+        dialog.tabs.setCurrentIndex(i)
+        assert not dialog.grab().isNull()
+    dialog.axis.setCurrentIndex(1)
+    assert not dialog.open_button.isEnabled() and dialog.windows.count() == 0
+    assert "montée" not in dialog.info.text()
+    dialog.close()
+
+    # Inject synthetic 64-sample windows to verify navigation on a short fixture.
+    s = welch(
+        np.arange(128) * 7812.5, x[:128], y[:128], np.ones(127, bool), 128, first=5
+    )
+    panel.result = replace(
+        initial,
+        axes=(
+            initial.axes[0],
+            replace(initial.axes[1], response=reconstruct(s)),
+            initial.axes[2],
+        ),
+    )
+
+    def select(dialog):
+        dialog.axis.setCurrentIndex(1)
+        dialog.windows.setCurrentIndex(1)
+        dialog.open_button.click()
+        return dialog.result()
+
+    monkeypatch.setattr(ResponseDialog, "exec", select)
+    panel.open_response()
+    assert window.tabs.currentWidget() == window.explorer
+    assert window.explorer.axis.currentIndex() == 1
+    assert window.explorer.strip.selection == (37, 101)

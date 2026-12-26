@@ -171,6 +171,17 @@ def assert_tracking(cache, session, modern):
             assert m.rms == pytest.approx(np.sqrt(area / duration))
             assert m.peak_error == error[m.peak_frame]
             assert any(a <= m.peak_frame < b for a, b in ranges)
+            response = axis.response
+            assert response is not None
+            spectrum = response.spectrum
+            assert len(spectrum.starts) >= 12
+            assert all(
+                any(a <= first and first + spectrum.size <= b for a, b in ranges)
+                for first in spectrum.starts
+            )
+            assert np.all(spectrum.votes[spectrum.accepted] >= 3)
+            assert np.isnan(spectrum.transfer[~spectrum.accepted]).all()
+            assert response.step is None and response.refusal == "bandwidth"
 
 
 @pytest.mark.skipif(not os.getenv("PIDCORE_CORPUS"), reason="requires local logs")
