@@ -83,6 +83,7 @@ class EventType(IntEnum):
     AUTOTUNE_TARGETS = 12
     INFLIGHT_ADJUSTMENT = 13
     LOGGING_RESUME = 14
+    DISARM = 15
 
     GTUNE_CYCLE_RESULT = 20
 

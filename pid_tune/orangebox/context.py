@@ -35,6 +35,7 @@ class Context:
             Frame(FrameType.INTRA, b''),
             Frame(FrameType.INTRA, b''),
             Frame(FrameType.INTRA, b''))  # type: Tuple[Frame, Frame, Frame]
+        self.gps_home = ()
         self.last_gps_frame = Frame(FrameType.GPS, b'')
         self.current_frame = tuple()  # the current (possibly yet incomplete) frame
         self.last_iter = -1
@@ -66,7 +67,9 @@ class Context:
             self.past_frames = (frame, frame, frame)
         elif frame.type == FrameType.GPS:
             self.last_gps_frame = frame
-        else:
+        elif frame.type == FrameType.GPS_HOME:
+            self.gps_home = frame.data
+        elif frame.type == FrameType.INTER:
             self.past_frames = (frame, self.past_frames[0], self.past_frames[1])
         self.frame_count += 1
 

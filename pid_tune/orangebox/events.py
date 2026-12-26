@@ -83,8 +83,12 @@ def inflight_adjustment(data: Reader) -> Optional[dict]:
 
 @map_to(EventType.LOGGING_RESUME, event_map)
 def logging_resume(data: Reader) -> Optional[dict]:
-    # TODO
-    pass
+    return {"loopIteration": _unsigned_vb(data), "time": _unsigned_vb(data)}
+
+
+@map_to(EventType.DISARM, event_map)
+def disarm(data: Reader) -> Optional[dict]:
+    return {"reason": _unsigned_vb(data)}
 
 
 @map_to(EventType.LOG_END, event_map)

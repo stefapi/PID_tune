@@ -227,8 +227,8 @@ class Reader:
         return self
 
     def __next__(self) -> Optional[int]:
-        if self._frame_data_len == self._frame_data_ptr:
-            return None
+        if self._frame_data_ptr >= self._frame_data_len:
+            raise StopIteration
         byte = self._frame_data[self._frame_data_ptr]
         self._frame_data_ptr += 1
         return byte

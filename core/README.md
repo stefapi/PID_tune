@@ -1,0 +1,78 @@
+# Noyau de la refonte · jalon 0.1 en cours
+
+Ce premier incrément du [plan](../doc/v1/plan-developpement.md) importe les journaux en lecture seule et produit un rapport JSON. Il fonctionne depuis le dépôt sans lancer l’interface historique. Le numéro Python est `1.0.0a1`.
+
+## Essai local
+
+Installer uv et disposer d’un exécutable de confiance `blackbox_decode` dans le PATH, ou préciser `--decoder /chemin/vers/blackbox_decode`. Le binaire externe traite les entrées dans un répertoire temporaire, sans isolation système. Réserver ce prototype à des journaux de confiance.
+
+Depuis la racine du dépôt, ces commandes importent neuf journaux, un doublon et une session volontairement invalide. Le dernier fichier entraîne le code de sortie 1 attendu. Retirer cet argument pour un lot valide.
+
+```bash
+cd core
+uv sync --locked --python 3.12
+work=$(mktemp -d)
+printf 'H Product:Blackbox flight data recorder by Nicholas Sherlock\nH Field I name:broken\nI' > "$work/invalid.bbl"
+uv run --locked python -m pidcore --audit --cache "$work/cache" \
+  ../data/blackbox/chirp/*.bbl ../good_tune.BBL ../stock_tune.BFL \
+  ../good_tune.BBL "$work/invalid.bbl" > "$work/report.json"
+echo "$work/report.json"
+```
+
+Sans option, le cache réside dans `~/.cache/pid-tune-core`. Prévoir environ 3 Go pour le corpus, copies temporaires comprises. Le rapport donne les versions, les options du décodeur, les empreintes SHA-256 du binaire et des entrées, puis les sessions par fichier. Les indices de session commencent à 1. Les intervalles de trames commencent à 0 et excluent la borne de fin. Les temps proviennent du journal en microsecondes.
+
+- `empty` indique un marqueur de fin immédiat. `error` signale un échec local. L’import continue.
+- `partial` indique des réserves dans `warnings`. Le code 0 accepte ces réserves. Même un statut `decoded` ne qualifie pas encore un vol pour le réglage.
+- `chirp: null` indique une détection indisponible. Une liste vide signifie qu’aucun balayage n’a été confirmé selon la convention testée. Sur le corpus 2025.12, le détecteur utilise le mode debug 97, le bit 64 et une excursion de phase d’au moins 30 000 unités. L’axe est estimé par la dispersion des consignes.
+- `continuous_ranges` sépare les retours, répétitions et intervalles supérieurs à 1,5 fois la médiane des durées positives. Croiser ces plages avec les intervalles d’armement et de CHIRP avant toute mesure. Un trou peut correspondre à une pause d’enregistrement.
+- `fields` décrit les colonnes Arrow. La valeur stockée est la valeur du décodeur multipliée par `raw_scale`. Les eRPM restent bruts. Le dictionnaire de paramètres est partiel. `unsupported` indique une interprétation non prise en charge par le noyau.
+
+Ctrl+C interrompt le lot (130). Relancer la commande reprend les sessions terminées. SQLite référence les fichiers Arrow IPC après fermeture et renommage. La clé inclut le hash source, l’offset et les versions du noyau, du cache et des décodeurs. Incrémenter `CACHE_VERSION` si la sémantique change sans changement de version logicielle. Les anciennes entrées restent sur disque. Un changement incompatible de structure SQLite nécessitera un nouvel index. Les fichiers sources permettent de reconstruire intégralement le cache.
+
+## Vérification
+
+```bash
+uv run --locked pytest -q
+PIDCORE_CORPUS=1 uv run --locked pytest -q
+uv run --locked ruff check pidcore tests
+uv run --locked ruff format --check pidcore tests
+uv run --locked mypy --ignore-missing-imports pidcore
+```
+
+Le test du corpus exige les deux fichiers historiques à la racine, les sept [vols récents](../data/blackbox/chirp/) et le décodeur dans le PATH. Il contrôle notamment des valeurs de la première trame I de `8.bbl` à partir des entiers variables, du codage ZigZag et du minimum moteur.
+
+### Comparaison intégrale et compatibilité
+
+Le mode `--audit` décode la session originale avec Orangebox, puis compare les champs I/P et les états S attachés aux trames de `blackbox_decode`, avant conversion des unités. Chaque horodatage doit être unique et croissant. Le rapport `orangebox_audit` compte les trames propres à chaque flux, les écarts par champ et les états lents inconnus. Une horloge invalide ou une erreur du candidat empêche de conclure à un accord. Les coordonnées GPS et les événements ne font pas partie des colonnes comparées.
+
+Le mode intégral est activé par défaut avec le binaire du 13 janvier 2019 identifié par son SHA-256 `95bfe9382c03c46c840ff1326a254122f7d2fef5fbef2fafe466774ae15ba1e5`. Pour les autres binaires, le mode par défaut est `--quick`. Ce mode rapide compare au plus les 512 premières trames Orangebox au début du flux C. Avec le binaire de 2019, il peut perdre des trames autour des événements et conserver des zéros initiaux artificiels. Les caches des deux modes sont distincts.
+
+Deux adaptations concernent uniquement la copie temporaire fournie à ce binaire précis. Elles figurent dans `reference_adaptations`.
+
+1. L’intervalle P entier des journaux 2025.12 est exprimé en fraction. Par exemple, `2` devient `1/2` pour reconstruire les compteurs 0, 2, 4.
+2. En audit, Orangebox indique les bornes exactes des événements de changement de mode (30) et de désarmement (15). Le décodeur ancien perd des trames autour de ces événements. La copie les omet et le rapport conserve type, position dans le fichier original et longueur. Les trames I/P/S sont inchangées. Sur le corpus, 96 changements de mode et 7 désarmements sont concernés.
+
+Orangebox applique l’arithmétique uint32 au prédicteur de gaz des anciens journaux. Les trames GPS et d’origine GPS sont isolées de l’historique I/P. Les événements de reprise et de désarmement sont consommés avec leurs données. Le test synthétique de [test_decoders.py](tests/test_decoders.py) réunit ces cas.
+
+### Résultats de l’audit des neuf journaux
+
+| Journal | Trames initiales | Trames communes après correction | Gain |
+|---|---:|---:|---:|
+| 20250907_aosmini_00 | 507 515 | 507 783 | 268 |
+| 20250907_apex5_00 | 594 726 | 595 169 | 443 |
+| 20250907_flipmini_00 | 493 085 | 493 462 | 377 |
+| 20250908_flipmini_00 | 569 174 | 569 611 | 437 |
+| 20250918_aosmini_00 | 602 327 | 602 761 | 434 |
+| 20250918_aosmini_01 | 658 997 | 659 380 | 383 |
+| 8.bbl | 411 486 | 411 941 | 455 |
+| good_tune.BBL | 154 311 | 154 317 | 6 |
+| stock_tune.BFL | 520 342 | 520 342 | 0 |
+| **Total** | **4 511 963** | **4 514 766** | **2 803** |
+
+Les neuf sessions avec données obtiennent `full_agreement`. Aucun horodatage orphelin et aucun écart de valeur observée ne subsistent. Pour chacun des sept vols récents, la première trame précède le premier état S. Ses cinq champs lents sont conservés comme valeurs nulles dans Arrow et comptés dans `unobserved_slow`. L’avertissement `incomplete_arming` signale cette incertitude. Les 42 balayages sont retrouvés sans trou temporel détecté sur les sept vols. Les deux anciens vols manquent de consignes. Les 788 intervalles longs de `stock_tune.BFL` sont communs aux deux décodages.
+
+**Décision provisoire.** Maintenir le stockage issu de l’adaptateur C et la vérification croisée Orangebox. La préparation des événements dépend d’Orangebox, ce qui limite l’indépendance du contrôle. La qualification de production demande encore des vecteurs indépendants pour davantage de configurations et des essais de corruption en cours de flux. Le réglage reste bloqué. Le calcul temporel et le lecteur Orangebox utilisent encore de la mémoire proportionnelle à la session.
+
+## Inventaire initial
+
+Le dépôt porte une [licence BSD-2-Clause](../LICENSE). Le candidat [Orangebox](../pid_tune/orangebox/__init__.py) 0.3.0+pidtune.1 est sous GPL-3.0-or-later. Le binaire externe n’est pas livré avec ce noyau. Vérifier sa provenance et les conditions de diffusion de l’ensemble avant distribution. Les dépendances directes sont NumPy (BSD-3-Clause) et PyArrow (Apache-2.0). Les outils de développement sont pytest, Ruff et mypy (MIT). Les versions sont fixées dans [uv.lock](uv.lock).

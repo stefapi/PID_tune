@@ -1,0 +1,15 @@
+[project]
+name = "pid-tune-core"
+version = "1.0.0a1"
+requires-python = ">=3.12,<3.13"
+dependencies = ["numpy>=2.0,<3", "pyarrow>=18,<25"]
+
+[dependency-groups]
+dev = ["pytest>=8,<10", "ruff>=0.11", "mypy>=1.15,<2"]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]

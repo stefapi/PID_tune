@@ -54,14 +54,12 @@ def _neg_14bit(data: Iterator[int], ctx: Optional[Context] = None) -> DecodedVal
 @map_to(6, decoder_map)
 def _tag8_8svb(data: Iterator[int], ctx: Optional[Context] = None) -> DecodedValue:
     # count adjacent fields with same encoding
-    group_count = 0
+    group_count = 1
     fdeflen = ctx.field_def_counts[ctx.frame_type]
-    for i in range(ctx.field_index + 1, ctx.field_index + 8):
-        if i == fdeflen:
-            break
+    for i in range(ctx.field_index + 1, min(fdeflen, ctx.field_index + 8)):
         if ctx.field_defs[ctx.frame_type][i].encoding != 6:
-            group_count = i - ctx.field_index
             break
+        group_count += 1
     if group_count == 1:
         # single field
         return _signed_vb(data, ctx)

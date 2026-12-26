@@ -56,6 +56,7 @@ class Parser:
         :param index: The selected log index
         """
         self._events = []
+        self.event_ranges = []  # (type, start, end) relative to frame data
         self._end_of_log = False
         reader = self._reader
         reader.set_log_index(index)
@@ -130,6 +131,14 @@ class Parser:
                 ctx.read_frame_count += 1
                 continue
 
+            # GPS and home records have no loopIteration. They must never
+            # change the clock or predictor history of the I/P stream.
+            if ftype in (FrameType.GPS, FrameType.GPS_HOME):
+                ctx.add_frame(frame)
+                ctx.read_frame_count += 1
+                yield frame
+                continue
+
             # validate frame
             current_time = ctx.get_current_value_by_name(ftype, "time")
             if last_time is not None and last_time >= current_time and MAX_TIME_JUMP < current_time - last_time:
@@ -154,7 +163,8 @@ class Parser:
                 frame = Frame(ftype, frame.data + last_slow.data)
 
             try:
-                FrameType(chr(reader.value()))
+                if reader.tell() < len(reader):
+                    FrameType(chr(reader.value()))
             except ValueError:
                 _log.debug("Dropping {:s} Frame #{:d} because it's corrupt"
                            .format(ftype.value, ctx.read_frame_count + 1))
@@ -190,6 +200,7 @@ class Parser:
         return Frame(ctx.frame_type, result)
 
     def _parse_event_frame(self, reader: Reader) -> bool:
+        start = reader.tell() - 1
         byte = next(reader)
         try:
             event_type = EventType(byte)
@@ -199,7 +210,8 @@ class Parser:
         _log.debug("New event frame #{:d}: {:s}".format(self._ctx.read_frame_count + 1, event_type.name))
         parser = event_map[event_type]  # type: EventParser
         event_data = parser(reader)
-        self.events.append(Event(event_type, event_data))
+        self._events.append(Event(event_type, event_data))
+        self.event_ranges.append((event_type, start, reader.tell()))
         if event_type == EventType.LOG_END:
             self._end_of_log = True
         return True
