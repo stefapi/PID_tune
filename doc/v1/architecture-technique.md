@@ -1,0 +1,392 @@
+# pid_tune 1.0 · Architecture technique proposée
+
+[Plan par version](plan-developpement.md) · [Spécifications fonctionnelles et recette](specifications-fonctionnelles.md) · [Prototype de comparaison](../arrets_v1.html) · [Banc de validation](../vols_chirp.py)
+
+## 1. Décision d’architecture
+
+Construire une **application locale avec un moteur Python indépendant et une interface web embarquée**, livrés ensemble. Un lanceur démarre le serveur sur la boucle locale et ouvre un onglet dans le navigateur. Les fichiers, les calculs et les annotations restent sur le poste. Un utilisateur peut exécuter le même moteur en ligne de commande pour reproduire une analyse.
+
+Ce choix garde NumPy et SciPy au cœur du projet, permet des graphiques synchronisés et évite d’imposer une installation de Node à l’utilisateur. Le navigateur exige un protocole local et un contrôle de session. Si une fenêtre native autonome devient indispensable, une enveloppe de bureau pourra remplacer le lanceur sans déplacer les calculs.
+
+| Option | Intérêt | Décision proposée |
+|---|---|---|
+| Python + FastAPI + React/TypeScript | Réutilisation des calculs et interface interactive, API testable et outils de traitement par lots | Retenir pour la V1 |
+| PySide6 + pyqtgraph | Interface native et une seule chaîne de développement | Alternative si l’ouverture dans le navigateur est refusée. Nécessite de développer les interactions graphiques dans Qt |
+| Application entièrement dans le navigateur | Déploiement statique | Reporter. Porter le décodage, les traitements et la gestion mémoire augmenterait le périmètre initial |
+| Services distants et base partagée | Collaboration entre utilisateurs | Aucun besoin en V1. Éviter les transferts de journaux et la gestion des comptes |
+
+### Schéma d’exécution
+
+```mermaid
+flowchart TB
+    Pilote["Navigateur local · React et TypeScript"]
+    CLI["CLI de validation"]
+    API["FastAPI · fichiers statiques, contrats, progression"]
+    APP["Cas d’usage et contexte de sélection"]
+    LIB["Bibliothèque · profils et configurations"]
+    VIEW["Explorateur et export CSV"]
+    MULTI["Comparaison multivol et synthèse"]
+    JOB["Processus de calcul isolé"]
+    DEC["Adaptateur de décodage"]
+    CORE["Catalogue de signaux et calculs Python"]
+    ANALYSIS["PID · filtres · CHIRP · événements"]
+    DIAG["Diagnostics et preuves"]
+    ADV["Tuning Advisor · règles, dépendances et priorités"]
+    SIM["Essai de filtres statiques"]
+    CHECK["Vérification avant et après"]
+    DB[("SQLite · index et annotations")]
+    CACHE[("Fichiers locaux · Arrow IPC et résolutions graphiques")]
+    Pilote -->|HTTP local et événements SSE| API
+    API --> APP
+    CLI --> APP
+    APP --> LIB --> DB
+    APP --> VIEW --> CACHE
+    APP --> MULTI --> DB
+    APP --> DB
+    APP -->|Travail identifié et annulable| JOB
+    JOB --> DEC --> CORE
+    CORE --> ANALYSIS --> DIAG
+    ANALYSIS --> CACHE
+    DIAG --> CACHE
+    DIAG --> ADV --> CACHE
+    CORE --> SIM --> CACHE
+    APP --> CHECK
+    CHECK --> MULTI
+    CHECK --> DB
+    CORE --> CACHE
+    APP -->|Lecture des extraits| CACHE
+    JOB -->|Résultat et état| APP
+```
+
+Le serveur et la CLI appellent les mêmes cas d’usage. Le moteur ne connaît ni HTTP, ni React, ni SQLite. Toutes les valeurs métier viennent de Python. TypeScript gère la navigation, le rendu et les sélections.
+
+## 2. Socle technique et limites de responsabilité
+
+| Bloc | Choix initial | Mission |
+|---|---|---|
+| Exécution | Python 3.12 proposé, pyproject.toml et verrouillage uv | Environnement reproductible, commande de test et paquets |
+| Calcul | NumPy, SciPy, structures de données typées | Traces colonnaires, FFT, intégrales, détection et distances |
+| API | FastAPI, Pydantic, Uvicorn, OpenAPI | Validation des demandes, erreurs structurées et types TypeScript générés |
+| Interface | React, TypeScript, Vite, TanStack Query | État de consultation, invalidation des résultats et annulation des requêtes obsolètes |
+| Signaux | uPlot pour les séries temporelles, Canvas pour les cartes de spectre | Curseur et zoom partagés, superpositions, tracés discontinus |
+| Stockage | SQLite via sqlite3, Arrow IPC par session et bloc | Index transactionnel, annotations durables, tableaux binaires recréables et lisibles par segments |
+| Tests | pytest, tests de propriétés, Vitest et Playwright | Comparaison numérique, cas limites, contrats et parcours hors ligne |
+
+**Organisation proposée**, à créer progressivement. L’arborescence décrit la cible et ne représente pas encore le contenu du dépôt.
+
+```text
+src/pid_tune/
+  domain/             unités, champs, segments, événements, mesures et motifs
+  analysis/           fonctions pures et profils de règles versionnés
+    segmentation.py   validité, modes, lacunes et régimes
+    events.py         arrêts, inversions et variations des gaz
+    metrics.py        réponse temporelle, limites et observations tronquées
+    matching.py       sélection, distance et justification des témoins
+    spectral.py       Welch, bruit et réponse régularisée
+    signals.py        catalogue, unités, calculs dérivés et validité
+    pid.py            suivi, erreur, contributions et couplage
+    filters.py        modèles par firmware, pics, RPM et atténuation
+    chirp.py          répétitions, bandes communes et écarts
+    diagnostics/      règles versionnées et références aux preuves
+  advisor/
+    engine.py         évaluation déterministe et orchestration
+    evidence.py       preuves, témoins et couverture
+    compatibility.py  paramètres disponibles, alias, unités et portée
+    confidence.py     qualification des observations et des actions
+    conflicts.py      dépendances, incompatibilités et dédoublonnage
+    priorities.py     ordre stable et motifs de priorité
+    simulation.py     essai statique isolé, sans effet sur la référence
+    validation.py     contrôle descriptif avant et après modification
+    rules/            PID, filtres, radio, feedforward, TPA, modes et moteurs
+  application/
+    jobs.py           import, progression, annulation et cache
+    selections.py     périmètre commun à toutes les vues
+    library.py        profils, liens aux vols et configurations
+    comparison.py     matrice multivol, appariement et deltas
+    dashboard.py      synthèse de résultats versionnés
+    exports.py        export natif par blocs
+  adapters/
+    decoding/         protocole, adaptateurs et normalisation par firmware
+    storage/          SQLite, migrations, Arrow et cache graphique
+  api/                routes, schémas et serveur local
+  cli.py              analyse et export de validation
+web/src/
+  features/           dashboard, explorer, pid, filters, events,
+                      diagnostics, advisor, compare, profiles et import partagé
+  charts/             axe temporel, curseur, zoom et enveloppes
+  api/                client généré à partir d’OpenAPI
+tests/
+  unit/  contracts/  corpus/  integration/  e2e/
+data/blackbox/chirp/   corpus de référence existant, non inclus dans le binaire
+```
+
+Les imports vont des adaptateurs vers les contrats du domaine. Les cas d’usage reçoivent les adaptateurs par injection simple. Aucun besoin de bus distribué, de service de tâches externe ou de base de données serveur. Le calcul lourd se fait dans un processus séparé pour que l’annulation et le zoom restent réactifs.
+
+## 3. Import et décodage — premier risque à lever
+
+**D01.** Définir un contrat commun avant de choisir le décodeur définitif. Un adaptateur fournit une liste de sessions, leurs en-têtes et un flux de blocs de trames horodatées, avec les avertissements de décodage. Il ne réalise aucune détection de geste.
+
+1. Lire le fichier en flux, vérifier sa structure, calculer son empreinte SHA-256 et écrire une copie de travail temporaire. Réutiliser un import identique. Un fichier inaccessible ou une limite de ressources atteinte produit un message localisé.
+2. Repérer les sessions par en-têtes valides et offsets. Distinguer les trames principales, lentes, les changements d’état et événements. Les données GPS sont ignorées pour les analyses V1. Ne jamais associer une trame GPS à une ligne de mesures PID.
+3. **Référence initiale de développement** : encapsuler le CLI blackbox_decode utilisé dans le [banc existant](../vols_chirp.py), sans shell, version et arguments enregistrés. Son binaire local date de 2019. Il sert à reproduire les résultats, sans présumer de sa compatibilité générale. Ne pas dépendre en production d’un exécutable pris au hasard dans le PATH.
+4. **Candidat de production** : évaluer le décodeur Python Orangebox existant derrière le même contrat. Comparer les deux sorties à des extraits indépendants du visualiseur Betaflight, notamment sur les champs signés, la haute résolution, les changements de mode et les horodatages. Si les divergences persistent, conserver l’adaptateur validé uniquement sur les formats qualifiés et bloquer les mesures touchées ailleurs.
+5. Cartographier les champs par nom dans chaque session, conserver provenance, facteur d’échelle et état de présence. N’appliquer les facteurs de haute résolution qu’aux grandeurs concernées. Conserver les états lents jusqu’au prochain changement valide, sans franchir une coupure ni extrapoler avant le premier état connu.
+6. Écrire les blocs normalisés, vérifier les bornes et durées, finaliser atomiquement le cache puis publier les métadonnées. Une erreur sur une session conserve les autres. Ne jamais écrire dans le dossier du fichier source.
+
+**Condition de choix.** Vérifier les sept vols, les deux historiques et des fixtures ciblées avant de retenir un adaptateur. Pour des trames correspondantes, exiger l’égalité des champs entiers bruts et des changements de mode, puis un écart au plus égal au pas de quantification après conversion. Documenter les trames perdues ou rejetées. Toute divergence inexpliquée sur le temps, le signe, le facteur ×10 ou les gaz bloque la qualification de la famille de firmware. Vérifier les licences de redistribution avant l’empaquetage des décodeurs et autres dépendances.
+
+## 4. Données et reproductibilité
+
+### Objets persistants et résultats dérivés
+
+| Objet | Clé et contenu | Persistance |
+|---|---|---|
+| Source | SHA-256 du contenu, libellé, taille, état de disponibilité | SQLite. Copie brute temporaire purgée après normalisation par défaut |
+| Session | Source + offset, ordre, profil matériel déclaré, firmware, en-têtes utiles, capacités et cadence | SQLite |
+| Bloc | Session, bornes temporelles, index de trames, schéma, masques de validité | Arrow IPC sur disque |
+| Segment | Session, intervalle continu, mode, lacunes et motifs de rejet | SQLite et index des blocs |
+| Analyse | Session, versions du décodeur et des règles, paramètres sérialisés canoniquement, état | SQLite |
+| Événement | Analyse, famille, axe, sens, t₀, bornes, contexte, qualité | SQLite, index sur analyse/axe/famille/temps |
+| Mesure | Événement, identifiant de métrique, valeur nullable, unité, durée, état, motif, trames sources | SQLite ou résultat calculé à la demande |
+| Annotation | Empreinte source, offset, temps d’origine, famille, axe, note, décision, version associée | SQLite, séparée des caches de calcul |
+| Paire de gestes | Deux identifiants d’événements, règles et écarts de critères, horizon commun | Calcul à la demande, exclusions conservées comme annotations |
+| Profil de drone | Identifiant stable, nom, matériel, valeurs optionnelles, unités, photo et archivage | SQLite, photo locale décodée et réencodée sans métadonnées |
+| Association | Session, profil facultatif, copie des valeurs matérielles retenues, provenance, éventuelle correction | Une association active par session. Les modifications du profil ne changent pas la copie historique |
+| Configuration | En-tête source, valeurs normalisées, alias et version de dictionnaire, empreinte du sous-ensemble comparable | SQLite. Ne pas déduire une identité matérielle de la configuration |
+| Modèle de pistes | Nom, liste ordonnée de canaux logiques, couleurs, unités, échelles et révision | SQLite, sans référence aux échantillons |
+| Résultat scientifique | Sélection, algorithme, métriques, fréquences ou cellules, masques et index des fenêtres | Résumés SQLite, tableaux volumineux en Arrow |
+| Diagnostic | Règle, périmètre, sévérité, confiance, raisons, preuves, témoins, hypothèses et statut utilisateur | Calcul reproductible, décision utilisateur conservée séparément |
+| Évaluation Advisor | Sélection, révision des preuves, dictionnaire firmware, version des règles, objectif, statuts et graphe des blocages | Résultat dérivé versionné, calculable à nouveau |
+| Variante de filtrage | Référence immuable, étages modifiés, cadence, entrée, hypothèses et bandes valides | Copie de travail locale isolée du profil réel |
+| Fiche de vérification | Instantané du conseil A, configuration et preuves utiles, cible, indicateurs secondaires, éventuel B, différences et verdict par indicateur | SQLite. Révisions explicites, état en attente, comparée ou archivée |
+| Comparaison multivol | Deux à quatre sélections, référence, axes, méthodes et conditions communes | État de consultation, résultats par session réutilisables |
+
+Les intervalles sont semi-ouverts [début, fin[. Conserver le temps natif et un temps relatif en entiers de 64 bits, en µs. Les mesures continues utilisent des secondes et du float64 dans les calculs. Stocker les signaux en types compacts avec unité explicite et masque de validité. Pour PID, moteurs et eRPM, garder le champ brut si l’échelle physique est inconnue. Ne pas imposer quatre moteurs ni trois termes présents par axe.
+
+Les coordonnées GPS et les identifiants matériels inutiles ne sont pas indexés. Si des champs de localisation sont décodés, ils sont isolés dans le cache de signaux et masqués par défaut. Les diagnostics, vignettes et journaux techniques les excluent. Un cache local contient néanmoins des données de vol personnelles. Utiliser le répertoire applicatif de l’utilisateur avec accès local restreint. « Vider le cache » conserve l’index minimal et les notes, puis demande de rouvrir l’original si les signaux ont été supprimés. « Oublier le vol » retire les données locales et, après confirmation, les annotations associées. Aucune suppression de l’original.
+
+### Contrat de sélection partagé
+
+Chaque espace utilise le même objet immuable `Selection` : session, bornes temporelles en µs, liste des segments admissibles, axes, modes, plages de gaz ou RPM, amplitude de consigne, exclusions et profil de calcul. Le curseur graphique et le zoom restent indépendants jusqu’à l’action « Analyser cette plage ». Les bornes sont limitées à la session. Un ensemble vide est un résultat explicite. La comparaison conserve une sélection distincte par vol.
+
+Une réponse inclut son identifiant de sélection, sa révision, l’identifiant de calcul, les unités, la couverture et les avertissements. Le tableau de bord consomme les mêmes résumés que les vues détaillées. Aucun calcul de diagnostic supplémentaire dans le navigateur. Les cartes pointent vers une sélection plus une preuve, par exemple un événement ou un ensemble de fenêtres spectrales. La navigation restaure le contexte sans inclure les données brutes dans les URL.
+
+### Invalidation
+
+- Clé de décodage = empreinte + offset + version du décodeur + version du schéma et des conversions.
+- Clé d’analyse = clé de décodage + sélection canonique + métadonnées effectives nécessaires + identifiant du moteur + profil de paramètres + versions des algorithmes. Un changement de détecteur ne redécode pas le log.
+- Clé graphique = bloc + canaux + intervalle + résolution. Un zoom ne relance jamais une analyse de vol.
+- Pour chaque modification, invalider seulement les résultats dépendants. Les annotations survivent aux recalculs. Si le rapprochement avec le nouvel événement est ambigu, proposer la réassociation manuelle.
+- Un seul écrivain logique gère SQLite. Le processus de calcul écrit dans un espace temporaire propre à sa tâche. Les travaux interrompus restent invisibles à la consultation. Au redémarrage, signaler les tâches inachevées et nettoyer les temporaires sans toucher aux résultats publiés.
+
+## 5. Moteur scientifique
+
+### Catalogue de signaux et export
+
+Le décodeur publie un descripteur par signal : nom logique, champ natif, composante, unité, cadence, source, conversion, validité et nature continue ou discrète. Conserver les champs inconnus accessibles en brut. Le catalogue des signaux calculés forme un graphe de dépendances sans cycle. Chaque fonction déclare ses entrées, sa granularité, son contexte avant et après le bloc, ses unités et ses conditions d’indisponibilité. Les modèles d’affichage utilisent des identifiants logiques. La V1 propose un catalogue fermé, sans exécution de formules saisies.
+
+| Calcul | Convention de départ | Cas limite |
+|---|---|---|
+| Somme PID | Addition des termes disponibles sur le même axe et au même instant | Nommer les termes inclus, signaler si incomplet ou si les limites de mixage sont inconnues |
+| Poids d’un terme | Valeur absolue divisée par la somme des valeurs absolues des termes requis | Somme nulle ou terme nécessaire absent → indisponible |
+| Accélération angulaire | Dérivée locale du gyro sur horodatages natifs, lissage éventuel documenté | Masquer les bords non calculables et les coupures |
+| Puissance | Tension en volts × intensité en ampères alignées | Aucun calcul hors de la période de validité commune |
+| Énergie locale | Intégrale de la densité de puissance sur la bande choisie et fenêtre identifiée | Pas de zéro pour une bande non observable |
+| Moteurs | Écart des commandes sur la même échelle, proximité des bornes documentées | Un écart ne donne pas une mesure de poussée |
+
+Évaluer seulement les colonnes demandées. Générer le CSV en flux depuis ces mêmes fonctions, avant réduction pour affichage. Un en-tête versionné décrit les unités et le temps. Les états lents ne sont maintenus que sur leur domaine valide. Échapper les chaînes non fiables destinées aux tableurs sans altérer les valeurs numériques négatives. Éviter les noms de fichier issus directement du log. Une annulation arrête le producteur et invalide le résultat incomplet.
+
+### Temps, événements et mesures
+
+Estimer l’intervalle attendu avec les horodatages et les diviseurs d’en-tête. Repérer les doublons, ruptures, redémarrages et retours du compteur. Un écart supérieur à 1,5 fois la période locale est un premier seuil de lacune à calibrer. Conserver le diagnostic. Les intégrales et durées emploient les timestamps réels. Rééchantillonner seulement à l’intérieur d’un bloc continu pour les opérations qui exigent un pas uniforme. Appliquer un filtre anti-repliement avant toute réduction de cadence scientifique.
+
+Les détecteurs lisent consignes et contexte, puis les métriques lisent les sorties. Cette séparation garantit qu’un changement du gyro ne modifie pas les gestes retenus. Aux frontières des blocs, conserver l’état du détecteur et le contexte nécessaire avant/après, puis dédupliquer par instant d’ancrage. Tester explicitement l’invariance à la taille des blocs.
+
+### Témoins
+
+Filtrer d’abord par métadonnées et tolérances de F07. Sur une grille commune de −150 ms à t₀, calculer l’écart quadratique des consignes orientées et normalisées par le plus grand pic. Conserver l’écart absolu de pic comme variable distincte. Comparer la pente, les gaz et les commandes secondaires sur les mêmes temps. Respecter les pics plafonnés. Ne déformer aucune série dans le temps.
+
+Pour le premier prototype, ordonner par moyenne des écarts normalisés sur les critères obligatoires, à poids égaux, avec règle de départage déterministe par session et t₀. Afficher chaque contribution. Pour un critère optionnel, ne le faire entrer dans le classement que s’il est disponible pour tous les candidats de la recherche. Sinon le présenter en contexte. Un critère obligatoire absent rend la paire manuelle. Aucun pourcentage de « similarité » tant que la distance n’est pas calibrée.
+
+En V1.0, un événement source produit une liste ordonnée de voisins. La V1.1 pourra appliquer une affectation bipartite de coût minimal, avec possibilité de rester sans paire, sur le même ensemble de candidats. Ne jamais réutiliser les sorties à expliquer pour sélectionner le groupe contrôle.
+
+### Spectres et réponse
+
+- Calculer les spectres par blocs, fenêtre de Hann d’environ 0,5 s arrondie à la puissance de deux supérieure et recouvrement de 50 % pour le profil initial. Publier N, cadence et résolution réelle. Normaliser la densité unilatérale par la cadence et l’énergie de fenêtre. Contrôler la puissance intégrée sur signaux synthétiques.
+- Accumuler Sxx, Syy et Sxy = somme de conj(X)Y sur les mêmes fenêtres. Le suivi H = Sxy/Sxx et la cohérence |Sxy|²/(Sxx Syy) sont masqués si l’énergie d’entrée ou le nombre de fenêtres ne suffisent pas. Une seule fenêtre ne justifie jamais une cohérence qualifiée.
+- Profil exploratoire vol libre repris du [banc](../vols_chirp.py) : cohérence globale ≥ 0,8 et, dans trois des quatre blocs temporels, cohérence ≥ 0,7 et écart complexe relatif ≤ 15 %. Conserver les motifs par fréquence. Ces seuils ne s’appliquent pas tels quels à un balayage unique. Un bloc avec un dénominateur trop petit n’est pas un vote favorable.
+- Isoler la déconvolution de Wiener historique derrière une interface testable. Valider régularisation, réponse impulsionnelle, plateau et dispersion sur plusieurs manœuvres. Garder la reconstruction expérimentale hors des conclusions si la référence continue ou les hautes fréquences sont insuffisantes.
+- La comparaison CHIRP sert de test de cohérence, sans transformer automatiquement le suivi mesuré en boucle ouverte. La compensation du feedforward étudiée reste dans les outils de recherche.
+
+### Suivi PID et qualification des résultats
+
+Calculer les statistiques temporelles sur durées valides uniquement. Pondérer les agrégats par durée si le pas varie. Conserver les effectifs par manœuvre pour ne pas assimiler des échantillons adjacents à des répétitions indépendantes. Les résultats d’un changement de signe, d’un arrêt réel et d’une réponse reconstruite portent des identifiants de méthode distincts.
+
+- **F et I** : suivre l’attaque de F avec la variation de consigne et l’évolution de I avec l’erreur persistante. Présenter valeurs et plages, sans inférer un changement de gain. Conserver les axes dont D ou F est explicitement nul.
+- **D** : mesurer son opposition à l’accélération du gyro après normalisation des signes. Afficher l’énergie de D dans une bande connue et les arrêts associés. Le décalage temporel de filtrage et les limites de commande restent des facteurs de confusion.
+- **Couplage** : sélectionner les périodes de commande dominante à partir des entrées uniquement. Rapporter par axe secondaire le rapport RMS de la réponse transverse à celle de l’axe principal, au-dessus du seuil minimal d’excitation validé, et l’activité de consigne secondaire. Si le dénominateur est trop faible, masquer le rapport. Ne pas confondre association et couplage mécanique prouvé.
+- **Réponse indicielle et Bode** : documenter détection du plateau, durée d’observation et seuil de franchissement. Interpoler entre points adjacents qualifiés uniquement. Une bande trouée ne justifie pas une fréquence de coupure.
+
+### Filtres et spectres en fonction du régime
+
+Produire une table de fenêtres avec identifiant, segment, bornes, gaz, régime par moteur, puissance et motifs de rejet. Les vues FFT, densité et spectrogramme partagent les mêmes axes fréquentiels quand les paramètres le permettent. Normaliser l’amplitude FFT par le gain cohérent de la fenêtre, indépendamment de la normalisation en puissance. Moyenner les puissances en unités linéaires avant conversion en dB. Stocker le nombre de fenêtres par cellule et un index inversé vers les fenêtres sources.
+
+Convertir la télémétrie électrique selon le facteur d’enregistrement du firmware avant toute conversion mécanique. Pour une valeur en tours électriques par minute, fréquence mécanique en Hz = eRPM / (60 × nombre de paires de pôles). La raie de rang n vaut n fois cette fréquence. Vérifier la vraisemblance, la couverture et Nyquist par moteur. Une modification du nombre de pôles invalide cartes RPM, harmoniques et diagnostics liés, sans redécoder les trames ni recalculer la réponse temporelle.
+
+Décrire la chaîne gyro et D par un graphe d’étages issu d’une table versionnée par famille de firmware et options. Chaque étage porte son statut, les paramètres d’en-tête et, si connu, un modèle de réponse. Pour les filtres dynamiques, montrer une enveloppe conditionnée au régime ou aux gaz. Ne pas attribuer une fonction de transfert fixe à un filtre adaptatif. En l’absence de description vérifiée, retourner la liste des réglages connue et un statut d’ordre inconnu.
+
+Pour la chaîne mesurable, estimer H entre gyro avant et après filtrage. Convention d’atténuation positive en réduction, −20 log₁₀ du module de H. Retard de groupe apparent = −dφ/dω, phase déroulée en radians sur bande contiguë cohérente, régression locale documentée et horodatages alignés. Indiquer les bornes de régression. Le rapport de puissances reste une comparaison énergétique distincte si H ne peut être estimé.
+
+### CHIRP et comparaison fréquentielle
+
+Détecter l’activité par des règles de firmware versionnées combinant états de vol et indices de balayage. Ne pas fixer un index de debug universel. Documenter l’axe explicite ou inféré et rejeter les ambiguïtés. Conserver chaque répétition séparément. Estimer H par répétition, puis comparer les valeurs complexes avant agrégation. Pour le corpus actuel, conserver à titre expérimental la règle du [banc CHIRP](../vols_chirp.py) sur deux répétitions, cohérence ≥ 0,8 et désaccord relatif ≤ 15 %. Une répétition unique ne mesure pas la répétabilité.
+
+Comparer à la sélection libre via une grille commune limitée à la résolution la plus faible. Interpoler réel et imaginaire entre voisins valides uniquement. Sur les points communs, calculer la médiane de la valeur absolue de H_libre/H_CHIRP − 1 en excluant les références quasi nulles. Renvoyer les fréquences et exclusions, y compris si le résultat est vide. Afficher les différences de feedforward, de mode, de tension et de régime quand ces informations existent. Garder les références expérimentales distinctes du profil de production.
+
+### Diagnostics, comparaisons et synthèse
+
+Chaque règle de diagnostic reçoit des mesures typées, un contexte et un groupe de témoins éventuellement vide. Elle retourne un identifiant stable, une version, une famille, les plages sources, des observations, les hypothèses, les limites, la sévérité et la confiance. Relier les occurrences sur des fenêtres voisines par famille et axe. Conserver la liste d’origine. Les marqueurs de saturation et d’oscillation peuvent appartenir au même épisode. Une exclusion manuelle invalide les taux et les cartes correspondants. Ne jamais fabriquer une cause lorsque deux explications restent possibles.
+
+Le comparateur de configurations utilise des clés canoniques qualifiées par version, type et unité. Différencier absent, nul, désactivé et incompatible. Une empreinte identique n’est probante que sur les champs comparés. Pour chaque session, calculer les résultats indépendamment et sur l’intersection des conditions retenues. Les comparaisons scalaires exigent une convention, une unité et un horizon compatibles. Renvoyer les écarts B − A par rapport à une référence modifiable et les refus motivés. Les grandeurs logarithmiques restent en dB. Les temps des vols ne sont pas mis bout à bout.
+
+La synthèse assemble les résultats disponibles par sélection. Prioriser la lecture des métadonnées puis les traces et les indicateurs rapides. Les spectres et diagnostics sont asynchrones. Le changement de session annule les requêtes devenues inutiles sans interrompre une tâche partagée. Ignorer toute réponse de révision obsolète, même si elle arrive après la réponse courante.
+
+### Tuning Advisor · F18 à F21
+
+**Limite de responsabilité.** Le diagnostic décrit les phénomènes. Le module Python `advisor` décide quelles vérifications ou orientations afficher en utilisant des faits typés. Il ne communique ni avec la carte ni avec un service distant. Les textes sont construits à partir de libellés localisés, des unités et des raisons retournées par les règles. La CLI de test et l’interface partagent ce moteur.
+
+#### Contrat et exécution des règles
+
+Chaque règle déclare son identifiant et sa révision, famille, versions de firmware qualifiées, paramètres canoniques, unités et prérequis, minimum de couverture documenté, contre-indications, portée par axe et régime, métrique attendue, indicateurs secondaires et jeux de tests. Une règle de contrôle peut être livrée avant la qualification d’une direction. Les règles sont des fonctions pures revues avec le code et regroupées en un jeu versionné. Les réglages du log ne sont jamais interprétés comme des expressions exécutables.
+
+1. Construire un instantané de la sélection, du profil associé et des observations F08 à F14. Inclure les intervalles sources, les exclusions, la provenance, l’objectif facultatif et la disponibilité de chaque analyse. Une tâche non terminée garde l’état « calcul en cours ».
+2. Résoudre chaque paramètre avec le dictionnaire du firmware. Distinguer non pris en charge, absent du log, désactivé et valeur nulle. Développer les curseurs en ensembles de paramètres et axes affectés pour contrôler les recouvrements. Un alias ambigu interdit une direction.
+3. Évaluer les règles compatibles. Chaque résultat contient une action qualitative, des identifiants de preuves, d’éventuels témoins, une justification, des limites, une hypothèse alternative, le bénéfice attendu, la contrepartie et le contrôle à effectuer. Une règle sans observations qualifiées retourne un manque explicite. Le statut d’un diagnostic et la confiance dans une action sont indépendants.
+4. Regrouper les actions identiques sur périmètres compatibles et dédupliquer leurs preuves. Détecter les directions opposées ou les paramètres touchés deux fois par un curseur et un gain. Bloquer les orientations incompatibles. Un danger mécanique ou une autorité insuffisante ne bloque que les actions dépendantes. Une modification multiaxe est bloquée si un axe concerné ne satisfait pas ses prérequis.
+5. Ordonner le graphe par dépendances, puis priorité de famille F19, sévérité observée, confiance et identifiant stable. Rejeter les cycles de règles en test. Si un cycle apparaît avec les données, bloquer son groupe et exposer le motif sans direction. Masquer une carte est une préférence d’affichage, distincte de l’exclusion d’une preuve et du traitement d’un blocage.
+6. Valider le résultat avant publication. Une direction exige une règle qualifiée, le statut recommandé ou optionnel, une portée connue, des preuves vérifiables et zéro blocage. Sans couverture, ne jamais conclure « conserver ». Les cas non couverts sont listés même quand les autres familles sont satisfaisantes.
+
+Exemple de contrat de sortie fictif, volontairement limité à un contrôle bloqué. Le schéma fermé exclut valeur cible, multiplicateur proposé et commande d’écriture. Les mesures chiffrées restent accessibles par les références de preuve.
+
+```json
+{
+  "rule_id": "pid.stop_damping",
+  "rule_version": "1.0",
+  "scope": {"axis": "pitch", "regime": "low_throttle"},
+  "status": "blocked",
+  "action": "inspect",
+  "direction": null,
+  "parameter_ids": ["damping"],
+  "evidence_ids": ["event_42", "spectrum_8"],
+  "blocked_by": ["mechanical.peak", "filters.d_noise"],
+  "reason": "unresolved_noise",
+  "observation_confidence": "high",
+  "action_confidence": "insufficient",
+  "target_metric": "reverse_peak",
+  "guard_metrics": ["d_band_power", "tracking_rms"]
+}
+```
+
+#### Essai statique indépendant
+
+Réutiliser les modèles validés de F12. Comparer référence et variante sur une même grille, à fréquence de traitement connue. Vérifier paramètres, stabilité numérique des coefficients et bande admissible avant calcul. Limiter la première implémentation aux étages statiques explicitement testés, par exemple PT1. Ne pas substituer la fréquence du journal à celle de la boucle firmware.
+
+Pour le rejeu échantillonné, exiger un signal d’entrée réellement enregistré au bon endroit, sans décimation incompatible. Initialiser les états à chaque bloc, exclure le transitoire initial et utiliser les mêmes fenêtres dans les deux cas. En présence d’un étage adaptatif inconnu en amont et sans entrée intermédiaire, limiter le résultat au modèle théorique de l’étage connu. Retourner les modes « théorique », « rejeu de trace » ou « indisponible » et leurs limites. Les résultats simulés portent une provenance distincte, exclue des faits de vol et des levées de blocage. La clé de simulation comprend la variante, la cadence et la version du modèle.
+
+#### Vérification et cycle de vie
+
+Figer les preuves et critères de A avant de consulter B. Le comparateur F15 confirme l’identité, la configuration, les changements réellement observables et le domaine commun. Utiliser F07 pour les témoins. Comparer les indicateurs avec les mêmes méthodes et seuils versionnés, à horizon commun. L’inversion du sens favorable pour certaines métriques est déclarée par règle. Une tolérance non validée, des modifications multiples ou des conditions incompatibles interdisent une attribution au paramètre. Conserver les deltas descriptifs. Une amélioration de la cible ne masque aucune dégradation secondaire.
+
+Clé de calcul Advisor = sélection canonique + versions des règles et du dictionnaire + révisions des preuves, témoins et paramètres matériels utiles + objectif. Invalider les résultats et le résumé F17 sur modification pertinente. L’instantané initial reste consultable avec le statut « obsolète » si nécessaire. Une réévaluation crée une nouvelle révision. Si une source est oubliée, proposer la suppression des fiches liées ou leur conservation sans les extraits supprimés et marquer le lien indisponible. Ne pas restaurer des données volontairement effacées.
+
+## 6. Interface locale et contrats
+
+Le lanceur sert les ressources compilées et l’API depuis la même origine sur 127.0.0.1 et un port disponible. Lier la session à un jeton aléatoire remis au navigateur à l’ouverture, échangé contre un cookie de session HttpOnly et SameSite strict. Contrôler Host, origine et requêtes de modification. Ne pas autoriser les origines arbitraires. Aucun chemin arbitraire fourni par le navigateur ne doit donner accès au disque. Les téléchargements locaux utilisent un identifiant opaque. Aucune dépendance à un CDN, aucune télémétrie par défaut.
+
+| Contrat proposé | Comportement |
+|---|---|
+| POST /api/v1/imports | Import en flux, renvoie 202 et un identifiant de tâche par fichier |
+| GET /api/v1/jobs/{id} et /jobs/{id}/events | État consultable et progression SSE avec reprise par consultation de l’état |
+| DELETE /api/v1/jobs/{id} | Annulation idempotente et arrêt du sous-processus de décodage concerné |
+| GET /api/v1/sessions/{id} | En-têtes interprétés, capacités, segments, avertissements et versions |
+| GET /api/v1/sessions/{id}/events | Filtres, pagination stable et compteurs, y compris les motifs d’exclusion |
+| GET /api/v1/sessions/{id}/signals | Canaux autorisés, plage en µs, largeur en pixels et mode natif ou enveloppe |
+| GET /api/v1/events/{id} et /events/{id}/matches | Trames sources, mesures détaillées, témoins et critères de rejet |
+| POST /api/v1/event-comparisons | Deux événements, mesures communes, limites et deltas orientés B − A |
+| POST /api/v1/advisor/evaluations | Sélection et objectif, retourne un résultat versionné ou une tâche. Lecture via GET /api/v1/results/{id} |
+| POST /api/v1/advisor/filter-trials | Référence et variante locale saisie, retourne courbes, origine et limites sans toucher au profil |
+| POST /api/v1/advisor/checks | Créer une fiche à partir d’un conseil A et de ses critères |
+| GET /api/v1/advisor/checks/{id} | Consulter la fiche et ses révisions, y compris les résultats devenus obsolètes |
+| POST /api/v1/advisor/checks/{id}/reviews | Évaluer B via le comparateur et ajouter une révision, sans modifier A |
+| PATCH /api/v1/advisor/checks/{id} | Archiver ou réouvrir la fiche avec contrôle de révision |
+| POST /api/v1/comparisons | Deux à quatre sélections, référence, diff de configuration, grille commune, mesures et refus par session |
+| GET /api/v1/sessions/{id}/channels | Catalogue natif et calculé, capacités, unités et dépendances |
+| GET, POST, PUT, DELETE /api/v1/layouts | Lister, créer, modifier ou retirer une vue par identifiant |
+| POST /api/v1/exports | Sélection, champs et format CSV, produit un flux local annulable |
+| POST /api/v1/analyses | Sélection et famille PID, filtres, CHIRP ou diagnostics, renvoie une tâche réutilisable |
+| GET /api/v1/results/{id} | Résultats, provenance, versions, liens de preuve et motifs d’absence |
+| GET /api/v1/sessions/{id}/dashboard | Synthèse progressive qualifiée par sélection et révision |
+| GET, POST, PATCH /api/v1/profiles | Bibliothèque, création, modification et archivage par identifiant |
+| PUT /api/v1/sessions/{id}/profile | Liaison, confirmation de métadonnées ou dissociation, invalidation ciblée |
+| POST /api/v1/sessions/{id}/spectra | Paramètres validés, résultat en cache ou tâche asynchrone |
+| PUT /api/v1/events/{id}/annotation | Correction ou exclusion avec contrôle de révision pour éviter un écrasement |
+| DELETE /api/v1/sessions/{id} | Oubli local après confirmation, sans effacer les autres sessions du fichier |
+
+Exemple de réponse partielle fictive. La valeur nulle interdit de confondre une observation interrompue avec une stabilisation instantanée.
+
+```json
+{
+  "event_id": "evt_042",
+  "axis": "roll",
+  "anchor_us": 198158000,
+  "ruleset": "acro-experimental-1",
+  "metric": {
+    "name": "settling_time",
+    "value": null,
+    "unit": "ms",
+    "status": "partial",
+    "reason": "new_setpoint",
+    "observed_us": 70000
+  }
+}
+```
+
+Utiliser JSON pour les résumés. Pour les signaux, retourner des tableaux binaires typés et décrits par un en-tête versionné, avec unités et validité. Pour une vue longue, fournir une enveloppe min/max ordonnée par temps, sans relier les discontinuités. Au zoom, demander les données natives et annuler les anciennes requêtes. Le curseur interroge la valeur native quand le graphique est réduit. Le calcul scientifique ne reçoit jamais les enveloppes d’affichage.
+
+## 7. Performance, validation et livraison
+
+**Budgets proposés, non mesurés.** Poste Linux de référence à fixer, cible préliminaire de quatre cœurs, 16 Go de mémoire et SSD. Mesurer sur le plus gros vol du corpus et sur le lot complet. Consigner matériel, versions et état du cache.
+
+| Opération | Objectif de recette à confirmer |
+|---|---|
+| Première fiche de session | En-tête visible en moins de 2 s, avant calcul spectral |
+| Vol de 30 Mo, cache vide | Événements consultables en moins de 15 s |
+| Comparaison de quatre sessions déjà décodées | Premier diff de configuration en moins de 1 s, progrès visible pour les calculs restants |
+| Export CSV | Écriture par blocs, mémoire supplémentaire indépendante de la durée du vol |
+| Sept imports | Un calcul lourd simultané par défaut, mémoire cumulée des processus de calcul < 2 Go |
+| Zoom et changement de témoin sur cache chaud | 95e percentile < 200 ms sur 50 actions, données affichées comprises |
+| Annulation | Retour visuel immédiat, fin du traitement concerné sous 2 s |
+
+### Qualification du conseiller
+
+Construire pour chaque famille une matrice de cas positifs, contradictoires, incomplets et sans changement justifié. Utiliser des signaux synthétiques contrôlés et des extraits de vols séparés de la calibration. Tester l’invariance à l’ordre des règles, la reproductibilité, les alias, les réglages partagés, les cycles, les masquages et l’impossibilité de publier une direction avec blocage. Les tests de contrat rejettent tout champ d’action chiffrée ou d’écriture. Une règle non qualifiée reste limitée au contrôle. Les sept journaux ne suffisent pas à valider toutes les directions. Suivre T21 à T26 du cahier fonctionnel.
+
+### Migration depuis le dépôt existant
+
+| Élément actuel | Traitement proposé |
+|---|---|
+| [blackbox_log.py](../../pid_tune/blackbox_log.py) et [Orangebox](../../pid_tune/orangebox/) | Isoler le décodage, supprimer la limite de 42 champs, séparer les états par session et tester les échelles |
+| [trace.py](../../pid_tune/trace.py) | Extraire les calculs purs. Tester les secondes contre les microsecondes, la FFT complexe, les fenêtres courtes et la régularisation |
+| [treat_data.py](../../pid_tune/treat_data.py) | Dissocier la préparation des axes du rendu. Conserver les graphiques historiques comme références visuelles |
+| [pid_tune.py](../../pid_tune/pid_tune.py) et [initialisation](../../pid_tune/__init__.py) | Retirer les imports graphiques du chemin scientifique. Remplacer eval par des paramètres typés. Maintenir l’ancien lancement séparé jusqu’à validation |
+| [Prototype des arrêts](../arrets_v1.py) et [vols CHIRP](../vols_chirp.py) | Conserver ces témoins indépendants, extraire des fixtures et comparer les nouvelles sorties avec justification des écarts |
+
+Ne pas réorganiser en une seule fois les modules historiques. Développer d’abord le nouveau noyau dans un paquet distinct pour éviter les conflits avec pid_tune existant, puis basculer vers la cible src/pid_tune une fois les points d’entrée migrés. Ne pas embarquer les journaux de test dans les distributions.
+
+### Livraison incrémentale
+
+Le [plan de développement](plan-developpement.md) remplace le découpage initial en cinq lots. Les versions 0.1 à 0.9 sont des jalons de refonte. Le paquet historique s’identifie déjà comme 0.6.0. Maintenir des identifiants de construction distincts, un format de stockage versionné et des migrations testées depuis le premier profil persistant.
+
+Chaque livraison exécute les tests des versions précédentes. Les données synthétiques rapides couvrent les contrats et la plupart des calculs à chaque modification. Le corpus entier est rejoué avant chaque jalon, avec versions des outils et écarts conservés. Une évolution de seuils exige un rapport de différences. Les fichiers sources restent en lecture seule.
+
+Livrer un lanceur local et les ressources web compilées ensemble. Prévoir un paquet autonome Linux x86-64 en premier, un test d’installation sur machine vierge puis une matrice Windows avant diffusion multiplateforme. Le choix final de l’outil d’empaquetage dépend du décodeur retenu et du test des processus enfants. Aucun installateur n’est livré avec cette proposition.

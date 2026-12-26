@@ -1,0 +1,222 @@
+# pid_tune · Plan de développement de la refonte
+
+[Spécifications F01 à F21 et recette T01 à T26](specifications-fonctionnelles.md) · [Architecture et migration](architecture-technique.md) · [Démonstrateur existant](../arrets_v1.html)
+
+## 1. Trajectoire proposée
+
+La première livraison utilisable permet de lire et de qualifier les données en local. La deuxième ouvre une interface graphique. Les suivantes enrichissent les mesures avant de relier celles-ci aux gestes du pilote et aux configurations. La version publique 1.0 réunit les neuf espaces, dont le Tuning Advisor. Le pilote peut examiner une orientation qualitative dès la V1, retrouver ses preuves et vérifier une modification réalisée en dehors de l’application. Le développement commence par le risque le plus coûteux à découvrir tardivement, une mauvaise interprétation des données de vol.
+
+**Numérotation.** Les libellés 0.1 à 0.9 ci-dessous désignent les jalons de la refonte. Le [paquet historique](../../pid_tune/__init__.py) annonce déjà 0.6.0. Pour éviter une régression de version, utiliser les étiquettes Git refonte-0.1 à refonte-0.9 et les préversions Python 1.0.0a1 à 1.0.0a8 puis 1.0.0b1. Réserver 1.0.0rc1 et les RC suivantes aux essais de diffusion, puis publier 1.0.0. Aucune étiquette créée à ce stade.
+
+| Jalon | Résultat que le pilote peut essayer | Dépendance fonctionnelle | Charge indicative |
+|---|---|---|---:|
+| 0.1 | Lire un lot, vérifier les sessions et les unités en ligne de commande | Corpus et décodeurs | 3–5 sem. |
+| 0.2 | Naviguer, personnaliser les courbes et exporter en CSV | 0.1 | 3–4 sem. |
+| 0.3 | Mesurer le suivi PID et constituer les preuves du conseiller | 0.2 | 3–5 sem. |
+| 0.4 | Explorer le bruit et essayer un filtre statique hors ligne | 0.2 et briques FFT de 0.3 | 5–8 sem. |
+| 0.5 | Comparer CHIRP et vol libre, qualifier les limites de mesure | 0.3 et 0.4 | 3–5 sem. |
+| 0.6 | Examiner les diagnostics et les premiers conseils par règle | 0.2 à 0.5 | 5–8 sem. |
+| 0.7 | Relier les conseils aux témoins et aux contre-exemples | 0.6 | 3–4 sem. |
+| 0.8 | Gérer les profils et vérifier une modification entre vols | 0.3 à 0.7 | 4–7 sem. |
+| 0.9 | Arbitrer les conseils dans le Tuning Advisor et finaliser les neuf espaces | 0.8 | 3–6 sem. |
+| 1.0 | Qualifier les conseils et distribuer la suite hors ligne | 0.9 et validation indépendante | 3–5 sem. |
+
+**Estimation de cadrage** : 35 à 57 semaines-personnes jusqu’à la 1.0, pour une personne expérimentée à temps plein, incluant tests et documentation à chaque jalon, première distribution Linux et sans calendrier imposé. Ce n’est pas un engagement de date. Les délais de collecte de vols, de disponibilité des pilotes, une éventuelle réécriture du décodeur et un portage natif supplémentaire ne sont pas inclus. Réestimer après 0.1 puis 0.5. Le passage dépend des preuves de qualité ci-dessous.
+
+L’intégration du conseiller ajoute une provision de **5 à 9 semaines-personnes** aux 30 à 48 initiales. Elle se répartit entre les essais de filtres en 0.4, le moteur de règles en 0.6, le suivi avant/après en 0.8, l’interface et les conflits en 0.9, puis la qualification en 1.0. Les preuves et témoins réutilisent les travaux déjà prévus en 0.3, 0.5 et 0.7. Cette provision suppose une première gamme limitée d’étages statiques vérifiés et des conseils qualitatifs.
+
+## 2. Règles communes
+
+- Chaque jalon laisse une commande ou une application utilisable, un exemple reproductible, des tests automatiques et une note de version précisant formats, limites et changements de résultats. Maintenir les originaux et l’application historique intacts pendant la migration.
+- À chaque modification, exécuter tests unitaires, contrats et contrôles de types concernés. À chaque jalon, rejouer les sept fichiers du [manifeste](../vols_chirp.sha256) et les deux anciens journaux sur les fonctions déjà disponibles. Conserver un rapport des écarts avec versions, paramètres et matériel. Les cas synthétiques connaissent la réponse attendue. Les vols réels vérifient la cohérence et les régressions.
+- Un calcul incomplet doit avoir un motif visible, une unité et un périmètre explicites. Une valeur absente ne devient jamais zéro. Interdire toute modification du contrôleur et toute transmission réseau de journaux.
+- **Dès 0.1**, constituer les jeux manquants : autres firmwares, fichier multisession partiellement corrompu, machine supplémentaire avec feedforward actif, vols à réglage inchangé et à réglage modifié. Obtenir l’autorisation d’utiliser chaque enregistrement et éviter les coordonnées dans les données partagées. Réserver au moins une machine indépendante pour la validation finale, sans l’utiliser pour calibrer les seuils.
+- Les travaux scientifiques peuvent avancer en parallèle sur les fixtures après 0.1. La livraison reste cumulative. Les outils de [comparaison CHIRP](../vols_chirp.py) et [détection d’arrêts](../arrets_v1.py) restent des références indépendantes. Les utiliser en démonstration dès 0.2 avant leur intégration complète.
+
+- Pour chaque règle du Tuning Advisor, tenir une fiche de qualification indiquant firmware, données nécessaires, mesures, contre-indications, effet attendu, indicateurs secondaires et tests. Distinguer « contrôle disponible » et « direction qualifiée ». Aucun résultat simulé ne sert de preuve qu’un réglage a fonctionné sur le drone.
+
+## 3. Contenu détaillé des jalons
+
+### 0.1 · Import, décodage et modèle de données
+
+**Objectif.** Prouver que les grandeurs qui alimenteront les diagnostics sont fidèles aux trames.
+
+1. Isoler un noyau Python sans dépendance graphique, verrouiller l’environnement, établir les commandes de test et l’inventaire des licences. Figurer dans le rapport le hash des fichiers sources et la version de chaque décodeur.
+2. Implémenter le contrat de lecture par blocs, l’adaptateur de référence et le candidat Orangebox. Indexer les sessions et les champs par nom. Conserver les états lents, offsets, facteurs ×10, unités et capacités.
+3. Détecter trames manquantes, retours de compteur, périodes d’armement et CHIRP. Mesurer la cadence et contrôler le décodage des champs signés, des gaz et de la télémétrie.
+4. Mettre en place SQLite, stockage colonnaire, import annulable et reprise après interruption. Définir les fichiers de test courts de référence et les règles de migration du cache.
+5. Établir le dictionnaire initial des paramètres et des unités par famille de firmware. Distinguer explicitement valeur nulle, désactivation, absence et incompatibilité pour préparer T22.
+
+**Démonstration.** En une commande, obtenir une fiche par session pour les neuf journaux, un lot avec doublon et une session corrompue. Le rapport liste les divergences au lieu de choisir silencieusement une valeur.
+
+**Sortie · F01–F03, T01–T03.** Identité des champs critiques contrôlée sur des extraits de référence indépendants. Les sept journaux modernes sont lisibles et les deux anciens ont des limitations explicites. Le corpus contient 42 balayages attendus. Décision documentée sur l’adaptateur de production. Une anomalie d’échelle ou d’horloge bloque les analyses touchées.
+
+### 0.2 · Flight Explorer et export
+
+**Objectif.** Donner au pilote un explorateur autonome qui permette aussi de vérifier le moteur.
+
+1. Créer le lanceur local, le serveur, le client TypeScript, les tâches et la progression. Ajouter dépôt multiple, annulation et changement de session.
+2. Implémenter le catalogue logique de canaux et les signaux calculés simples. Préparer les sept vues de F10, les modèles persistants et le choix des couleurs et échelles. L’énergie par bande sera branchée en 0.4.
+3. Construire une chronologie des segments, un rendu réduit conservant les extrêmes, le zoom, le déplacement, les curseurs synchronisés et la sélection de plage. Lire les valeurs natives sous le curseur.
+4. Ajouter l’export CSV natif par colonnes et intervalle, les unités, la protection des champs sensibles et les erreurs d’écriture. Préparer les commandes de navigation directe à un horodatage.
+5. Donner une référence stable à chaque plage, indicateur et signal pour que le conseiller puisse rouvrir ses preuves au bon instant. Vérifier la restauration après changement de vue.
+
+**Démonstration.** Sur AOS Mini, retrouver 198,158 s, épingler deux curseurs, afficher les moteurs, sauvegarder la vue puis exporter 300 ms de données. Rouvrir la vue sur un log incomplet.
+
+**Sortie · F01–F03, F05, F10, T01–T03, T11.** Les pics courts survivent au changement de résolution. La sélection CSV contient les trames natives attendues. Navigation, redémarrage et deuxième import n’altèrent ni les notes existantes ni les originaux. Mesurer une première fois latence et mémoire.
+
+### 0.3 · PID Analysis
+
+**Objectif.** Caractériser la réponse sur un vol et une plage explicitement sélectionnés.
+
+1. Implémenter l’erreur, la RMS temporelle, les quantiles et le découpage par amplitude, axe et gaz. Vérifier les signes sur des rotations positives et négatives.
+2. Extraire Wiener et Welch en fonctions indépendantes. Valider montée, dépassement et stabilisation sur un système connu. Afficher dispersion et motifs de refus sur entrées insuffisantes.
+3. Ajouter l’analyse descriptive P/I/D/F, l’attaque du feedforward, l’amortissement, la dérive de I et le couplage transverse. Introduire les sélections et références de trames utilisées en 0.6.
+4. Construire les vues par axe et la superposition au sein d’une session. Distinguer réponse reconstruite et signal mesuré. Préparer le calcul complexe employé par Bode en 0.5.
+5. Préparer les preuves F18 pour P/I/D, feedforward et radio, avec effectifs, provenance et limites. Associer à chaque cible une mesure de contrepartie, par exemple rebond, bruit D et erreur RMS.
+
+**Démonstration.** Comparer les trois axes, changer la plage de gaz, retrouver la période de forte erreur. Montrer un cas sans F et un cas où F est enregistré à zéro.
+
+**Sortie · F08–F09, F11, T02, T09, T12.** Vérifier les métriques sur cas synthétiques avec plateau connu puis absent. Une fenêtre unique ou un ton isolé ne produit pas une réponse large bande qualifiée. Les comparaisons entre vols attendent 0.8.
+
+### 0.4 · Filters & Noise et essai statique
+
+**Objectif.** Relier une zone de bruit à un moment et aux conditions moteur observées.
+
+1. Étalonner FFT, PSD et spectrogramme temporel. Raccorder l’énergie locale aux signaux calculés. Vérifier la puissance sur des sinusoïdes connues à plusieurs fréquences d’échantillonnage.
+2. Ajouter les cartes par gaz et RPM, l’index des fenêtres par cellule, les harmoniques et les pics persistants. Autoriser la saisie locale du nombre de pôles si absent. Cette donnée deviendra une métadonnée de profil en 0.8.
+3. Aligner gyro avant/après, calculer atténuation, cohérence et retard apparent sur les bandes valides. Superposer les coupures configurées et les étendues dynamiques.
+4. Représenter les branches gyro et D par famille de firmware vérifiée. Prévoir une liste de repli quand l’ordre ou le modèle est inconnu.
+5. Livrer F20 depuis la vue Filtres. Comparer un étage statique de référence et une variante manuelle sur un signal synthétique puis sur une entrée compatible. Montrer le mode théorique seul sur un log décimé. Refuser toute modification du profil réel.
+
+**Démonstration.** Sur une rampe simulée puis une Blackbox, distinguer une harmonique moteur d’un pic fixe, ouvrir les trames de la cellule et afficher la couverture. Retirer le nombre de pôles et constater la disparition des mesures mécaniques.
+
+**Sortie · F09–F10, F12, F20, T09, T13–T14, T24.** Conversion électrique/mécanique validée, cellules sans données distinctes des zéros, bande de Nyquist respectée. Les modèles théoriques et les mesures de chaîne sont identifiables séparément.
+
+### 0.5 · CHIRP et identification fréquentielle
+
+**Objectif.** Évaluer ce qu’un vol ordinaire permet réellement de retrouver.
+
+1. Confirmer les règles d’identification des axes, intervalles et répétitions par famille de firmware. Ajouter l’exclusion manuelle et les raisons de rejet.
+2. Livrer Bode, phase déroulée par bande, cohérence, couverture de l’entrée et coupure à −3 dB sous conditions. Rendre les fenêtres contributrices navigables.
+3. Confronter répétitions puis vol libre sur fréquences communes. Afficher l’effet potentiel de F et des changements de régime. Ne pas combler les bandes manquantes.
+4. Rejouer les [42 lignes du banc](../vols_chirp.csv), qui correspondent à sept vols, trois axes et deux sélections. Ces 42 résultats sont distincts des 42 balayages physiques.
+5. Publier les bandes, motifs de rejet et conditions d’excitation comme faits consommables par le conseiller. Tester qu’une cohérence faible en vol libre ne déclenche pas à elle seule une recommandation de coupure.
+
+**Démonstration.** Ouvrir KayouMini, isoler les deux répétitions de roulis et superposer le vol libre. Montrer un autre cas sans intersection valide. Justifier chaque fréquence retenue ou écartée.
+
+**Sortie · F03, F08–F09, F11, F13, T03, T09, T12, T15.** Aucun point hors domaine commun ne contribue à la synthèse. Réconcilier les différences avec le banc historique. Réévaluer les seuils et la charge restante. L’autotuning n’est pas un critère de passage.
+
+### 0.6 · Flight Events, Diagnostics et moteur de conseil
+
+**Objectif.** Donner accès aux événements qui expliquent les mesures agrégées.
+
+1. Segmenter arrêts, inversions et variations de gaz. Gérer les transitions, les gestes multi-axes et les gaz bas. Conserver une chronologie de tous les événements, y compris les gestes propres.
+2. Calculer rotation résiduelle, pic inverse, stabilisation, réponse tronquée et proximité des bornes moteur. Afficher la nouvelle consigne et le contexte avant/après.
+3. Implémenter les cinq familles de diagnostic F14 avec preuves, hypothèses, limites, fréquence d’occurrence et statut annoté. Pour le propwash, détecter les épisodes compatibles sans certifier la cause.
+4. Ajouter corrections, exclusions et restauration des notes. Organiser l’annotation indépendante d’extraits complets. Comparer les désaccords humains et les faux positifs de la détection.
+5. Introduire le module advisor, le contrat fermé des cartes et les contrôles de compatibilité. Couvrir les sept familles de F18 avec au moins une vérification et un refus par famille. Exposer les résultats en CLI de validation. Tant que les conflits ne sont pas arbitrés, masquer les directions au pilote.
+
+**Démonstration.** Relier un arrêt à son intégrale et aux commandes moteur. Comparer deux signaux synthétiques avec le même pic inverse situé avant et après une nouvelle consigne. Vérifier que les conclusions diffèrent.
+
+**Sortie · F03–F06, F08, F14, F18–F19, T03–T05, T07–T08, T16, T21–T22 en CLI.** Démontrer l’invariance à la taille des blocs et à la cadence. Documenter les écarts aux 102 candidats du prototype. Les alertes insuffisamment validées restent « à examiner ». Les témoins automatiques arrivent en 0.7.
+
+### 0.7 · Recherche de gestes témoins
+
+**Objectif.** Faire de la comparaison d’un événement réel la fonction distinctive du produit.
+
+1. Chercher dans le même vol puis dans les sessions ouvertes. Écarter les fenêtres recouvrantes et incompatibles. Justifier les refus par critère.
+2. Classer au plus cinq témoins visibles par proximité des entrées. Inclure forme de décélération, autres axes et contexte moteur antérieur. Afficher critères inconnus et pics plafonnés. Conserver la variante stricte.
+3. Construire juxtaposition et superposition alignées à t₀. Calculer les écarts sur horizon commun et permettre inversion A/B, exclusion et sélection manuelle.
+4. Raccorder les témoins aux diagnostics. Évaluer les paires à l’aveugle des réponses gyro sur des annotations pilotes.
+5. Relier les cartes aux passages sources, aux gestes témoins et aux contre-exemples. Invalider le conseil après exclusion d’une preuve et signaler un témoin absent. Vérifier que le simple masquage d’un conseil ne modifie pas les preuves.
+
+**Démonstration.** Reprendre les AOS à 198,158 s et 39,240 s. Montrer soit une paire admissible et ses critères, soit son rejet motivé. Ouvrir KayouMini sans arrêt rapide et vérifier le retour vers l’explorateur.
+
+**Sortie · F05–F08, F14, F18, T05–T08, T16, T21.** Modifier le gyro seul ne change pas le classement. Interdire l’auto-comparaison, conserver les décalages et contrôler la symétrie des écarts. Comparer aux 31 paires exploratoires et aux 26 paires strictes, sans imposer ces nombres comme cible de qualité.
+
+### 0.8 · Compare, Drone Profiles et suivi des conseils
+
+**Objectif.** Organiser les vols et comparer directement plusieurs réglages observés.
+
+1. Gérer les profils locaux, les métadonnées et les associations confirmées. Versionner le schéma SQLite et migrer les paramètres de session antérieurs, notamment les pôles moteur.
+2. Construire le dictionnaire des réglages et leurs différences, y compris unités, alias, valeurs manquantes et sources incompatibles.
+3. Sélectionner deux à quatre sessions et une référence. Implémenter superposition des spectres et réponses, tableau d’indicateurs et écarts sur conditions communes. Conserver une sélection temporelle par vol.
+4. Relier la comparaison au geste individuel. Tester l’invalidation ciblée par correction du matériel et l’absence de propagation rétroactive des modifications de profil.
+5. Ajouter F21 depuis la comparaison. Figer la fiche A avant sélection de B, comparer les paramètres observés, afficher cible et indicateurs secondaires, archiver et rouvrir les fiches. Tester une amélioration accompagnée d’une dégradation et les cas indéterminés.
+
+**Démonstration.** Comparer les trois AOS puis ajouter une autre machine. Distinguer les paramètres identiques, les valeurs modifiées et les incompatibilités. Changer de référence, puis retirer le quatrième vol sans perdre les sélections.
+
+**Sortie · F07, F15–F16, F21, T06, T17–T18, T25–T26 sur les fiches.** Pas de confusion entre drones homonymes, ni d’effacement de notes après archivage. Les courbes ont des conventions compatibles ou un refus visible. Aucun verdict statistique entre configurations à ce jalon.
+
+### 0.9 · Tuning Advisor, Dashboard et bêta intégrée
+
+**Objectif.** Rendre le parcours complet utilisable sans connaissance des algorithmes.
+
+1. Assembler la synthèse progressive, ses compteurs et les liens vers les preuves. Stabiliser les neuf espaces, les états vides et les retours de navigation.
+2. Tester clavier, contraste, unités, changements rapides de vol, annulation et redémarrage. Mesurer les budgets de l’architecture sur machine documentée. Optimiser les points bloquants observés.
+3. Faire réaliser les quatre parcours du cahier fonctionnel par des pilotes. Relever les erreurs d’interprétation et le temps nécessaire pour retrouver la preuve. Préparer le guide local et les exemples.
+4. Figer les règles candidates avant le test indépendant. Documenter par famille et régime la précision, le rappel, les effectifs et les incertitudes. Créer le premier paquet autonome de bêta.
+5. Ouvrir le neuvième espace Tuning Advisor. Intégrer le graphe de dépendances, les cinq statuts, le dédoublonnage des curseurs, les blocages par axe, l’essai statique et les fiches avant/après. Activer uniquement les directions qualifiées. Relier la première vérification utile au tableau de bord.
+
+**Démonstration.** Un pilote part du tableau de bord, retrouve un rebond, inspecte un témoin puis compare ses deux vols, sans changer de logiciel ni accéder à Internet. Il explique pourquoi un pic mécanique bloque un conseil d’amortissement, ouvre les preuves et vérifie une autre modification sur un second vol.
+
+**Sortie · F01–F21, T01–T26.** Aucun résultat périmé après changement de contexte. Les mesures non qualifiées restent identifiées. Chaque écart de performance ou de compatibilité est corrigé ou inscrit comme limite avec responsable et décision de livraison.
+
+### 1.0 · Première version publique
+
+**Objectif.** Livrer une application reproductible dont les limites sont vérifiables.
+
+1. Installer la RC sur poste Linux vierge sans environnement Python ou Node préinstallé. Tester hors ligne l’import, le calcul, l’export, la fermeture et la migration depuis la bêta.
+2. Rejouer toute la recette, l’évaluation indépendante et la comparaison de décodeurs. Vérifier la matrice des firmwares et des champs pris en charge, les formats dégradés et les limites scientifiques.
+3. Vérifier licences et provenance des composants redistribués, absence de journaux personnels dans le paquet, intégrité des originaux et purge du cache. Documenter sauvegarde et restauration avant migration.
+4. Produire paquet, empreintes, notes de version, guide de démarrage et procédure de signalement reproductible sans partage automatique des logs.
+5. Rejouer les cas de référence par règle sur le paquet installé. Publier la matrice des contrôles et directions qualifiés par firmware. Vérifier que toutes les autres règles s’abstiennent, qu’aucune cible numérique n’est proposée et qu’aucune action ne peut écrire sur la carte.
+
+**Décision de publication.** Les neuf espaces et les quatre parcours sont disponibles, T01 à T26 ont un résultat consigné, les tests bloquants passent et les limites restantes sont visibles. Bloquer la publication pour corruption de données, mauvaise unité silencieuse, mélange CHIRP/vol libre, diagnostic sans preuve présenté comme certain, conseil contradictoire ou hors contexte, proposition de valeur cible, perte de l’état de référence A, ou échec d’un parcours principal sur cible annoncée. Qualifier Windows séparément avant d’en annoncer le support.
+
+## 4. Traçabilité et éléments à préparer
+
+| Fonction du cahier | Première livraison | Complétée ou intégrée | Recette principale |
+|---|---|---|---|
+| F01 Import | 0.1 | 0.2 | T01 |
+| F02 Capacités | 0.1 | 0.9 | T02 |
+| F03 Chronologie | 0.1 | 0.6 | T03 |
+| F04 Mouvements | 0.6 | 0.6 | T04 |
+| F05 Inspection | 0.2 | 0.6 | T05 |
+| F06 Mesures d’arrêt | 0.6 | 0.7 | T05 |
+| F07 Témoins | 0.7 | 0.8 | T06, T07 |
+| F08 Couverture et annotations | 0.3 | 0.9 | T07, T08 |
+| F09 Analyse scientifique | 0.3 | 0.5 | T09 |
+| F10 Explorateur et CSV | 0.2 | 0.4 | T11 |
+| F11 Suivi PID | 0.3 | 0.5 | T12 |
+| F12 Filtres et bruit | 0.4 | 0.4 | T13, T14 |
+| F13 CHIRP et vol libre | 0.5 | 0.5 | T15 |
+| F14 Diagnostics | 0.6 | 0.7 | T16 |
+| F15 Multivol | 0.8 | 0.8 | T17 |
+| F16 Profils | 0.8 | 0.8 | T18 |
+| F17 Tableau de bord | 0.9 | 0.9 | T19 |
+| F18 Conseils qualitatifs | 0.6 | 0.9 | T21, T22, T26 |
+| F19 Priorités et conflits | 0.6 | 0.9 | T22, T23 |
+| F20 Essai statique | 0.4 | 0.9 | T24 |
+| F21 Vérification avant/après | 0.8 | 0.9 | T25, T26 |
+| Parcours transversaux | 0.2 | 1.0 | T10, T20 |
+
+### Risques qui peuvent modifier l’ordre ou la portée
+
+| Déclencheur | Décision proposée |
+|---|---|
+| Écarts entre décodeurs sur une famille de firmware | Isoler la famille concernée et conserver la lecture dégradée. Réestimer avant d’écrire un nouveau décodeur |
+| Peu de vols avec feedforward actif ou données eRPM absentes | Continuer sur signaux synthétiques et appareils qualifiés. Suspendre les conclusions générales jusqu’à obtention de vols indépendants |
+| Trop peu de témoins | Maintenir l’inspection manuelle et afficher les critères bloquants. Ne pas desserrer silencieusement les seuils |
+| Modèle de filtre inconnu | Afficher les paramètres observés et la mesure de chaîne disponible. Désactiver la théorie par étage |
+| Performance insuffisante sur quatre sessions | Traiter les sessions successivement et réutiliser les résumés. Préserver la résolution des calculs et du CSV |
+| Recommandations incompatibles ou règle non validée | Bloquer les directions concernées, afficher la vérification à effectuer et les conditions de réévaluation |
+| Modification non vérifiable ou changements multiples | Conserver la comparaison descriptive et suspendre toute attribution au réglage |
+| Validation humaine insuffisante | Maintenir les événements comme candidats et retirer toute formulation de certitude non étayée |
+
+## 5. Après la 1.0
+
+**1.1 · Comparaisons répétées et conseils quantitatifs conditionnels.** Envisager des valeurs personnalisées uniquement pour les familles validées sur des données indépendantes. Les autres restent qualitatives. Commencer par les gestes appariés sans réutilisation et les répétitions à configuration inchangée. Évaluer les intervalles par vol indépendant et les seuils d’effet utile avant tout classement par objectif. Ajouter historique des réglages, tendances, asymétries, propwash approfondi et rapport HTML. Prévoir DVR et vue 3D comme chantiers séparés. Une estimation de stabilité restera expérimentale jusqu’à validation de la voie feedforward et du point d’ouverture.
+
+**2.x · Prédiction et optimisation.** Modèles dynamiques, rejeu, transfert de comportement, diagnostic de dérive, figures complexes et cartographie. Condition préalable à l’optimisation prédictive des gains : mesurer les erreurs de prédiction sur des vols tenus à l’écart. Aucune écriture de paramètres dans la V1.
