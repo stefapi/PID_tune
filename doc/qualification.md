@@ -14,6 +14,33 @@ La [préversion 1.0.0a2](../HISTORY.md) couvre les jalons 0.1 et 0.2 du [plan](v
 
 La correction concerne pour ce lot la carte RPM de **Filtres et bruit**. Les conversions de Courbes, les diagnostics, le classement et le conseiller restent fondés sur le journal. Leur invalidation ciblée relève du lot 0.8-D. Conserver `profiles.sqlite` et `annotations.sqlite` lors du nettoyage des caches.
 
+## Comparaison des réglages
+
+### Recette 0.8-B
+
+Dans **Drones…**, sélectionner `20250907_aosmini_00.bbl` puis **Comparer les réglages…**. Pour le vol B, essayer successivement les deux AOS Mini du 18 septembre. Sans association préalable, vérifier que l’identité reste non confirmée. Un profil distinct déclenche un avertissement même si son nom est identique.
+
+| Vol B | Composantes identiques | Modifiées | Indisponibles | Cadence mesurée |
+|---|---:|---:|---:|---:|
+| `20250918_aosmini_00.bbl` | 84 | 0 | 1 | 2 002,68 Hz |
+| `20250918_aosmini_01.bbl` | 78 | 6 | 1 | 2 002,67 Hz |
+
+La référence est à 2 002,45 Hz. La cadence mesurée relève du contexte. Le champ `iterm_limit` manque dans les trois journaux. Les six écarts du second vol concernent les triplets P/I/D du roulis (33/52/26 → 26/42/8) et du tangage (58/98/44 → 46/78/13). Vérifier que le D du roulis affiche −18 et environ −69,23 %. Après inversion, l’écart devient +18 et +225 % avec la nouvelle référence 8.
+
+Une valeur nulle valide permet de calculer la différence absolue. La division par une référence nulle est omise. Les pourcentages configurés sont soustraits en points. Les codes, booléens et états désactivés sont comparés sans soustraction. Pour les valeurs absentes, invalides, ambiguës ou non prises en charge, les deux colonnes conservent leur état, sans écart chiffré.
+
+Entre Betaflight 3.1.x et 2025.12.x, le rapprochement se limite aux valeurs nominales de période de boucle, diviseur PID, taux TPA, fréquences des LPF1 gyro et D, filtre de lacet et fréquences des encoches fixes. Rechercher `dynThrPID` pour retrouver `tpa_rate`. La valeur nominale ne décrit pas la réponse complète du filtre ou la loi de commande. Les gains bruts et les énumérations restent incompatibles entre ces familles. Les anciens paramètres radio scalaires ne sont pas redistribués sur les trois axes.
+
+### Reproduire le relevé
+
+```sh
+.venv/bin/python -m pid_tune --cache build/response-audit data/blackbox/chirp/*.bbl good_tune.BBL stock_tune.BFL > build/08b.json
+.venv/bin/python scripts/diagnose_configurations.py < build/08b.json > build/reglages.csv
+cmp build/reglages.csv doc/comparaison-reglages.csv
+```
+
+Le [relevé des 36 paires](comparaison-reglages.csv) porte uniquement sur les réglages issus des en-têtes. Le tableau Qt inclut aussi le contexte et le matériel. Le script recalcule chaque paire dans les deux sens et contrôle les états, les valeurs, le signe des différences absolues et l’échange des empreintes. L’empreinte porte sur les seules composantes comparables de cette paire.
+
 ## Annotations et exclusions
 
 ### Recette T08

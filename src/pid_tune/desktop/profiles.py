@@ -21,6 +21,7 @@ from PySide6.QtWidgets import (
 )
 
 from ..storage import profiles as store
+from .configuration import ConfigurationDialog
 from .maneuvers import table
 from .response import label
 from .stop_response import fill
@@ -215,6 +216,7 @@ class ProfilesDialog(QDialog):
         layout.addLayout(row)
         self.link = button(row, "Confirmer l’association", lambda: self.assign(True))
         self.unlink = button(row, "Dissocier", lambda: self.assign(False))
+        self.compare = button(row, "Comparer les réglages…", self.compare_settings)
         row.addStretch()
         self.poles = QLineEdit()
         self.poles.setMaximumWidth(135)
@@ -323,6 +325,7 @@ class ProfilesDialog(QDialog):
         self.message.clear()
         self.flight = f = self.rows[row] if row >= 0 else None
         self.link.setEnabled(bool(f and self.profile and not self.profile.archived))
+        self.compare.setEnabled(bool(f and len(self.flights) > 1))
         self.unlink.setEnabled(bool(f and f.uid))
         self.apply.setEnabled(bool(f))
         self.poles.setEnabled(bool(f))
@@ -366,6 +369,11 @@ class ProfilesDialog(QDialog):
                 for k, v in f.log["parameters"].items()
             ],
         )
+
+    def compare_settings(self):
+        dialog = ConfigurationDialog(self, self.flights, self.flight)
+        dialog.exec()
+        dialog.deleteLater()
 
     def change(self, action):
         key = self.flight.key if self.flight else None

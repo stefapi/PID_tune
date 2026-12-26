@@ -63,7 +63,7 @@ def test_migration_and_reimport(tmp_path):
     with pytest.raises(ValueError):
         profiles.correct(tmp_path, flight, None)
     with closing(sqlite3.connect(tmp_path / "profiles.sqlite")) as db:
-        assert db.execute("pragma user_version").fetchone() == (1,)
+        assert db.execute("pragma user_version").fetchone() == (profiles.VERSION,)
         db.execute("pragma user_version=9")
     with pytest.raises(ValueError, match="incompatible"):
         profiles.library(tmp_path)

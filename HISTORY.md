@@ -1,5 +1,9 @@
 # Notes de version
 
+## 1.0.0a8.dev2 · Jalon 0.8-B · En développement
+
+La bibliothèque et la recherche de témoins comparent deux configurations Betaflight. Le tableau détaille les composantes de chaque axe, les unités, les sources et les motifs de refus. La migration du schéma local en version 2 complète le contexte des vols à partir des imports disponibles.
+
 ## 1.0.0a8.dev1 · Jalon 0.8-A · En développement
 
 La bibliothèque locale distingue les drones homonymes, conserve leurs caractéristiques et propose des associations à confirmer par session. Une correction des pôles s’applique à la carte RPM du vol sélectionné. Les réglages du journal, les notes et les copies du matériel des vols passés sont préservés.

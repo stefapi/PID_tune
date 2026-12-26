@@ -76,7 +76,18 @@ for prefix in ("gyro", "dterm"):
     SETTINGS[f"{prefix}_lpf2_static_hz"] = Setting("Hz", off_at_zero=True)
 
 
-def _parse(key: str, spec: Setting, raw: str) -> tuple[str, int | dict | None]:
+LEGACY_RC = {
+    key: Setting(unit, legacy="")
+    for key, unit in (
+        ("rcRate", "raw"),
+        ("rcYawRate", "raw"),
+        ("rcExpo", "%"),
+        ("rcYawExpo", "%"),
+    )
+}
+
+
+def parse_setting(key: str, spec: Setting, raw: str) -> tuple[str, int | dict | None]:
     parts = raw.split(",")
     if len(parts) != (len(spec.labels) or 1) or any(
         not re.fullmatch(r"-?[0-9]{1,10}", p.strip()) for p in parts
@@ -114,15 +125,7 @@ def resolve(headers: dict[str, str], family: str) -> dict:
         }
     if family == "3.1.x":
         # Separate scalar roll/pitch and yaw settings, not modern triplets.
-        definitions = SETTINGS | {
-            key: Setting(unit, legacy="")
-            for key, unit in (
-                ("rcRate", "raw"),
-                ("rcYawRate", "raw"),
-                ("rcExpo", "%"),
-                ("rcYawExpo", "%"),
-            )
-        }
+        definitions = SETTINGS | LEGACY_RC
     for key, spec in definitions.items():
         source = key
         raw = headers.get(key)
@@ -144,7 +147,9 @@ def resolve(headers: dict[str, str], family: str) -> dict:
                     continue
                 source = alias
                 raw = headers[source]
-            state, value = ("missing", None) if raw is None else _parse(key, spec, raw)
+            state, value = (
+                ("missing", None) if raw is None else parse_setting(key, spec, raw)
+            )
         result[key] = {
             "raw": raw,
             "unit": spec.unit,

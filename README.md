@@ -2,7 +2,7 @@
 
 PID Tune importe des journaux Blackbox Betaflight dans une application de bureau Qt sous Linux et Windows ou en ligne de commande. Orangebox décode les vols localement. Le rapport JSON détaille les sessions, les champs disponibles, la cadence, les lacunes temporelles et les balayages CHIRP détectés. Le Tuning Advisor propose des vérifications en ligne de commande. Les directions de réglage restent désactivées.
 
-**Développement 1.0.0a8.dev1 · Bibliothèque locale de drones (0.8-A)** — [Notes de version](HISTORY.md) · [Recette de la 0.2 sur les neuf vols](doc/qualification.md#recette-de-la-préversion-100a2)
+**Développement 1.0.0a8.dev2 · Comparaison des réglages Betaflight (0.8-B)** — [Notes de version](HISTORY.md) · [Recette de la 0.2 sur les neuf vols](doc/qualification.md#recette-de-la-préversion-100a2)
 
 ## Application de bureau
 
@@ -17,6 +17,12 @@ Ouvrir **Drones…** dans la barre principale, sélectionner une session puis **
 Sélectionner le drone et le vol puis **Confirmer l’association**. Une suggestion par nom et carte exige toujours cette confirmation. La bibliothèque conserve une copie du matériel pour cette session. Modifier ou archiver le profil conserve les associations passées et les annotations. Filtrer par drone, firmware, date ou réglage, par exemple `motor_poles=12`.
 
 Pour corriger la carte RPM de ce vol dans **Filtres et bruit**, saisir un nombre pair dans **Pôles de la session**, puis **Enregistrer**. Vider le champ pour rétablir la valeur du journal ou, à défaut, celle du profil confirmé. Les réglages bruts restent consultables sous la liste des vols. [Recette et limites du lot 0.8-A](doc/qualification.md#bibliothèque-de-drones).
+
+### Comparer deux configurations
+
+Dans **Drones…**, sélectionner le vol de référence puis **Comparer les réglages…**. Choisir le vol B. La vue affiche d’abord les changements. Filtrer par famille ou rechercher une clé, y compris un ancien nom Betaflight. Sélectionner une ligne pour retrouver les sources et les valeurs brutes. **Inverser A/B** change la référence et recalcule les écarts relatifs.
+
+Afficher **Non comparables** pour vérifier les données absentes, les alias contradictoires ou les différences de convention. Les réglages du journal, le matériel confirmé et les pôles utilisés par la carte RPM restent distincts. La même fenêtre s’ouvre depuis **Différences de réglages…** pour un geste témoin d’une autre session. [Exemple sur trois vols AOS Mini](doc/qualification.md#comparaison-des-réglages).
 
 ### Trouver un geste similaire
 

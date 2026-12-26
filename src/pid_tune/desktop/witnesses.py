@@ -21,6 +21,8 @@ from ..analysis.witness_inputs import GRID_US
 from ..analysis.witness_ranking import rank
 from ..analysis.witnesses import LIMITS, load, source
 from ..storage.annotations import exclude_pair, pair_exclusions
+from ..storage.profiles import live_flights
+from .configuration import ConfigurationDialog
 from .maneuvers import table
 from .paired_stops import PairDialog
 from .response import label
@@ -71,21 +73,6 @@ REGIMES = {
 
 def title(session):
     return f"{session['file']} · session {session['index']} · {session.get('craft') or 'Machine inconnue'} · {session.get('firmware') or 'Firmware inconnu'}"
-
-
-def differences(a, b):
-    if source(a) == source(b):
-        return "Même session"
-    diff = []
-    for key, left in a["parameters"].items():
-        right = b["parameters"].get(key, {})
-        if (left["state"], left["value"]) != (right.get("state"), right.get("value")):
-            values = [
-                str(v["value"]) if v.get("value") is not None else v.get("state", "?")
-                for v in (left, right)
-            ]
-            diff.append(f"{key} {' → '.join(values)}")
-    return " · ".join(diff) or "Aucune différence parmi les paramètres décodés"
 
 
 class LoadWorker(QThread):
@@ -419,7 +406,9 @@ class WitnessDialog(QDialog):
         )
         self.explain.setEnabled(row >= 0 and self.rows[row].eligible)
         self.open_button.setEnabled(row >= 0)
-        self.settings.setEnabled(row >= 0)
+        self.settings.setEnabled(
+            row >= 0 and self.rows[row].candidate.source != source(self.session)
+        )
         if row < 0:
             return
         c = self.rows[row]
@@ -494,18 +483,18 @@ class WitnessDialog(QDialog):
         d.deleteLater()
 
     def show_settings(self):
-        from PySide6.QtWidgets import QPlainTextEdit
-
         b = self.rows[self.grid.currentRow()].candidate
-        d = QDialog(self)
-        d.setWindowTitle("Réglages décodés · source → candidat")
-        d.resize(710, 430)
-        text = QPlainTextEdit()
-        text.setReadOnly(True)
-        text.setPlainText(
-            differences(self.session, self.pools[b.source].session).replace(" · ", "\n")
-        )
-        QVBoxLayout(d).addWidget(text)
+        if b.source == source(self.session):
+            self.status.setText("Même session · les réglages enregistrés sont communs.")
+            return
+        try:
+            flights = live_flights(
+                self.cache, [self.session, self.pools[b.source].session]
+            )
+        except (sqlite3.Error, OSError, ValueError) as exc:
+            self.status.setText(str(exc))
+            return
+        d = ConfigurationDialog(self, flights, flights[0])
         d.exec()
         d.deleteLater()
 

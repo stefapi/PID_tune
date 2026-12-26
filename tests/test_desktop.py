@@ -1676,6 +1676,15 @@ def test_witness_sessions_and_anchor(tmp_path, app, monkeypatch):
             )
         )
         assert "plafonné" in d.detail.text()
+        from pid_tune.desktop.configuration import ConfigurationDialog
+
+        def verify_settings(dialog):
+            assert [r.key for r in dialog.visible_rows] == ["measured_hz"]
+            dialog.close()
+
+        with monkeypatch.context() as patch:
+            patch.setattr(ConfigurationDialog, "exec", verify_settings)
+            d.show_settings()
         assert [c.candidate.identity.anchor for c in d.rows] == [540200, 78559, 437103]
         assert d.explain.isEnabled() and "hors calcul" in d.detail.text()
         details = DistanceDialog(d, d.origin, d.ranking.visible[1])
@@ -1861,4 +1870,52 @@ def test_profile_library(tmp_path, app):
     assert panel.grid.rowCount() == 0
     panel.only.click()
     assert panel.flight.uid is None
+    panel.close()
+
+
+def test_configuration_dialog(app, tmp_path, monkeypatch):
+    from pid_tune.blackbox.settings import resolve
+    from pid_tune.desktop.configuration import ConfigurationDialog
+    from pid_tune.desktop.profiles import ProfilesDialog
+    from pid_tune.storage import profiles
+
+    a = {
+        "sha256": "a" * 64,
+        "offset": 0,
+        "index": 1,
+        "frames": 3,
+        "file": "test.bbl",
+        "family": "3.1.x",
+        "parameters": resolve({"dynThrPID": "15"}, "3.1.x"),
+    }
+    b = dict(
+        a,
+        offset=1000,
+        index=2,
+        family="2025.12.x",
+        parameters=resolve({"tpa_rate": "35"}, "2025.12.x"),
+    )
+    profiles.register(tmp_path, [a, b])
+    for f in profiles.library(tmp_path)[1]:
+        profiles.associate(
+            tmp_path, f, profiles.save(tmp_path, profiles.Hardware("AOS"))
+        )
+    panel = ProfilesDialog(None, tmp_path, a)
+
+    def inspect(dialog):
+        assert "Drones distincts" in dialog.warning.text()
+        dialog.search.setText("dynThrPID")
+        assert dialog.grid.rowCount() == 1 and dialog.grid.item(0, 5).text() == "+20"
+        assert "dynThrPID" in dialog.detail.text()
+        dialog.swap.click()
+        assert dialog.grid.item(0, 5).text() == "-20"
+        dialog.search.clear()
+        dialog.mode.setCurrentIndex(2)
+        assert dialog.grid.rowCount() > 0
+        dialog.a.setCurrentIndex(dialog.b.currentIndex())
+        assert not dialog.grid.rowCount() and "Même session" in dialog.warning.text()
+        dialog.close()
+
+    monkeypatch.setattr(ConfigurationDialog, "exec", inspect)
+    panel.compare_settings()
     panel.close()

@@ -9,7 +9,7 @@ from uuid import uuid4
 
 from ..analysis.capabilities import pole_pairs
 
-VERSION = 1
+VERSION = 2
 
 
 @dataclass(frozen=True)
@@ -88,6 +88,24 @@ class Flight:
         )
 
 
+def context(s):
+    segments = [seg for seg in s.get("flight_segments") or () if isinstance(seg, dict)]
+    modes = {
+        seg["mode"]
+        for seg in segments
+        if seg.get("armed")
+        and seg.get("mode") in ("acro", "angle", "horizon", "assisted")
+    }
+    if any(seg.get("armed") and seg.get("chirp_requested") for seg in segments):
+        modes.add("chirp_requested")
+    return {
+        "modes": sorted(modes),
+        "family": s.get("family"),
+        "measured_hz": s.get("measured_hz"),
+        "nominal_hz": s.get("nominal_hz"),
+    }
+
+
 def _store(db, key, s):
     if not s.get("frames") or not isinstance(s.get("parameters"), dict):
         return
@@ -110,6 +128,7 @@ def _store(db, key, s):
             "parameters",
         )
     }
+    log.update(context(s))
     db.execute(
         """INSERT INTO flights(sha,offset,log) VALUES(?,?,?)
     ON CONFLICT(sha,offset) DO UPDATE SET log=excluded.log""",
@@ -121,16 +140,17 @@ def _initialize(db, cache):
     version = db.execute("PRAGMA user_version").fetchone()[0]
     if version == VERSION:
         return
-    if version:
+    if version not in (0, 1):
         raise ValueError(f"Version de bibliothèque incompatible ({version}).")
-    db.execute("""CREATE TABLE profiles(uid TEXT PRIMARY KEY,revision INTEGER NOT NULL,
-        hardware TEXT NOT NULL,archived INTEGER NOT NULL,photo BLOB)""")
-    db.execute("""CREATE TABLE flights(sha TEXT,offset INTEGER,log TEXT NOT NULL,
-        uid TEXT REFERENCES profiles(uid),snapshot TEXT,correction INTEGER,
-        revision INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(sha,offset))""")
-    db.execute("""CREATE TABLE changes(sha TEXT,offset INTEGER,revision INTEGER,
-        uid TEXT,snapshot TEXT,correction INTEGER,changed TEXT DEFAULT CURRENT_TIMESTAMP,
-        PRIMARY KEY(sha,offset,revision))""")
+    if version == 0:
+        db.execute("""CREATE TABLE profiles(uid TEXT PRIMARY KEY,revision INTEGER NOT NULL,
+            hardware TEXT NOT NULL,archived INTEGER NOT NULL,photo BLOB)""")
+        db.execute("""CREATE TABLE flights(sha TEXT,offset INTEGER,log TEXT NOT NULL,
+            uid TEXT REFERENCES profiles(uid),snapshot TEXT,correction INTEGER,
+            revision INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(sha,offset))""")
+        db.execute("""CREATE TABLE changes(sha TEXT,offset INTEGER,revision INTEGER,
+            uid TEXT,snapshot TEXT,correction INTEGER,changed TEXT DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY(sha,offset,revision))""")
     index = cache / "index.sqlite"
     if index.exists():
         with closing(
@@ -141,8 +161,21 @@ def _initialize(db, cache):
             ):
                 try:
                     s = json.loads(payload)
-                    if isinstance(s, dict):
-                        _store(db, (sha, offset), s)
+                    if isinstance(s, dict) and s.get("frames"):
+                        key = (sha, offset)
+                        if version == 1:
+                            prior = db.execute(
+                                "SELECT log FROM flights WHERE sha=? AND offset=?", key
+                            ).fetchone()
+                            if prior:
+                                log = json.loads(prior[0])
+                                log.update(context(s))
+                                db.execute(
+                                    "UPDATE flights SET log=? WHERE sha=? AND offset=?",
+                                    (json.dumps(log), *key),
+                                )
+                                continue
+                        _store(db, key, s)
                 except ValueError, TypeError:
                     continue
     db.execute(f"PRAGMA user_version={VERSION}")
@@ -251,16 +284,31 @@ def correct(cache, flight, poles):
         _change(db, flight, flight.uid, flight.snapshot, poles)
 
 
+def live_flights(cache, sessions):
+    """Use the current import with the confirmed snapshot, without reading photos."""
+    flights = []
+    with database(cache) as db:
+        for s in sessions:
+            key = s["sha256"], s["offset"]
+            row = db.execute(
+                "SELECT uid,snapshot,correction,revision FROM flights WHERE sha=? AND offset=?",
+                key,
+            ).fetchone()
+            uid, h, c, r = row or (None, None, None, 0)
+            flights.append(
+                Flight(
+                    key,
+                    s | context(s),
+                    uid,
+                    Hardware(**json.loads(h)) if h else None,
+                    c,
+                    r,
+                )
+            )
+    return flights
+
+
 def session_poles(cache, s):
     if not s.get("sha256") or not (cache / "profiles.sqlite").exists():
         return None, "inconnus"
-    key = s["sha256"], s["offset"]
-    with database(cache) as db:
-        row = db.execute(
-            "SELECT uid,snapshot,correction,revision FROM flights WHERE sha=? AND offset=?",
-            key,
-        ).fetchone()
-    if row:
-        uid, h, c, r = row
-        return Flight(key, s, uid, Hardware(**json.loads(h)) if h else None, c, r).poles
-    return None, "inconnus"
+    return live_flights(cache, [s])[0].poles
