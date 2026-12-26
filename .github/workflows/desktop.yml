@@ -1,0 +1,43 @@
+name: Bureau Linux et Windows
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*", "refonte-*"]
+
+permissions:
+  contents: read
+
+jobs:
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v7
+        with:
+          version: "0.12.22"
+      - name: Tests du noyau et de Qt
+        run: uv run --locked --extra desktop --group bundle pytest -q
+        env:
+          QT_QPA_PLATFORM: offscreen
+      - name: Construction et vérification sous Windows
+        if: runner.os == 'Windows'
+        run: .\build-windows.cmd
+        shell: cmd
+      - name: Construction et vérification sous Linux
+        if: runner.os == 'Linux'
+        run: |
+          uv run --locked --extra desktop --group bundle python scripts/build_desktop.py
+          uv run --locked --extra desktop --group bundle python scripts/check_desktop.py
+          tar -czf PIDTune-linux-x64.tar.gz -C dist PIDTune
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PIDTune-${{ runner.os }}-x64
+          path: |
+            dist/PIDTune.exe
+            PIDTune-linux-x64.tar.gz
+          if-no-files-found: error

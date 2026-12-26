@@ -1,0 +1,452 @@
+"""Native session browser. Only the worker accesses the import library."""
+
+import json
+from contextlib import closing
+from pathlib import Path
+
+from PySide6.QtCore import Qt, QThread, Signal
+from PySide6.QtGui import QIcon, QKeySequence
+from PySide6.QtWidgets import (
+    QAbstractItemView,
+    QFileDialog,
+    QFrame,
+    QHBoxLayout,
+    QHeaderView,
+    QLabel,
+    QListWidget,
+    QMainWindow,
+    QMessageBox,
+    QProgressBar,
+    QPushButton,
+    QSplitter,
+    QTableWidget,
+    QTableWidgetItem,
+    QTabWidget,
+    QVBoxLayout,
+    QWidget,
+)
+
+from ..importer import Library
+from .theme import STYLE
+from .timeline import Overview
+
+STATES = {
+    "pending": "En attente",
+    "reading": "Lecture",
+    "analyzing": "Analyse",
+    "snapshot": "Copie locale",
+    "decoded": "Prête",
+    "partial": "Avec réserves",
+    "error": "Erreur",
+    "empty": "Vide",
+    "duplicate": "Doublon",
+    "cancelled": "Annulée",
+    "completed": "Import terminé",
+}
+NOTES = {
+    "incomplete_arming": "Armement inconnu sur certaines trames",
+    "missing_setpoint": "Consignes incomplètes",
+    "unknown_firmware": "Firmware non qualifié",
+    "invalid_clock": "Horloge invalide",
+    "gaps": "Lacunes temporelles",
+    "unknown_scale": "Échelle inconnue",
+    "damaged_stream": "Flux endommagé",
+    "missing_end_marker": "Fin du journal absente",
+    "unconfirmed_chirp": "CHIRP non confirmé",
+}
+REASONS = {
+    None: "Acro libre",
+    "unknown_state": "État inconnu",
+    "disarmed": "Désarmé",
+    "failsafe_or_rx": "Sécurité ou réception",
+    "chirp_requested": "CHIRP demandé",
+    "ambiguous": "Mode ambigu",
+    "assisted": "Mode assisté",
+    "angle": "Angle",
+    "horizon": "Horizon",
+    "invalid_clock": "Horloge invalide",
+    "unexpected_sample_rate": "Cadence inattendue",
+}
+PARAMETERS = {
+    "present": "Présent",
+    "missing": "Absent",
+    "invalid": "Invalide",
+    "ambiguous": "Ambigu",
+    "disabled": "Désactivé",
+    "unsupported": "Non pris en charge",
+    "zero": "Zéro",
+}
+
+
+class ImportThread(QThread):
+    progress = Signal(object)
+
+    def __init__(self, cache: Path, paths: list[Path]):
+        super().__init__()
+        self.cache = cache
+        self.paths = paths
+        self.result: dict = {}
+        self.error = ""
+
+    def run(self):
+        try:
+            with closing(
+                Library(self.cache, cancelled=self.isInterruptionRequested)
+            ) as library:
+                self.result = library.import_batch(self.paths, self.progress.emit)
+        except Exception as exc:  # noqa: BLE001 - surface worker failures to the UI
+            self.error = str(exc)
+
+
+def label(text: str, role: str = "muted") -> QLabel:
+    widget = QLabel(text)
+    widget.setTextFormat(Qt.TextFormat.PlainText)
+    widget.setObjectName(role)
+    return widget
+
+
+def table(*headers: str) -> QTableWidget:
+    widget = QTableWidget(0, len(headers))
+    widget.setHorizontalHeaderLabels(headers)
+    widget.verticalHeader().hide()
+    widget.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+    widget.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+    widget.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+    return widget
+
+
+def fill(widget: QTableWidget, rows: list[tuple]):
+    widget.setRowCount(len(rows))
+    for i, row in enumerate(rows):
+        for j, value in enumerate(row):
+            text = str(value) if value is not None else "—"
+            item = QTableWidgetItem(text)
+            item.setToolTip(text)
+            widget.setItem(i, j, item)
+    widget.scrollToTop()
+
+
+class Window(QMainWindow):
+    loaded = Signal()
+
+    def __init__(self, cache: Path):
+        super().__init__()
+        self.cache = cache
+        self.worker: ImportThread | None = None
+        self.report: dict = {}
+        self.entries: list[dict] = []
+        self.closing = False
+        self.setWindowTitle("PID Tune · Blackbox")
+        self.setWindowIcon(QIcon(str(Path(__file__).with_name("pidtune.ico"))))
+        self.setStyleSheet(STYLE)
+        self.resize(1140, 740)
+        self.setMinimumSize(880, 570)
+        self.setAcceptDrops(True)
+        body = QWidget()
+        self.setCentralWidget(body)
+        layout = QVBoxLayout(body)
+        layout.setContentsMargins(24, 18, 24, 16)
+        layout.setSpacing(14)
+        bar = QHBoxLayout()
+        bar.addWidget(label("PID Tune", "brand"))
+        bar.addSpacing(10)
+        bar.addWidget(label("BLACKBOX", "eyebrow"))
+        bar.addStretch()
+        self.save = QPushButton("Exporter le rapport")
+        self.save.clicked.connect(self.export)
+        self.save.hide()
+        self.stop = QPushButton("Annuler")
+        self.stop.clicked.connect(self.cancel)
+        self.stop.hide()
+        self.open_button = QPushButton("Ouvrir des vols…")
+        self.open_button.setObjectName("primary")
+        self.open_button.setShortcut(QKeySequence.StandardKey.Open)
+        self.open_button.clicked.connect(self.choose)
+        for button in (self.save, self.stop, self.open_button):
+            bar.addWidget(button)
+        layout.addLayout(bar)
+        self.busy = QProgressBar()
+        self.busy.setFixedHeight(3)
+        self.busy.setRange(0, 0)
+        self.busy.hide()
+        layout.addWidget(self.busy)
+        self.welcome = QFrame()
+        self.welcome.setObjectName("welcome")
+        start = QVBoxLayout(self.welcome)
+        start.setSpacing(16)
+        start.addStretch()
+        logo = QLabel()
+        logo.setPixmap(self.windowIcon().pixmap(86, 86))
+        center = Qt.AlignmentFlag.AlignHCenter
+        start.addWidget(logo, 0, center)
+        start.addWidget(label("Importer des vols Betaflight", "title"), 0, center)
+        start.addWidget(
+            label("Déposez vos journaux Blackbox ici ou ouvrez-les avec Ctrl+O."),
+            0,
+            center,
+        )
+        self.browse = QPushButton("Choisir des fichiers BBL ou BFL")
+        self.browse.clicked.connect(self.choose)
+        start.addWidget(self.browse, 0, center)
+        start.addStretch()
+        layout.addWidget(self.welcome, 1)
+        self.split = split = QSplitter()
+        split.hide()
+        layout.addWidget(split, 1)
+        self.sessions = QListWidget()
+        self.sessions.setMinimumWidth(210)
+        self.sessions.setAccessibleName("Sessions du dernier import")
+        self.sessions.currentRowChanged.connect(self.select)
+        split.addWidget(self.sessions)
+        details = QWidget()
+        right = QVBoxLayout(details)
+        right.setContentsMargins(18, 8, 0, 0)
+        right.setSpacing(12)
+        self.title = label("Importer un journal de vol", "title")
+        self.subtitle = label(
+            "Déposez des fichiers .BBL ou .BFL ici, ou utilisez Ctrl+O."
+        )
+        self.subtitle.setWordWrap(True)
+        right.addWidget(self.title)
+        right.addWidget(self.subtitle)
+        self.tabs = QTabWidget()
+        summary = QWidget()
+        section = QVBoxLayout(summary)
+        section.setContentsMargins(0, 14, 0, 0)
+        section.setSpacing(12)
+        cards = QHBoxLayout()
+        self.stats = []
+        for name in ("Durée", "Cadence", "Trames", "CHIRP"):
+            box = QFrame()
+            box.setObjectName("card")
+            stack = QVBoxLayout(box)
+            stack.addWidget(label(name))
+            number = label("—", "brand")
+            self.stats.append(number)
+            stack.addWidget(number)
+            cards.addWidget(box, 1)
+        section.addLayout(cards)
+        self.coverage = label("", "eyebrow")
+        section.addWidget(self.coverage)
+        self.overview = Overview()
+        section.addWidget(self.overview)
+        self.axes = table("Axe", "Gyro", "Consigne", "Termes", "Suivi en Acro")
+        section.addWidget(self.axes, 1)
+        self.settings = table("Réglage", "Valeur brute", "Unité", "État")
+        self.segments = table("Début (trame)", "Fin exclue", "Mode", "Sélection")
+        self.signals = table("Champ", "Unité", "Facteur")
+        self.tabs.addTab(summary, "Synthèse")
+        self.tabs.addTab(self.segments, "Segments")
+        self.tabs.addTab(self.settings, "Réglages")
+        self.tabs.addTab(self.signals, "Signaux")
+        right.addWidget(self.tabs)
+        self.tabs.hide()
+        self.notes = label("")
+        self.notes.setWordWrap(True)
+        right.addWidget(self.notes)
+        self.space = QWidget()
+        right.addWidget(self.space, 1)
+        split.addWidget(details)
+        split.setSizes([280, 800])
+        split.setStretchFactor(1, 1)
+        self.status = label("Analyse locale   ·   BBL / BFL")
+        layout.addWidget(self.status)
+
+    def choose(self):
+        paths, _ = QFileDialog.getOpenFileNames(
+            self,
+            "Ouvrir des vols",
+            "",
+            "Blackbox (*.bbl *.BBL *.bfl *.BFL);;Tous les fichiers (*)",
+        )
+        if paths:
+            self.load([Path(p) for p in paths])
+
+    def dragEnterEvent(self, event):
+        if not self.worker and any(u.isLocalFile() for u in event.mimeData().urls()):
+            event.acceptProposedAction()
+
+    def dropEvent(self, event):
+        self.load(
+            [Path(u.toLocalFile()) for u in event.mimeData().urls() if u.isLocalFile()]
+        )
+
+    def load(self, paths: list[Path]):
+        if self.worker or not paths:
+            return
+        self.open_button.setEnabled(False)
+        self.browse.setEnabled(False)
+        self.save.setEnabled(False)
+        self.stop.setEnabled(True)
+        self.stop.show()
+        self.busy.show()
+        self.worker = ImportThread(self.cache, paths)
+        self.worker.progress.connect(self.progress)
+        self.worker.finished.connect(self.finish)
+        self.worker.start()
+
+    def progress(self, event: dict):
+        if self.worker:
+            self.status.setText(
+                f"{event['index']} / {len(self.worker.paths)}    ·    {event['file']}    ·    {STATES[event['status']]}"
+            )
+
+    def cancel(self):
+        if self.worker:
+            self.worker.requestInterruption()
+            self.stop.setEnabled(False)
+
+    def closeEvent(self, event):
+        if self.worker:
+            self.closing = True
+            self.cancel()
+            event.ignore()
+        else:
+            event.accept()
+
+    def finish(self):
+        worker = self.worker
+        assert worker is not None
+        self.worker = None
+        worker.deleteLater()
+        self.busy.hide()
+        self.stop.hide()
+        self.open_button.setEnabled(True)
+        self.browse.setEnabled(True)
+        if self.closing:
+            self.close()
+            return
+        if worker.error:
+            self.status.setText(worker.error)
+        else:
+            self.welcome.hide()
+            self.split.show()
+            self.save.show()
+            self.report = worker.result
+            self.sessions.clear()
+            self.entries.clear()
+            for file in self.report["files"]:
+                for s in file.get("sessions") or [file]:
+                    self.entries.append(s)
+                    name = file["file"]
+                    if "sessions" in file:
+                        name += f"   ·   {s['index']}"
+                    suffix = "   ·   Cache" if s.get("cached") else ""
+                    self.sessions.addItem(f"{name}\n{STATES[s['status']]}{suffix}")
+            selected = next(
+                (i for i, s in enumerate(self.entries) if s.get("frames")), 0
+            )
+            self.sessions.setCurrentRow(selected)
+            count = len(self.report["files"])
+            self.status.setText(
+                f"{STATES[self.report['status']]}   ·   {count} fichier{'s' if count > 1 else ''}"
+            )
+        self.save.setEnabled(bool(self.report))
+        self.loaded.emit()
+
+    def select(self, index: int):
+        if index < 0:
+            return
+        s = self.entries[index]
+        valid = bool(s.get("frames"))
+        self.tabs.setVisible(valid)
+        self.space.setVisible(not valid)
+        self.notes.clear()
+        if not valid:
+            self.title.setText(STATES[s["status"]])
+            self.subtitle.setText(
+                s.get("error", "")
+                or (
+                    f"Identique au fichier {s['duplicate_of']}"
+                    if "duplicate_of" in s
+                    else "Aucune trame disponible."
+                )
+            )
+            return
+        self.title.setText(
+            s.get("craft") or self.sessions.item(index).text().splitlines()[0]
+        )
+        self.subtitle.setText(
+            "   ·   ".join(
+                filter(
+                    None, [s.get("firmware"), s.get("board"), s.get("start_datetime")]
+                )
+            )
+        )
+        duration = s["duration_s"]
+        hz = s["measured_hz"]
+        values = [
+            f"{duration:.1f} s".replace(".", ",") if duration is not None else "—",
+            f"{hz:.0f} Hz" if hz else "—",
+            f"{s['frames']:,}".replace(",", " "),
+            len(s["chirp"]) if s["chirp"] is not None else "—",
+        ]
+        for widget, value in zip(self.stats, values, strict=True):
+            widget.setText(str(value))
+        share = f"{100 * s['free_flight_frames'] / s['frames']:.1f}".replace(".", ",")
+        gaps = len(s["interruptions"])
+        self.coverage.setText(
+            f"VOL LIBRE    {share} % des trames    ·    {gaps} interruption{'s' if gaps > 1 else ''}"
+        )
+        self.overview.session = s
+        self.overview.update()
+        axes = s["capabilities"]["axes"]
+        rows = []
+        for axis, name in zip(
+            ("roll", "pitch", "yaw"), ("Roulis", "Tangage", "Lacet"), strict=True
+        ):
+            a = axes[axis]
+            rows.append(
+                (
+                    name,
+                    "Oui" if a["gyro"] else "—",
+                    "Oui" if a["setpoint"] else "—",
+                    " · ".join(a["contributions"]) or "—",
+                    "Possible" if a["free_flight_tracking"] else "Indisponible",
+                )
+            )
+        fill(self.axes, rows)
+        fill(
+            self.settings,
+            [
+                (k, v["raw"], v["unit"], PARAMETERS[v["state"]])
+                for k, v in s["parameters"].items()
+            ],
+        )
+        fill(
+            self.signals,
+            [(k, v["unit"], v["raw_scale"]) for k, v in s["fields"].items()],
+        )
+        fill(
+            self.segments,
+            [
+                (
+                    seg["start"],
+                    seg["end"],
+                    seg["mode"].capitalize(),
+                    "CHIRP confirmé"
+                    if seg["chirp_confirmed"]
+                    else REASONS.get(seg["excluded"], seg["excluded"]),
+                )
+                for seg in s["flight_segments"]
+            ],
+        )
+        self.notes.setText("   ·   ".join(NOTES.get(w, w) for w in s["warnings"]))
+
+    def export(self):
+        path, _ = QFileDialog.getSaveFileName(
+            self, "Exporter le rapport", "rapport.json", "JSON (*.json)"
+        )
+        if path:
+            try:
+                target = Path(path)
+                if target.suffix.lower() != ".json":
+                    raise ValueError("Choisissez un fichier .json")
+                target.write_text(
+                    json.dumps(
+                        self.report, ensure_ascii=False, indent=2, allow_nan=False
+                    ),
+                    encoding="utf-8",
+                )
+            except (OSError, ValueError) as exc:
+                QMessageBox.warning(self, "Export impossible", str(exc))

@@ -8,11 +8,18 @@ dependencies = ["numpy>=2.3,<3", "pyarrow>=22,<25"]
 [project.scripts]
 pid-tune = "pid_tune.cli:main"
 
+[project.gui-scripts]
+pid-tune-gui = "pid_tune.desktop:main"
+
+[project.optional-dependencies]
+desktop = ["PySide6-Essentials>=6.10,<7"]
+
 [build-system]
 requires = ["uv_build>=0.12,<0.13"]
 build-backend = "uv_build"
 
 [dependency-groups]
+bundle = ["pyinstaller>=6.17,<7"]
 dev = ["pytest>=8,<10", "ruff>=0.11", "mypy>=1.15,<2"]
 
 [tool.pytest.ini_options]

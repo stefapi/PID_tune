@@ -8,7 +8,12 @@ if ! command -v uv >/dev/null 2>&1; then
 fi
 
 if (( $# == 0 )); then
-    set -- --help
+    set -- --gui
+fi
+
+if [[ $1 == --gui ]]; then
+    shift
+    exec uv run --locked --extra desktop --project "$root" -- pid-tune-gui "$@"
 fi
 
 # Garder le répertoire appelant pour les chemins des vols et du cache.

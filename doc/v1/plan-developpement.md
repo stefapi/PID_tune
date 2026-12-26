@@ -4,13 +4,13 @@
 
 ## 1. Trajectoire proposée
 
-La première livraison utilisable permet de lire et de qualifier les données en local. La deuxième ouvre une interface graphique. Les suivantes enrichissent les mesures avant de relier celles-ci aux gestes du pilote et aux configurations. La version publique 1.0 réunit les neuf espaces, dont le Tuning Advisor. Le pilote peut examiner une orientation qualitative dès la V1, retrouver ses preuves et vérifier une modification réalisée en dehors de l’application. Le développement commence par le risque le plus coûteux à découvrir tardivement, une mauvaise interprétation des données de vol.
+La première livraison permet de lire et de qualifier les données dans une fenêtre Qt ou en ligne de commande. La deuxième ajoute l’explorateur de courbes interactif. Les suivantes enrichissent les mesures avant de relier celles-ci aux gestes du pilote et aux configurations. La version publique 1.0 réunit les neuf espaces, dont le Tuning Advisor. Le pilote peut examiner une orientation qualitative dès la V1, retrouver ses preuves et vérifier une modification réalisée en dehors de l’application. Le développement commence par le risque le plus coûteux à découvrir tardivement, une mauvaise interprétation des données de vol.
 
 **Numérotation.** Les libellés 0.1 à 0.9 ci-dessous désignent les jalons de la refonte. Le [paquet historique](../../research/gui/__init__.py) annonce déjà 0.6.0. Pour éviter une régression de version, utiliser les étiquettes Git refonte-0.1 à refonte-0.9 et les préversions Python 1.0.0a1 à 1.0.0a8 puis 1.0.0b1. Réserver 1.0.0rc1 et les RC suivantes aux essais de diffusion, puis publier 1.0.0. Aucune étiquette créée à ce stade.
 
 | Jalon | Résultat que le pilote peut essayer | Dépendance fonctionnelle | Charge indicative |
 |---|---|---|---:|
-| 0.1 | Lire un lot, vérifier les sessions et les unités en ligne de commande | Corpus et décodeurs | 3–5 sem. |
+| 0.1 | Lire un lot et vérifier les sessions et les unités sous Qt ou en ligne de commande | Corpus et décodeurs | 3–5 sem. |
 | 0.2 | Naviguer, personnaliser les courbes et exporter en CSV | 0.1 | 3–4 sem. |
 | 0.3 | Mesurer le suivi PID et constituer les preuves du conseiller | 0.2 | 3–5 sem. |
 | 0.4 | Explorer le bruit et essayer un filtre statique hors ligne | 0.2 et briques FFT de 0.3 | 5–8 sem. |
@@ -57,7 +57,7 @@ L’intégration du conseiller ajoute une provision de **5 à 9 semaines-personn
 
 **Objectif.** Donner au pilote un explorateur autonome qui permette aussi de vérifier le moteur.
 
-1. Créer le lanceur local, le serveur, le client TypeScript, les tâches et la progression. Ajouter dépôt multiple, annulation et changement de session.
+1. Étendre la fenêtre Qt du jalon 0.1. Réutiliser le dépôt multiple, la progression, l’annulation et le changement de session pour l’explorateur. Tester la navigation pendant les imports sous Linux et Windows.
 2. Implémenter le catalogue logique de canaux et les signaux calculés simples. Préparer les sept vues de F10, les modèles persistants et le choix des couleurs et échelles. L’énergie par bande sera branchée en 0.4.
 3. Construire une chronologie des segments, un rendu réduit conservant les extrêmes, le zoom, le déplacement, les curseurs synchronisés et la sélection de plage. Lire les valeurs natives sous le curseur.
 4. Ajouter l’export CSV natif par colonnes et intervalle, les unités, la protection des champs sensibles et les erreurs d’écriture. Préparer les commandes de navigation directe à un horodatage.

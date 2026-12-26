@@ -203,3 +203,22 @@ def test_publication_error_is_local_and_never_advertises_missing_arrow(
         first, second = result["files"][0]["sessions"]
         assert first["status"] == "error" and "arrow" not in first
         assert second["frames"] == 2
+
+
+def test_cooperative_cancel_during_analysis(tmp_path):
+    src = tmp_path / "flight.bbl"
+    src.write_bytes(LONG + SHORT)
+    events = []
+
+    def cancelled():
+        return bool(events and events[-1]["status"] == "analyzing")
+
+    folder = tmp_path / "cache"
+    with closing(importer.Library(folder, cancelled=cancelled)) as lib:
+        result = lib.import_batch([src], events.append)
+        assert result["status"] == "cancelled"
+        assert [s["status"] for s in result["files"][0]["sessions"]] == [
+            "cancelled",
+            "pending",
+        ]
+        assert not list(folder.glob("*.arrow"))

@@ -2,6 +2,21 @@
 
 Ce premier incrément du [plan](v1/plan-developpement.md) importe les journaux en lecture seule et produit un rapport JSON. Il fonctionne depuis le dépôt sans lancer l’interface historique. Le numéro Python est `1.0.0a1`.
 
+## Bureau Linux et Windows
+
+La [fenêtre Qt](../src/pid_tune/desktop/) utilise le même import que la CLI. Le bandeau coloré est proportionnel au nombre de trames. Les traits verticaux signalent les interruptions. L’onglet Signaux inventorie les colonnes, leurs unités et leurs facteurs de conversion. Les courbes interactives relèvent du jalon 0.2.
+
+Le [guide de construction](../README.md#application-de-bureau) décrit les commandes locales. La suite suivante inclut les tests Qt hors écran, le changement de session et l’export JSON. Le test du binaire doit suivre la construction sur chaque système cible.
+
+```bash
+uv run --locked --extra desktop --group bundle pytest -q
+uv run --locked --extra desktop --group bundle python scripts/check_desktop.py
+```
+
+**Essais locaux.** PyInstaller 6.22.3 a produit deux exécutables x86-64 avec PySide6 Essentials 6.12.1. Le binaire Linux a été construit avec CPython 3.14.11 et testé hors écran et sous X11 virtuel. Pour Windows, la construction et le lancement ont utilisé CPython Windows 3.14.8 sous Wine, avec les roues Windows du verrou uv. Les deux binaires ont ouvert un extrait de 256 trames depuis un dossier temporaire avec un nom de fichier accentué. Sur le corpus complet, les neuf fichiers Arrow sont identiques octet pour octet et les neuf rapports de session en cache sont égaux, pour 4 514 766 trames et 42 balayages.
+
+**Limites.** La qualification sur poste Windows natif et la vérification des dialogues et du glisser-déposer sur les deux bureaux restent à effectuer. Le binaire Linux dépend des bibliothèques graphiques et de la compatibilité système de la distribution. Les exécutables autonomes extraient leurs composants dans un répertoire temporaire au démarrage. Il faut donc suffisamment d’espace et un emplacement autorisant l’exécution. Ces builds de développement sont non signés. Vérifier les conditions de diffusion des dépendances, dont Qt, PySide6 et Orangebox, avant publication.
+
 ## Essai local
 
 L’import utilise la copie Python d’Orangebox incluse dans le dépôt. Installer uv pour gérer Python et les dépendances verrouillées. L’import ordinaire fonctionne sans Node, sans recherche de binaire dans le PATH et sans processus de décodage externe. Les fichiers Arrow sont toujours issus d’Orangebox, y compris pendant une comparaison.

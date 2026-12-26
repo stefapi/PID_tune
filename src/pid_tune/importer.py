@@ -22,12 +22,26 @@ from .storage.arrow import projected_batches, write_batches
 from .storage.cache import CACHE_VERSION, SessionCache, extract, snapshot
 
 
+class ImportCancelled(Exception):
+    """Cooperative cancellation from an interactive client."""
+
+
 def write_orange(
-    path: Path, session: Session, output: Path, raw: Path | None
+    path: Path,
+    session: Session,
+    output: Path,
+    raw: Path | None,
+    check: Callable[[], None],
 ) -> tuple[list, list, bool]:
     parser = Parser.load(str(path))
+
+    def blocks():
+        for batch in orange_blocks(parser, session):
+            check()
+            yield batch
+
     write_batches(
-        orange_blocks(parser, session),
+        blocks(),
         output,
         lambda batch: physical(batch, session),
         raw,
@@ -55,6 +69,7 @@ def decode_session(
     *,
     settings: dict,
     progress: Callable[[str], None],
+    check: Callable[[], None],
     audit=False,
     legacy=False,
 ) -> dict:
@@ -67,7 +82,7 @@ def decode_session(
         if raw:
             stack.callback(raw.unlink, missing_ok=True)
         try:
-            events, damage, complete = write_orange(path, session, output, raw)
+            events, damage, complete = write_orange(path, session, output, raw, check)
         except (
             ArithmeticError,
             LookupError,
@@ -100,7 +115,13 @@ def decode_session(
                 )
     cuts = {item["frame"] for item in damage if item["recovered"]}
     with projected_batches(output, COLUMNS) as (schema, batches):
-        result = summarize(batches, schema.names, session, cuts, events)
+
+        def checked_batches():
+            for batch in batches():
+                check()
+                yield batch
+
+        result = summarize(checked_batches, schema.names, session, cuts, events)
         result["fields"] = {
             field.name: {k.decode(): v.decode() for k, v in field.metadata.items()}
             for field in schema
@@ -149,10 +170,16 @@ def decode_session(
 
 class Library:
     def __init__(
-        self, cache: Path, exe: Path | None = None, *, audit: bool | None = None
+        self,
+        cache: Path,
+        exe: Path | None = None,
+        *,
+        audit: bool | None = None,
+        cancelled: Callable[[], bool] | None = None,
     ):
         if audit is not None and exe is None:
             raise ValueError("comparison requires a reference decoder")
+        self.cancelled = cancelled
         self.exe = exe.resolve() if exe else None
         decoder = identity(self.exe) if self.exe else None
         self.versions: dict = {
@@ -165,6 +192,10 @@ class Library:
             "orangebox": orange_version,
         }
         self.cache = SessionCache(cache)
+
+    def _check(self):
+        if self.cancelled and self.cancelled():
+            raise ImportCancelled
 
     def close(self):
         self.cache.close()
@@ -223,11 +254,13 @@ class Library:
                 temp,
                 settings=report["parameters"],
                 progress=progress,
+                check=self._check,
                 audit=self.versions["audit"],
                 legacy=(self.versions["reference"] or {}).get("sha256")
                 == LEGACY_SHA256,
             )
             ready = {**report, **decoded, "arrow": target.name}
+            self._check()
             self.cache.publish(temp, target, sha, s.offset, ready)
             return ready
         except (
@@ -263,6 +296,7 @@ class Library:
 
         if path.suffix.lower() not in {".bbl", ".bfl"}:
             raise ValueError("expected .BBL or .BFL")
+        self._check()
         notify("snapshot")
         with tempfile.TemporaryDirectory(dir=self.cache.path) as directory:
             work = Path(directory)
@@ -295,8 +329,9 @@ class Library:
 
                 try:
                     advance("reading")
+                    self._check()
                     entry.update(self._session(src, sha, s, work, advance))
-                except KeyboardInterrupt:
+                except KeyboardInterrupt, ImportCancelled:
                     entry["status"] = "cancelled"
                     notify("cancelled", entry)
                     raise
@@ -347,7 +382,7 @@ class Library:
                             "error": str(exc),
                         }
                     )
-            except KeyboardInterrupt:
+            except KeyboardInterrupt, ImportCancelled:
                 record["status"] = "cancelled"
                 status = "cancelled"
                 break

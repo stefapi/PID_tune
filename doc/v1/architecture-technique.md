@@ -4,29 +4,22 @@
 
 ## 1. Décision d’architecture
 
-Construire une **application locale avec un moteur Python indépendant et une interface web embarquée**, livrés ensemble. Un lanceur démarre le serveur sur la boucle locale et ouvre un onglet dans le navigateur. Les fichiers, les calculs et les annotations restent sur le poste. Un utilisateur peut exécuter le même moteur en ligne de commande pour reproduire une analyse.
+Livrer une **application de bureau Qt pour Linux et Windows**. PySide6 Essentials fournit les widgets natifs de bureau et le dessin avec QPainter. L’utilisateur peut exploiter les vols hors ligne, sans serveur HTTP, navigateur ni moteur web. Les fichiers, les calculs et les annotations restent sur le poste.
 
-Ce choix garde NumPy et SciPy au cœur du projet, permet des graphiques synchronisés et évite d’imposer une installation de Node à l’utilisateur. Le navigateur exige un protocole local et un contrôle de session. Si une fenêtre native autonome devient indispensable, une enveloppe de bureau pourra remplacer le lanceur sans déplacer les calculs.
-
-| Option | Intérêt | Décision proposée |
-|---|---|---|
-| Python + FastAPI + React/TypeScript | Réutilisation des calculs et interface interactive, API testable et outils de traitement par lots | Retenir pour la V1 |
-| PySide6 + pyqtgraph | Interface native et une seule chaîne de développement | Alternative si l’ouverture dans le navigateur est refusée. Nécessite de développer les interactions graphiques dans Qt |
-| Application entièrement dans le navigateur | Déploiement statique | Reporter. Porter le décodage, les traitements et la gestion mémoire augmenterait le périmètre initial |
-| Services distants et base partagée | Collaboration entre utilisateurs | Aucun besoin en V1. Éviter les transferts de journaux et la gestion des comptes |
+Le noyau Python reste indépendant de Qt. La CLI et la fenêtre importent les mêmes journaux et partagent les caches. La fenêtre affiche les résultats produits par le noyau. Les futurs tracés interactifs pourront utiliser pyqtgraph après validation des performances sur les volumes du corpus.
 
 ### Schéma d’exécution
 
 ```mermaid
 flowchart TB
-    Pilote["Navigateur local · React et TypeScript"]
+    Pilote["Fenêtre Qt · PySide6"]
     CLI["CLI de validation"]
-    API["FastAPI · fichiers statiques, contrats, progression"]
+    API["Adaptateur Qt · travail en arrière-plan"]
     APP["Cas d’usage et contexte de sélection"]
     LIB["Bibliothèque · profils et configurations"]
     VIEW["Explorateur et export CSV"]
     MULTI["Comparaison multivol et synthèse"]
-    JOB["Processus de calcul isolé"]
+    JOB["Tâche de calcul annulable"]
     DEC["Adaptateur de décodage"]
     CORE["Catalogue de signaux et calculs Python"]
     ANALYSIS["PID · filtres · CHIRP · événements"]
@@ -36,7 +29,7 @@ flowchart TB
     CHECK["Vérification avant et après"]
     DB[("SQLite · index et annotations")]
     CACHE[("Fichiers locaux · Arrow IPC et résolutions graphiques")]
-    Pilote -->|HTTP local et événements SSE| API
+    Pilote -->|Signaux Qt| API
     API --> APP
     CLI --> APP
     APP --> LIB --> DB
@@ -58,7 +51,7 @@ flowchart TB
     JOB -->|Résultat et état| APP
 ```
 
-Le serveur et la CLI appellent les mêmes cas d’usage. Le moteur ne connaît ni HTTP, ni React, ni SQLite. Toutes les valeurs métier viennent de Python. TypeScript gère la navigation, le rendu et les sélections.
+L’interface et la CLI appellent les mêmes cas d’usage. Les calculs numériques ignorent Qt et SQLite. La fenêtre gère la navigation, le rendu et les sélections.
 
 ## 2. Socle technique et limites de responsabilité
 
@@ -66,16 +59,17 @@ Le serveur et la CLI appellent les mêmes cas d’usage. Le moteur ne connaît n
 |---|---|---|
 | Exécution | CPython 3.14, pyproject.toml et verrouillage uv | Environnement reproductible, commande de test et paquets |
 | Calcul | NumPy, SciPy, structures de données typées | Traces colonnaires, FFT, intégrales, détection et distances |
-| API | FastAPI, Pydantic, Uvicorn, OpenAPI | Validation des demandes, erreurs structurées et types TypeScript générés |
-| Interface | React, TypeScript, Vite, TanStack Query | État de consultation, invalidation des résultats et annulation des requêtes obsolètes |
-| Signaux | uPlot pour les séries temporelles, Canvas pour les cartes de spectre | Curseur et zoom partagés, superpositions, tracés discontinus |
+| Distribution | PyInstaller, exécutable autonome par plateforme | Embarquer Python, Qt, Orangebox et les dépendances numériques |
+| Interface | PySide6 Essentials, Qt Widgets et QThread | Rendu, événements, progression et annulation coopérative |
+| Signaux | QPainter pour la vue des segments, tracés interactifs à qualifier en 0.2 | Curseur et zoom partagés, superpositions, tracés discontinus |
 | Stockage | SQLite via sqlite3, Arrow IPC par session et bloc | Index transactionnel, annotations durables, tableaux binaires recréables et lisibles par segments |
-| Tests | pytest, tests de propriétés, Vitest et Playwright | Comparaison numérique, cas limites, contrats et parcours hors ligne |
+| Tests | pytest, Qt hors écran, test du binaire autonome | Comparaison numérique, cas limites, contrats et parcours hors ligne |
 
 **Organisation du jalon 0.1.** Un projet uv à la racine gère Python, le verrouillage des dépendances, les tests et la construction du paquet. Le point d’entrée installé `pid-tune` et `python -m pid_tune` appellent tous deux `cli.main`.
 
 ```text
 src/pid_tune/
+  desktop/            fenêtre Qt, synthèse et consultation des sessions
   cli.py              arguments, sorties JSON et codes de retour
   importer.py         orchestration par fichier et par session
   blackbox/
@@ -100,7 +94,7 @@ data/blackbox/chirp/  journaux de qualification hors distribution
 
 Le module `importer` relie décodage, stockage et calculs. Le stockage Arrow reçoit un itérable et une fonction de normalisation. Il fournit à l’analyse une lecture répétable des colonnes demandées. Les calculs ne lancent aucun exécutable et ne connaissent pas l’index SQLite. Le code de comparaison reste facultatif. La CLI transmet au noyau les chemins et les options choisis.
 
-Les métriques, spectres et filtres viendront enrichir `analysis/`. Les règles du conseiller, le serveur local et le client web auront chacun leur propre module à leur jalon. Les futures interfaces réutiliseront les mêmes opérations que la CLI.
+Les métriques, spectres et filtres viendront enrichir `analysis/`. Les règles du conseiller auront leur propre module. Les futures vues Qt réutiliseront les opérations du noyau.
 
 ## 3. Import et décodage — premier risque à lever
 
@@ -153,7 +147,7 @@ Les coordonnées GPS et les identifiants matériels inutiles ne sont pas indexé
 
 Chaque espace utilise le même objet immuable `Selection` : session, bornes temporelles en µs, liste des segments admissibles, axes, modes, plages de gaz ou RPM, amplitude de consigne, exclusions et profil de calcul. Le curseur graphique et le zoom restent indépendants jusqu’à l’action « Analyser cette plage ». Les bornes sont limitées à la session. Un ensemble vide est un résultat explicite. La comparaison conserve une sélection distincte par vol.
 
-Une réponse inclut son identifiant de sélection, sa révision, l’identifiant de calcul, les unités, la couverture et les avertissements. Le tableau de bord consomme les mêmes résumés que les vues détaillées. Aucun calcul de diagnostic supplémentaire dans le navigateur. Les cartes pointent vers une sélection plus une preuve, par exemple un événement ou un ensemble de fenêtres spectrales. La navigation restaure le contexte sans inclure les données brutes dans les URL.
+Une réponse inclut son identifiant de sélection, sa révision, l’identifiant de calcul, les unités, la couverture et les avertissements. Le tableau de bord consomme les mêmes résumés que les vues détaillées. Aucun calcul de diagnostic supplémentaire dans les widgets. Les cartes pointent vers une sélection plus une preuve, par exemple un événement ou un ensemble de fenêtres spectrales. La navigation restaure le contexte sans inclure les données brutes dans les URL.
 
 ### Invalidation
 
@@ -285,36 +279,38 @@ Clé de calcul Advisor = sélection canonique + versions des règles et du dicti
 
 ## 6. Interface locale et contrats
 
-Le lanceur sert les ressources compilées et l’API depuis la même origine sur 127.0.0.1 et un port disponible. Lier la session à un jeton aléatoire remis au navigateur à l’ouverture, échangé contre un cookie de session HttpOnly et SameSite strict. Contrôler Host, origine et requêtes de modification. Ne pas autoriser les origines arbitraires. Aucun chemin arbitraire fourni par le navigateur ne doit donner accès au disque. Les téléchargements locaux utilisent un identifiant opaque. Aucune dépendance à un CDN, aucune télémétrie par défaut.
+Le fil graphique reste propriétaire des widgets. Un `QThread` crée sa propre instance de `Library` et ouvre la connexion SQLite dans ce fil. Il envoie la progression à la fenêtre et rend le rapport à la fin de la tâche. Une fermeture en cours d’import demande l’annulation et attend la fin du travail avant de détruire la fenêtre.
 
-| Contrat proposé | Comportement |
+Les contrats ci-dessous décrivent les opérations Python prévues pour la V1. La première interface couvre l’import, la progression, l’annulation, la consultation des sessions et l’export JSON. Les autres opérations suivent le plan de développement.
+
+| Opération | Comportement |
 |---|---|
-| POST /api/v1/imports | Import en flux, renvoie 202 et un identifiant de tâche par fichier |
-| GET /api/v1/jobs/{id} et /jobs/{id}/events | État consultable et progression SSE avec reprise par consultation de l’état |
-| DELETE /api/v1/jobs/{id} | Annulation idempotente et arrêt du sous-processus de décodage concerné |
-| GET /api/v1/sessions/{id} | En-têtes interprétés, capacités, segments, avertissements et versions |
-| GET /api/v1/sessions/{id}/events | Filtres, pagination stable et compteurs, y compris les motifs d’exclusion |
-| GET /api/v1/sessions/{id}/signals | Canaux autorisés, plage en µs, largeur en pixels et mode natif ou enveloppe |
-| GET /api/v1/events/{id} et /events/{id}/matches | Trames sources, mesures détaillées, témoins et critères de rejet |
-| POST /api/v1/event-comparisons | Deux événements, mesures communes, limites et deltas orientés B − A |
-| POST /api/v1/advisor/evaluations | Sélection et objectif, retourne un résultat versionné ou une tâche. Lecture via GET /api/v1/results/{id} |
-| POST /api/v1/advisor/filter-trials | Référence et variante locale saisie, retourne courbes, origine et limites sans toucher au profil |
-| POST /api/v1/advisor/checks | Créer une fiche à partir d’un conseil A et de ses critères |
-| GET /api/v1/advisor/checks/{id} | Consulter la fiche et ses révisions, y compris les résultats devenus obsolètes |
-| POST /api/v1/advisor/checks/{id}/reviews | Évaluer B via le comparateur et ajouter une révision, sans modifier A |
-| PATCH /api/v1/advisor/checks/{id} | Archiver ou réouvrir la fiche avec contrôle de révision |
-| POST /api/v1/comparisons | Deux à quatre sélections, référence, diff de configuration, grille commune, mesures et refus par session |
-| GET /api/v1/sessions/{id}/channels | Catalogue natif et calculé, capacités, unités et dépendances |
-| GET, POST, PUT, DELETE /api/v1/layouts | Lister, créer, modifier ou retirer une vue par identifiant |
-| POST /api/v1/exports | Sélection, champs et format CSV, produit un flux local annulable |
-| POST /api/v1/analyses | Sélection et famille PID, filtres, CHIRP ou diagnostics, renvoie une tâche réutilisable |
-| GET /api/v1/results/{id} | Résultats, provenance, versions, liens de preuve et motifs d’absence |
-| GET /api/v1/sessions/{id}/dashboard | Synthèse progressive qualifiée par sélection et révision |
-| GET, POST, PATCH /api/v1/profiles | Bibliothèque, création, modification et archivage par identifiant |
-| PUT /api/v1/sessions/{id}/profile | Liaison, confirmation de métadonnées ou dissociation, invalidation ciblée |
-| POST /api/v1/sessions/{id}/spectra | Paramètres validés, résultat en cache ou tâche asynchrone |
-| PUT /api/v1/events/{id}/annotation | Correction ou exclusion avec contrôle de révision pour éviter un écrasement |
-| DELETE /api/v1/sessions/{id} | Oubli local après confirmation, sans effacer les autres sessions du fichier |
+| Importer un lot | Lecture des fichiers locaux en arrière-plan et index par fichier et session |
+| Consulter une tâche | Progression par signaux Qt et rapport final |
+| Annuler une tâche | Demande d’interruption vérifiée entre les blocs |
+| Consulter une session | En-têtes interprétés, capacités, segments, avertissements et versions |
+| Lister les événements | Filtres, pagination stable et compteurs, y compris les motifs d’exclusion |
+| Lire les signaux | Canaux autorisés, plage en µs, largeur en pixels et mode natif ou enveloppe |
+| Consulter un geste et ses témoins | Trames sources, mesures détaillées, témoins et critères de rejet |
+| Comparer les événements | Deux événements, mesures communes, limites et deltas orientés B − A |
+| Évaluer les réglages | Sélection et objectif, retourne un résultat versionné ou une tâche |
+| Simuler les filtres | Référence et variante locale saisie, retourne courbes, origine et limites sans toucher au profil |
+| Préparer une vérification | Créer une fiche à partir d’un conseil A et de ses critères |
+| Relire la vérification | Consulter la fiche et ses révisions, y compris les résultats devenus obsolètes |
+| Évaluer la session B | Évaluer B via le comparateur et ajouter une révision, sans modifier A |
+| Archiver une vérification | Archiver ou réouvrir la fiche avec contrôle de révision |
+| Comparer des sessions | Deux à quatre sélections, référence, diff de configuration, grille commune, mesures et refus par session |
+| Lister les canaux | Catalogue natif et calculé, capacités, unités et dépendances |
+| Gérer les vues | Lister, créer, modifier ou retirer une vue par identifiant |
+| Exporter une sélection | Sélection, champs et format CSV, produit un flux local annulable |
+| Lancer une analyse | Sélection et famille PID, filtres, CHIRP ou diagnostics, renvoie une tâche réutilisable |
+| Charger un résultat | Résultats, provenance, versions, liens de preuve et motifs d’absence |
+| Charger le tableau de bord | Synthèse progressive qualifiée par sélection et révision |
+| Gérer les profils | Bibliothèque, création, modification et archivage par identifiant |
+| Associer le profil | Liaison, confirmation de métadonnées ou dissociation, invalidation ciblée |
+| Lire les spectres | Paramètres validés, résultat en cache ou tâche asynchrone |
+| Annoter un événement | Correction ou exclusion avec contrôle de révision pour éviter un écrasement |
+| Oublier la session | Oubli local après confirmation, sans effacer les autres sessions du fichier |
 
 Exemple de réponse partielle fictive. La valeur nulle interdit de confondre une observation interrompue avec une stabilisation instantanée.
 
@@ -335,7 +331,7 @@ Exemple de réponse partielle fictive. La valeur nulle interdit de confondre une
 }
 ```
 
-Utiliser JSON pour les résumés. Pour les signaux, retourner des tableaux binaires typés et décrits par un en-tête versionné, avec unités et validité. Pour une vue longue, fournir une enveloppe min/max ordonnée par temps, sans relier les discontinuités. Au zoom, demander les données natives et annuler les anciennes requêtes. Le curseur interroge la valeur native quand le graphique est réduit. Le calcul scientifique ne reçoit jamais les enveloppes d’affichage.
+Partager des objets Python entre le noyau et Qt. Utiliser JSON pour les exports de résumés. Pour les signaux, retourner des tableaux binaires typés et décrits par un en-tête versionné, avec unités et validité. Pour une vue longue, fournir une enveloppe min/max ordonnée par temps, sans relier les discontinuités. Au zoom, demander les données natives et annuler les anciennes requêtes. Le curseur interroge la valeur native quand le graphique est réduit. Le calcul scientifique ne reçoit jamais les enveloppes d’affichage.
 
 ## 7. Performance, validation et livraison
 
@@ -365,4 +361,4 @@ Le [plan de développement](plan-developpement.md) remplace le découpage initia
 
 Chaque livraison exécute les tests des versions précédentes. Les données synthétiques rapides couvrent les contrats et la plupart des calculs à chaque modification. Le corpus entier est rejoué avant chaque jalon, avec versions des outils et écarts conservés. Une évolution de seuils exige un rapport de différences. Les fichiers sources restent en lecture seule.
 
-Livrer un lanceur local et les ressources web compilées ensemble. Prévoir un paquet autonome Linux x86-64 en premier, un test d’installation sur machine vierge puis une matrice Windows avant diffusion multiplateforme. Le choix final de l’outil d’empaquetage dépend du décodeur retenu et du test des processus enfants. Aucun installateur n’est livré avec cette proposition.
+Le [script de construction](../../scripts/build_desktop.py) produit un fichier autonome pour le système hôte. Le [test du binaire](../../scripts/check_desktop.py) vérifie le démarrage et l’import d’un extrait hors du dépôt. Qualifier les deux plateformes sur des machines vierges avant diffusion, notamment les bibliothèques graphiques, les chemins Unicode et le fonctionnement du cache. Le premier paquet reste un exécutable portable non signé.

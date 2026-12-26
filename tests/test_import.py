@@ -78,7 +78,7 @@ def test_interrupted_mixed_import(tmp_path, monkeypatch):
     path.write_bytes(valid + bad + valid)
     attempts = []
 
-    def interrupted(_, session, output, raw):
+    def interrupted(_, session, output, raw, check):
         attempts.append(session.offset)
         batch = physical(pa.record_batch({"time": [1, 2]}), session)
         with pa.ipc.new_file(str(output), batch.schema) as writer:

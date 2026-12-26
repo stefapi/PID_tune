@@ -333,6 +333,6 @@ Les [102 candidats et 31 paires du prototype](../v1-fpvpidlab.md) servent à dé
 |---|---|---|
 | Public de départ | Pilote Acro qui dispose déjà de Blackbox | Après les premiers essais d’usage |
 | Priorité de réalisation | Socle et explorateur → mesures PID et filtres → événements et témoins → comparaison, conseils et synthèse | À chaque jalon du plan |
-| Diffusion | Application locale Linux en premier, validation Windows avant diffusion élargie | Après qualification du décodeur |
+| Diffusion | Application de bureau Qt hors ligne sous Linux et Windows x64, validation sur les deux plateformes avant diffusion élargie | Après qualification du décodeur |
 | Paramètres scientifiques | Valeurs exploratoires visibles, profils de règles versionnés | Après annotation et essais sur machines indépendantes |
 | Critère de succès produit | Un pilote réalise les quatre parcours du §2 et reconnaît une comparaison indéterminée | Test à réaliser sur tâches observées |

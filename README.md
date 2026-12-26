@@ -1,18 +1,46 @@
 # pid_tune
 
-Le jalon 0.1 de la refonte importe des journaux Blackbox Betaflight en ligne de commande. Orangebox décode les vols localement. Le rapport JSON détaille les sessions, les champs disponibles, la cadence, les lacunes temporelles et les balayages CHIRP détectés. Les conseils de réglage restent désactivés à ce stade.
+Le jalon 0.1 de la refonte importe des journaux Blackbox Betaflight dans une application de bureau Qt sous Linux et Windows ou en ligne de commande. Orangebox décode les vols localement. Le rapport JSON détaille les sessions, les champs disponibles, la cadence, les lacunes temporelles et les balayages CHIRP détectés. Les conseils de réglage restent désactivés à ce stade.
 
-## Lancer l’analyse
+## Application de bureau
+
+Ouvrir `dist/PIDTune.exe` sous Windows x64 ou `dist/PIDTune` sous Linux x86-64 après construction. L’exécutable embarque Python, Qt et le décodeur. Il fonctionne hors ligne. Les binaires de `dist/` sont exclus de Git.
+
+Déposer les fichiers sur la fenêtre ou utiliser **Ctrl+O**. Choisir une session dans la liste pour consulter sa synthèse, la répartition des trames, les segments, les réglages et le catalogue des signaux. **Exporter le rapport** enregistre le dernier lot au format JSON. L’annulation est prise en compte entre les blocs de décodage ou d’analyse. Réouvrir les mêmes fichiers réutilise les sessions terminées.
+
+### Construire sous Windows
+
+Installer [uv](https://docs.astral.sh/uv/), ouvrir PowerShell à la racine du dépôt puis exécuter les commandes suivantes.
+
+```powershell
+.\build-windows.cmd
+.\dist\PIDTune.exe
+```
+
+Le script construit l’exécutable avec PyInstaller et vérifie son démarrage et le décodage de 256 trames. Pour lancer la version de développement directement, utiliser `uv run --locked --extra desktop pid-tune-gui`.
+
+### Construire sous Linux
+
+```bash
+uv run --locked --extra desktop --group bundle python scripts/build_desktop.py
+uv run --locked --extra desktop --group bundle python scripts/check_desktop.py
+./dist/PIDTune
+```
+
+Construire sur le système cible. Le [workflow GitHub Actions](.github/workflows/desktop.yml) propose des tâches Windows et Linux à déclencher manuellement ou avec un tag `v*` ou `refonte-*`. Le contrôle du binaire est obligatoire avant la création des artefacts. La [qualification](doc/qualification.md#bureau-linux-et-windows) décrit les limites des essais.
+
+## Lancer depuis les sources
 
 Installer [uv](https://docs.astral.sh/uv/), puis exécuter depuis la racine du dépôt sous Bash.
 
 ```bash
 ./run.sh
+./run.sh --gui data/blackbox/chirp/8.bbl
 ./run.sh data/blackbox/chirp/8.bbl > rapport.json
 ./run.sh data/blackbox/chirp/*.bbl good_tune.BBL stock_tune.BFL > corpus.json
 ```
 
-Sans argument, le script affiche l’aide. Au premier lancement, uv prépare CPython 3.14 et les dépendances fixées dans [uv.lock](uv.lock). Les chemins relatifs sont résolus depuis le répertoire d’appel. La sortie standard contient le rapport, les journaux originaux restent intacts.
+Sans argument, le script ouvre la fenêtre Qt. Avec des fichiers seuls, il conserve la sortie JSON de la CLI. Utiliser `./run.sh --help` pour voir les options. Au premier lancement, uv prépare CPython 3.14 et les dépendances fixées dans [uv.lock](uv.lock). Les chemins relatifs sont résolus depuis le répertoire d’appel. La sortie standard contient le rapport, les journaux originaux restent intacts.
 
 Pour analyser les vols classiques, lire `flight_segments` et `free_flight_ranges` dans chaque session décodée. Chaque plage commence à l’indice indiqué et s’arrête avant la borne de fin. Garder les plages séparées, même lorsqu’elles se touchent. La [qualification du lot 0.1-A](doc/qualification.md#segmentation-des-vols) détaille les exclusions et les contrôles sur les neuf journaux.
 
@@ -30,11 +58,12 @@ Le paquet [src/pid_tune](src/pid_tune/) contient le point d’entrée `cli.py` e
 
 | Répertoire | Responsabilité |
 |---|---|
+| [desktop](src/pid_tune/desktop/) | Fenêtre Qt, import en arrière-plan et consultation des résultats |
 | [blackbox](src/pid_tune/blackbox/) | En-têtes, paramètres, décodeur Orangebox, unités et audit facultatif |
 | [analysis](src/pid_tune/analysis/) | Mesures et segmentation temporelle par blocs |
 | [storage](src/pid_tune/storage/) | Index SQLite, cache de sessions et lecture/écriture Arrow |
 | [tests](tests/) | Tests, corpus et empreintes de contrôle |
-| [scripts](scripts/) | Mesure reproductible des performances |
+| [scripts](scripts/) | Construction, vérification des binaires et mesure des performances |
 
 ## Repères
 
