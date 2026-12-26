@@ -16,10 +16,13 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
 )
 
+from ..analysis.paired_stops import HARD_REFUSALS
 from ..analysis.witness_inputs import GRID_US
 from ..analysis.witness_ranking import rank
 from ..analysis.witnesses import LIMITS, load, source
+from ..storage.annotations import exclude_pair, pair_exclusions
 from .maneuvers import table
+from .paired_stops import PairDialog
 from .response import label
 from .series import COLORS, Curves, Series
 from .stop_response import fill
@@ -35,6 +38,7 @@ CRITERIA = {
     "cell_v": "Tension par cellule",
 }
 REASONS = {
+    "pair_excluded": "Paire écartée",
     **{
         "missing_" + axis: "Consigne indisponible · " + name
         for axis, name in AXIS_NAMES.items()
@@ -245,6 +249,12 @@ class WitnessDialog(QDialog):
         self.explain = QPushButton("Détail du classement…")
         self.explain.clicked.connect(self.show_distance)
         row.addWidget(self.explain)
+        self.exclude = QPushButton("Écarter la paire")
+        self.exclude.clicked.connect(self.toggle_pair)
+        row.addWidget(self.exclude)
+        self.compare_button = QPushButton("Comparer A/B…")
+        self.compare_button.clicked.connect(self.compare_selected)
+        row.addWidget(self.compare_button)
         self.settings = QPushButton("Différences de réglages…")
         self.settings.clicked.connect(self.show_settings)
         close = QPushButton("Fermer")
@@ -335,8 +345,17 @@ class WitnessDialog(QDialog):
             notes.insert(0, "Source · gaz inconnus ou historique incomplet")
         confirmed = set(self.pools) if self.confirm.isChecked() else set()
         self.origin = origin
+        try:
+            excluded = pair_exclusions(self.cache, origin)
+        except (sqlite3.Error, OSError) as exc:
+            self.status.setText(f"Exclusions indisponibles · {exc}")
+            return
         self.ranking = rank(
-            origin, pools, strict=self.strict.isChecked(), confirmed=confirmed
+            origin,
+            pools,
+            strict=self.strict.isChecked(),
+            confirmed=confirmed,
+            excluded=excluded,
         )
         counts = Counter(k for c in self.ranking.refused for k in c.refusals)
         valid = len(self.ranking.matches)
@@ -389,12 +408,27 @@ class WitnessDialog(QDialog):
 
     def select(self, row, *_):
         self.detail.clear()
+        self.compare_button.setEnabled(
+            row >= 0 and not HARD_REFUSALS.intersection(self.rows[row].refusals)
+        )
+        self.exclude.setEnabled(
+            row >= 0
+            and (self.rows[row].eligible or "pair_excluded" in self.rows[row].refusals)
+        )
         self.explain.setEnabled(row >= 0 and self.rows[row].eligible)
         self.open_button.setEnabled(row >= 0)
         self.settings.setEnabled(row >= 0)
         if row < 0:
             return
         c = self.rows[row]
+        self.exclude.setText(
+            "Réintégrer la paire"
+            if "pair_excluded" in c.refusals
+            else "Écarter la paire"
+        )
+        self.compare_button.setText(
+            "Comparer A/B…" if c.eligible else "Comparer manuellement…"
+        )
         b = c.candidate
         s = self.pools[b.source].session
         gas = "?" if b.gas_mean is None else f"{b.gas_mean:.2f} %"
@@ -425,6 +459,29 @@ class WitnessDialog(QDialog):
         if c.refusals:
             lines.append(" · ".join(REASONS[k] for k in c.refusals))
         self.detail.setText("\n".join(lines))
+
+    def compare_selected(self):
+        c = self.rows[self.grid.currentRow()]
+        if HARD_REFUSALS.intersection(c.refusals):
+            return
+        sides = (
+            (self.session, self.origin),
+            (self.pools[c.candidate.source].session, c.candidate),
+        )
+        d = PairDialog(
+            self, self.cache, sides, c.refusals, tuple(REASONS[k] for k in c.refusals)
+        )
+        d.exec()
+        d.deleteLater()
+
+    def toggle_pair(self):
+        c = self.rows[self.grid.currentRow()]
+        try:
+            exclude_pair(self.cache, self.origin, c.candidate, c.eligible)
+        except (sqlite3.Error, OSError, ValueError) as exc:
+            self.status.setText(f"Enregistrement impossible · {exc}")
+            return
+        self.refresh()
 
     def show_distance(self):
         d = DistanceDialog(

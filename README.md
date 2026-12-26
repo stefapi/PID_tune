@@ -2,7 +2,7 @@
 
 PID Tune importe des journaux Blackbox Betaflight dans une application de bureau Qt sous Linux et Windows ou en ligne de commande. Orangebox décode les vols localement. Le rapport JSON détaille les sessions, les champs disponibles, la cadence, les lacunes temporelles et les balayages CHIRP détectés. Le Tuning Advisor propose des vérifications en ligne de commande. Les directions de réglage restent désactivées.
 
-**Développement 1.0.0a7.dev2 · Classement des gestes témoins (0.7-B)** — [Notes de version](HISTORY.md) · [Recette de la 0.2 sur les neuf vols](doc/qualification.md#recette-de-la-préversion-100a2)
+**Développement 1.0.0a7.dev3 · Comparaison des réponses après arrêt (0.7-C)** — [Notes de version](HISTORY.md) · [Recette de la 0.2 sur les neuf vols](doc/qualification.md#recette-de-la-préversion-100a2)
 
 ## Application de bureau
 
@@ -17,6 +17,10 @@ Dans **Événements**, lancer la détection puis sélectionner un arrêt et cliq
 Sélectionner une ligne pour examiner les écarts de consigne et de gaz, les pics plafonnés et les différences de réglages. **Ouvrir dans Courbes** affiche le vol correspondant avec un curseur sur le retour au neutre. Les cinq candidats les plus proches sont affichés par distance croissante, avec le total admissible.
 
 **Détail du classement** superpose les trois consignes et les gaz avant l’arrêt. Le tableau décompose la distance et signale les critères hors calcul. Voir la [méthode et la recette AOS Mini](doc/qualification.md#classement-des-témoins-en-07-b).
+
+Choisir **Comparer A/B…** pour examiner les réponses après l’arrêt. **Superposer** affiche les courbes sur les mêmes axes. **Horizon commun seul** isole la durée utilisée pour les écarts B − A. **Inverser A/B** échange les deux gestes.
+
+**Écarter la paire** conserve chaque geste pour les autres comparaisons. Dans **Voir les refus**, choisir **Réintégrer la paire** pour annuler cette décision ou **Comparer manuellement…** pour examiner un témoin hors tolérances. Voir la [recette de comparaison](doc/qualification.md#comparaison-des-réponses-après-arrêt).
 
 ### Valider les contrôles du Tuning Advisor
 

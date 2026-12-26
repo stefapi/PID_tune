@@ -122,3 +122,39 @@ def unmatched(records, keys):
         for k, v in records.items()
         if k not in keys and k not in linked and v[0].active
     }
+
+
+def _endpoint(stop):
+    return json.dumps([*stop.source, asdict(stop.identity)], sort_keys=True)
+
+
+def pair_exclusions(cache, origin):
+    """Only the pair is excluded. Either endpoint may be selected first."""
+    if not (cache / "annotations.sqlite").exists():
+        return set()
+    key = _endpoint(origin)
+    with closing(connect(cache)) as db:
+        if not db.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='excluded_pairs'"
+        ).fetchone():
+            return set()
+        rows = db.execute("SELECT a,b FROM excluded_pairs WHERE a=? OR b=?", (key, key))
+        result = set()
+        for a, b in rows:
+            sha, offset, identity = json.loads(b if a == key else a)
+            result.add(((sha, offset), Identity(**identity)))
+        return result
+
+
+def exclude_pair(cache, origin, candidate, exclude):
+    a, b = sorted((_endpoint(origin), _endpoint(candidate)))
+    if a == b:
+        raise ValueError("Paire identique.")
+    with closing(connect(cache)) as db, db:
+        db.execute(
+            "CREATE TABLE IF NOT EXISTS excluded_pairs(a TEXT,b TEXT,date TEXT DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(a,b))"
+        )
+        if exclude:
+            db.execute("INSERT OR IGNORE INTO excluded_pairs(a,b) VALUES(?,?)", (a, b))
+        else:
+            db.execute("DELETE FROM excluded_pairs WHERE a=? AND b=?", (a, b))

@@ -1567,6 +1567,7 @@ def test_witness_sessions_and_anchor(tmp_path, app, monkeypatch):
     from contextlib import closing
 
     from pid_tune.analysis.witnesses import load
+    from pid_tune.desktop.paired_stops import PairDialog
     from pid_tune.desktop.witnesses import DistanceDialog, WitnessDialog
     from pid_tune.importer import Library
 
@@ -1622,9 +1623,53 @@ def test_witness_sessions_and_anchor(tmp_path, app, monkeypatch):
         assert len(details.plot.lines) == 2
         assert not details.grab().isNull()
         details.close()
+        d.compare_selected()
+        d.exclude.click()
+        assert len(d.rows) == 2
+        d.rejected.setChecked(True)
+        d.grid.selectRow(
+            next(
+                i for i, c in enumerate(d.rows) if c.candidate.identity.anchor == 78559
+            )
+        )
+        assert not d.compare_button.isEnabled()
+        d.exclude.click()
+        d.grid.selectRow(
+            next(
+                i
+                for i, c in enumerate(d.rows)
+                if "axis" in c.refusals
+                and d.rows[i].candidate.source != d.origin.source
+            )
+        )
+        assert d.compare_button.isEnabled()
+        d.compare_selected()
+        d.rejected.setChecked(False)
+        assert len(d.rows) == 3
+        d.grid.selectRow(1)
         d.open_stop()
         return d.result()
 
+    def check_pair(dialog):
+        assert dialog.worker.wait(10000)
+        app.processEvents()
+        assert dialog.pair is not None
+        if dialog.pair.refusals:
+            assert "Conditions différentes" in dialog.info.text()
+            assert not any(m.delta is not None for m in dialog.pair.metrics)
+        else:
+            assert dialog.pair.a.response.duration_ms == 250
+            assert dialog.grid.item(7, 4).text() == "-10.548"
+            assert len(dialog.plots[0].lines) == 3
+            dialog.overlay.click()
+            dialog.zoom.click()
+            dialog.swap.click()
+            assert dialog.grid.item(7, 4).text() == "+10.548"
+            assert len(dialog.plots[0].lines) == 6 and dialog.plots[1].isHidden()
+            assert not dialog.grab().isNull()
+        dialog.close()
+
+    monkeypatch.setattr(PairDialog, "exec", check_pair)
     monkeypatch.setattr(WitnessDialog, "exec", inspect)
     v.find_similar()
     assert w.sessions.currentRow() == 1

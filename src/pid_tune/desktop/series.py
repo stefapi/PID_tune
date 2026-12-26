@@ -16,6 +16,7 @@ class Series:
     rows: tuple[np.ndarray, ...]
     color: str = COLORS[0]
     blocks: np.ndarray | None = None
+    dashed: bool = False
 
 
 class Curves(QWidget):
@@ -24,6 +25,7 @@ class Curves(QWidget):
         self.setMinimumHeight(190)
         self.lines: list[Series] = []
         self.labels: tuple[str, ...] = ()
+        self.scale_lines: list[Series] = []
         self.unit = ""
         self.empty = ""
 
@@ -81,7 +83,7 @@ class Curves(QWidget):
             p.drawLine(pos, 0, pos, self.height() - 26)
         for i, name in enumerate(self.labels):
             top = i * h
-            values = [line.rows[i] for line in self.lines]
+            values = [line.rows[i] for line in (self.scale_lines or self.lines)]
             values.extend(
                 line.blocks.ravel() for line in self.lines if line.blocks is not None
             )
@@ -132,7 +134,10 @@ class Curves(QWidget):
                         )
                     )
                 py = screen(y)
-                p.setPen(QPen(color, 1.8))
+                pen = QPen(color, 1.8)
+                if line.dashed:
+                    pen.setStyle(Qt.PenStyle.DashLine)
+                p.setPen(pen)
                 p.setBrush(color)
                 edges = np.flatnonzero(
                     np.diff(np.isfinite(y), prepend=False, append=False)

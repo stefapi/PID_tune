@@ -1,5 +1,9 @@
 # Notes de version
 
+## 1.0.0a7.dev3 · Jalon 0.7-C · En développement
+
+La comparaison A/B aligne les réponses sur le retour au neutre. Elle recalcule neuf mesures sur la durée commune et explique les écarts indisponibles. Les courbes peuvent être juxtaposées ou superposées. L’exclusion réversible concerne uniquement la paire. Les comparaisons manuelles hors critères portent la mention « Conditions différentes ».
+
 ## 1.0.0a7.dev2 · Jalon 0.7-B · En développement
 
 La recherche présente jusqu’à cinq gestes témoins par distance croissante. Le détail superpose les entrées avant l’arrêt et explique le poids de chaque écart. Le régime moteur antérieur et la tension par cellule ne comptent que si toute la liste dispose de données qualifiées.

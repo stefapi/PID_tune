@@ -25,6 +25,8 @@ class StopTrace:
     motors: dict[str, np.ndarray]
     observed_ms: np.ndarray
     integral: np.ndarray
+    end_target: float
+    end_gyro: float
 
 
 @dataclass(frozen=True)
@@ -98,13 +100,18 @@ def _horizon(t, x, y, boundary):
     return end, reason, None
 
 
-def measure(time, target, gyro, motors, anchor, direction, boundary="end"):
+def measure(
+    time, target, gyro, motors, anchor, direction, boundary="end", *, horizon_us=None
+):
     """Inputs are one uninterrupted inspection view. Anchor is local to it."""
     if gyro is None or not np.isfinite(gyro[anchor]):
         return None
     relative = time.astype(np.int64) - int(time[anchor])
     t = relative[anchor:]
     end, reason, command = _horizon(t, target[anchor:], gyro[anchor:], boundary)
+    command_at = end if reason == "command" else None
+    if horizon_us is not None and horizon_us < end:
+        end, reason, command = horizon_us, "common", None
     if end <= 0:
         return None
     last = int(t.searchsorted(end))
@@ -113,7 +120,11 @@ def measure(time, target, gyro, motors, anchor, direction, boundary="end"):
     def crop(values):
         v = values[anchor:]
         # Use the left limit at a confirmed new command: no post-command sample.
-        endpoint = v[last - 1] if reason == "command" else np.interp(end, t, v)
+        endpoint = (
+            v[last - 1]
+            if command_at is not None and t[last] >= command_at
+            else np.interp(end, t, v)
+        )
         return np.r_[v[:last], endpoint].astype(float)
 
     y = crop(gyro)
@@ -152,6 +163,8 @@ def measure(time, target, gyro, motors, anchor, direction, boundary="end"):
         {k: v.copy() for k, v in motors.items()},
         observed / 1000,
         integral,
+        float(x[-1]),
+        float(y[-1]),
     )
     return StopResponse(
         reason,

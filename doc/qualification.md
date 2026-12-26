@@ -84,6 +84,25 @@ Toutes les listes non vides du corpus utilisent le régime moteur. Aucune n’ut
 
 Avec les **deux seuls vols AOS** de la recette T06, l’arrêt à 198,158 s a trois candidats en mode strict. Celui à 269,741 s du second vol arrive premier (0,03122), celui à 39,240 s deuxième (0,06279) et celui à 218,289 s du premier vol troisième (0,07102). Avec le troisième AOS, la liste contient cinq candidats et la trame 78559 passe au quatrième rang. Aucun de ces rangs ne constitue un verdict de réglage. La pertinence des poids reste à évaluer sur des gestes relus indépendamment.
 
+### Comparaison des réponses après arrêt
+
+Reprendre les deux vols AOS de T06 en mode strict. À 198,158 s du premier vol, sélectionner le deuxième témoin à 39,240 s du second et ouvrir **Comparer A/B…**. Vérifier que les consignes en pointillés et les gyros en trait plein restent alignés sur leur propre retour au neutre en passant à **Superposer**. Les deux gestes atteignent 250 ms.
+
+| Mesure | A | B | B − A |
+|---|---:|---:|---:|
+| Rotation résiduelle maximale (°) | 2,935 | 1,645 | −1,290 |
+| Erreur RMS (°/s) | 27,851 | 17,303 | −10,548 |
+
+Inverser A/B et vérifier le changement de signe. L’instant du pic inverse reste sans écart car B ne présente pas de pic inverse. Les deux consignes présentent un plateau. Ces observations décrivent cette paire et ne permettent pas d’attribuer les différences aux réglages.
+
+Écarter la paire, rouvrir la recherche et la réintégrer depuis les refus. Vérifier qu’un candidat hors tolérances ouvert manuellement porte la mention « Conditions différentes ». Un axe ou un sens différent bloque les écarts. Une machine non confirmée, des fenêtres recouvrantes ou une exclusion ne peuvent pas être contournées par ce mode.
+
+Avec le cache de qualification du classement sans exclusions, exécuter `.venv/bin/python scripts/diagnose_stop_pairs.py > build/paires.csv` puis `cmp build/paires.csv doc/comparaison-temoins.csv`. Le [relevé de référence](comparaison-temoins.csv) couvre les 299 comparaisons orientées du mode normal. Un même geste peut intervenir plusieurs fois. Les cases vides indiquent les écarts indisponibles.
+
+- 226 comparaisons disposent de 250 ms des deux côtés.
+- Une nouvelle consigne limite 73 comparaisons, dont 36 sur A seul, 27 sur B seul et 10 sur les deux. La durée commune minimale est de 76,387 ms.
+- Le script vérifie l’inversion de chaque écart disponible. Les tests synthétiques couvrent aussi les cadences différentes et une borne commune située entre deux échantillons juste avant une nouvelle consigne.
+
 ## Moteur de conseil en ligne de commande
 
 Le profil `acro-advisor-v1` du lot 0.6-E examine les plages Acro libres de chaque session décodée. L’option `--advisor` ajoute `sessions[].advisor` au rapport d’import. La validation est limitée aux en-têtes Betaflight 2025.12.x reconnus par le dictionnaire du projet. Cette compatibilité concerne la lecture des réglages. Aucune direction de réglage n’est qualifiée.

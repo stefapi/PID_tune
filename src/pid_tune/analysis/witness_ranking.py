@@ -75,12 +75,14 @@ def _measure(a: Stop, c: Comparison, include_motor, include_cell):
     return Match(c, sum(values) / len(values), tuple(parts))
 
 
-def rank(origin, pools, *, strict=False, confirmed=()):
+def rank(origin, pools, *, strict=False, confirmed=(), excluded=()):
     candidates = []
     refused = []
     for c in search(origin, pools, strict=strict, confirmed=confirmed):
         if "self" in c.refusals:
             continue
+        if (c.candidate.source, c.candidate.identity) in excluded:
+            c = replace(c, refusals=(*c.refusals, "pair_excluded"))
         if not c.eligible:
             refused.append(c)
             continue

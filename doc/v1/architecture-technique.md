@@ -221,6 +221,10 @@ Le travailleur de recherche projette également les canaux de contexte qualifié
 
 `analysis.witness_ranking.rank` applique les filtres symétriques, écarte les profils incomplets et détermine les critères communs à toute la liste avant le tri. Le résultat sépare les correspondances classées et les refus. La propriété `visible` limite la restitution à cinq candidats. Chaque composante conserve l’écart physique, son unité, sa normalisation et sa participation à la distance. Le dialogue Qt affiche les contributions et superpose les entrées de −150 à 0 ms, sans lire les réponses. Le mode strict recalcule la liste et les critères communs en mémoire. Voir la [méthode de calcul](../qualification.md#classement-des-témoins-en-07-b).
 
+**Comparaison 0.7-C.** Après sélection, `desktop/paired_stops.py` charge les deux réponses dans un thread interruptible. `analysis/paired_stops.py` vérifie la session, l’ancre, la continuité Acro et les unités. Le profil `acro-stop-pair-v1` conserve les temps natifs relatifs à chaque t₀ et les causes de fin individuelles. Il rappelle `stop_response.measure` sur les deux traces jusqu’à la première limite commune, au plus 250 ms. La nouvelle commande est exclue du calcul. Le zoom et la superposition modifient uniquement la vue.
+
+Les écarts B − A dépendent de la compatibilité des mesures. L’inversion échange les côtés sans relire le journal. La table SQLite `excluded_pairs` conserve les deux identités stables dans un ordre canonique. Le classement applique ces exclusions avant de choisir les critères facultatifs et les cinq témoins à afficher.
+
 En V1.0, un événement source produit une liste ordonnée de voisins. La V1.1 pourra appliquer une affectation bipartite de coût minimal, avec possibilité de rester sans paire, sur le même ensemble de candidats. Ne jamais réutiliser les sorties à expliquer pour sélectionner le groupe contrôle.
 
 ### Spectres et réponse
