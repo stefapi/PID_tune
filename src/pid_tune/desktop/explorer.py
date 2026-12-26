@@ -501,7 +501,7 @@ class Explorer(QWidget):
         self.strip.update()
         self.details_action.setEnabled(bool(data.channels))
         markers = [
-            f"{label}  {data.time[i] / 1e6:.6f} s"
+            f"{label}  {data.time[i] / 1e6:.6f} s · trame {i}"
             for label, i in zip("AB", self.plot.pins)
         ]
         self.between.setEnabled(len(markers) == 2)

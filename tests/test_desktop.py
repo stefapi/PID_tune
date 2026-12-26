@@ -314,6 +314,7 @@ def test_aos_mini_model_and_native_csv(app, tmp_path):
     check_noise_navigation(reopened)
     check_event_navigation(reopened, app)
     check_diagnostics(reopened, app)
+    check_event_reviews(reopened, app)
     reopened.close()
 
 
@@ -1496,3 +1497,66 @@ def check_diagnostics(ex, app):
     panel.bind()
     assert not panel.rows and not panel.jump.isEnabled()
     panel.close()
+
+
+def check_event_reviews(ex, app):
+    from dataclasses import replace
+
+    from pid_tune.desktop.diagnostics import DiagnosticsPanel
+    from pid_tune.desktop.events import EventsPanel
+
+    panel = EventsPanel(ex)
+    diagnostics = DiagnosticsPanel(ex)
+    panel.reviewed.connect(diagnostics.invalidate)
+    for view in (panel, diagnostics):
+        view.scan.click()
+        assert view.worker.wait(10000)
+        app.processEvents()
+    card = diagnostics.rows[0]
+    event = card.proofs[0].event
+    row = next(
+        i
+        for i, e in enumerate(panel.rows)
+        if e.anchor == event.anchor and e.axis == event.axis
+    )
+    panel.grid.setCurrentCell(row, 0)
+
+    def edit():
+        d = app.activeModalWidget()
+        d.decision.setCurrentIndex(d.decision.findData("excluded"))
+        d.note.setPlainText("Passage à vérifier")
+        d.submit.click()
+
+    QTimer.singleShot(10, edit)
+    panel.edit.click()
+    assert diagnostics.worker.wait(10000)
+    app.processEvents()
+    changed = next(c for c in diagnostics.rows if c.key == card.key)
+    assert (changed.count, changed.eligible) == (card.count - 1, card.eligible - 1)
+    panel.reviewed.disconnect(diagnostics.invalidate)
+    panel.bind()
+    panel.scan.click()
+    assert panel.worker.wait(10000)
+    app.processEvents()
+    panel.review_filter.setCurrentIndex(panel.review_filter.findData("excluded"))
+    assert len(panel.rows) == 1 and "Passage à vérifier" in panel.detail.text()
+    panel.result = replace(panel.result, method="next")
+    panel.reload_reviews()
+    assert len(panel.orphans) == 1 and not panel.rows
+    panel.result = replace(panel.result, method=next(iter(panel.orphans)).method)
+    panel.reload_reviews()
+
+    panel.reviewed.connect(diagnostics.invalidate)
+
+    def restore():
+        d = app.activeModalWidget()
+        d.versions.setCurrentIndex(1)
+        d.submit.click()
+
+    QTimer.singleShot(10, restore)
+    panel.edit.click()
+    assert diagnostics.worker.wait(10000)
+    app.processEvents()
+    assert not panel.rows and diagnostics.rows[0].count == card.count
+    panel.close()
+    diagnostics.close()

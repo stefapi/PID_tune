@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (
 from ..analysis.diagnostics import analyze_session
 from ..analysis.navigation import Selection
 from ..blackbox.settings import AXES
+from ..storage.annotations import Identity, history
 from .events import MESSAGES, NAMES, STATES, EventWorker
 from .filtering import FilterDialog
 from .maneuvers import table
@@ -53,6 +54,16 @@ CONTEXT = {
 }
 
 
+def reviewed_session(cache, session, cancelled):
+    blocked = {k for k, v in history(cache, session).items() if v[0].blocked}
+    return analyze_session(
+        cache,
+        session,
+        cancelled,
+        eligible=lambda method, event: Identity.of(method, event) not in blocked,
+    )
+
+
 class DiagnosticsPanel(QWidget):
     finished = Signal()
     open_explorer = Signal()
@@ -60,6 +71,7 @@ class DiagnosticsPanel(QWidget):
     def __init__(self, explorer):
         super().__init__()
         self.explorer = explorer
+        self.dirty = False
         self.worker = None
         self.settings = QSettings(
             str(explorer.cache / "diagnostics.ini"), QSettings.Format.IniFormat
@@ -149,7 +161,17 @@ class DiagnosticsPanel(QWidget):
         row.addWidget(self.toggle)
         self.bind()
 
+    def invalidate(self):
+        self.dirty = self.worker is not None or self.result is not None
+        self.result = None
+        self.refresh()
+        if self.worker:
+            self.worker.requestInterruption()
+        elif self.dirty:
+            self.start()
+
     def bind(self):
+        self.dirty = False
         if self.worker:
             self.worker.requestInterruption()
         self.result = None
@@ -166,7 +188,8 @@ class DiagnosticsPanel(QWidget):
 
     def start(self):
         if not self.worker and self.explorer.session:
-            self.worker = EventWorker(self.explorer, analyze_session)
+            self.dirty = False
+            self.worker = EventWorker(self.explorer, reviewed_session)
             self.worker.finished.connect(self.complete)
             self.worker.start()
             self.scan.setEnabled(False)
@@ -175,6 +198,10 @@ class DiagnosticsPanel(QWidget):
     def complete(self):
         job = self.worker
         self.worker = None
+        if self.dirty and job.session is self.explorer.session:
+            job.deleteLater()
+            self.start()
+            return
         if job.session is self.explorer.session:
             self.result = job.result
         self.refresh()

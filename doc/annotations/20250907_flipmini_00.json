@@ -1,0 +1,64 @@
+{
+  "schema": "flight-review-v1",
+  "sha256": "2b00738f4c473de4d36c1c536adfa1b95a58749c0e852d9978e1a2c6921c7d1f",
+  "offset": 1,
+  "reviewer": "",
+  "sections": [
+    {
+      "first": 1,
+      "stop": 67891,
+      "start_us": 45405799,
+      "end_us": 79370069,
+      "reviewed": false,
+      "events": []
+    },
+    {
+      "first": 110439,
+      "stop": 111988,
+      "start_us": 100653730,
+      "end_us": 101428031,
+      "reviewed": false,
+      "events": []
+    },
+    {
+      "first": 157397,
+      "stop": 159878,
+      "start_us": 124142477,
+      "end_us": 125383027,
+      "reviewed": false,
+      "events": []
+    },
+    {
+      "first": 203313,
+      "stop": 205262,
+      "start_us": 147110312,
+      "end_us": 148084686,
+      "reviewed": false,
+      "events": []
+    },
+    {
+      "first": 249362,
+      "stop": 252594,
+      "start_us": 170143034,
+      "end_us": 171759130,
+      "reviewed": false,
+      "events": []
+    },
+    {
+      "first": 297579,
+      "stop": 298940,
+      "start_us": 194261068,
+      "end_us": 194941357,
+      "reviewed": false,
+      "events": []
+    },
+    {
+      "first": 343923,
+      "stop": 493462,
+      "start_us": 217442673,
+      "end_us": 292237609,
+      "reviewed": false,
+      "events": []
+    }
+  ]
+}

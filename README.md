@@ -2,13 +2,19 @@
 
 PID Tune importe des journaux Blackbox Betaflight dans une application de bureau Qt sous Linux et Windows ou en ligne de commande. Orangebox décode les vols localement. Le rapport JSON détaille les sessions, les champs disponibles, la cadence, les lacunes temporelles et les balayages CHIRP détectés. Les conseils de réglage restent désactivés à ce stade.
 
-**Développement 1.0.0a6.dev3 · Diagnostics en Acro libre (0.6-C)** — [Notes de version](HISTORY.md) · [Recette de la 0.2 sur les neuf vols](doc/qualification.md#recette-de-la-préversion-100a2)
+**Développement 1.0.0a6.dev4 · Annotations des événements (0.6-D)** — [Notes de version](HISTORY.md) · [Recette de la 0.2 sur les neuf vols](doc/qualification.md#recette-de-la-préversion-100a2)
 
 ## Application de bureau
 
 Ouvrir `dist/PIDTune.exe` sous Windows x64 ou `dist/PIDTune` sous Linux x86-64 après construction. L’exécutable embarque Python, Qt et le décodeur. Il fonctionne hors ligne. Les binaires de `dist/` sont exclus de Git.
 
 Déposer les fichiers sur la fenêtre ou utiliser **Ctrl+O**. Choisir une session dans la liste pour consulter sa synthèse, la répartition des trames, les segments, les réglages et le catalogue des signaux. **Exporter le rapport** enregistre le dernier lot au format JSON. L’annulation est prise en compte entre les blocs de décodage ou d’analyse. Réouvrir les mêmes fichiers réutilise les sessions terminées.
+
+### Corriger une détection
+
+Dans **Événements**, lancer la détection, sélectionner un geste puis **Annoter**. Ajouter une note, confirmer, exclure ou préciser la correction d’un geste mal classé. Le filtre **Annotations** permet de retrouver ces décisions. Les gestes exclus ou mal classés restent inspectables et sortent des décomptes temporels des diagnostics. Pour revenir en arrière, sélectionner une révision ou l’état initial puis enregistrer.
+
+Les annotations sont conservées localement dans `annotations.sqlite` dans le répertoire de données. Elles suivent le contenu du fichier après renommage. Si le détecteur change, vérifier **À réassocier** et reprendre la note depuis le nouveau geste. Les [fiches de lecture indépendante](doc/annotations/README.md) servent à évaluer le détecteur sur des plages complètes.
 
 ### Examiner les diagnostics
 

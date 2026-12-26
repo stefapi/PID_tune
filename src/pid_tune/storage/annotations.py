@@ -1,0 +1,124 @@
+"""Append-only local event reviews, independent of decoder caches."""
+
+import json
+import sqlite3
+from contextlib import closing
+from dataclasses import asdict, dataclass
+
+
+@dataclass(frozen=True)
+class Identity:
+    method: str
+    kind: str
+    axis: str
+    at_us: int
+    anchor: int
+    direction: int
+
+    @classmethod
+    def of(cls, method, event):
+        return cls(
+            method, event.kind, event.axis, event.at_us, event.anchor, event.direction
+        )
+
+
+@dataclass(frozen=True)
+class Review:
+    decision: str = ""
+    correction: str = ""
+    note: str = ""
+    revision: int = 0
+    date: str = ""
+    source: Identity | None = None
+
+    @property
+    def blocked(self):
+        return self.decision in ("excluded", "wrong")
+
+    @property
+    def active(self):
+        return bool(self.decision or self.note)
+
+
+def connect(cache):
+    db = sqlite3.connect(cache / "annotations.sqlite", timeout=2)
+    try:
+        db.execute("""CREATE TABLE IF NOT EXISTS reviews(
+        sha TEXT NOT NULL, offset INTEGER NOT NULL, identity TEXT NOT NULL,
+        revision INTEGER NOT NULL, decision TEXT NOT NULL, correction TEXT NOT NULL,
+        note TEXT NOT NULL, date TEXT DEFAULT CURRENT_TIMESTAMP, source TEXT,
+        PRIMARY KEY(sha,offset,identity,revision))""")
+        return db
+    except sqlite3.Error:
+        db.close()
+        raise
+
+
+def history(cache, session) -> dict[Identity, list[Review]]:
+    if not session.get("sha256") or not (cache / "annotations.sqlite").exists():
+        return {}
+    with closing(connect(cache)) as db:
+        rows = db.execute(
+            """SELECT identity,decision,correction,note,revision,date,source
+          FROM reviews WHERE sha=? AND offset=? ORDER BY revision DESC""",
+            (session["sha256"], session["offset"]),
+        )
+        result: dict[Identity, list[Review]] = {}
+        for key, decision, correction, note, rev, date, source in rows:
+            item = Review(
+                decision,
+                correction,
+                note,
+                rev,
+                date,
+                Identity(**json.loads(source)) if source else None,
+            )
+            result.setdefault(Identity(**json.loads(key)), []).append(item)
+        return result
+
+
+def save(cache, session, key, expected, item):
+    if not session.get("sha256"):
+        raise ValueError("Empreinte source indisponible.")
+    if item.decision not in ("", "confirmed", "wrong", "excluded") or (
+        item.decision == "wrong"
+    ) != bool(item.correction.strip()):
+        raise ValueError("Préciser la correction uniquement pour un geste mal classé.")
+    scope = (
+        session["sha256"],
+        session["offset"],
+        json.dumps(asdict(key), sort_keys=True),
+    )
+    with closing(connect(cache)) as db, db:
+        db.execute("BEGIN IMMEDIATE")
+        revision = db.execute(
+            "SELECT coalesce(max(revision),0) FROM reviews WHERE sha=? AND offset=? AND identity=?",
+            scope,
+        ).fetchone()[0]
+        if revision != expected:
+            raise ValueError(
+                "Annotation modifiée ailleurs. Relire la dernière révision."
+            )
+        db.execute(
+            """INSERT INTO reviews(sha,offset,identity,revision,decision,correction,note,source)
+            VALUES(?,?,?,?,?,?,?,?)""",
+            (
+                *scope,
+                revision + 1,
+                item.decision,
+                item.correction.strip(),
+                item.note.strip(),
+                json.dumps(asdict(item.source), sort_keys=True)
+                if item.source
+                else None,
+            ),
+        )
+
+
+def unmatched(records, keys):
+    linked = {v[0].source for k, v in records.items() if k in keys and v[0].active}
+    return {
+        k: v[0]
+        for k, v in records.items()
+        if k not in keys and k not in linked and v[0].active
+    }

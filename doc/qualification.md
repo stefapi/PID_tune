@@ -2,6 +2,14 @@
 
 La [préversion 1.0.0a2](../HISTORY.md) couvre les jalons 0.1 et 0.2 du [plan](v1/plan-developpement.md). Le noyau importe les journaux en lecture seule, l’interface Qt permet de vérifier les résultats et d’exporter des sélections natives.
 
+## Annotations et exclusions
+
+### Recette T08
+
+Dans `20250907_aosmini_00.bbl`, ouvrir la première preuve du constat de contrôle en roulis à gaz bas. Dans Événements, exclure cet arrêt avec une note. Le geste reste inspectable et apparaît dans le filtre Exclu. Vérifier le passage de 4/8 à 3/7 dans Diagnostics. Rouvrir le même contenu renommé, retrouver la note, puis rétablir l’état initial. Le compteur revient à 4/8. Une simple note ne change aucun effectif.
+
+Les tests vérifient la révision concurrente, les sessions distinctes, le changement de nom, la restauration, la réassociation explicite après changement de profil et l’actualisation des diagnostics sur un vol réel. Les fiches [de relecture indépendante](annotations/README.md) couvrent toutes les plages Acro libres des sept fichiers récents. Les tests du comparateur utilisent des décisions simulées, dont des plages négatives et des correspondances ambiguës. Aucune précision ni aucun rappel sur annotations humaines ne sont disponibles à ce stade.
+
 ## Diagnostics en Acro libre
 
 Le profil expérimental `acro-diagnostics-v1` de la 0.6-C s’applique aux seuls segments Acro libre de la session. Relancer `python scripts/diagnose_diagnostics.py > doc/diagnostics.csv` dans l’environnement du projet. Le [relevé par axe et famille](diagnostics.csv) conserve les lignes sans résultat. La couverture porte sur la famille entière, le dénominateur de chaque constat se limite à sa règle et à son régime.

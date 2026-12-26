@@ -203,6 +203,12 @@ En 0.6-C, `analysis.diagnostics.analyze_session` réutilise la chronologie, les 
 
 Le panneau `desktop.diagnostics` conserve dans `diagnostics.ini` du cache une note et un indicateur de masquage par empreinte de fichier, décalage de session, empreinte des paramètres, version de méthode, famille, axe, règle et régime. Toute modification des seuils impose de changer la version de méthode. Le masquage ne change aucun dénominateur. Les corrections d’événements restent séparées de ces notes.
 
+En 0.6-D, `storage.annotations` conserve les décisions locales dans une base SQLite distincte de l’index de décodage. La clé réunit SHA-256, offset, version du détecteur, famille, axe, sens, temps natif et trame. Une transaction immédiate contrôle la révision attendue et ajoute une ligne datée en UTC. Restaurer une révision crée une nouvelle ligne. Une association manuelle conserve la clé d’origine. Un ancien résultat ne modifie jamais automatiquement un nouveau geste.
+
+L’interface conserve toutes les mesures originales. Le calcul des diagnostics temporels reçoit un prédicat d’éligibilité. Les exclusions et les erreurs de classification retirent le geste du numérateur et du dénominateur. Une correction textuelle ne crée aucune mesure sous une autre étiquette. Les fenêtres de gaz rejetées restent hors du fond calme. Les spectres sur la session entière restent indépendants des décisions. Une modification d’éligibilité invalide le rapport ouvert, interrompt le calcul précédent et relance l’analyse. Les notes seules ne l’invalident pas.
+
+Le protocole indépendant passe par `scripts/review_events.py` et `analysis.review`. Les sections, l’identité du fichier et la session sont vérifiées contre l’import. Les fiches vierges ne contiennent aucune sortie du détecteur. Lors du calcul des scores, le détecteur s’exécute sans filtrage par les décisions locales.
+
 ### Témoins
 
 Filtrer d’abord par métadonnées et tolérances de F07. Sur une grille commune de −150 ms à t₀, calculer l’écart quadratique des consignes orientées et normalisées par le plus grand pic. Conserver l’écart absolu de pic comme variable distincte. Comparer la pente, les gaz et les commandes secondaires sur les mêmes temps. Respecter les pics plafonnés. Ne déformer aucune série dans le temps.

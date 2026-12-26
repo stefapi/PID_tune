@@ -387,9 +387,11 @@ def mechanical_cards(axis, spec, cancelled):
     return cards, tested
 
 
-def analyze_session(cache, session, cancelled=lambda: False):
+def analyze_session(
+    cache, session, cancelled=lambda: False, *, eligible=lambda method, event: True
+):
     timeline = events.analyze_session(cache, session, cancelled)
-    items = timeline.events
+    items = tuple(e for e in timeline.events if eligible(timeline.method, e))
     ranges = session["free_flight_ranges"]
     cards = []
     coverage = {}
@@ -444,7 +446,7 @@ def analyze_session(cache, session, cancelled=lambda: False):
             v.get("setpoint[3]"),
             ranges,
             rate,
-            items,
+            timeline.events,  # A rejected gesture is not a quiet reference.
             cancelled,
         )
         changes, total = throttle(items, axis, baseline)

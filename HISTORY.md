@@ -1,5 +1,9 @@
 # Notes de version
 
+## 1.0.0a6.dev4 · Jalon 0.6-D · En développement
+
+Les gestes acceptent une décision, une correction et une note avec historique local. Les diagnostics temporels tiennent compte des exclusions et des réintégrations. Les curseurs affichent les indices de trame pour la lecture indépendante. Sept fiches vierges et un outil de comparaison préparent la mesure de l’accord humain et des erreurs du détecteur.
+
 ## 1.0.0a6.dev3 · Jalon 0.6-C · En développement
 
 L’onglet Diagnostics regroupe les observations de contrôle, filtrage, mécanique, autorité et variation de gaz. Chaque constat donne accès aux mesures et aux courbes sources. La couverture, les notes locales et le masquage permettent de préparer la revue des cas. Les seuils sont expérimentaux et ne déclenchent aucun conseil.

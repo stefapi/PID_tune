@@ -274,6 +274,7 @@ class Window(QMainWindow):
         self.diagnostics.open_explorer.connect(
             lambda: self.tabs.setCurrentWidget(self.explorer)
         )
+        self.events_panel.reviewed.connect(self.diagnostics.invalidate)
         self.diagnostics.finished.connect(self.task_finished)
         self.tabs.addTab(self.diagnostics, "Diagnostics")
         self.tabs.addTab(self.segments, "Segments")

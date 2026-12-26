@@ -1,10 +1,14 @@
 """Browse input events without changing the PID tracking selection."""
 
+import sqlite3
+
 from PySide6.QtCore import QThread, Signal
 from PySide6.QtGui import QColor, QPainter
 from PySide6.QtWidgets import (
     QComboBox,
+    QDialog,
     QHBoxLayout,
+    QPlainTextEdit,
     QPushButton,
     QTableWidgetItem,
     QVBoxLayout,
@@ -14,6 +18,9 @@ from PySide6.QtWidgets import (
 from ..analysis.events import analyze_session
 from ..analysis.navigation import Selection
 from ..blackbox.settings import AXES
+from ..storage.annotations import Identity, Review, history, save, unmatched
+from .annotations import STATES as DECISIONS
+from .annotations import ReviewDialog, summary
 from .maneuvers import number, table
 from .response import label
 from .stop_response import ResponseDialog, status
@@ -104,11 +111,12 @@ class EventWorker(QThread):
             )
         except InterruptedError:
             self.error = "Détection annulée"
-        except (ValueError, OSError, KeyError) as exc:
+        except (ValueError, OSError, KeyError, sqlite3.Error) as exc:
             self.error = str(exc)
 
 
 class EventsPanel(QWidget):
+    reviewed = Signal()
     finished = Signal()
     open_explorer = Signal()
 
@@ -125,6 +133,9 @@ class EventsPanel(QWidget):
         header.addWidget(self.status, 1)
         self.scan = QPushButton("Détecter les gestes")
         self.scan.clicked.connect(self.start)
+        self.orphan_button = QPushButton()
+        self.orphan_button.clicked.connect(self.show_unmatched)
+        header.addWidget(self.orphan_button)
         header.addWidget(self.scan)
         layout.addLayout(header)
         self.strip = EventStrip()
@@ -155,6 +166,15 @@ class EventsPanel(QWidget):
                 "contact": "Borne moteur",
             },
         )
+        self.review_filter = combo(
+            "Annotations",
+            {
+                "active": "Éligibles",
+                "annotated": "Annotés",
+                "none": "Sans annotation",
+                **{k: v for k, v in DECISIONS.items() if k},
+            },
+        )
         self.order = combo(
             "Chronologie", {"peak": "Amplitude ↓", "duration": "Durée ↓"}
         )
@@ -165,6 +185,7 @@ class EventsPanel(QWidget):
             self.gas,
             self.order,
             self.measurement,
+            self.review_filter,
         )
         for box in self.filters:
             box.currentIndexChanged.connect(self.refresh)
@@ -182,6 +203,7 @@ class EventsPanel(QWidget):
                 "Durée (ms)",
                 "Gaz",
                 "Réponse",
+                "Annotation",
             ]
         )
         self.grid.currentCellChanged.connect(self.select)
@@ -199,6 +221,9 @@ class EventsPanel(QWidget):
         row.addWidget(self.previous)
         row.addWidget(self.next)
         row.addStretch()
+        self.edit = QPushButton("Annoter…")
+        self.edit.clicked.connect(self.annotate)
+        row.addWidget(self.edit)
         self.inspect = QPushButton("Mesures…")
         self.inspect.clicked.connect(self.inspect_event)
         row.addWidget(self.inspect)
@@ -210,6 +235,10 @@ class EventsPanel(QWidget):
         if self.worker:
             self.worker.requestInterruption()
         self.result = None
+        self.records = {}
+        self.orphans = {}
+        self.blocked = set()
+        self.failure = ""
         self.strip.session = self.explorer.session
         self.strip.selection = None
         self.strip.update()
@@ -237,17 +266,98 @@ class EventsPanel(QWidget):
         self.scan.setEnabled(True)
         if job.session is self.explorer.session:
             self.result = job.result
-            self.refresh()
+            self.reload_reviews()
             if job.error:
                 self.status.setText(job.error)
         job.deleteLater()
         self.finished.emit()
+
+    def identity(self, event):
+        return Identity.of(self.result.method, event)
+
+    def review(self, event):
+        return self.records.get(self.identity(event), (Review(),))[0]
+
+    def reload_reviews(self):
+        self.failure = ""
+        try:
+            self.records = history(self.explorer.cache, self.explorer.session)
+        except (sqlite3.Error, OSError) as exc:
+            self.records = {}
+            self.failure = f"Annotations indisponibles · {exc}"
+        keys = {self.identity(e) for e in self.result.events} if self.result else set()
+        self.orphans = unmatched(self.records, keys)
+        blocked = {k for k, v in self.records.items() if k in keys and v[0].blocked}
+        changed = blocked != self.blocked
+        self.blocked = blocked
+        self.refresh()
+        if changed or self.failure:
+            self.reviewed.emit()
+
+    def show_unmatched(self):
+        dialog = QDialog(self)
+        dialog.setWindowTitle("Annotations sans geste correspondant")
+        dialog.resize(720, 380)
+        layout = QVBoxLayout(dialog)
+        help_text = label()
+        help_text.setText(
+            "Pour reprendre une note, sélectionner le nouveau geste dans Événements, puis choisir la révision à associer dans Annoter."
+        )
+        layout.addWidget(help_text)
+        text = QPlainTextEdit()
+        text.setReadOnly(True)
+        text.setPlainText(
+            "\n\n".join(
+                f"{key.method} · {key.kind} {key.axis} · {key.at_us / 1e6:.6f} s · trame {key.anchor}\n{summary(r)}"
+                for key, r in self.orphans.items()
+            )
+        )
+        layout.addWidget(text)
+        dialog.exec()
+        dialog.deleteLater()
+
+    def annotate(self):
+        row = self.grid.currentRow()
+        if row < 0:
+            return
+        session = self.explorer.session
+        e = self.rows[row]
+        key = self.identity(e)
+        versions = self.records.get(key, [])
+        dialog = ReviewDialog(
+            self,
+            f"{KINDS[e.kind]} · {NAMES[e.axis]} · {e.at_us / 1e6:.6f} s",
+            versions,
+            self.orphans,
+        )
+        if dialog.exec() and session is self.explorer.session:
+            error = ""
+            try:
+                save(
+                    self.explorer.cache,
+                    session,
+                    key,
+                    versions[0].revision if versions else 0,
+                    dialog.value(),
+                )
+            except (ValueError, sqlite3.Error, OSError) as exc:
+                error = str(exc)
+            self.reload_reviews()
+            for i, current in enumerate(self.rows):
+                if self.identity(current) == key:
+                    self.grid.setCurrentCell(i, 0)
+                    break
+            if error:
+                self.status.setText(error)
+        dialog.deleteLater()
 
     def refresh(self):
         self.grid.setRowCount(0)
         self.rows = []
         self.strip.rows = self.rows
         self.select(-1)
+        self.orphan_button.setVisible(bool(self.orphans))
+        self.orphan_button.setText(f"À réassocier ({len(self.orphans)})…")
         result = self.result
         if result is None:
             self.status.setText(
@@ -255,6 +365,7 @@ class EventsPanel(QWidget):
             )
             return
         gas = self.gas.currentData()
+        wanted = self.review_filter.currentData()
         for e in result.events:
             if any(
                 box.currentData() not in (None, value)
@@ -281,6 +392,13 @@ class EventsPanel(QWidget):
                 }[mode]
             ):
                 continue
+            rview = self.review(e)
+            if wanted and not {
+                "active": not rview.blocked,
+                "annotated": rview.active,
+                "none": not rview.active,
+            }.get(wanted, rview.decision == wanted):
+                continue
             self.rows.append(e)
         if self.order.currentIndex() == 1:
             self.rows.sort(key=lambda e: (e.axis == "gas", -e.amplitude))
@@ -295,7 +413,16 @@ class EventsPanel(QWidget):
             message += " · indisponible(s) " + " / ".join(
                 NAMES[k] for k in result.missing
             )
-        self.status.setText(message)
+        excluded = sum(self.review(e).decision == "excluded" for e in self.rows)
+        wrong = sum(self.review(e).decision == "wrong" for e in self.rows)
+        complete = sum(
+            bool(e.response and e.response.complete)
+            for e in self.rows
+            if not self.review(e).blocked
+        )
+        if self.rows:
+            message += f" · {len(self.rows) - excluded - wrong} éligibles dont {complete} arrêts complets · {excluded} exclus · {wrong} mal classés"
+        self.status.setText(self.failure or message)
         self.grid.setRowCount(len(self.rows))
         for i, e in enumerate(self.rows):
             state = STATES[e.gas.state if e.gas else "unknown"]
@@ -311,6 +438,11 @@ class EventsPanel(QWidget):
                 number(e.duration_ms),
                 state,
                 status(e),
+                DECISIONS[self.review(e).decision]
+                if self.review(e).decision
+                else "Note"
+                if self.review(e).note
+                else "—",
             )
             for j, text in enumerate(fields):
                 cell = QTableWidgetItem(text)
@@ -321,6 +453,9 @@ class EventsPanel(QWidget):
 
     def select(self, row, *_):
         valid = 0 <= row < len(self.rows)
+        self.edit.setEnabled(
+            valid and not self.failure and bool(self.explorer.session.get("sha256"))
+        )
         self.previous.setEnabled(valid and row > 0)
         self.next.setEnabled(valid and row + 1 < len(self.rows))
         self.jump.setEnabled(valid)
@@ -360,6 +495,9 @@ class EventsPanel(QWidget):
         ]
         if others:
             extra.append("Simultané avec " + " / ".join(others))
+        review = self.review(e)
+        if review.active:
+            extra.append(summary(review).replace("\n", " ")[:160])
         self.detail.setText(" · ".join(extra))
 
     def move(self, step):
