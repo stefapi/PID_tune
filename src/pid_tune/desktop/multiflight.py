@@ -1,7 +1,7 @@
 """Native comparison of independent selections in the current import batch."""
 
 import numpy as np
-from PySide6.QtCore import Qt, QThread
+from PySide6.QtCore import Qt, QThread, Signal
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
     QCheckBox,
@@ -19,12 +19,14 @@ from PySide6.QtWidgets import (
 )
 
 from ..analysis.multiflight import Selection, compare, delta
+from ..blackbox.settings import AXES
 from .configuration import ConfigurationDialog, signed, title
 from .maneuvers import table
 from .response import REASONS, label
 from .series import COLORS, Curves, Series
 from .spectral_colors import db
 from .stop_response import fill
+from .witnesses import WitnessDialog
 
 PALETTE = (*COLORS, "#fa8197")
 
@@ -77,6 +79,9 @@ def cell(a, b, relative, is_ref):
 
 
 class MultiDialog(QDialog):
+    pairs_changed = Signal()
+    open_stop = Signal(object)
+
     def __init__(self, parent, cache, flights, active):
         super().__init__(parent)
         self.setWindowTitle("Comparer les vols · Acro libre")
@@ -168,6 +173,9 @@ class MultiDialog(QDialog):
             row.addWidget(box)
             self.band.append(box)
         row.addStretch()
+        self.gestures = QPushButton("Gestes…")
+        self.gestures.clicked.connect(self.show_gestures)
+        row.addWidget(self.gestures)
         self.settings = QPushButton("Réglages…")
         self.settings.clicked.connect(self.show_settings)
         row.addWidget(self.settings)
@@ -235,7 +243,7 @@ class MultiDialog(QDialog):
                 else "Non confirmé"
             )
             tag.setToolTip(tag.text())
-        self.selection_changed()
+        self.update_warning()
 
     def selection_changed(self):
         self.invalidate()
@@ -259,6 +267,9 @@ class MultiDialog(QDialog):
             )
         self.palette = {i: self.palette[i] for i in self.selected}
         self.reference.setCurrentIndex(max(0, self.reference.findData(ref)))
+        self.update_warning()
+
+    def update_warning(self):
         ids = {self.flights[i].uid for i in self.selected}
         warning = (
             "Sélection incomplète"
@@ -274,6 +285,7 @@ class MultiDialog(QDialog):
             + " · Comparaison descriptive par classes de gaz, sans appariement des gestes ni des régimes moteur."
         )
         self.run.setEnabled(len(self.selected) >= 2)
+        self.gestures.setEnabled(len(self.selected) >= 2)
         self.settings.setEnabled(len(self.selected) >= 2)
 
     def invalidate(self):
@@ -298,17 +310,44 @@ class MultiDialog(QDialog):
         d.exec()
         d.deleteLater()
 
-    def start(self):
-        if self.worker:
-            return
-        self.invalidate()
-        picks = [
+    def picks(self):
+        return [
             Selection(
                 self.flights[i].log,
                 *(round(spin.value() * 1e6) for spin in self.ranges[i]),
             )
             for i in self.selected
         ]
+
+    def show_gestures(self):
+        picks = self.picks()
+        ranges = {p.key: p for p in picks}
+        if len(ranges) != len(picks) or any(p.start_us >= p.stop_us for p in picks):
+            self.info.setText(
+                "Sélectionner des sessions distinctes et des plages non vides."
+            )
+            return
+        session = self.flights[self.reference.currentData()].log
+        d = WitnessDialog(
+            self,
+            self.cache,
+            session,
+            None,
+            [p.session for p in picks],
+            ranges=ranges,
+            axis=AXES[self.axis.currentIndex()],
+        )
+        d.pairs_changed.connect(self.pairs_changed)
+        if d.exec() and d.target:
+            self.accept()
+            self.open_stop.emit(d.target[1])
+        d.deleteLater()
+
+    def start(self):
+        if self.worker:
+            return
+        self.invalidate()
+        picks = self.picks()
         self.controls.setEnabled(False)
         self.info.setText("Calcul des plages communes, des spectres et des réponses…")
         self.worker = Worker(

@@ -45,9 +45,8 @@ def optional_channels(session):
     return names
 
 
-def context(session, data, event, optional):
+def context(session, data, start, event, optional):
     # Strictly before the command grid. Never include a response after t0.
-    start = event.view[0]
     times = data.time[start : event.anchor].astype(np.int64, copy=False) - event.at_us
     if not optional or not len(times) or times[0] > -250000:
         return None, None
@@ -63,7 +62,8 @@ def context(session, data, event, optional):
     motors = [name for name in optional if name.startswith("motorHz[")]
     if not motors:
         return None, cell
-    limit = 1200000 / (60 * pole_pairs(session["parameters"]["motor_poles"]["value"]))
+    poles = session.get("rpm_poles") or session["parameters"]["motor_poles"]["value"]
+    limit = 1200000 / (60 * pole_pairs(poles))
     hz = np.stack([data.values[name][sl] for name in motors])
     if not np.all((hz > 0) & (hz <= limit)):
         return None, cell
@@ -71,7 +71,7 @@ def context(session, data, event, optional):
 
 
 def extract(session, data, event, commands, gas, optional):
-    motor, cell = context(session, data, event, optional)
+    motor, cell = context(session, data, event.view[0], event, optional)
     start = event.view[0]
     times = (
         data.time[start : event.anchor + 1].astype(np.int64, copy=False) - event.at_us

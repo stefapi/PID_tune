@@ -57,7 +57,7 @@ LABELS = {
     "firmware": "Firmware",
     "nominal_hz": "Cadence nominale",
     "measured_hz": "Cadence mesurée",
-    "rpm.poles": "Pôles de la carte RPM",
+    "rpm.poles": "Pôles des analyses RPM",
     "hardware.board": "Carte confirmée",
     "hardware.poles": "Pôles confirmés",
     "hardware.props": "Hélices",

@@ -116,7 +116,7 @@ Les métriques, spectres et filtres viendront enrichir `analysis/`. Les règles 
 
 À l’initialisation, la migration lit les rapports de `index.sqlite` en lecture seule et reprend les paramètres par session dans l’ordre des écritures. L’import de bureau actualise les noms de source et les paramètres observés sans remplacer la copie matérielle ni la correction. Les annotations restent dans leur propre base. Les versions futures du schéma sont refusées.
 
-`desktop/noise.py` relit la correction en ouvrant la carte de régime. Elle remplace la valeur de pôles dans une copie de `Conditions` qui partage les tableaux de télémétrie et les fenêtres déjà calculées. La copie du profil fournit une valeur de repli quand le journal est incomplet. Les autres analyses utilisent encore le journal jusqu’au lot 0.8-D.
+`desktop/noise.py` relit la correction en ouvrant la carte de régime. Elle remplace la valeur de pôles dans une copie de `Conditions` qui partage les tableaux de télémétrie et les fenêtres déjà calculées. La copie du profil fournit une valeur de repli quand le journal est incomplet. Depuis le lot 0.8-D, les autres analyses du régime moteur suivent la même priorité.
 
 **Comparaison 0.8-B.** Le schéma 2 de `profiles.sqlite` conserve la famille, les cadences nominale et mesurée et les modes observés en période armée. La migration relit ces seuls éléments de contexte pour les sessions connues de l’index. La copie du matériel, le nom du fichier, les paramètres, les corrections et les révisions existantes restent inchangés. Sans index, la famille peut être retrouvée grâce à la révision du firmware. Les autres informations manquantes restent inconnues jusqu’au prochain import.
 
@@ -171,6 +171,13 @@ Chaque espace utilise le même objet immuable `Selection` : session, bornes tem
 Une réponse inclut son identifiant de sélection, sa révision, l’identifiant de calcul, les unités, la couverture et les avertissements. Le tableau de bord consomme les mêmes résumés que les vues détaillées. Aucun calcul de diagnostic supplémentaire dans les widgets. Les cartes pointent vers une sélection plus une preuve, par exemple un événement ou un ensemble de fenêtres spectrales. La navigation restaure le contexte sans inclure les données brutes dans les URL.
 
 ### Invalidation
+
+**Gestes et matériel 0.8-D.** `MultiDialog` transmet les intervalles semi-ouverts de chaque vol, l’axe et la référence à `WitnessDialog`. L’instant natif de l’arrêt moins le début de la session sert au filtrage. Le classement F07 conserve son historique complet et ses exclusions. Seuls les autres vols fournissent des candidats depuis cette entrée. Un UUID commun confirme la machine. Deux UUID distincts bloquent la paire. Si A est sans profil et que plusieurs profils distincts sont sélectionnés, réduire la sélection pour lever l’ambiguïté.
+
+`storage.profiles.rpm_view` superpose les conversions mécaniques à la session importée. La correction explicite précède le journal puis la copie du profil. La famille et l’unité de télémétrie doivent être connues. Les calculs gardent les paramètres bruts et les tableaux Arrow intacts. Le conseiller lit cette vue à chaque ouverture et associe la provenance aux révisions des cartes RPM et des passages avec témoins potentiels.
+
+Après modification des pôles de la session active, `DiagnosticsPanel` actualise les pistes RPM et le contexte moteur des arrêts dans un travailleur. Si une analyse était en cours, la mise à jour intervient avant publication. Les preuves temporelles, les pics fixes par gaz, les fenêtres FFT et les paires gyro sont partagés. Les courbes dérivées du régime sont relues à la demande. Un spectre du signal `motorHz` devenu périmé est retiré. La comparaison multivol conserve ses calculs et recharge les identités et réglages à sa réouverture.
+
 
 - Clé de décodage = empreinte + offset + version du décodeur + version du schéma et des conversions.
 - Clé d’analyse = clé de décodage + sélection canonique + métadonnées effectives nécessaires + identifiant du moteur + profil de paramètres + versions des algorithmes. Un changement de détecteur ne redécode pas le log.

@@ -1,5 +1,12 @@
 # Notes de version
 
+## 1.0.0a8.dev4 · Jalon 0.8-D · En développement
+
+- Accès à la comparaison de gestes depuis les plages multivol avec choix de l’arrêt A, mode strict, refus et navigation vers le témoin.
+- Contrôle des identifiants de profil dans la recherche de témoins. Les comparaisons descriptives restent accessibles entre drones différents.
+- Prise en compte des pôles de la session dans les conversions mécaniques, les diagnostics, le classement des témoins et les preuves Advisor. Les spectres gyro et les mesures de suivi multivol sont conservés.
+- [Recette sur deux vols réels et vérification des corrections](doc/qualification.md#gestes-et-corrections-de-session).
+
 ## 1.0.0a8.dev3 · Jalon 0.8-C · En développement
 
 - Comparaison de deux à quatre sessions avec plages indépendantes et référence modifiable.

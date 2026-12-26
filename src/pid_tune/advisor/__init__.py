@@ -10,6 +10,7 @@ from ..analysis.navigation import Selection
 from ..analysis.tracking import tracking
 from ..blackbox.settings import AXES, DICTIONARY_VERSION
 from ..storage.annotations import Identity, history
+from ..storage.profiles import rpm_view
 from . import observations as obs
 from .controls import STOP_RULES, passages
 from .rules import FIRMWARE, PROFILE, RULES, Observation, evaluate
@@ -71,6 +72,7 @@ def analyze_session(cache, session, objective=None):
 def inspect_session(cache, session, cancelled=lambda: False, *, objective=None):
     if objective not in (None, "preserve", "progressive", "responsive"):
         raise ValueError("Objectif inconnu")
+    session = rpm_view(cache, session)
     family = session["family"]
     facts = {}
     sources = {}
@@ -111,6 +113,11 @@ def inspect_session(cache, session, cancelled=lambda: False, *, objective=None):
             cards.append(entry)
             for key, p in zip(card.evidence_ids, o.proofs, strict=True):
                 evidence[key] = asdict(p)
+            if session.get("rpm_origin") and (rule.rule_id == "notches.rpm" or ids):
+                entry["rpm_context"] = {
+                    "poles": session["rpm_poles"],
+                    "source": session["rpm_origin"],
+                }
             payload = [
                 PROFILE,
                 session.get("sha256"),

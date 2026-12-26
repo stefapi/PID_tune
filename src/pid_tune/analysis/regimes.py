@@ -60,7 +60,7 @@ def conditions(
     cancelled: Callable[[], bool] = lambda: False,
 ) -> Conditions:
     params = session.get("parameters", {})
-    poles = params.get("motor_poles", {}).get("value")
+    poles = session.get("rpm_poles") or params.get("motor_poles", {}).get("value")
     scale = ERPM_SCALE.get(session.get("family", ""))
     gas = None
     motors = {}

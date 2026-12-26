@@ -2,12 +2,14 @@
 
 import sqlite3
 from collections import Counter
+from dataclasses import replace
 
 import numpy as np
 from PySide6.QtCore import QThread, Signal
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QCheckBox,
+    QComboBox,
     QDialog,
     QHBoxLayout,
     QListWidget,
@@ -61,6 +63,7 @@ REASONS = {
     "clock": "Horloge invalide",
     "no_acro": "Aucune plage Acro libre",
     "no_commands": "Consignes indisponibles",
+    "outside": "Aucun arrêt sur cet axe dans la plage",
     "no_stops": "Aucun arrêt",
 }
 REGIMES = {
@@ -158,13 +161,17 @@ class DistanceDialog(QDialog):
 class WitnessDialog(QDialog):
     pairs_changed = Signal()
 
-    def __init__(self, parent, cache, session, event, sessions):
+    def __init__(
+        self, parent, cache, session, event, sessions, *, ranges=None, axis=None
+    ):
         super().__init__(parent)
         self.setWindowTitle("Trouver un geste similaire · Acro libre")
         self.resize(1100, 730)
         self.cache = cache
         self.session = session
         self.event = event
+        self.ranges = ranges
+        self.axis = axis
         self.worker = None
         self.pools = {}
         self.rows = []
@@ -172,11 +179,19 @@ class WitnessDialog(QDialog):
         self.others = []
         layout = QVBoxLayout(self)
         header = label()
-        header.setText(
-            f"Arrêt source · {title(session)} · {(event.at_us - session['first_us']) / 1e6:.3f} s · {AXIS_NAMES[event.axis]} · {event.direction * event.amplitude:+.0f} °/s · {event.duration_ms:.3f} ms"
-            + (" · pic plafonné" if event.plateau else "")
-        )
         layout.addWidget(header)
+        if ranges:
+            header.setText(
+                f"A · {title(session)} · {AXIS_NAMES[axis]} · Seul t₀ doit appartenir à la plage de chaque vol. Le contexte peut la dépasser."
+            )
+            self.origins = QComboBox()
+            self.origins.currentIndexChanged.connect(self.choose_origin)
+            layout.addWidget(self.origins)
+        else:
+            header.setText(
+                f"Arrêt source · {title(session)} · {(event.at_us - session['first_us']) / 1e6:.3f} s · {AXIS_NAMES[event.axis]} · {event.direction * event.amplitude:+.0f} °/s · {event.duration_ms:.3f} ms"
+                + (" · pic plafonné" if event.plateau else "")
+            )
         self.sessions = QListWidget()
         self.sessions.setSelectionMode(QAbstractItemView.SelectionMode.MultiSelection)
         self.sessions.setMaximumHeight(108)
@@ -192,11 +207,15 @@ class WitnessDialog(QDialog):
             self.others.append(other)
             self.sessions.addItem(QListWidgetItem(title(other)))
         self.sessions.setVisible(bool(self.others))
+        if ranges:
+            self.sessions.selectAll()
         self.sessions.itemSelectionChanged.connect(self.scope_changed)
         if self.others:
             hint = label()
             hint.setText(
-                "La recherche commence dans ce vol. Sélectionner les autres sessions à inclure, même si le nom de la machine diffère."
+                "Recherche dans les autres vols cochés. Désélectionner une session pour la retirer."
+                if ranges
+                else "La recherche commence dans ce vol. Sélectionner les autres sessions à inclure, même si le nom de la machine diffère."
             )
             layout.addWidget(hint)
         layout.addWidget(self.sessions)
@@ -279,8 +298,33 @@ class WitnessDialog(QDialog):
             self.worker.start()
         self.refresh()
 
+    def choose_origin(self):
+        self.event = self.origins.currentData()
+        self.refresh()
+
     def received(self, pool):
-        self.pools[source(pool.session)] = pool
+        key = source(pool.session)
+        if self.ranges and not pool.reason:
+            pick = self.ranges[key]
+            stops = tuple(
+                s
+                for s in pool.stops
+                if s.identity.axis == self.axis
+                and pick.start_us
+                <= s.identity.at_us - pool.session["first_us"]
+                < pick.stop_us
+            )
+            pool = replace(pool, stops=stops, reason="" if stops else "outside")
+            if key == source(self.session):
+                for s in stops:
+                    t = (s.identity.at_us - self.session["first_us"]) / 1e6
+                    self.origins.addItem(
+                        f"Arrêt A · {t:.6f} s · {s.identity.direction * s.peak:+.0f} °/s · {s.duration_ms:.2f} ms"
+                        + (" · pic plafonné" if s.plateau else "")
+                        + (" · exclu" if s.blocked else ""),
+                        s,
+                    )
+        self.pools[key] = pool
 
     def complete(self):
         self.errors = self.worker.errors
@@ -311,17 +355,21 @@ class WitnessDialog(QDialog):
             *self.errors,
             *(f"{p.session['file']} · {REASONS[p.reason]}" for p in pools if p.reason),
         ]
-        origin = next(
-            (
-                e
-                for p in pools
-                if source(p.session) == source(self.session)
-                for e in p.stops
-                if e.identity.axis == self.event.axis
-                and e.identity.anchor == self.event.anchor
-            ),
-            None,
-        )
+        if self.ranges:
+            origin = self.event
+            pools = [p for p in pools if source(p.session) != source(self.session)]
+        else:
+            origin = next(
+                (
+                    e
+                    for p in pools
+                    if source(p.session) == source(self.session)
+                    for e in p.stops
+                    if e.identity.axis == self.event.axis
+                    and e.identity.anchor == self.event.anchor
+                ),
+                None,
+            )
         if origin is None:
             self.status.setText("Arrêt source indisponible. " + " · ".join(notes))
             return
@@ -332,7 +380,31 @@ class WitnessDialog(QDialog):
             )
         else:
             notes.insert(0, "Source · gaz inconnus ou historique incomplet")
-        confirmed = set(self.pools) if self.confirm.isChecked() else set()
+        try:
+            flights = live_flights(self.cache, self.selected_sessions())
+        except (sqlite3.Error, OSError, ValueError) as exc:
+            self.status.setText(f"Profils indisponibles · {exc}")
+            return
+        uid = flights[0].uid
+        ambiguous = not uid and len({f.uid for f in flights if f.uid}) > 1
+        confirmed = set()
+        unknown = False
+        for f in flights[1:]:
+            if (uid and f.uid and uid != f.uid) or (ambiguous and f.uid):
+                notes.append(
+                    f"{f.log['file']} · profils distincts, vérifier les associations"
+                )
+            elif uid and uid == f.uid:
+                confirmed.add(f.key)
+            else:
+                unknown = True
+                if self.confirm.isChecked():
+                    confirmed.add(f.key)
+        self.confirm.setEnabled(unknown)
+        if uid:
+            notes.append(f"Profil source · {uid[:8]} · reconnaissance par identifiant")
+        if self.ranges and origin.blocked:
+            notes.append("Arrêt source exclu")
         self.origin = origin
         try:
             excluded = pair_exclusions(self.cache, origin)

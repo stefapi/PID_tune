@@ -127,25 +127,29 @@ def show_witnesses(panel, event):
     )
     dialog.pairs_changed.connect(panel.pairs_changed)
     if dialog.exec() and dialog.target and session is panel.explorer.session:
-        target, stop = dialog.target
-        if target is not session:
-            panel.select_session.emit(target)
-        if target is panel.explorer.session:
-            panel.open_explorer.emit()
-            data = panel.explorer.plot.traces
-            if data is not None:
-                i = AXES.index(stop.identity.axis)
-                a, b = stop.view
-                ref = Selection(
-                    int(data.x[a]),
-                    int(data.x[b - 1]) + 1,
-                    (stop.identity.anchor,),
-                    i,
-                    "Témoin",
-                    (f"setpoint[{i}]", f"gyroADC[{i}]", "setpoint[3]"),
-                )
-                panel.explorer.restore(ref.encode(data))
+        navigate_stop(panel, *dialog.target)
     dialog.deleteLater()
+
+
+def navigate_stop(panel, target, stop):
+    session = panel.explorer.session
+    if target is not session:
+        panel.select_session.emit(target)
+    if target is panel.explorer.session:
+        panel.open_explorer.emit()
+        data = panel.explorer.plot.traces
+        if data is not None:
+            i = AXES.index(stop.identity.axis)
+            a, b = stop.view
+            ref = Selection(
+                int(data.x[a]),
+                int(data.x[b - 1]) + 1,
+                (stop.identity.anchor,),
+                i,
+                "Témoin",
+                (f"setpoint[{i}]", f"gyroADC[{i}]", "setpoint[3]"),
+            )
+            panel.explorer.restore(ref.encode(data))
 
 
 class EventsPanel(QWidget):

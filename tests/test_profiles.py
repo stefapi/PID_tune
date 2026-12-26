@@ -102,3 +102,40 @@ def test_confirmed_hardware_is_session_specific(tmp_path):
     assert annotations.history(tmp_path, s)[key][0].note == "à revoir"
     with profiles.database(tmp_path) as db:
         assert db.execute("SELECT COUNT(*) FROM changes").fetchone() == (3,)
+
+
+def test_local_mechanical_conversion_preserves_import_and_snapshot(tmp_path):
+    from copy import deepcopy
+
+    from pid_tune.analysis.explorer import catalogue
+
+    s = session(poles=None) | {
+        "family": "2025.12.x",
+        "fields": {"eRPM[0]": {"unit": "raw_eRPM"}},
+        "capabilities": {
+            "conversions": {},
+            "unavailable_conversions": {"motorHz[0]": "motor_poles:missing"},
+        },
+    }
+    raw = deepcopy(s)
+    profiles.register(tmp_path, [s])
+    profile = profiles.save(tmp_path, Hardware("AOS", poles=12))
+
+    def current():
+        return profiles.live_flights(tmp_path, [s])[0]
+
+    profiles.associate(tmp_path, current(), profile)
+    before = profiles.rpm_view(tmp_path, s)
+    profiles.save(tmp_path, Hardware("AOS", poles=16), previous=profile)
+    assert profiles.rpm_view(tmp_path, s) == before
+    assert before["rpm_origin"] == "profil confirmé"
+    assert catalogue(before)["motorHz[0]"].factor == pytest.approx(100 / 360)
+    profiles.correct(tmp_path, current(), 14)
+    after = profiles.rpm_view(tmp_path, s)
+    assert catalogue(after)["motorHz[0]"].factor == pytest.approx(100 / 420)
+    assert "motorHz[0]" not in catalogue(
+        profiles.rpm_view(tmp_path, s | {"family": "unknown"})
+    )
+    assert profiles.rpm_view(tmp_path, s | {"offset": 1}) == s | {"offset": 1}
+    profiles.correct(tmp_path, current(), None)
+    assert profiles.rpm_view(tmp_path, s) == before and s == raw

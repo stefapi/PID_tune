@@ -157,3 +157,35 @@ def test_feedforward_uses_error_of_same_attack():
     assert all(Selection.decode(p.reference, data).pins == (20,) for p in o.proofs)
     rule = next(r for r in RULES if r.rule_id == "feedforward.attack")
     assert evaluate(rule, "yaw", FIRMWARE, SETTINGS, o).action == "inspect"
+
+
+def test_local_poles_change_only_dependent_revisions(tmp_path, monkeypatch):
+    from pid_tune import advisor
+    from pid_tune.storage import profiles
+
+    s = {
+        "sha256": "a" * 64,
+        "offset": 0,
+        "family": FIRMWARE,
+        "parameters": SETTINGS,
+        "capabilities": {"clock_valid": True},
+        "free_flight_ranges": [[0, 50]],
+        "frames": 50,
+    }
+    profiles.register(tmp_path, [s])
+    monkeypatch.setattr(advisor, "snapshot", lambda *args: ({}, 0, {}, {}))
+
+    def cards():
+        return advisor.analyze_session(tmp_path, s)["cards"]
+
+    before = cards()
+    profiles.correct(tmp_path, profiles.live_flights(tmp_path, [s])[0], 12)
+    for old, new in zip(before, cards(), strict=True):
+        if new["rule_id"] == "notches.rpm":
+            assert new["rpm_context"] == {"source": "correction", "poles": 12}
+            assert old["revision"] != new["revision"]
+            assert old["parameters"] == new["parameters"]
+        else:
+            assert old == new
+    profiles.correct(tmp_path, profiles.live_flights(tmp_path, [s])[0], None)
+    assert cards() == before

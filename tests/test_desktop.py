@@ -1919,3 +1919,100 @@ def test_configuration_dialog(app, tmp_path, monkeypatch):
     monkeypatch.setattr(ConfigurationDialog, "exec", inspect)
     panel.compare_settings()
     panel.close()
+
+
+@pytest.mark.skipif(not os.getenv("PIDCORE_CORPUS"), reason="requires local logs")
+def test_multiflight_gestures_and_targeted_rpm(tmp_path, app, monkeypatch):
+    from contextlib import closing
+
+    from pid_tune.desktop.multiflight import MultiDialog
+    from pid_tune.desktop.profiles import ProfilesDialog
+    from pid_tune.desktop.witnesses import WitnessDialog
+    from pid_tune.importer import Library
+    from pid_tune.storage import profiles
+
+    w = Window(tmp_path)
+    w.show()
+    w.welcome.hide()
+    w.split.show()
+    root = Path(__file__).resolve().parents[1] / "data/blackbox/chirp"
+    with closing(Library(tmp_path)) as lib:
+        for file in ("20250907_aosmini_00.bbl", "20250918_aosmini_00.bbl"):
+            r = lib.import_file(root / file)
+            w.entries.append(dict(r["sessions"][0], file=file, sha256=r["sha256"]))
+            w.sessions.addItem(file)
+    profiles.register(tmp_path, w.entries)
+    w.sessions.setCurrentRow(0)
+    diag = w.diagnostics
+    diag.start()
+    assert diag.worker.wait(20000)
+    app.processEvents()
+    report = diag.result
+    pool = diag.pool
+
+    def correct(d):
+        d.poles.setText("14")
+        d.apply.click()
+        d.close()
+
+    monkeypatch.setattr(ProfilesDialog, "exec", correct)
+    w.open_profiles()
+    assert diag.worker.wait(10000)
+    app.processEvents()
+    assert w.entries[0]["parameters"]["motor_poles"]["value"] == 12
+    assert w.explorer.rpm_session["rpm_poles"] == 14
+    for axis, old in report.spectra.items():
+        new = diag.result.spectra[axis]
+        assert old.conditions.poles == 12 and new.conditions.poles == 14
+        assert new.windows is old.windows and new.pair is old.pair
+        assert new.conditions.electrical is old.conditions.electrical
+    for card in report.cards:
+        if card.family != "mechanical" or card.regime != "rpm":
+            assert any(c is card for c in diag.result.cards)
+
+    def source_stop(p):
+        return next(s for s in p.stops if s.identity.anchor == 396786)
+
+    a = source_stop(pool)
+    b = source_stop(diag.pool)
+    assert b.inputs.series is a.inputs.series
+    assert b.inputs.motor_hz == pytest.approx(a.inputs.motor_hz * 12 / 14)
+    assert profiles.session_poles(tmp_path, w.entries[1]) == (12, "journal")
+
+    profiles_a, profiles_b = [
+        profiles.save(tmp_path, profiles.Hardware("AOS")) for _ in range(2)
+    ]
+    first, second = profiles.live_flights(tmp_path, w.entries)
+    profiles.associate(tmp_path, first, profiles_a)
+    profiles.associate(tmp_path, second, profiles_b)
+
+    def inspect(d):
+        assert d.worker.wait(20000)
+        app.processEvents()
+        assert d.origins.count() == 1 and d.origin.identity.anchor == 396786
+        assert d.origin.inputs.motor_hz == b.inputs.motor_hz
+        d.confirm.setChecked(True)
+        d.rejected.setChecked(True)
+        assert len(d.rows) == 1 and "machine" in d.rows[0].refusals
+        assert not d.compare_button.isEnabled()
+        profiles.associate(
+            tmp_path, profiles.live_flights(tmp_path, w.entries)[1], profiles_a
+        )
+        d.confirm.setChecked(False)
+        d.rejected.setChecked(False)
+        d.strict.setChecked(True)
+        assert len(d.rows) == 1 and d.rows[0].candidate.identity.anchor == 78559
+        d.open_stop()
+        return d.result()
+
+    def compare(d):
+        for (start, end), t in zip(d.ranges, [198.157899, 39.239838], strict=True):
+            start.setValue(t)
+            end.setValue(t + 0.000001)
+        d.show_gestures()
+
+    monkeypatch.setattr(MultiDialog, "exec", compare)
+    monkeypatch.setattr(WitnessDialog, "exec", inspect)
+    w.compare_flights()
+    assert w.sessions.currentRow() == 1 and w.explorer.plot.pins == [78559]
+    w.close()

@@ -353,7 +353,7 @@ class ProfilesDialog(QDialog):
         profile = f.snapshot.poles if f.snapshot else None
         conflict = len({v for v in (profile, f.recorded, f.correction) if v}) > 1
         parts.append(
-            f"Pôles du journal {f.recorded or '—'} · carte RPM {poles or '—'} ({origin})"
+            f"Pôles du journal {f.recorded or '—'} · analyses RPM {poles or '—'} ({origin})"
             + (" · valeurs contradictoires" if conflict else "")
         )
         self.info.setText("\n".join(parts))

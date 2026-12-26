@@ -2,6 +2,7 @@
 
 import math
 import re
+import sqlite3
 from pathlib import Path
 
 from PySide6.QtCore import QSettings, QSignalBlocker, Qt, QThread, Signal
@@ -22,6 +23,7 @@ from PySide6.QtWidgets import (
 
 from ..analysis.explorer import Traces, catalogue, sensitive
 from ..analysis.navigation import Selection
+from ..storage.profiles import rpm_view
 from .details import Coverage
 from .plot import Plot
 from .timeline import Overview
@@ -119,6 +121,7 @@ class Explorer(QWidget):
         super().__init__()
         self.cache = cache
         self.session: dict = {}
+        self.rpm_session: dict = {}
         self.reference_tracks: list[Track] = []
         self.unsaved: dict[str, str] = {}
         self.pending = False
@@ -312,6 +315,11 @@ class Explorer(QWidget):
         self.strip.drag = None
         self.strip.update()
         self.session = session
+        self.rpm_session = session
+        try:
+            self.rpm_session = rpm_view(self.cache, session)
+        except (sqlite3.Error, ValueError, OSError) as exc:
+            self.rpm_session = session | {"rpm_error": str(exc)}
         self.pending = bool(session)
         self.plot.traces = None
         self.plot.background = None
@@ -328,7 +336,9 @@ class Explorer(QWidget):
             return self.reference_tracks
         if index >= 6:
             return self.views[self.view.currentData() or ""]
-        return tracks(preset(self.session, index, self.axis.currentIndex()))
+        return tracks(
+            preset(self.rpm_session or self.session, index, self.axis.currentIndex())
+        )
 
     def selection(self) -> list[str]:
         return [t.name for t in self.layout_tracks() if not t.hidden]
@@ -401,7 +411,9 @@ class Explorer(QWidget):
     def choose(self):
         data = self.plot.traces
         key = self.view.currentData() or ""
-        dialog = ChannelDialog(self, self.session, self.layout_tracks())
+        dialog = ChannelDialog(
+            self, self.rpm_session or self.session, self.layout_tracks()
+        )
         if dialog.exec() and self.dialog_current(data):
             updated = {**self.views, key: dialog.result_tracks}
             if save_views(self.settings, updated):
@@ -421,7 +433,7 @@ class Explorer(QWidget):
         layout = self.layout_tracks()
         names = [t.name for t in layout if not t.hidden]
         try:
-            data = Traces(self.cache / self.session["arrow"], self.session, names)
+            data = Traces(self.cache / self.session["arrow"], self.rpm_session, names)
         except (OSError, ValueError, KeyError) as exc:
             self.message.setText(f"Lecture du cache impossible · {exc}")
             self.plot.traces = None
@@ -449,6 +461,11 @@ class Explorer(QWidget):
         )
         self.plot.display(data, reset, layout)
         notes = []
+        if any("motorHz[" in name for name in names):
+            if view := self.rpm_session.get("rpm_origin"):
+                notes.append(f"{self.rpm_session['rpm_poles']} pôles · {view}")
+            if error := self.rpm_session.get("rpm_error"):
+                notes.append(f"Pôles du journal · bibliothèque indisponible · {error}")
         partial = [k for k in data.channels if re.fullmatch(r"sum[PIDF]{1,3}\[\d\]", k)]
         if partial:
             notes.append("Somme partielle · " + ", ".join(partial))

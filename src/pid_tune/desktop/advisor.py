@@ -272,6 +272,11 @@ class AdvisorDialog(QDialog):
         self.detail.setText(
             f"{rule['check']} {rule['alternative']}\n{c['rule_id']} · v{c['rule_version']} · {reason(c['reason'])}"
         )
+        if rpm := c.get("rpm_context"):
+            self.detail.setText(
+                self.detail.text()
+                + f" · Régime mécanique calculé avec {rpm['poles']} pôles ({rpm['source']})"
+            )
         for key in c["passage_ids"]:
             p = self.report["passages"][key]
             state = "présent" if p["hit"] else "absent"

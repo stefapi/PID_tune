@@ -12,7 +12,7 @@ La [préversion 1.0.0a2](../HISTORY.md) couvre les jalons 0.1 et 0.2 du [plan](v
 4. Sur le premier AOS Mini, calculer un spectre, corriger la session de 12 à 14 pôles et rouvrir la carte RPM. Le journal reste à 12. La carte signale la correction et utilise sept paires de pôles. Effacer la correction pour revenir à six. Les tests contrôlent la réutilisation des fenêtres et l’intégrité des conditions d’origine. Un nombre nul, impair ou supérieur à 254 est refusé.
 5. Contrôler les filtres de la bibliothèque, l’affichage des sources et la suppression des métadonnées de la photo. Une version SQLite future ou une révision concurrente ne doit écraser aucune décision.
 
-La correction concerne pour ce lot la carte RPM de **Filtres et bruit**. Les conversions de Courbes, les diagnostics, le classement et le conseiller restent fondés sur le journal. Leur invalidation ciblée relève du lot 0.8-D. Conserver `profiles.sqlite` et `annotations.sqlite` lors du nettoyage des caches.
+Depuis la 0.8-D, la correction s’applique aussi aux [autres analyses du régime moteur](#gestes-et-corrections-de-session). Conserver `profiles.sqlite` et `annotations.sqlite` lors du nettoyage des caches.
 
 ## Comparaison des réglages
 
@@ -67,6 +67,22 @@ mkdir -p build
 .venv/bin/python scripts/diagnose_multiflight.py > build/multi08c.csv
 cmp build/multi08c.csv doc/comparaison-multivol.csv
 .venv/bin/pytest -q tests/test_multiflight.py
+```
+
+## Gestes et corrections de session
+
+### Recette T06, T17 et T18 · 0.8-D
+
+1. Charger `20250907_aosmini_00.bbl` et `20250918_aosmini_00.bbl` ensemble. Dans **Comparer…**, choisir le premier vol comme référence, le roulis et la plage de 198 à 199 s pour A. Conserver B entier. Cliquer sur **Gestes…**. Le retour de consigne à 198,157899 s correspond à la trame 396786.
+2. Sur une bibliothèque de test, confirmer la même machine pour cette recherche et activer **Mode strict**. Avec les valeurs du journal, deux des six arrêts de roulis de B sont admissibles, vers 269,741 et 39,240 s. Les pics plafonnés rendent la durée ambiguë. La sélection des témoins utilise les entrées avant l’arrêt. Les performances après l’arrêt se consultent dans **Comparer A/B…**.
+3. Réduire la plage B à [39,239838 s, 39,239839 s[. Seule la trame 78559 est retenue comme ancre. **Ouvrir dans Courbes** retrouve cette trame dans le second vol. Les intervalles sélectionnent les instants de retour et ne tronquent pas les fenêtres de mesure F07.
+4. Associer les vols à deux profils homonymes distincts. Vérifier le refus même avec une confirmation manuelle. Associer les deux sessions au même profil pour rétablir la recherche automatique. Une édition du profil ne met pas à jour la copie matérielle des sessions déjà liées.
+5. Pour le test uniquement, corriger A de 12 à 14 pôles dans **Drones…**. Le régime moyen avant l’arrêt passe de 79,60 à 68,22 Hz. B reste à 12 pôles. Effacer la correction après vérification. Le journal et ses paramètres Betaflight restent inchangés.
+
+Le test sur corpus contrôle le partage des fenêtres FFT, des télémétries électriques, des paires gyro et des preuves indépendantes du régime moteur. Les tests synthétiques vérifient également le repli sur la copie du profil, le refus d’une échelle eRPM inconnue, la conservation de la comparaison multivol et les révisions Advisor. Une carte Advisor conserve les paramètres observés et indique séparément une correction locale. Un paramètre Betaflight absent reste absent.
+
+```sh
+PIDCORE_CORPUS=1 .venv/bin/pytest -q tests/test_desktop.py::test_multiflight_gestures_and_targeted_rpm tests/test_multiflight.py tests/test_profiles.py tests/test_advisor.py
 ```
 
 ## Annotations et exclusions

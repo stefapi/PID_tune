@@ -117,6 +117,10 @@ def test_multiflight_dialog(tmp_path, monkeypatch):
     app.processEvents()
     assert d.result and len(d.psd.lines) == len(d.step.lines) == len(d.peaks.lines) == 4
     before = d.result
+    revised = [replace(f, correction=14, revision=1, uid="one") for f in flights]
+    d.refresh_profiles(revised)
+    assert d.result is before and d.flights[0].correction == 14
+    assert "Même profil confirmé" in d.warning.text()
     colors = d.palette.copy()
     d.reference.setCurrentIndex(3)
     assert d.result is before and d.palette == colors

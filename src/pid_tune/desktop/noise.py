@@ -36,6 +36,7 @@ class NoiseThread(QThread):
     def __init__(self, ex, name) -> None:
         super().__init__()
         self.session = ex.session
+        self.view = ex.rpm_session
         self.cache = ex.cache
         self.name = name
         self.reference = ex.reference()
@@ -48,7 +49,7 @@ class NoiseThread(QThread):
             keys = gyro_channels(self.name, self.session)
             data = Traces(
                 self.cache / self.session["arrow"],
-                self.session,
+                self.view,
                 [self.name, *keys, *channels(self.session)],
             )
             selection = Selection.decode(self.reference, data)
@@ -305,7 +306,7 @@ class NoisePanel(QWidget):
             self.worker.requestInterruption()
         self.signal.clear()
         if self.ex.session:
-            channels = catalogue(self.ex.session)
+            channels = catalogue(self.ex.rpm_session)
             preferred = {
                 "gyroADC": "Gyro filtré",
                 "gyroUnfilt": "Gyro avant filtrage",
@@ -384,7 +385,11 @@ class NoisePanel(QWidget):
         job.deleteLater()
         self.signal.setEnabled(True)
         self.preview_range()
-        if self.ex.session is job.session and self.signal.currentData() == job.name:
+        if (
+            self.ex.session is job.session
+            and self.signal.currentData() == job.name
+            and (not job.name.startswith("motorHz[") or job.view is self.ex.rpm_session)
+        ):
             if job.result is None:
                 self.summary.setText(job.error)
             else:
@@ -507,6 +512,27 @@ class NoisePanel(QWidget):
             self.select(*dialog.target)
             self.show_window(())
         dialog.deleteLater()
+
+    def refresh_rpm(self):
+        self.local_poles = None
+        view = self.ex.rpm_session
+        self.signal.blockSignals(True)
+        current = self.signal.currentData()
+        for i in reversed(range(self.signal.count())):
+            if self.signal.itemData(i).startswith("motorHz["):
+                self.signal.removeItem(i)
+        for k in sorted(catalogue(view)):
+            if k.startswith("motorHz["):
+                self.signal.addItem(k, k)
+        if current and current.startswith("motorHz["):
+            self.signal.setCurrentIndex(max(0, self.signal.findData(current)))
+            if self.worker:
+                self.worker.requestInterruption()
+            self.clear()
+            self.summary.setText(
+                "Pôles modifiés · relancer le spectre du régime moteur."
+            )
+        self.signal.blockSignals(False)
 
     def open_regimes(self):
         n = self.result

@@ -6,9 +6,10 @@ import numpy as np
 
 from ..blackbox.settings import AXES
 from ..storage.annotations import Identity, history
+from ..storage.profiles import rpm_view
 from . import events
 from .explorer import Traces
-from .witness_inputs import Inputs, extract, optional_channels
+from .witness_inputs import Inputs, context, extract, optional_channels
 
 PROFILE = "acro-witness-v1"
 LIMITS = (20.0, 30.0, 10.0)
@@ -96,10 +97,11 @@ def load(cache, session, cancelled=lambda: False):
     ranges = session["free_flight_ranges"]
     if not ranges:
         return Pool(session, (), "no_acro")
-    optional = optional_channels(session)
+    view = rpm_view(cache, session)
+    optional = optional_channels(view)
     data = Traces(
         cache / session["arrow"],
-        session,
+        view,
         [f"setpoint[{i}]" for i in range(4)] + optional,
     )
     commands = {
@@ -121,9 +123,24 @@ def load(cache, session, cancelled=lambda: False):
         if e.kind == "stop":
             stop = describe(session, timeline.method, e, time, gas, records)
             stops.append(
-                replace(stop, inputs=extract(session, data, e, commands, gas, optional))
+                replace(stop, inputs=extract(view, data, e, commands, gas, optional))
             )
     return Pool(session, tuple(stops), "" if stops else "no_stops")
+
+
+def refresh_motor_inputs(cache, pool, view, cancelled):
+    """Keep the original stop identities and commands when local pole counts change."""
+    names = [name for name in optional_channels(view) if name.startswith("motorHz[")]
+    data = Traces(cache / view["arrow"], view, names) if names else None
+    stops = []
+    for stop in pool.stops:
+        if cancelled():
+            raise InterruptedError
+        hz = (
+            context(view, data, stop.view[0], stop.identity, names)[0] if data else None
+        )
+        stops.append(replace(stop, inputs=replace(stop.inputs, motor_hz=hz)))
+    return replace(pool, stops=tuple(stops))
 
 
 def compare(a: Stop, b: Stop, *, strict=False, confirmed=False) -> Comparison:

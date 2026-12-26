@@ -1,11 +1,12 @@
 """Descriptive Acro diagnostics. Thresholds are experimental, never tuning rules."""
 
 from collections import defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import numpy as np
 
 from ..blackbox.settings import AXES
+from ..storage.profiles import rpm_view
 from . import events, filtering, noise, regimes
 from .explorer import Traces
 
@@ -61,6 +62,7 @@ class Spectral:
     windows: noise.Noise
     conditions: regimes.Conditions
     pair: filtering.FilterResponse | None
+    gas_tested: bool = False
 
 
 @dataclass(frozen=True)
@@ -343,13 +345,13 @@ def filter_cards(axis, spec):
     return cards, tested
 
 
-def mechanical_cards(axis, spec, cancelled):
+def mechanical_cards(axis, spec, cancelled, *, rpm):
     n = spec.windows
     cond = spec.conditions
     cards = []
     tested = False
-    maps = [("gas", "")]
-    if cond.poles:
+    maps = [] if rpm else [("gas", "")]
+    if rpm and cond.poles:
         maps.extend(("rpm", motor) for motor in cond.electrical)
     by_rank = defaultdict(list)
     for mode, motor in maps:
@@ -414,6 +416,7 @@ def analyze_session(
     eligible=lambda method, event: True,
     timeline=None,
 ):
+    session = rpm_view(cache, session)
     timeline = timeline or events.analyze_session(cache, session, cancelled)
     items = tuple(e for e in timeline.events if eligible(timeline.method, e))
     ranges = session["free_flight_ranges"]
@@ -491,7 +494,9 @@ def analyze_session(
         spec = Spectral(
             source, n, regimes.conditions(n, session, v, cancelled), response
         )
-        spectral[axis] = spec
+        fixed, tested = mechanical_cards(axis, spec, cancelled, rpm=False)
+        cards.extend(fixed)
+        spectral[axis] = replace(spec, gas_tested=tested)
         filters, bins = filter_cards(axis, spec)
         cards.extend(filters)
         coverage["filter", axis] = (
@@ -499,14 +504,33 @@ def analyze_session(
             if bins
             else ("Paire gyro absente" if not pair else "Aucune raie qualifiée")
         )
-        mechanical, tested = mechanical_cards(axis, spec, cancelled)
+    return mechanical_report(cards, coverage, spectral, timeline.status, cancelled)
+
+
+def refresh_rpm(report, poles, cancelled=lambda: False):
+    """Reuse temporal proofs, filter pairs, FFTs and electrical telemetry."""
+    cards = [
+        c for c in report.cards if not (c.family == "mechanical" and c.regime == "rpm")
+    ]
+    spectral = {
+        axis: replace(spec, conditions=replace(spec.conditions, poles=poles))
+        for axis, spec in report.spectra.items()
+    }
+    return mechanical_report(
+        cards, report.coverage.copy(), spectral, report.event_status, cancelled
+    )
+
+
+def mechanical_report(cards, coverage, spectral, status, cancelled):
+    for axis, spec in spectral.items():
+        mechanical, tested = mechanical_cards(axis, spec, cancelled, rpm=True)
         cards.extend(mechanical)
         coverage["mechanical", axis] = (
-            f"{len(n.starts)} fenêtres · {source}"
-            if tested
+            f"{len(spec.windows.starts)} fenêtres · {spec.source}"
+            if tested or spec.gas_tested
             else "Classes de régime insuffisantes"
         )
     cards.sort(
         key=lambda c: (FAMILIES.index(c.family), AXES.index(c.axis), c.rule, c.regime)
     )
-    return Report(tuple(cards), coverage, spectral, timeline.status)
+    return Report(tuple(cards), coverage, spectral, status)

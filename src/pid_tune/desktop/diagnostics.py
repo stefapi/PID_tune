@@ -17,11 +17,11 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from ..analysis.diagnostics import analyze_session
+from ..analysis.diagnostics import analyze_session, refresh_rpm
 from ..analysis.events import PROFILE
 from ..analysis.navigation import Selection
 from ..analysis.witness_ranking import rank
-from ..analysis.witnesses import load
+from ..analysis.witnesses import load, refresh_motor_inputs
 from ..blackbox.settings import AXES
 from ..storage.annotations import Identity, history, pair_exclusions
 from .events import MESSAGES, NAMES, STATES, EventWorker, show_witnesses
@@ -198,7 +198,37 @@ class DiagnosticsPanel(QWidget):
         elif self.dirty:
             self.start()
 
+    def poles_changed(self):
+        if self.worker:
+            self.pending_rpm = True
+            return
+        if not self.result:
+            return
+        previous = self.result
+        previous_pool = self.pool
+        view = self.explorer.rpm_session
+        poles = view.get("rpm_poles") or view["parameters"].get("motor_poles", {}).get(
+            "value"
+        )
+
+        def update(cache, session, cancelled):
+            report = refresh_rpm(previous, poles, cancelled)
+            pool = (
+                refresh_motor_inputs(cache, previous_pool, view, cancelled)
+                if previous_pool
+                else None
+            )
+            return report, pool
+
+        self.result = self.pool = None
+        self.worker = EventWorker(self.explorer, update)
+        self.worker.finished.connect(self.complete)
+        self.refresh()
+        self.status.setText("Actualisation des diagnostics mécaniques et des témoins…")
+        self.worker.start()
+
     def bind(self):
+        self.pending_rpm = False
         self.dirty = False
         if self.worker:
             self.worker.requestInterruption()
@@ -217,7 +247,7 @@ class DiagnosticsPanel(QWidget):
 
     def start(self):
         if not self.worker and self.explorer.session:
-            self.dirty = False
+            self.dirty = self.pending_rpm = False
             self.worker = EventWorker(self.explorer, reviewed_session)
             self.worker.finished.connect(self.complete)
             self.worker.start()
@@ -234,6 +264,11 @@ class DiagnosticsPanel(QWidget):
             return
         if job.session is self.explorer.session:
             self.result, self.pool = job.result or (None, None)
+            if self.pending_rpm and self.result:
+                self.pending_rpm = False
+                job.deleteLater()
+                self.poles_changed()
+                return
         self.refresh()
         if job.session is self.explorer.session and job.error:
             self.status.setText(job.error)
@@ -459,6 +494,7 @@ class DiagnosticsPanel(QWidget):
                     "Acro libre · " + spec.source,
                     "°/s",
                     None,
+                    origin=self.explorer.rpm_session.get("rpm_origin", "journal"),
                 )
                 if p.motor:
                     d.mode.setCurrentIndex(1)

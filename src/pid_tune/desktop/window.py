@@ -30,9 +30,9 @@ from PySide6.QtWidgets import (
 from .. import __version__
 from ..importer import Library
 from ..storage.exports import atomic_text
-from ..storage.profiles import live_flights, register
+from ..storage.profiles import live_flights, register, rpm_view
 from .diagnostics import DiagnosticsPanel
-from .events import EventsPanel
+from .events import EventsPanel, navigate_stop
 from .explorer import Explorer
 from .multiflight import MultiDialog
 from .noise import NoisePanel
@@ -332,9 +332,17 @@ class Window(QMainWindow):
         )
         if self.multi_dialog is None:
             self.multi_dialog = MultiDialog(self, self.cache, flights, active)
+            self.multi_dialog.pairs_changed.connect(self.diagnostics.update_witness)
+            self.multi_dialog.open_stop.connect(self.open_compared_stop)
         else:
             self.multi_dialog.refresh_profiles(flights)
         self.multi_dialog.exec()
+
+    def open_compared_stop(self, stop):
+        for session in self.entries:
+            if (session.get("sha256"), session.get("offset")) == stop.source:
+                navigate_stop(self.events_panel, session, stop)
+                return
 
     def open_profiles(self):
         try:
@@ -344,6 +352,23 @@ class Window(QMainWindow):
             return
         dialog.exec()
         dialog.deleteLater()
+        ex = self.explorer
+        if not ex.session:
+            return
+        try:
+            view = rpm_view(self.cache, ex.session)
+        except (ValueError, OSError, sqlite3.Error) as exc:
+            self.status.setText(f"Bibliothèque indisponible · {exc}")
+            return
+        if (view.get("rpm_poles"), view.get("rpm_origin")) != (
+            ex.rpm_session.get("rpm_poles"),
+            ex.rpm_session.get("rpm_origin"),
+        ):
+            ex.rpm_session = view
+            if any("motorHz[" in name for name in ex.selection()):
+                ex.refresh()
+            self.noise.refresh_rpm()
+            self.diagnostics.poles_changed()
 
     def choose(self):
         paths, _ = QFileDialog.getOpenFileNames(

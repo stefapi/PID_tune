@@ -2,12 +2,13 @@
 
 import json
 import math
+import re
 import sqlite3
 from contextlib import closing, contextmanager
 from dataclasses import asdict, dataclass
 from uuid import uuid4
 
-from ..analysis.capabilities import pole_pairs
+from ..analysis.capabilities import ERPM_SCALE, pole_pairs
 
 VERSION = 2
 
@@ -59,7 +60,7 @@ class Flight:
 
     @property
     def recorded(self):
-        value = self.log["parameters"].get("motor_poles", {}).get("value")
+        value = self.log.get("parameters", {}).get("motor_poles", {}).get("value")
         try:
             pole_pairs(value)
         except ValueError:
@@ -312,3 +313,35 @@ def session_poles(cache, s):
     if not s.get("sha256") or not (cache / "profiles.sqlite").exists():
         return None, "inconnus"
     return live_flights(cache, [s])[0].poles
+
+
+def rpm_view(cache, session):
+    """Overlay local mechanical conversions without mutating the import or its headers."""
+    if session.get("rpm_origin"):
+        return session
+    poles, origin = session_poles(cache, session)
+    if origin not in ("correction", "profil confirmé"):
+        return session
+    caps = session.get("capabilities", {})
+    conversions = dict(caps.get("conversions", {}))
+    unavailable = dict(caps.get("unavailable_conversions", {}))
+    scale = ERPM_SCALE.get(session.get("family"))
+    for name, field in session.get("fields", {}).items():
+        if not (match := re.fullmatch(r"eRPM(\[\d+\])", name)):
+            continue
+        key = "motorHz" + match[1]
+        conversions.pop(key, None)
+        if scale and field.get("unit") == "raw_eRPM":
+            conversions[key] = {
+                "source": name,
+                "origin": 0,
+                "factor": scale / (60 * pole_pairs(poles)),
+                "unit": "Hz",
+            }
+            unavailable.pop(key, None)
+    return session | {
+        "rpm_origin": origin,
+        "rpm_poles": poles,
+        "capabilities": caps
+        | {"conversions": conversions, "unavailable_conversions": unavailable},
+    }
