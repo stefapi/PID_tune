@@ -2,13 +2,21 @@
 
 PID Tune importe des journaux Blackbox Betaflight dans une application de bureau Qt sous Linux et Windows ou en ligne de commande. Orangebox décode les vols localement. Le rapport JSON détaille les sessions, les champs disponibles, la cadence, les lacunes temporelles et les balayages CHIRP détectés. Le Tuning Advisor propose des vérifications en ligne de commande. Les directions de réglage restent désactivées.
 
-**Développement 1.0.0a7.dev5 · Preuves et contre-exemples du Tuning Advisor (0.7-E)** — [Notes de version](HISTORY.md) · [Recette de la 0.2 sur les neuf vols](doc/qualification.md#recette-de-la-préversion-100a2)
+**Développement 1.0.0a8.dev1 · Bibliothèque locale de drones (0.8-A)** — [Notes de version](HISTORY.md) · [Recette de la 0.2 sur les neuf vols](doc/qualification.md#recette-de-la-préversion-100a2)
 
 ## Application de bureau
 
 Ouvrir `dist/PIDTune.exe` sous Windows x64 ou `dist/PIDTune` sous Linux x86-64 après construction. L’exécutable embarque Python, Qt et le décodeur. Il fonctionne hors ligne. Les binaires de `dist/` sont exclus de Git.
 
 Déposer les fichiers sur la fenêtre ou utiliser **Ctrl+O**. Choisir une session dans la liste pour consulter sa synthèse, la répartition des trames, les segments, les réglages et le catalogue des signaux. **Exporter le rapport** enregistre le dernier lot au format JSON. L’annulation est prise en compte entre les blocs de décodage ou d’analyse. Réouvrir les mêmes fichiers réutilise les sessions terminées.
+
+### Organiser les vols par drone
+
+Ouvrir **Drones…** dans la barre principale, sélectionner une session puis **Nouveau…**. Vérifier les informations reprises du journal et compléter le matériel connu. Une photo locale est facultative. Chaque drone possède un identifiant distinct, même si plusieurs portent le même nom.
+
+Sélectionner le drone et le vol puis **Confirmer l’association**. Une suggestion par nom et carte exige toujours cette confirmation. La bibliothèque conserve une copie du matériel pour cette session. Modifier ou archiver le profil conserve les associations passées et les annotations. Filtrer par drone, firmware, date ou réglage, par exemple `motor_poles=12`.
+
+Pour corriger la carte RPM de ce vol dans **Filtres et bruit**, saisir un nombre pair dans **Pôles de la session**, puis **Enregistrer**. Vider le champ pour rétablir la valeur du journal ou, à défaut, celle du profil confirmé. Les réglages bruts restent consultables sous la liste des vols. [Recette et limites du lot 0.8-A](doc/qualification.md#bibliothèque-de-drones).
 
 ### Trouver un geste similaire
 
@@ -101,7 +109,7 @@ La mesure décrit la chaîne entre les deux signaux enregistrés. Voir les [crit
 ### Relier un pic au régime moteur
 
 1. Sur le premier AOS Mini, choisir **Vol entier** puis **Filtres et bruit → Roulis · Gyro avant filtrage**. Cliquer sur **Analyser cette plage** puis **Gaz, RPM et pics…**.
-2. Choisir **Gaz du mélangeur**, **Régime mécanique** ou **Télémétrie électrique**, puis le moteur. Quand le nombre de pôles manque, saisir une valeur paire connue du moteur dans **Pôles locaux**. Revenir à zéro pour retirer l’hypothèse. Elle disparaît au changement de session.
+2. Choisir **Gaz du mélangeur**, **Régime mécanique** ou **Télémétrie électrique**, puis le moteur. Quand le nombre de pôles manque, saisir une valeur paire connue du moteur dans **Pôles temporaires**. Revenir à zéro pour retirer l’hypothèse. Elle disparaît au changement de session.
 3. Examiner les rangs H1 à H3 et les pics candidats. Cliquer sur une ligne pour voir les classes correspondantes, ou dans la carte pour lire la densité et le nombre de fenêtres. Le gris indique une classe sans données.
 4. Parcourir les fenêtres avec **Source** puis **Ouvrir dans Courbes**. La fenêtre la plus intense de la cellule est présélectionnée. Les signaux de commande ou de télémétrie associés accompagnent les trames natives.
 

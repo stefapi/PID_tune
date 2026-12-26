@@ -1,6 +1,7 @@
 """Native session browser. Only the worker accesses the import library."""
 
 import json
+import sqlite3
 from contextlib import closing
 from pathlib import Path
 
@@ -29,10 +30,12 @@ from PySide6.QtWidgets import (
 from .. import __version__
 from ..importer import Library
 from ..storage.exports import atomic_text
+from ..storage.profiles import register
 from .diagnostics import DiagnosticsPanel
 from .events import EventsPanel
 from .explorer import Explorer
 from .noise import NoisePanel
+from .profiles import ProfilesDialog
 from .theme import STYLE
 from .timeline import Overview
 from .tracking import TrackingPanel
@@ -169,7 +172,9 @@ class Window(QMainWindow):
         self.open_button.setObjectName("primary")
         self.open_button.setShortcut(QKeySequence.StandardKey.Open)
         self.open_button.clicked.connect(self.choose)
-        for button in (self.save, self.stop, self.open_button):
+        self.drones = QPushButton("Drones…")
+        self.drones.clicked.connect(self.open_profiles)
+        for button in (self.drones, self.save, self.stop, self.open_button):
             bar.addWidget(button)
         layout.addLayout(bar)
         self.busy = QProgressBar()
@@ -304,6 +309,15 @@ class Window(QMainWindow):
         self.status = label("Analyse locale   ·   BBL / BFL")
         layout.addWidget(self.status)
 
+    def open_profiles(self):
+        try:
+            dialog = ProfilesDialog(self, self.cache, self.explorer.session)
+        except (ValueError, OSError, sqlite3.Error) as exc:
+            self.status.setText(f"Bibliothèque indisponible · {exc}")
+            return
+        dialog.exec()
+        dialog.deleteLater()
+
     def choose(self):
         paths, _ = QFileDialog.getOpenFileNames(
             self,
@@ -337,6 +351,7 @@ class Window(QMainWindow):
         if self.worker or not paths:
             return
         self.open_button.setEnabled(False)
+        self.drones.setEnabled(False)
         self.browse.setEnabled(False)
         self.save.setEnabled(False)
         self.stop.setEnabled(True)
@@ -427,6 +442,7 @@ class Window(QMainWindow):
         self.busy.hide()
         self.stop.hide()
         self.open_button.setEnabled(True)
+        self.drones.setEnabled(True)
         self.browse.setEnabled(True)
         if self.closing:
             self.close()
@@ -458,6 +474,12 @@ class Window(QMainWindow):
             self.status.setText(
                 f"{STATES[self.report['status']]}   ·   {count} fichier{'s' if count > 1 else ''}"
             )
+            try:
+                register(self.cache, self.entries)
+            except (ValueError, OSError, sqlite3.Error) as exc:
+                self.status.setText(
+                    f"Import conservé · bibliothèque indisponible · {exc}"
+                )
         self.save.setEnabled(bool(self.report))
         self.loaded.emit()
 

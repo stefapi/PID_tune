@@ -1,6 +1,8 @@
 """Inspect the spectrum of one Explorer channel and recover native windows."""
 
 import re
+import sqlite3
+from dataclasses import replace
 
 import numpy as np
 from PySide6.QtCore import QRect, Qt, QThread, Signal
@@ -21,6 +23,7 @@ from ..analysis.filtering import compare, gyro_channels
 from ..analysis.navigation import Selection
 from ..analysis.noise import Noise, analyze
 from ..analysis.regimes import channels, conditions
+from ..storage.profiles import session_poles
 from .chain import ChainDialog
 from .filtering import FilterDialog
 from .regimes import RegimeDialog
@@ -509,13 +512,22 @@ class NoisePanel(QWidget):
         n = self.result
         if not n or not self.conditions:
             return
+        try:
+            poles, origin = session_poles(self.ex.cache, self.ex.session)
+        except (ValueError, OSError, sqlite3.Error) as exc:
+            self.summary.setText(f"Pôles locaux indisponibles · {exc}")
+            return
+        source = self.conditions
+        if origin in ("correction", "profil confirmé"):
+            source = replace(source, poles=poles)
         dialog = RegimeDialog(
             self,
             n,
-            self.conditions,
+            source,
             f"{self.signal.currentText()} · {self.bounds[0] / 1e6:.2f}–{self.bounds[1] / 1e6:.2f} s",
             self.unit,
             self.local_poles,
+            origin=origin,
         )
         accepted = dialog.exec()
         if self.result is n:

@@ -1066,8 +1066,16 @@ def check_noise_navigation(ex):
     from pid_tune.desktop.regimes import RegimeDialog
 
     assert panel.regimes.isEnabled()
+    from pid_tune.storage import profiles
+
+    profiles.register(ex.cache, [ex.session])
+    _, (flight,) = profiles.library(ex.cache)
+    assert flight.recorded == 12
+    profiles.correct(ex.cache, flight, 14)
+    original = panel.conditions
 
     def choose(dialog):
+        assert dialog.poles.value() == 14
         dialog.mode.setCurrentIndex(1)
         assert dialog.grid.mode == "rpm"
         assert not dialog.grab().isNull()
@@ -1077,6 +1085,9 @@ def check_noise_navigation(ex):
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(RegimeDialog, "exec", choose)
         panel.open_regimes()
+    assert panel.conditions is original and original.poles == 12 and panel.result is n
+    _, (flight,) = profiles.library(ex.cache)
+    profiles.correct(ex.cache, flight, None)
     assert "eRPM[0]" in ex.selection()
     j = panel.window_box.value() - 1
     assert ex.strip.selection == (n.starts[j], n.starts[j] + n.size)
@@ -1791,4 +1802,63 @@ def check_advisor(ex, app):
     d.open_witness.click()
     ex.restore(d.target)
     assert ex.plot.pins == [other.identity.anchor]
+    panel.close()
+
+
+def test_profile_library(tmp_path, app):
+    from PySide6.QtGui import QImage
+
+    from pid_tune.desktop.profiles import Editor, ProfilesDialog, photo_bytes
+    from pid_tune.storage import profiles
+
+    image = QImage(800, 400, QImage.Format.Format_RGB32)
+    image.fill(0xFF4488CC)
+    image.setText("Comment", "private")
+    path = str(tmp_path / "photo.png")
+    assert image.save(path)
+    photo = photo_bytes(path)
+    clean = QImage.fromData(photo)
+    assert clean.width() == 512 and clean.height() == 256 and not clean.textKeys()
+    s = {
+        "sha256": "a" * 64,
+        "offset": 10,
+        "index": 1,
+        "frames": 5,
+        "craft": "AOS",
+        "board": "FC",
+        "file": "test.bbl",
+        "firmware": "BF 2025",
+        "start_datetime": "2025-01-02",
+        "parameters": {"motor_poles": {"value": 12, "raw": "12"}},
+    }
+    profiles.register(tmp_path, [s])
+    panel = ProfilesDialog(None, tmp_path, s)
+    editor = Editor(panel, None, panel.flight)
+    editor.fields["poles"].setText("13")
+    editor.accept()
+    assert editor.error.text() and not editor.result()
+    editor.fields["poles"].setText("14")
+    editor.fields["size_in"].setText("3,5")
+    editor.accept()
+    assert editor.hardware.size_in == 3.5
+    p = profiles.save(tmp_path, editor.hardware, photo)
+    panel.reload(p.uid)
+    panel.show()
+    assert "compatibles" in panel.info.text() and panel.flight.uid is None
+    panel.link.click()
+    assert panel.flight.uid == p.uid and "contradictoires" in panel.info.text()
+    panel.poles.setText("16")
+    panel.apply.click()
+    assert profiles.session_poles(tmp_path, s) == (16, "correction")
+    panel.archive.click()
+    assert panel.archive.text() == "Restaurer" and not panel.link.isEnabled()
+    panel.archive.click()
+    panel.only.click()
+    for box, q in zip(panel.filters, ("BF", "2025", "motor_poles=12"), strict=True):
+        box.setText(q)
+    assert panel.grid.rowCount() == 1 and not panel.grab().isNull()
+    panel.unlink.click()
+    assert panel.grid.rowCount() == 0
+    panel.only.click()
+    assert panel.flight.uid is None
     panel.close()

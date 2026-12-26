@@ -141,7 +141,17 @@ class RegimeChart(QWidget):
 
 
 class RegimeDialog(QDialog):
-    def __init__(self, parent, n: Noise, source: Conditions, name, unit, local):
+    def __init__(
+        self,
+        parent,
+        n: Noise,
+        source: Conditions,
+        name,
+        unit,
+        local,
+        *,
+        origin="journal",
+    ):
         super().__init__(parent)
         self.setWindowTitle("Gaz, régimes moteur et pics persistants")
         self.resize(990, 720)
@@ -168,7 +178,9 @@ class RegimeDialog(QDialog):
         for key in source.electrical:
             self.motor.addItem(f"Moteur {int(key[5:-1]) + 1} · {key}", key)
         top.addWidget(self.motor, 1)
-        top.addWidget(QLabel("Pôles du log" if source.poles else "Pôles locaux"))
+        top.addWidget(
+            QLabel(f"Pôles · {origin}" if source.poles else "Pôles temporaires")
+        )
         self.poles = QSpinBox()
         self.poles.setRange(0, 254)
         self.poles.setSingleStep(2)

@@ -1,5 +1,9 @@
 # Notes de version
 
+## 1.0.0a8.dev1 · Jalon 0.8-A · En développement
+
+La bibliothèque locale distingue les drones homonymes, conserve leurs caractéristiques et propose des associations à confirmer par session. Une correction des pôles s’applique à la carte RPM du vol sélectionné. Les réglages du journal, les notes et les copies du matériel des vols passés sont préservés.
+
 ## 1.0.0a7.dev5 · Jalon 0.7-E · En développement
 
 Depuis Diagnostics, les cartes du Tuning Advisor ouvrent les mesures sources. Pour les arrêts complets, elles relient chaque passage aux témoins et aux contre-exemples locaux. Écarter une paire renouvelle les preuves concernées. Le masquage reste une préférence locale. Le rapport JSON détaille les liens et la révision de chaque carte.

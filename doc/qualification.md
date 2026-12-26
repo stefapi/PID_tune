@@ -2,6 +2,18 @@
 
 La [préversion 1.0.0a2](../HISTORY.md) couvre les jalons 0.1 et 0.2 du [plan](v1/plan-developpement.md). Le noyau importe les journaux en lecture seule, l’interface Qt permet de vérifier les résultats et d’exporter des sélections natives.
 
+## Bibliothèque de drones
+
+### Recette T18 du lot 0.8-A
+
+1. Ouvrir **Drones…** sur une copie du répertoire d’une 0.7. La migration sur une copie de l’index du corpus retrouve neuf sessions non vides. Trois AOS Mini et KayouMini indiquent 12 pôles, les deux Flip Mini et Apex 5 en indiquent 14. Les deux autres journaux ne donnent pas de valeur exploitable. Les anciens rapports sans nom de fichier ou numéro de session affichent une empreinte et un décalage jusqu’à la réouverture des journaux. Les hypothèses temporaires de la 0.7 n’étaient pas enregistrées.
+2. Créer deux drones de même nom et de même carte. Leurs identifiants doivent différer. Vérifier les suggestions sans affectation automatique. Confirmer deux sessions d’un même fichier sur deux drones distincts. Réouvrir le fichier renommé. Retrouver les deux affectations.
+3. Modifier un profil, vérifier que les vols déjà associés conservent leur matériel, puis archiver et restaurer. La dissociation conserve les notes. Une nouvelle confirmation sur un vol déjà affecté demande de remplacer sa copie matérielle.
+4. Sur le premier AOS Mini, calculer un spectre, corriger la session de 12 à 14 pôles et rouvrir la carte RPM. Le journal reste à 12. La carte signale la correction et utilise sept paires de pôles. Effacer la correction pour revenir à six. Les tests contrôlent la réutilisation des fenêtres et l’intégrité des conditions d’origine. Un nombre nul, impair ou supérieur à 254 est refusé.
+5. Contrôler les filtres de la bibliothèque, l’affichage des sources et la suppression des métadonnées de la photo. Une version SQLite future ou une révision concurrente ne doit écraser aucune décision.
+
+La correction concerne pour ce lot la carte RPM de **Filtres et bruit**. Les conversions de Courbes, les diagnostics, le classement et le conseiller restent fondés sur le journal. Leur invalidation ciblée relève du lot 0.8-D. Conserver `profiles.sqlite` et `annotations.sqlite` lors du nettoyage des caches.
+
 ## Annotations et exclusions
 
 ### Recette T08
@@ -552,7 +564,7 @@ Le lot 0.4-B réutilise les fenêtres de la [0.4-A](#spectres-et-puissance-local
 
 - Utiliser la moyenne des gaz du mélangeur `setpoint[3]` si chaque valeur est comprise entre 0 et 100 %. Les 40 classes ont une largeur de 2,5 points. Aucune conversion des gaz en régime.
 - Pour la famille 2025.12.x, le champ `eRPM[i]` qualifié en centaines de tours électriques par minute est multiplié par 100. Une échelle inconnue ou un DShot bidirectionnel explicitement désactivé exclut la conversion. Chaque échantillon de la fenêtre doit être strictement positif et inférieur ou égal à 1 200 000 eRPM. Ce plafond exploratoire sert à écarter des valeurs aberrantes. Une fenêtre rejetée pour un moteur ne disqualifie pas les autres.
-- Avec P pôles, le régime mécanique vaut eRPM / (P/2) et H1 vaut ce régime divisé par 60 en Hz. Le journal prime. À défaut, l’utilisateur peut renseigner une valeur paire de 2 à 254 pour la session. Sans valeur, seules les données électriques et les gaz restent accessibles selon leur disponibilité.
+- Avec P pôles, le régime mécanique vaut eRPM / (P/2) et H1 vaut ce régime divisé par 60 en Hz. Sur la carte RPM, une correction explicite de session prime sur le journal. À défaut de valeur dans le journal, utiliser la copie du profil confirmé puis, si nécessaire, une valeur temporaire paire de 2 à 254. Sans valeur, seules les données électriques et les gaz restent accessibles selon leur disponibilité.
 - Classes de 1 000 tr/min ou 5 000 eRPM, élargies par multiples entiers pour ne pas dépasser 60 classes. Borne inférieure incluse, supérieure exclue sauf pour la dernière classe. La PSD par raie est la moyenne linéaire des fenêtres de la classe, convertie en dB pour le rendu. Le gris signale l’absence de fenêtres. Les zéros mesurés restent au plancher coloré.
 - H1, H2 et H3 sont tracées à partir de la rotation moyenne mesurée pour chaque classe, sans relier les lacunes ni replier les valeurs au-delà de Nyquist. Sur la carte de gaz, la population de rotation peut être plus petite que celle de la PSD. Les deux effectifs sont indiqués dans la cellule.
 
