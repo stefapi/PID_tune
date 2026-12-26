@@ -159,7 +159,7 @@ Le [lot 0.2-D](../qualification.md#intégrité-des-exports-et-des-sélections) p
 
 - **0.8-A · Profils locaux.** Réalisé en `1.0.0a8.dev1`. [Recette T18](../qualification.md#bibliothèque-de-drones) sur la migration SQLite, les métadonnées, les associations confirmées, l’archivage et la correction des pôles de la carte RPM.
 - **0.8-B · Réglages.** Réalisé en `1.0.0a8.dev2`. [Comparaison des réglages sur 36 paires](../qualification.md#comparaison-des-réglages) depuis Drones et les témoins, avec unités, alias, provenance, inversion et motifs de non-comparabilité.
-- **0.8-C · Comparaison multivol.** Sélectionner deux à quatre sessions et une référence. Implémenter superposition des spectres et réponses, tableau d’indicateurs et écarts sur conditions communes. Conserver une sélection temporelle par vol.
+- **0.8-C · Comparaison multivol.** Réalisé en `1.0.0a8.dev3`. [Recette T17](../qualification.md#comparaison-multivol) sur deux à quatre sessions avec plages indépendantes, référence modifiable, superposition des spectres et réponses, écarts et couverture des conditions communes.
 - **0.8-D · Comparaison des gestes et invalidation.** Relier la comparaison au geste individuel. Tester l’invalidation ciblée par correction du matériel et l’absence de propagation rétroactive des modifications de profil.
 - **0.8-E · Fiches avant/après.** Ajouter F21 depuis la comparaison. Figer la fiche A avant sélection de B, comparer les paramètres observés, afficher cible et indicateurs secondaires, archiver et rouvrir les fiches. Tester une amélioration accompagnée d’une dégradation et les cas indéterminés.
 

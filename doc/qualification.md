@@ -41,6 +41,34 @@ cmp build/reglages.csv doc/comparaison-reglages.csv
 
 Le [relevé des 36 paires](comparaison-reglages.csv) porte uniquement sur les réglages issus des en-têtes. Le tableau Qt inclut aussi le contexte et le matériel. Le script recalcule chaque paire dans les deux sens et contrôle les états, les valeurs, le signe des différences absolues et l’échange des empreintes. L’empreinte porte sur les seules composantes comparables de cette paire.
 
+## Comparaison multivol
+
+### Recette T17 · 0.8-C
+
+Ouvrir ensemble les trois AOS Mini et l’Apex 5 du [relevé de référence](comparaison-multivol.csv). Dans **Comparer…**, sélectionner les quatre vols entiers en roulis, de 20 à 500 Hz, avec le premier AOS Mini comme référence. Le profil `acro-multiflight-v1` retient huit classes de gaz communes de 0 à moins de 80 %.
+
+| Journal | Durée utile (s) | Fenêtres | Gyro RMS (°/s) | Écart (dB) | Erreur RMS (°/s) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 20250907_aosmini_00.bbl | 118,98 | 946 | 5,10 | 0 | 16,46 |
+| 20250918_aosmini_00.bbl | 169,28 | 1 349 | 3,37 | −3,61 | 13,06 |
+| 20250918_aosmini_01.bbl | 193,12 | 1 540 | 3,09 | −4,35 | 21,73 |
+| 20250907_apex5_00.bbl | 168,02 | 1 339 | 2,58 | −5,92 | 17,74 |
+
+Le troisième vol présente moins d’énergie gyro dans la bande et une erreur de suivi supérieure à la référence. La répartition des gestes et le matériel peuvent différer. Ces écarts seuls ne permettent pas d’attribuer un effet à un réglage. Une classe commune requiert au moins une fenêtre par vol. Vérifier les effectifs par classe avant interprétation.
+
+Entre 5 et 100 Hz, les quatre vols ne partagent aucune fréquence de transfert qualifiée en roulis ou lacet et une seule en tangage. Vérifier le filtre **Fréquences communes** et les refus Wiener pour bande passante insuffisante. Les pics mesurés sont centrés sur le maximum absolu de chaque erreur. Ils peuvent correspondre à des gestes différents.
+
+Changer de référence, retirer le quatrième vol et modifier une seule plage. Vérifier que les autres bornes restent inchangées et que les anciens résultats disparaissent après modification du périmètre. Les tests synthétiques à 1, 2 et 4 kHz contrôlent notamment le temps de montée, les coupures, les plages incompatibles et les écarts relatifs sur référence nulle.
+
+Pour reproduire les 27 lignes de mesures sur deux, trois et quatre vols depuis la racine du dépôt, exécuter
+
+```sh
+mkdir -p build
+.venv/bin/python scripts/diagnose_multiflight.py > build/multi08c.csv
+cmp build/multi08c.csv doc/comparaison-multivol.csv
+.venv/bin/pytest -q tests/test_multiflight.py
+```
+
 ## Annotations et exclusions
 
 ### Recette T08

@@ -30,10 +30,11 @@ from PySide6.QtWidgets import (
 from .. import __version__
 from ..importer import Library
 from ..storage.exports import atomic_text
-from ..storage.profiles import register
+from ..storage.profiles import live_flights, register
 from .diagnostics import DiagnosticsPanel
 from .events import EventsPanel
 from .explorer import Explorer
+from .multiflight import MultiDialog
 from .noise import NoisePanel
 from .profiles import ProfilesDialog
 from .theme import STYLE
@@ -174,7 +175,17 @@ class Window(QMainWindow):
         self.open_button.clicked.connect(self.choose)
         self.drones = QPushButton("Drones…")
         self.drones.clicked.connect(self.open_profiles)
-        for button in (self.drones, self.save, self.stop, self.open_button):
+        self.multi_dialog = None
+        self.compare = QPushButton("Comparer…")
+        self.compare.setEnabled(False)
+        self.compare.clicked.connect(self.compare_flights)
+        for button in (
+            self.compare,
+            self.drones,
+            self.save,
+            self.stop,
+            self.open_button,
+        ):
             bar.addWidget(button)
         layout.addLayout(bar)
         self.busy = QProgressBar()
@@ -309,6 +320,22 @@ class Window(QMainWindow):
         self.status = label("Analyse locale   ·   BBL / BFL")
         layout.addWidget(self.status)
 
+    def compare_flights(self):
+        sessions = [s for s in self.entries if s.get("frames")]
+        try:
+            flights = live_flights(self.cache, sessions)
+        except (OSError, ValueError, sqlite3.Error) as exc:
+            self.status.setText(f"Bibliothèque indisponible · {exc}")
+            return
+        active = next(
+            (i for i, s in enumerate(sessions) if s is self.explorer.session), 0
+        )
+        if self.multi_dialog is None:
+            self.multi_dialog = MultiDialog(self, self.cache, flights, active)
+        else:
+            self.multi_dialog.refresh_profiles(flights)
+        self.multi_dialog.exec()
+
     def open_profiles(self):
         try:
             dialog = ProfilesDialog(self, self.cache, self.explorer.session)
@@ -352,6 +379,7 @@ class Window(QMainWindow):
             return
         self.open_button.setEnabled(False)
         self.drones.setEnabled(False)
+        self.compare.setEnabled(False)
         self.browse.setEnabled(False)
         self.save.setEnabled(False)
         self.stop.setEnabled(True)
@@ -480,6 +508,10 @@ class Window(QMainWindow):
                 self.status.setText(
                     f"Import conservé · bibliothèque indisponible · {exc}"
                 )
+        if self.multi_dialog:
+            self.multi_dialog.deleteLater()
+            self.multi_dialog = None
+        self.compare.setEnabled(sum(bool(s.get("frames")) for s in self.entries) >= 2)
         self.save.setEnabled(bool(self.report))
         self.loaded.emit()
 

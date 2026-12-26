@@ -1,5 +1,11 @@
 # Notes de version
 
+## 1.0.0a8.dev3 · Jalon 0.8-C · En développement
+
+- Comparaison de deux à quatre sessions avec plages indépendantes et référence modifiable.
+- Superposition des spectres gyro par classes de gaz communes, des transferts Welch, des échelons Wiener qualifiés et des pics d’erreur mesurés.
+- Tableau des écarts, couverture et motifs de refus. [Recette sur vols réels](doc/qualification.md#comparaison-multivol).
+
 ## 1.0.0a8.dev2 · Jalon 0.8-B · En développement
 
 La bibliothèque et la recherche de témoins comparent deux configurations Betaflight. Le tableau détaille les composantes de chaque axe, les unités, les sources et les motifs de refus. La migration du schéma local en version 2 complète le contexte des vols à partir des imports disponibles.

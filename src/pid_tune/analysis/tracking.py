@@ -57,7 +57,7 @@ class PeakTrace:
     gyro: np.ndarray
 
 
-def _peak_trace(time, target, gyro, pairs, first, metrics) -> PeakTrace:
+def peak_trace(time, target, gyro, pairs, first, metrics) -> PeakTrace:
     """Copy only the continuous eligible interval around the signed peak."""
     peak = metrics.peak_frame - first
     left = int(time.searchsorted(metrics.peak_us - 100000))
@@ -104,7 +104,7 @@ class Tracking:
     method: str = "free-tracking-v1"
 
 
-def _measure(
+def measure_tracking(
     time: np.ndarray, error: np.ndarray, pairs: np.ndarray, first: int
 ) -> Metrics:
     # Each valid pair contributes half its duration to each endpoint. Keep
@@ -258,7 +258,7 @@ def tracking(
             weights.get(axis),
             parameters.get("iterm_limit", {}).get("value"),
         )
-        metrics = _measure(time, error, pairs, first)
+        metrics = measure_tracking(time, error, pairs, first)
         rc = f"rcCommand[{i}]"
         observations = evidence(
             session,
@@ -278,7 +278,7 @@ def tracking(
             AxisResult(
                 axis,
                 metrics,
-                trace=_peak_trace(time, target, gyro, pairs, first, metrics),
+                trace=peak_trace(time, target, gyro, pairs, first, metrics),
                 response=response,
                 contributions=detail,
                 evidence=observations,
