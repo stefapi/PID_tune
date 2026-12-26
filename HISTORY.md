@@ -1,5 +1,9 @@
 # Notes de version
 
+## 1.0.0a6.dev5 · Jalon 0.6-E · En développement
+
+L’option `--advisor` ajoute les vérifications de sept familles de réglages au rapport JSON des sessions. Huit règles associent les paramètres du journal aux preuves de vol et aux motifs d’abstention. Les exclusions locales sont prises en compte sur les gestes concernés. Les orientations de réglage restent désactivées.
+
 ## 1.0.0a6.dev4 · Jalon 0.6-D · En développement
 
 Les gestes acceptent une décision, une correction et une note avec historique local. Les diagnostics temporels tiennent compte des exclusions et des réintégrations. Les curseurs affichent les indices de trame pour la lecture indépendante. Sept fiches vierges et un outil de comparaison préparent la mesure de l’accord humain et des erreurs du détecteur.

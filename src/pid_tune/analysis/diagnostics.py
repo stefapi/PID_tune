@@ -26,6 +26,7 @@ class Proof:
     column: int = 0
     motor: str = ""
     group: int = 0
+    width_hz: float | None = None
 
 
 @dataclass(frozen=True)
@@ -264,7 +265,7 @@ def background(time, gyro, command, gas, ranges, rate, items, cancelled):
     return float(np.percentile(n.band(20, 90)[rows], 75)) if len(rows) >= 8 else None
 
 
-def _window(spec, row, k, detail, value, motor="", group=0):
+def _window(spec, row, k, detail, value, motor="", group=0, width=None):
     n = spec.windows
     a = int(n.starts[row])
     return Proof(
@@ -278,7 +279,23 @@ def _window(spec, row, k, detail, value, motor="", group=0):
         column=int(k),
         motor=motor,
         group=int(group),
+        width_hz=width,
     )
+
+
+def filter_tests(pair):
+    f = pair.frequency
+    valid = np.isfinite(pair.transfer)
+    high = valid & (f >= 100) & (f <= 400)
+    delay = np.isfinite(pair.delay_ms) & (f >= 20) & (f <= 90)
+    # Require substantial input power as well as coherence for weak attenuation.
+    high &= pair.before >= max(1e-12, float(np.max(pair.before, initial=0)) * 1e-4)
+    for rule, mask, values, unit in (
+        ("attenuation", high, pair.attenuation_db, "dB"),
+        ("delay", delay, pair.delay_ms, "ms"),
+    ):
+        hit = mask & ((values <= 3) if rule == "attenuation" else (values >= 5))
+        yield rule, mask, values, unit, hit
 
 
 def filter_cards(axis, spec):
@@ -286,17 +303,10 @@ def filter_cards(axis, spec):
     if pair is None:
         return [], 0
     f = pair.frequency
-    valid = np.isfinite(pair.transfer)
-    high = valid & (f >= 100) & (f <= 400)
-    delay = np.isfinite(pair.delay_ms) & (f >= 20) & (f <= 90)
-    # Require substantial input power as well as coherence for weak attenuation.
-    high &= pair.before >= max(1e-12, float(np.max(pair.before, initial=0)) * 1e-4)
     cards = []
-    for rule, mask, values, unit in (
-        ("attenuation", high, pair.attenuation_db, "dB"),
-        ("delay", delay, pair.delay_ms, "ms"),
-    ):
-        hit = mask & ((values <= 3) if rule == "attenuation" else (values >= 5))
+    tested = 0
+    for rule, mask, values, unit, hit in filter_tests(pair):
+        tested += int(mask.sum())
         bins = np.flatnonzero(hit)
         if not len(bins):
             continue
@@ -330,7 +340,7 @@ def filter_cards(axis, spec):
                 len(bins) < 3,
             )
         )
-    return cards, int(high.sum() + delay.sum())
+    return cards, tested
 
 
 def mechanical_cards(axis, spec, cancelled):
@@ -369,7 +379,16 @@ def mechanical_cards(axis, spec, cancelled):
             row = rows[n.psd[rows, k].argmax()]
             detail = f"{motor or 'Gaz'} · {n.frequency[k]:.1f} Hz · {len(peak.groups)}/{peak.eligible} classes · largeur {peak.width_hz:.1f} Hz · relief {peak.prominence_db:.1f} dB"
             proofs.append(
-                _window(spec, row, k, detail, peak.prominence_db, motor, group)
+                _window(
+                    spec,
+                    row,
+                    k,
+                    detail,
+                    peak.prominence_db,
+                    motor,
+                    group,
+                    peak.width_hz,
+                )
             )
         cards.append(
             Card(
@@ -388,9 +407,14 @@ def mechanical_cards(axis, spec, cancelled):
 
 
 def analyze_session(
-    cache, session, cancelled=lambda: False, *, eligible=lambda method, event: True
+    cache,
+    session,
+    cancelled=lambda: False,
+    *,
+    eligible=lambda method, event: True,
+    timeline=None,
 ):
-    timeline = events.analyze_session(cache, session, cancelled)
+    timeline = timeline or events.analyze_session(cache, session, cancelled)
     items = tuple(e for e in timeline.events if eligible(timeline.method, e))
     ranges = session["free_flight_ranges"]
     cards = []

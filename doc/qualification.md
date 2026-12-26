@@ -10,6 +10,46 @@ Dans `20250907_aosmini_00.bbl`, ouvrir la première preuve du constat de contrô
 
 Les tests vérifient la révision concurrente, les sessions distinctes, le changement de nom, la restauration, la réassociation explicite après changement de profil et l’actualisation des diagnostics sur un vol réel. Les fiches [de relecture indépendante](annotations/README.md) couvrent toutes les plages Acro libres des sept fichiers récents. Les tests du comparateur utilisent des décisions simulées, dont des plages négatives et des correspondances ambiguës. Aucune précision ni aucun rappel sur annotations humaines ne sont disponibles à ce stade.
 
+## Moteur de conseil en ligne de commande
+
+Le profil `acro-advisor-v1` du lot 0.6-E examine les plages Acro libres de chaque session décodée. L’option `--advisor` ajoute `sessions[].advisor` au rapport d’import. La validation est limitée aux en-têtes Betaflight 2025.12.x reconnus par le dictionnaire du projet. Cette compatibilité concerne la lecture des réglages. Aucune direction de réglage n’est qualifiée.
+
+### Recette T21 et T22
+
+Depuis la racine, utiliser un cache de qualification sans exclusions personnelles. L’objectif « conserver » ci-dessous sert uniquement à exercer la règle de préférence du lacet. Sans objectif explicite, cette règle demande la préférence et s’abstient.
+
+```sh
+./run.sh --cache build/response-audit --advisor --yaw-objective preserve data/blackbox/chirp/*.bbl good_tune.BBL stock_tune.BFL > build/advisor.json
+.venv/bin/python scripts/summarize_advisor.py < build/advisor.json > doc/diagnostic-advisor.csv
+```
+
+Le [relevé des 198 cartes](diagnostic-advisor.csv) compte 22 évaluations par session non vide. Sept règles s’exécutent sur trois axes et une sur le lacet uniquement. Les tests vérifient les 237 références de mesure, notamment l’identité du fichier, la trame repérée et l’inclusion dans un segment Acro libre. Plusieurs mesures peuvent pointer vers le même passage.
+
+| Règle révision 1.0 | Cas vérifié | À examiner | Sans écart | Abstentions |
+|---|---|---:|---:|---:|
+| `notches.rpm` | Piste H1 persistante, rang actif, eRPM et pôles connus. Relief et largeur de la piste principale sur les classes de régime | 21 | 0 | 6 |
+| `motors.low` | Contact moteur sur arrêt complet à gaz bas. Durée maximale et marge de l’arrêt correspondant | 11 | 5 | 11 |
+| `filters.gyro` | Retard de groupe apparent ≥ 5 ms sur les raies centrales qualifiées de 20 à 90 Hz | 0 | 21 | 6 |
+| `filters.attenuation` | Atténuation ≤ 3 dB entre 100 et 400 Hz avec excitation et cohérence suffisantes | 3 | 0 | 24 |
+| `pid.stop` | Rebond candidat avec P actif, sur au moins deux arrêts complets du même axe. Pic inverse et erreur RMS du même arrêt | 6 | 8 | 13 |
+| `feedforward.attack` | Front avec F actif et non nul. Pic F et erreur moyenne du même front, du neutre ≤ 20 °/s à ≥ 100 °/s en 60 ms au plus | 0 | 0 | 27 |
+| `transients.relax` | I-Term Relax actif et reprise retenue par le diagnostic 20–90 Hz. Variation signée de I sur la fenêtre après reprise et puissance gyro | 13 | 0 | 14 |
+| `yaw.feel` | Objectif pilote, rates et expo connus. Quantile 95 des intervalles entre changements RC et erreur RMS de suivi sur les paires RC valides | 6 | 0 | 3 |
+| **Total** | | **60** | **34** | **104** |
+
+Les seuils de détection suivent les [critères des diagnostics](#diagnostics-en-acro-libre). Les deux règles de filtrage requièrent le LPF2 gyro actif. Le transfert mesuré est celui de l’ensemble de la chaîne. Les trois vérifications d’atténuation ne reposent chacune que sur une raie du lacet. Les pistes H1 indiquent une association avec le régime. Leur présence ne démontre ni panne ni défaut de filtrage. Les six vols à F nul et les deux journaux anciens ne permettent pas d’évaluer l’avance. Sur KayouMini, F est actif mais aucun front ne satisfait le profil. Le cas positif de l’avance et celui du retard élevé sont vérifiés sur signaux synthétiques.
+
+### Lire les cartes
+
+- `review` appelle une vérification exploratoire. Chercher la consigne de contrôle dans `rules[].check` via `rule_id`. Seule l’action `inspect` est possible.
+- `no_deviation` signifie que le critère local n’a rencontré aucun cas sur les observations admissibles. Il ne qualifie jamais le réglage global. Ainsi, un retard faible peut coexister avec une atténuation faible.
+- `insufficient` donne le motif de refus. Une version inconnue, une version reconnue mais hors périmètre, un champ manquant, une valeur désactivée, une ambiguïté et une couverture insuffisante restent distincts. Une expo nulle est valide. Un poids F nul désactive la vérification sur l’axe.
+- `pending` est réservé au moteur tant que les observations ne sont pas prêtes. La CLI synchrone attend la fin des calculs.
+- Les effectifs `count/eligible` portent sur la base `basis` indiquée. Pour les reprises, le dénominateur est le nombre de reprises déjà retenues par le diagnostic, le numérateur celles avec I exploitable. Pour le lacet, ce sont les intervalles RC, indépendamment de la disponibilité du suivi. Le taux décrit une couverture ou une fréquence observée, jamais une probabilité de panne.
+- Les `evidence_ids` pointent vers les mesures de `evidence`. Chaque référence restaurable désigne un exemple natif. Un quantile ou un transfert agrégé peut s’appuyer sur plusieurs plages. Les limites indiquent le caractère représentatif de la plage ouverte.
+
+Sur le premier AOS Mini, contrôler 3 rebonds candidats sur 8 arrêts complets en roulis. Exclure dans Événements l’arrêt de la preuve retenue puis relancer avec le même cache. Le résultat passe à 2/7. Seules les règles fondées sur les événements annotés utilisent ces exclusions. Les mesures continues et les fronts indépendants du suivi PID conservent leurs propres populations.
+
 ## Diagnostics en Acro libre
 
 Le profil expérimental `acro-diagnostics-v1` de la 0.6-C s’applique aux seuls segments Acro libre de la session. Relancer `python scripts/diagnose_diagnostics.py > doc/diagnostics.csv` dans l’environnement du projet. Le [relevé par axe et famille](diagnostics.csv) conserve les lignes sans résultat. La couverture porte sur la famille entière, le dénominateur de chaque constat se limite à sa règle et à son régime.

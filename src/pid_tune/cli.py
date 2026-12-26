@@ -40,7 +40,19 @@ def main() -> int:
         dest="audit",
         help="compare the first 512 Orangebox frames only",
     )
+    parser.add_argument(
+        "--advisor",
+        action="store_true",
+        help="include experimental inspection cards for each decoded session",
+    )
+    parser.add_argument(
+        "--yaw-objective",
+        choices=("preserve", "progressive", "responsive"),
+        help="optional pilot preference for --advisor",
+    )
     args = parser.parse_args()
+    if args.yaw_objective and not args.advisor:
+        parser.error("--yaw-objective requires --advisor")
     if args.audit is not None and args.decoder is None:
         binary = shutil.which("blackbox_decode")
         if not binary:
@@ -54,6 +66,18 @@ def main() -> int:
     try:
         with closing(Library(args.cache, args.decoder, audit=args.audit)) as library:
             report = library.import_batch(args.files, emit if args.progress else None)
+        if args.advisor and report["status"] != "cancelled":
+            from .advisor import analyze_session
+
+            for record in report["files"]:
+                for session in record.get("sessions", []):
+                    if session.get("status") in ("decoded", "partial"):
+                        source = dict(
+                            session, file=record["file"], sha256=record["sha256"]
+                        )
+                        session["advisor"] = analyze_session(
+                            args.cache, source, args.yaw_objective
+                        )
         json.dump(report, sys.stdout, ensure_ascii=False, indent=2, allow_nan=False)
         print()
     except (OSError, ValueError, subprocess.SubprocessError, sqlite3.Error) as exc:

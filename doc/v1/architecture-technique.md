@@ -304,6 +304,14 @@ Une fiche contient une mesure principale, sa contrepartie, le contexte, les para
 
 La propriété `paired` signifie uniquement que les deux valeurs sont calculables. Les cas peuvent être différents et une mesure peut valoir zéro. Aucun statut de diagnostic, de confiance ou d’action n’en découle. Les fiches restent en mémoire avec l’analyse et ne modifient pas le rapport JSON d’import.
 
+#### Validation du moteur en 0.6-E
+
+L’entrée `advisor.analyze_session` construit l’instantané Acro libre par session. Elle lit la dernière révision des exclusions SQLite et partage la chronologie avec les diagnostics. Les tests spectraux sont communs aux deux parcours. `advisor.observations` relie les cas observés aux sélections natives, aux contributions et aux mesures radio. La preuve d’avance utilise le même front pour le pic F et l’erreur moyenne afin de ne pas associer deux médianes de populations différentes.
+
+`advisor.rules` déclare les règles versionnées et évalue chaque axe sans accès au stockage. Les paramètres proviennent du dictionnaire de la session. Les unités, états, sources et composantes sont contrôlés. Le contrat fermé de la carte sépare confiance d’observation et confiance d’action. Les seuls résultats publiables sont une inspection ou une abstention avec direction nulle. Chaque référence est locale à un rapport de session. Le fichier, l’offset, les trames, les temps et les champs sont encodés par `Selection`. Les règles, preuves et cartes sont sérialisées séparément dans le rapport à la demande. Le cache de décodage ne contient aucun conseil.
+
+La [recette T21 et T22](../qualification.md#moteur-de-conseil-en-ligne-de-commande) décrit le périmètre effectif. Le contrat cible ci-dessous sera étendu aux dépendances et aux directions qualifiées en 0.9.
+
 #### Contrat et exécution des règles
 
 Chaque règle déclare son identifiant et sa révision, famille, versions de firmware qualifiées, paramètres canoniques, unités et prérequis, minimum de couverture documenté, contre-indications, portée par axe et régime, métrique attendue, indicateurs secondaires et jeux de tests. Une règle de contrôle peut être livrée avant la qualification d’une direction. Les règles sont des fonctions pures revues avec le code et regroupées en un jeu versionné. Les réglages du log ne sont jamais interprétés comme des expressions exécutables.

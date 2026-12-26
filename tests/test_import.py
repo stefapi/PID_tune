@@ -308,6 +308,49 @@ def test_corpus(tmp_path, name, expected):
                 for a, b in s["free_flight_ranges"]
             )
     del report
+    from pid_tune.advisor import analyze_session as advise
+
+    advisor = advise(cache, session, "preserve")
+    assert len(advisor["cards"]) == 22
+    data = Traces(cache / session["arrow"], session, [])
+    for card in advisor["cards"]:
+        assert card["direction"] is None
+        if not modern:
+            assert card["reason"] == "unsupported_firmware"
+        for key in card["evidence_ids"]:
+            source = Selection.decode(advisor["evidence"][key]["reference"], data)
+            start, stop = data.interval(source.start, source.end)
+            assert any(
+                a <= start <= source.pins[0] < stop <= b
+                for a, b in s["free_flight_ranges"]
+            )
+    if name == "20250907_aosmini_00.bbl":
+        from pid_tune.analysis.events import PROFILE
+        from pid_tune.storage.annotations import Identity, Review, save
+
+        def roll(report):
+            return next(
+                c
+                for c in report["cards"]
+                if c["rule_id"] == "pid.stop" and c["scope"]["axis"] == "roll"
+            )
+
+        card = roll(advisor)
+        assert (card["count"], card["eligible"]) == (3, 8)
+        ref = Selection.decode(
+            advisor["evidence"][card["evidence_ids"][0]]["reference"], data
+        )
+        from pid_tune.analysis.events import analyze_session as detect
+
+        event = next(
+            e
+            for e in detect(cache, session).events
+            if e.axis == "roll" and e.anchor == ref.pins[0]
+        )
+        save(cache, session, Identity.of(PROFILE, event), 0, Review("excluded"))
+        updated = advise(cache, session)
+        assert updated["excluded_events"] == 1
+        assert (roll(updated)["count"], roll(updated)["eligible"]) == (2, 7)
     if not modern:
         assert "missing_setpoint" in s["warnings"]
         assert s["chirp"] is None

@@ -1,14 +1,24 @@
 # pid_tune
 
-PID Tune importe des journaux Blackbox Betaflight dans une application de bureau Qt sous Linux et Windows ou en ligne de commande. Orangebox décode les vols localement. Le rapport JSON détaille les sessions, les champs disponibles, la cadence, les lacunes temporelles et les balayages CHIRP détectés. Les conseils de réglage restent désactivés à ce stade.
+PID Tune importe des journaux Blackbox Betaflight dans une application de bureau Qt sous Linux et Windows ou en ligne de commande. Orangebox décode les vols localement. Le rapport JSON détaille les sessions, les champs disponibles, la cadence, les lacunes temporelles et les balayages CHIRP détectés. Le Tuning Advisor propose des vérifications en ligne de commande. Les directions de réglage restent désactivées.
 
-**Développement 1.0.0a6.dev4 · Annotations des événements (0.6-D)** — [Notes de version](HISTORY.md) · [Recette de la 0.2 sur les neuf vols](doc/qualification.md#recette-de-la-préversion-100a2)
+**Développement 1.0.0a6.dev5 · Moteur du Tuning Advisor (0.6-E)** — [Notes de version](HISTORY.md) · [Recette de la 0.2 sur les neuf vols](doc/qualification.md#recette-de-la-préversion-100a2)
 
 ## Application de bureau
 
 Ouvrir `dist/PIDTune.exe` sous Windows x64 ou `dist/PIDTune` sous Linux x86-64 après construction. L’exécutable embarque Python, Qt et le décodeur. Il fonctionne hors ligne. Les binaires de `dist/` sont exclus de Git.
 
 Déposer les fichiers sur la fenêtre ou utiliser **Ctrl+O**. Choisir une session dans la liste pour consulter sa synthèse, la répartition des trames, les segments, les réglages et le catalogue des signaux. **Exporter le rapport** enregistre le dernier lot au format JSON. L’annulation est prise en compte entre les blocs de décodage ou d’analyse. Réouvrir les mêmes fichiers réutilise les sessions terminées.
+
+### Valider les contrôles du Tuning Advisor
+
+```bash
+./run.sh --advisor data/blackbox/chirp/20250907_aosmini_00.bbl > advisor.json
+```
+
+Lire `files[].sessions[].advisor.cards`. Chaque carte indique l’axe, le réglage lu, les cas évaluables, les preuves et le motif de vérification ou d’abstention. Retrouver la vérification dans `rules` et les mesures dans `evidence`. Pour le lacet, fournir si souhaité `--yaw-objective preserve`, `progressive` ou `responsive`. Cette préférence ne change aucune mesure.
+
+Les [huit règles expérimentales](doc/qualification.md#moteur-de-conseil-en-ligne-de-commande) couvrent sept familles. La CLI ne propose ni cible chiffrée ni commande à appliquer au drone. Le parcours complet dans l’interface est prévu en 0.9.
 
 ### Corriger une détection
 

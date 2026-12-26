@@ -222,3 +222,24 @@ def test_cooperative_cancel_during_analysis(tmp_path):
             "pending",
         ]
         assert not list(folder.glob("*.arrow"))
+
+
+def test_advisor_cli_is_opt_in(tmp_path, monkeypatch, capsys):
+    source = tmp_path / "short.bbl"
+    source.write_bytes(SHORT)
+
+    def invoke(*extra):
+        monkeypatch.setattr(
+            sys,
+            "argv",
+            ["pid-tune", "--cache", str(tmp_path / "cache"), str(source), *extra],
+        )
+        assert cli.main() == 0
+        return json.loads(capsys.readouterr().out)["files"][0]["sessions"][0]
+
+    assert "advisor" not in invoke()
+    report = invoke("--advisor")["advisor"]
+    assert len(report["cards"]) == 22 and not report["evidence"]
+    assert all(c["status"] == "insufficient" for c in report["cards"])
+    with pytest.raises(SystemExit):
+        invoke("--yaw-objective", "preserve")
