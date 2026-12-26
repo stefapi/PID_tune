@@ -27,7 +27,28 @@ Sans option, le cache réside dans `~/.cache/pid-tune-core`. Prévoir environ 3 
 - `events` liste les types d’événements, positions absolues en octets et longueurs dans le fichier original. Chaque événement conserve son contenu décodé dans `data`. Son indice `frame` désigne la prochaine trame principale ou le nombre total de trames en fin de session. Les trames GPS ne sont pas incluses dans les mesures.
 - `fields` décrit les colonnes Arrow. La valeur stockée est la valeur du décodeur multipliée par `raw_scale`. Les eRPM restent bruts. Le dictionnaire de paramètres est partiel. `unsupported` indique une interprétation non prise en charge par le noyau.
 
-Ctrl+C interrompt le lot (130). Relancer la commande reprend les sessions terminées. SQLite référence les fichiers Arrow IPC après fermeture et renommage. La clé inclut le hash source, l’offset et les versions du noyau, du cache et des décodeurs. Incrémenter `CACHE_VERSION` si la sémantique change sans changement de version logicielle. Les anciennes entrées restent sur disque. Un changement incompatible de structure SQLite nécessitera un nouvel index. Les fichiers sources permettent de reconstruire intégralement le cache.
+## Import par lot et reprise
+
+Le lot 0.1-C couvre le scénario T01. Dans `files`, `index` correspond à la position de l’argument à partir de 1. Deux contenus distincts de même nom conservent leurs sessions respectives. Un contenu déjà importé dans le lot porte `duplicate: true` et `duplicate_of` désigne le premier fichier, même après renommage. La taille est donnée en octets. Les [tests du lot](../tests/test_batch.py) vérifient également un chemin inaccessible et une session d’une seule trame.
+
+Avec `--progress`, chaque changement de phase produit une ligne JSON sur la sortie d’erreur. Pour conserver ces événements, ajouter `2> progression.jsonl` à la commande. Le rapport final reste sur la sortie standard. L’événement `snapshot` précède la copie privée et le calcul d’empreinte. Une session identifiée passe par `pending`, `reading`, puis `analyzing` si elle nécessite un décodage. Une session réutilisée passe directement de la lecture à son état final avec `cached: true`.
+
+| Code | Statut du lot | Interprétation |
+|---|---|---|
+| 0 | `completed` | Toutes les entrées sont traitées, avec réserves possibles sur les sessions |
+| 1 | `error` | Au moins un fichier ou une session a échoué, les autres résultats restent disponibles |
+| 2 | Aucun rapport garanti | Arguments invalides ou erreur d’initialisation |
+| 130 | `cancelled` | Ctrl+C pendant l’import, rapport partiel avec les éléments encore en attente |
+
+Relancer avec les mêmes sources, options et répertoire de cache. Le noyau vérifie à nouveau les empreintes des fichiers. Les sessions publiées sont réutilisées. Chaque session annulée repart de sa première trame. Une interruption avant la découverte des sessions peut laisser uniquement le fichier marqué `cancelled`. Un arrêt forcé du processus ou une interruption pendant l’écriture du JSON peut empêcher la production du rapport.
+
+### Cache et migration
+
+La clé associe SHA-256 de la source, position de session, versions du noyau, du cache, du dictionnaire et des décodeurs, ainsi que le mode d’audit. Une modification incompatible des résultats impose une nouvelle version de cache. Le format 9 régénère les données à la demande et conserve les entrées précédentes.
+
+Au premier accès, SQLite passe du schéma 0 au schéma 1 dans une transaction qui ajoute `session_checks` sans modifier la table `sessions`. Une version plus récente est refusée. Utiliser un autre dossier avec `--cache` si l’index est incompatible ou illisible. Les journaux d’origine suffisent à reconstruire les résultats.
+
+La publication ferme le fichier Arrow avant de le renommer et enregistre le rapport et son contrôle dans une même transaction SQLite. Un fichier orphelin après interruption ne suffit pas à valider une session. Le contrôle lie le JSON au nom, à la taille, à l’inode et aux horodatages du fichier Arrow. Une entrée absente ou modifiée entraîne un nouveau décodage de la seule session concernée. Ce contrôle rapide ne relit pas le contenu Arrow et ne détecte donc pas une altération silencieuse qui conserverait toutes ces métadonnées.
 
 ## Réglages et capacités par axe
 
@@ -107,7 +128,7 @@ Comparaison sur le même vol avec des caches de session vides, NumPy 2.5.5 et Py
 
 Chaque ligne correspond à une exécution locale. Les trois lectures donnent 659 380 trames et six balayages. Les tests de corpus comparent séparément les valeurs aux empreintes du visualiseur.
 
-Le lecteur utilise des blocs de 256 Kio et regroupe les résidus qui partagent un prédicteur. Arrow reçoit 4 096 trames par lot. Deux passages sur les colonnes utiles calculent la cadence médiane puis les plages et les balayages. La mémoire dépend encore des événements, des intervalles distincts et des ruptures à rapporter. L’audit facultatif conserve en plus une copie temporaire des entiers et un index temporel complet. Le cache version 8 force un nouveau décodage des anciennes entrées.
+Le lecteur utilise des blocs de 256 Kio et regroupe les résidus qui partagent un prédicteur. Arrow reçoit 4 096 trames par lot. Deux passages sur les colonnes utiles calculent la cadence médiane puis les plages et les balayages. La mémoire dépend encore des événements, des intervalles distincts et des ruptures à rapporter. L’audit facultatif conserve en plus une copie temporaire des entiers et un index temporel complet. Le cache version 9 force un nouveau décodage des anciennes entrées.
 
 ## Vérification
 
@@ -136,6 +157,20 @@ cp "$BF_APP"/src/blackbox-viewer/{flightlog_fielddefs,flightlog_parser,tools}.ts
    "$BF_APP"/src/js/{data_storage,debug_annotation,debug_units}.ts "$viewer/"
 node tests/viewer.mjs "$viewer" data/blackbox/chirp/*.bbl good_tune.BBL stock_tune.BFL > "$viewer/result.json"
 diff -u tests/viewer.json "$viewer/result.json"
+```
+
+### Extraits courts de référence
+
+Les tests ordinaires reconstruisent deux extraits de 256 trames à partir des journaux du dépôt. Le [manifeste court](../tests/excerpts.json) est produit par le même visualiseur indépendant. Les deux coupes précèdent la trame I suivante. Un marqueur de fin est ajouté pour vérifier un décodage sans récupération. Pour reproduire le manifeste, réutiliser le dossier `viewer` préparé ci-dessus.
+
+```bash
+head -c 15063 data/blackbox/chirp/8.bbl > "$viewer/8.bbl"
+head -c 10036 good_tune.BBL > "$viewer/good_tune.BBL"
+for log in "$viewer/8.bbl" "$viewer/good_tune.BBL"; do
+  printf 'E\xffEnd of log\x00' >> "$log"
+done
+node tests/viewer.mjs "$viewer" "$viewer/8.bbl" "$viewer/good_tune.BBL" > "$viewer/excerpts.json"
+diff -u tests/excerpts.json "$viewer/excerpts.json"
 ```
 
 ### Comparaison intégrale et compatibilité

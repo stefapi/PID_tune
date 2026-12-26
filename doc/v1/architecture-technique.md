@@ -113,6 +113,10 @@ Les métriques, spectres et filtres viendront enrichir `analysis/`. Les règles 
 5. Cartographier les champs par nom dans chaque session, conserver provenance, facteur d’échelle et état de présence. N’appliquer les facteurs de haute résolution qu’aux grandeurs concernées. Conserver les états lents jusqu’au prochain changement valide, sans franchir une coupure ni extrapoler avant le premier état connu.
 6. Écrire les blocs normalisés, vérifier les bornes et durées, finaliser atomiquement le cache puis publier les métadonnées. Une erreur sur une session conserve les autres. Ne jamais écrire dans le dossier du fichier source.
 
+**Import par lot en 0.1-C.** `Library.import_batch` identifie les fichiers par leur rang dans le lot et leur contenu par SHA-256. Un rappel facultatif reçoit les changements de phase. La CLI l’expose avec `--progress`. En cas d’interruption pendant le traitement, le rapport conserve les résultats publiés, la session annulée et les éléments en attente. La reprise repart de la première trame de chaque session non publiée.
+
+Le format des résultats (`CACHE_VERSION`) et le schéma SQLite (`PRAGMA user_version`) évoluent indépendamment. La [procédure de migration et de reprise](../qualification.md#import-par-lot-et-reprise) conserve les données des versions antérieures et contrôle chaque entrée avant réutilisation.
+
 **Condition de choix.** Vérifier les sept vols, les deux historiques et des fixtures ciblées avant de retenir un adaptateur. Pour des trames correspondantes, exiger l’égalité des champs entiers bruts et des changements de mode, puis un écart au plus égal au pas de quantification après conversion. Documenter les trames perdues ou rejetées. Toute divergence inexpliquée sur le temps, le signe, le facteur ×10 ou les gaz bloque la qualification de la famille de firmware. Vérifier les licences de redistribution avant l’empaquetage des décodeurs et autres dépendances.
 
 ## 4. Données et reproductibilité

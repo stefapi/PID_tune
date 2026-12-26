@@ -1,7 +1,10 @@
 """Import flights, qualify sessions and publish successful results atomically."""
 
 import contextlib
+import sqlite3
+import subprocess
 import tempfile
+from collections.abc import Callable, Collection
 from pathlib import Path
 
 import pyarrow as pa
@@ -51,6 +54,7 @@ def decode_session(
     output: Path,
     *,
     settings: dict,
+    progress: Callable[[str], None],
     audit=False,
     legacy=False,
 ) -> dict:
@@ -73,6 +77,7 @@ def decode_session(
             StopIteration,
         ) as exc:
             raise ValueError(f"Orangebox: {exc}") from exc
+        progress("analyzing")
         if exe and raw and damage:
             comparison = {"status": "skipped_corrupt_input"}
         elif exe and raw:
@@ -164,9 +169,19 @@ class Library:
     def close(self):
         self.cache.close()
 
-    def _session(self, src: Path, sha: str, s: Session, work: Path) -> dict:
+    def _session(
+        self,
+        src: Path,
+        sha: str,
+        s: Session,
+        work: Path,
+        progress: Callable[[str], None],
+    ) -> dict:
         target = self.cache.target(sha, s.offset, self.versions)
-        cached = self.cache.get(target)
+        try:
+            cached = self.cache.get(target)
+        except (OSError, sqlite3.Error) as exc:
+            return {"status": "error", "error": f"cache read: {exc}"}
         if cached is not None:
             return cached
         h = s.headers
@@ -194,46 +209,146 @@ class Library:
             else work / f"{s.offset}.bbl"
         )
         temp = local.with_suffix(".arrow")
-        if local != src:
-            extract(src, s.offset, s.end, local)
         try:
+            if local != src:
+                extract(src, s.offset, s.end, local)
             with local.open("rb") as f:
                 f.seek(s.data_start - s.offset)
                 if f.read(12).startswith(b"E\xffEnd of log"):
                     return dict(report, status="empty", frames=0)
-            report.update(
-                decode_session(
-                    local,
-                    s,
-                    self.exe,
-                    temp,
-                    settings=report["parameters"],
-                    audit=self.versions["audit"],
-                    legacy=(self.versions["reference"] or {}).get("sha256")
-                    == LEGACY_SHA256,
-                )
+            decoded = decode_session(
+                local,
+                s,
+                self.exe,
+                temp,
+                settings=report["parameters"],
+                progress=progress,
+                audit=self.versions["audit"],
+                legacy=(self.versions["reference"] or {}).get("sha256")
+                == LEGACY_SHA256,
             )
-            report["arrow"] = target.name
-            self.cache.publish(temp, target, sha, s.offset, report)
-            return report
-        except (ValueError, RuntimeError, pa.ArrowException) as exc:
+            ready = {**report, **decoded, "arrow": target.name}
+            self.cache.publish(temp, target, sha, s.offset, ready)
+            return ready
+        except (
+            ValueError,
+            RuntimeError,
+            pa.ArrowException,
+            sqlite3.Error,
+            OSError,
+            subprocess.SubprocessError,
+        ) as exc:
             return dict(report, status="error", error=str(exc))
         finally:
             if local != src:
                 local.unlink(missing_ok=True)
             temp.unlink(missing_ok=True)
 
-    def import_file(self, path: Path, seen: set[str] | None = None) -> dict:
+    def _import_into(
+        self,
+        path: Path,
+        record: dict,
+        seen: Collection[str],
+        progress: Callable[[dict], None] | None,
+    ) -> None:
+        def notify(status: str, session: dict | None = None):
+            if progress:
+                event = {"file": path.name, "status": status}
+                if "index" in record:
+                    event["index"] = record["index"]
+                if session is not None:
+                    event["session"] = session["index"]
+                    event["cached"] = session.get("cached", False)
+                progress(event)
+
         if path.suffix.lower() not in {".bbl", ".bfl"}:
             raise ValueError("expected .BBL or .BFL")
+        notify("snapshot")
         with tempfile.TemporaryDirectory(dir=self.cache.path) as directory:
             work = Path(directory)
             src = work / "source.bbl"
             sha = snapshot(path, src)
-            if seen is not None and sha in seen:
-                return {"file": path.name, "sha256": sha, "duplicate": True}
-            records = [
-                dict(self._session(src, sha, s, work), index=i)
-                for i, s in enumerate(sessions(src), 1)
+            record["sha256"] = sha
+            record["size"] = src.stat().st_size
+            if sha in seen:
+                record["duplicate"] = True
+                notify("duplicate")
+                return
+            found = list(sessions(src))
+            entries: list[dict] = [
+                {
+                    "index": i,
+                    "offset": s.offset,
+                    "size": s.end - s.offset,
+                    "status": "pending",
+                }
+                for i, s in enumerate(found, 1)
             ]
-            return {"file": path.name, "sha256": sha, "sessions": records}
+            record["sessions"] = entries
+            for entry in entries:
+                notify("pending", entry)
+            for s, entry in zip(found, entries, strict=True):
+
+                def advance(status: str, current: dict = entry):
+                    current["status"] = status
+                    notify(status, current)
+
+                try:
+                    advance("reading")
+                    entry.update(self._session(src, sha, s, work, advance))
+                except KeyboardInterrupt:
+                    entry["status"] = "cancelled"
+                    notify("cancelled", entry)
+                    raise
+                notify(entry["status"], entry)
+
+    def import_file(self, path: Path, seen: set[str] | None = None) -> dict:
+        record = {"file": path.name}
+        self._import_into(path, record, seen or set(), None)
+        return record
+
+    def import_batch(
+        self, paths: list[Path], progress: Callable[[dict], None] | None = None
+    ) -> dict:
+        """Keep completed records on SIGINT, including earlier sessions of the current file."""
+        files: list[dict] = [
+            {"index": i, "file": p.name, "status": "pending"}
+            for i, p in enumerate(paths, 1)
+        ]
+        seen: dict[str, int] = {}
+        status = "completed"
+        for path, record in zip(paths, files, strict=True):
+            try:
+                self._import_into(path, record, seen, progress)
+                sha = record["sha256"]
+                if record.get("duplicate"):
+                    record.update(status="duplicate", duplicate_of=seen[sha])
+                    continue
+                seen[sha] = record["index"]
+                if any(s["status"] == "error" for s in record["sessions"]):
+                    record["status"] = "error"
+                    status = "error"
+                else:
+                    record["status"] = "completed"
+            except (
+                OSError,
+                ValueError,
+                sqlite3.Error,
+                subprocess.SubprocessError,
+            ) as exc:
+                record.update(status="error", error=str(exc))
+                status = "error"
+                if progress:
+                    progress(
+                        {
+                            "index": record["index"],
+                            "file": path.name,
+                            "status": "error",
+                            "error": str(exc),
+                        }
+                    )
+            except KeyboardInterrupt:
+                record["status"] = "cancelled"
+                status = "cancelled"
+                break
+        return {"versions": self.versions, "status": status, "files": files}

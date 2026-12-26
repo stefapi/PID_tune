@@ -22,6 +22,11 @@ def main() -> int:
     parser.add_argument(
         "--decoder", type=Path, help="reference executable (implies --audit)"
     )
+    parser.add_argument(
+        "--progress",
+        action="store_true",
+        help="emit one JSON event per import phase on stderr",
+    )
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument(
         "--audit",
@@ -42,33 +47,17 @@ def main() -> int:
             parser.error("comparison requires blackbox_decode: pass --decoder PATH")
         args.decoder = Path(binary)
     logging.basicConfig(level=logging.ERROR)
-    reports = []
-    seen: set[str] = set()
-    failed = False
+
+    def emit(event: dict) -> None:
+        print(json.dumps(event), file=sys.stderr, flush=True)
+
     try:
         with closing(Library(args.cache, args.decoder, audit=args.audit)) as library:
-            for path in args.files:
-                try:
-                    record = library.import_file(path, seen)
-                    if not record.get("duplicate"):
-                        seen.add(record["sha256"])
-                        failed |= any(
-                            s["status"] == "error" for s in record["sessions"]
-                        )
-                    reports.append(record)
-                except (OSError, ValueError) as exc:
-                    reports.append({"file": path.name, "error": str(exc)})
-                    failed = True
-            json.dump(
-                {"versions": library.versions, "files": reports},
-                sys.stdout,
-                ensure_ascii=False,
-                indent=2,
-                allow_nan=False,
-            )
-            print()
+            report = library.import_batch(args.files, emit if args.progress else None)
+        json.dump(report, sys.stdout, ensure_ascii=False, indent=2, allow_nan=False)
+        print()
     except (OSError, ValueError, subprocess.SubprocessError, sqlite3.Error) as exc:
         parser.error(str(exc))
     except KeyboardInterrupt:
         return 130
-    return int(failed)
+    return {"completed": 0, "error": 1, "cancelled": 130}[report["status"]]

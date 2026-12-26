@@ -18,6 +18,8 @@ Pour analyser les vols classiques, lire `flight_segments` et `free_flight_ranges
 
 Pour consulter les réglages, ouvrir `parameters`. Les contributions réellement enregistrées par axe figurent dans `capabilities.axes`. Le [lot 0.1-B](doc/qualification.md#réglages-et-capacités-par-axe) explique les unités, les conversions moteur et les motifs de blocage.
 
+Pour suivre un lot, utiliser `./run.sh --progress data/blackbox/chirp/*.bbl > rapport.json`. La progression apparaît sur la sortie d’erreur. Pendant l’import, Ctrl+C conserve le rapport partiel. Relancer la même commande réutilise les sessions déjà publiées. Voir [import par lot et reprise](doc/qualification.md#import-par-lot-et-reprise).
+
 Le cache des sessions se trouve dans `~/.cache/pid-tune-core`. L’option `--cache DOSSIER` permet de le déplacer. Pour comparer le décodage à un exécutable de confiance `blackbox_decode`, ajouter `--audit` ou `--quick`. L’import ordinaire fonctionne sans cet exécutable.
 
 La commande installée est `pid-tune`. Depuis la racine, `uv run --locked pid-tune --help` et `uv run --locked python -m pid_tune --help` exposent la même interface.

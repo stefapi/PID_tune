@@ -102,6 +102,48 @@ def test_interrupted_mixed_import(tmp_path, monkeypatch):
         assert path.read_bytes() == valid + bad + valid
 
 
+def assert_viewer_data(path: Path, expected: dict):
+    # Rebuild the viewer's integer values from normalized Arrow data.
+    digest = hashlib.sha256()
+    with pa.memory_map(str(path), "r") as source:
+        reader = pa.ipc.open_file(source)
+        assert reader.schema.names == expected["fields"].split(",")
+        for i in range(reader.num_record_batches):
+            batch = reader.get_batch(i)
+            columns = []
+            for field, col in zip(batch.schema, batch.columns):
+                values = col.to_numpy(zero_copy_only=False)
+                factor = float(field.metadata[b"raw_scale"])
+                raw = np.rint(values / factor)
+                assert np.array_equal(raw * factor, values, equal_nan=True)
+                columns.append(raw)
+            digest.update(np.column_stack(columns).astype("<f8", copy=False).tobytes())
+    assert digest.hexdigest() == expected["sha256"]
+
+
+@pytest.mark.parametrize(
+    ("path", "length"),
+    [(ROOT / "data/blackbox/chirp/8.bbl", 15063), (ROOT / "good_tune.BBL", 10036)],
+    ids=["modern", "legacy"],
+)
+def test_short_reference(tmp_path, path, length):
+    expected = json.loads(Path(__file__).with_name("excerpts.json").read_text())[
+        path.name
+    ]
+    excerpt = tmp_path / path.name
+    with path.open("rb") as f:
+        excerpt.write_bytes(f.read(length) + b"E\xffEnd of log\x00")
+    cache = tmp_path / "cache"
+    with closing(importer.Library(cache)) as lib:
+        report = lib.import_file(excerpt)
+    assert report["sha256"] == expected["source"]
+    (session,) = report["sessions"]
+    assert session["frames"] == expected["frames"] == 256
+    assert not session["damage"] and not expected["rejected"]
+    assert "missing_end_marker" not in session["warnings"]
+    assert_viewer_data(cache / session["arrow"], expected)
+
+
 @pytest.mark.skipif(not os.getenv("PIDCORE_CORPUS"), reason="requires local logs")
 @pytest.mark.parametrize(
     ("name", "expected"),
@@ -162,22 +204,7 @@ def test_corpus(tmp_path, name, expected):
         assert audit["common_frames"] == s["frames"]
     else:
         assert "orangebox_audit" not in s
-    # Rebuild the viewer's integer values from normalized Arrow data.
-    digest = hashlib.sha256()
-    with pa.memory_map(str(cache / s["arrow"]), "r") as source:
-        reader = pa.ipc.open_file(source)
-        assert reader.schema.names == expected["fields"].split(",")
-        for i in range(reader.num_record_batches):
-            batch = reader.get_batch(i)
-            columns = []
-            for field, col in zip(batch.schema, batch.columns):
-                values = col.to_numpy(zero_copy_only=False)
-                factor = float(field.metadata[b"raw_scale"])
-                raw = np.rint(values / factor)
-                assert np.array_equal(raw * factor, values, equal_nan=True)
-                columns.append(raw)
-            digest.update(np.column_stack(columns).astype("<f8", copy=False).tobytes())
-    assert digest.hexdigest() == expected["sha256"]
+    assert_viewer_data(cache / s["arrow"], expected)
     if not modern:
         assert "missing_setpoint" in s["warnings"]
         assert s["chirp"] is None
