@@ -164,15 +164,33 @@ class Traces:
         catalog = catalogue(session)
         self.channels = {k: catalog[k] for k in names if k in catalog and k != "time"}
         wanted = {"time", *(s for c in self.channels.values() for s in c.sources)}
-        columns: dict[str, list[np.ndarray]] = {k: [] for k in wanted}
+        # Fill one final array per source as batches arrive. Retaining NumPy
+        # views until concatenation also keeps the Arrow buffers alive.
+        size = session["frames"]
+        data: dict[str, np.ndarray] = {}
+        offset = 0
         with projected_batches(path, list(wanted)) as (_, batches):
             for batch in batches():
-                for k, arrays in columns.items():
-                    arrays.append(batch.column(k).to_numpy(zero_copy_only=False))
-        data = {k: np.concatenate(arrays) for k, arrays in columns.items()}
-        self.time = data["time"]
-        if len(self.time) != session["frames"]:
+                stop = offset + batch.num_rows
+                if stop > size:
+                    raise ValueError("Nombre de trames incohérent dans le cache")
+                for name in wanted:
+                    chunk = batch.column(name).to_numpy(zero_copy_only=False)
+                    if name not in data:
+                        data[name] = np.empty(size, dtype=chunk.dtype)
+                    elif chunk.dtype != data[name].dtype:
+                        # Integer columns become floating point at the first
+                        # batch with a null. Preserve all earlier values.
+                        dtype = np.result_type(data[name], chunk)
+                        if dtype != data[name].dtype:
+                            promoted = np.empty(size, dtype=dtype)
+                            promoted[:offset] = data[name][:offset]
+                            data[name] = promoted
+                    data[name][offset:stop] = chunk
+                offset = stop
+        if not offset or offset != size:
             raise ValueError("Nombre de trames incohérent dans le cache")
+        self.time = data["time"]
         self.by_time = bool(np.all(self.time[1:] > self.time[:-1]))
         self.x = self.time if self.by_time else np.arange(len(self.time))
         self.cuts = np.array([i["frame"] for i in session["interruptions"]], dtype=int)
@@ -199,29 +217,53 @@ class Traces:
         if b <= a or width <= 0:
             return
         y = self.values[name]
-        valid = np.isfinite(y[a:b])
-        edges = np.flatnonzero(np.diff(valid.astype(np.int8), prepend=0, append=0)) + a
-        for left, right in edges.reshape(-1, 2):
+        # Invert floor((x-start)*width/span) at each pixel boundary.
+        # Avoid allocating per-sample pixel IDs and repeated min/max arrays.
+        boundaries = None
+        if b - a > 2 * width:
+            offsets = (
+                np.arange(1, width, dtype=np.int64) * (end - start) + width - 1
+            ) // width
+            boundaries = np.unique(self.x.searchsorted(start + offsets))
+        edges = [a, b]
+        if np.issubdtype(y.dtype, np.inexact):
+            valid = np.isfinite(y[a:b])
+            if not valid.all():
+                edges = (
+                    a + np.flatnonzero(np.diff(valid, prepend=False, append=False))
+                ).tolist()
+        for left, right in zip(edges[::2], edges[1::2], strict=True):
             cuts = self.cuts[
                 self.cuts.searchsorted(left, side="right") : self.cuts.searchsorted(
                     right
                 )
             ]
-            for stop in [*cuts, right]:
-                if stop - left <= width * 2:
+            for stop in [*cuts.tolist(), right]:
+                if boundaries is None:
                     yield np.arange(left, stop)
                 else:
-                    pixels = (self.x[left:stop] - start) * width // (end - start)
-                    bounds = np.r_[0, np.flatnonzero(np.diff(pixels)) + 1, stop - left]
-                    values = y[left:stop]
-                    extrema = []
-                    for op in (np.minimum, np.maximum):
-                        levels = op.reduceat(values, bounds[:-1])
-                        hits = np.flatnonzero(
-                            values == np.repeat(levels, np.diff(bounds))
-                        )
-                        extrema.append(hits[np.searchsorted(hits, bounds[:-1])])
-                    yield left + np.unique(np.r_[0, *extrema, stop - left - 1])
+                    # Each continuous piece owns its first/last sample, even
+                    # when multiple gaps and extrema occupy the same pixel.
+                    inner = boundaries[
+                        boundaries.searchsorted(
+                            left, side="right"
+                        ) : boundaries.searchsorted(stop)
+                    ]
+                    indices = [left]
+                    for end_bin in [*inner.tolist(), stop]:
+                        chunk = y[left:end_bin]
+                        low = left + int(chunk.argmin())
+                        high = left + int(chunk.argmax())
+                        if high < low:
+                            low, high = high, low
+                        if low != indices[-1]:
+                            indices.append(low)
+                        if high != low:
+                            indices.append(high)
+                        left = end_bin
+                    if indices[-1] != stop - 1:
+                        indices.append(stop - 1)
+                    yield np.asarray(indices)
                 left = stop
 
     def export(

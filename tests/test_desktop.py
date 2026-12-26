@@ -689,3 +689,33 @@ def test_reference_does_not_follow_edited_model(two_flights, monkeypatch):
     assert ex.selection() == before and ex.plot.pins == [6, 20]
     assert ex.strip.selection == (5, 25)
     assert ex.views["Pilotage"] == tracks(["motor[0]"])
+
+
+def test_drop_local_batch_while_exploring(two_flights):
+    from PySide6.QtCore import QMimeData, QPoint, Qt, QUrl
+    from PySide6.QtGui import QDragEnterEvent, QDropEvent
+
+    window, flights = two_flights
+    mime = QMimeData()
+    mime.setUrls([QUrl.fromLocalFile(str(path)) for path in reversed(flights)])
+    pos = QPoint(10, 10)
+    args = (
+        Qt.DropAction.CopyAction,
+        mime,
+        Qt.MouseButton.LeftButton,
+        Qt.KeyboardModifier.NoModifier,
+    )
+    enter = QDragEnterEvent(pos.toPointF(), *args)
+    widgets.QApplication.sendEvent(window, enter)
+    assert enter.isAccepted()
+    loop = QEventLoop()
+    window.loaded.connect(loop.quit)
+    QTimer.singleShot(10000, loop.quit)
+    drop = QDropEvent(pos.toPointF(), *args)
+    widgets.QApplication.sendEvent(window, drop)
+    assert drop.isAccepted() and drop.dropAction() == Qt.DropAction.CopyAction
+    loop.exec()
+    assert window.worker is None
+    assert [s["file"] for s in window.entries] == [f.name for f in reversed(flights)]
+    window.sessions.setCurrentRow(1)
+    assert window.explorer.strip.selection == (5, 25)

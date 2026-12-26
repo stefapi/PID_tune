@@ -24,6 +24,12 @@ jobs:
         run: uv run --locked --extra desktop --group bundle pytest -q
         env:
           QT_QPA_PLATFORM: offscreen
+          PIDCORE_CORPUS: "1"
+      - name: Recette des neuf vols et mesures Qt
+        run: uv run --locked --extra desktop --group bundle python scripts/benchmark_explorer.py > explorer-report.json
+        env:
+          QT_QPA_PLATFORM: offscreen
+          PYTHONUTF8: "1"
       - name: Construction et vérification sous Windows
         if: runner.os == 'Windows'
         run: .\build-windows.cmd
@@ -38,6 +44,7 @@ jobs:
         with:
           name: PIDTune-${{ runner.os }}-x64
           path: |
+            explorer-report.json
             dist/PIDTune.exe
             PIDTune-linux-x64.tar.gz
           if-no-files-found: error

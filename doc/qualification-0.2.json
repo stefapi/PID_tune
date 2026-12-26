@@ -1,0 +1,651 @@
+{
+  "machine": "AMD Ryzen 9 9950X",
+  "window": [
+    1080,
+    620
+  ],
+  "baseline": "908e9a4 + version 1.0.0a2",
+  "before_linux": {
+    "version": "1.0.0a2",
+    "python": "3.14.11",
+    "qt": "6.12.1",
+    "numpy": "2.5.5",
+    "arrow": "24.0.0",
+    "os": "Linux",
+    "platform": "offscreen",
+    "medians": {
+      "opening_ms": 68.06,
+      "axis_ms": 59.13,
+      "zoom_ms": 205.42,
+      "pan_ms": 205.04,
+      "closeup_ms": 15.91,
+      "motors_ms": 280.73
+    },
+    "memory_mib": {
+      "VmHWM": 433.4,
+      "VmRSS": 278.2
+    },
+    "sessions": [
+      {
+        "file": "20250907_aosmini_00.bbl",
+        "frames": 507783,
+        "csv_rows": 601,
+        "opening_ms": 73.71,
+        "axis_ms": 56.48,
+        "views": {
+          "Contributions": 99.69,
+          "Filtrage": 55.91,
+          "Radio": 46.3,
+          "Alimentation": 99.23,
+          "Personnalisée": 21.32,
+          "Moteurs": 274.76
+        },
+        "zoom_ms": 177.33,
+        "pan_ms": 176.39,
+        "closeup_ms": 53.41,
+        "memory_mib": {
+          "VmHWM": 433.4,
+          "VmRSS": 292.0
+        }
+      },
+      {
+        "file": "20250907_apex5_00.bbl",
+        "frames": 595169,
+        "csv_rows": 601,
+        "opening_ms": 68.06,
+        "axis_ms": 62.61,
+        "views": {
+          "Contributions": 115.6,
+          "Filtrage": 57.9,
+          "Radio": 53.29,
+          "Alimentation": 131.49,
+          "Personnalisée": 24.47,
+          "Moteurs": 340.8
+        },
+        "zoom_ms": 205.42,
+        "pan_ms": 205.04,
+        "closeup_ms": 9.32,
+        "memory_mib": {
+          "VmHWM": 433.4,
+          "VmRSS": 322.0
+        }
+      },
+      {
+        "file": "20250907_flipmini_00.bbl",
+        "frames": 493462,
+        "csv_rows": 600,
+        "opening_ms": 54.77,
+        "axis_ms": 50.87,
+        "views": {
+          "Contributions": 89.92,
+          "Filtrage": 48.19,
+          "Radio": 42.61,
+          "Alimentation": 99.49,
+          "Personnalisée": 19.73,
+          "Moteurs": 290.17
+        },
+        "zoom_ms": 357.59,
+        "pan_ms": 354.13,
+        "closeup_ms": 28.43,
+        "memory_mib": {
+          "VmHWM": 433.4,
+          "VmRSS": 289.6
+        }
+      },
+      {
+        "file": "20250908_flipmini_00.bbl",
+        "frames": 569611,
+        "csv_rows": 600,
+        "opening_ms": 55.01,
+        "axis_ms": 49.56,
+        "views": {
+          "Contributions": 88.45,
+          "Filtrage": 50.75,
+          "Radio": 45.22,
+          "Alimentation": 85.65,
+          "Personnalisée": 21.87,
+          "Moteurs": 277.16
+        },
+        "zoom_ms": 192.92,
+        "pan_ms": 191.81,
+        "closeup_ms": 12.53,
+        "memory_mib": {
+          "VmHWM": 433.4,
+          "VmRSS": 308.7
+        }
+      },
+      {
+        "file": "20250918_aosmini_00.bbl",
+        "frames": 602761,
+        "csv_rows": 601,
+        "opening_ms": 62.27,
+        "axis_ms": 67.54,
+        "views": {
+          "Contributions": 99.32,
+          "Filtrage": 63.97,
+          "Radio": 45.08,
+          "Alimentation": 85.33,
+          "Personnalisée": 21.83,
+          "Moteurs": 229.1
+        },
+        "zoom_ms": 223.02,
+        "pan_ms": 222.83,
+        "closeup_ms": 13.41,
+        "memory_mib": {
+          "VmHWM": 433.4,
+          "VmRSS": 323.1
+        }
+      },
+      {
+        "file": "20250918_aosmini_01.bbl",
+        "frames": 659380,
+        "csv_rows": 601,
+        "opening_ms": 69.07,
+        "axis_ms": 59.13,
+        "views": {
+          "Contributions": 101.14,
+          "Filtrage": 55.78,
+          "Radio": 48.64,
+          "Alimentation": 112.35,
+          "Personnalisée": 27.43,
+          "Moteurs": 280.73
+        },
+        "zoom_ms": 160.94,
+        "pan_ms": 161.59,
+        "closeup_ms": 15.91,
+        "memory_mib": {
+          "VmHWM": 433.4,
+          "VmRSS": 341.6
+        }
+      },
+      {
+        "file": "8.bbl",
+        "frames": 411941,
+        "csv_rows": 607,
+        "opening_ms": 107.83,
+        "axis_ms": 103.97,
+        "views": {
+          "Contributions": 266.6,
+          "Filtrage": 110.23,
+          "Radio": 27.14,
+          "Alimentation": 2.22,
+          "Personnalisée": 44.06,
+          "Moteurs": 336.84
+        },
+        "zoom_ms": 315.25,
+        "pan_ms": 317.99,
+        "closeup_ms": 21.36,
+        "memory_mib": {
+          "VmHWM": 433.4,
+          "VmRSS": 275.1
+        }
+      },
+      {
+        "file": "good_tune.BBL",
+        "frames": 154317,
+        "csv_rows": 296,
+        "opening_ms": 15.63,
+        "axis_ms": 12.52,
+        "views": {
+          "Contributions": 41.0,
+          "Filtrage": 24.37,
+          "Radio": 18.63,
+          "Alimentation": 21.99,
+          "Personnalisée": 13.89,
+          "Moteurs": 146.35
+        },
+        "zoom_ms": 110.53,
+        "pan_ms": 109.94,
+        "closeup_ms": 17.64,
+        "memory_mib": {
+          "VmHWM": 433.4,
+          "VmRSS": 247.3
+        }
+      },
+      {
+        "file": "stock_tune.BFL",
+        "frames": 520342,
+        "csv_rows": 2233,
+        "opening_ms": 167.68,
+        "axis_ms": 164.98,
+        "views": {
+          "Contributions": 660.79,
+          "Filtrage": 327.05,
+          "Radio": 305.33,
+          "Alimentation": 151.96,
+          "Personnalisée": 166.89,
+          "Moteurs": 1596.62
+        },
+        "zoom_ms": 788.22,
+        "pan_ms": 786.81,
+        "closeup_ms": 13.82,
+        "memory_mib": {
+          "VmHWM": 433.4,
+          "VmRSS": 278.2
+        }
+      }
+    ]
+  },
+  "after_linux": {
+    "version": "1.0.0a2",
+    "cpu": "x86_64",
+    "window": [
+      1080,
+      620
+    ],
+    "python": "3.14.11",
+    "qt": "6.12.1",
+    "numpy": "2.5.5",
+    "arrow": "24.0.0",
+    "os": "Linux",
+    "platform": "offscreen",
+    "medians": {
+      "opening_ms": 10.43,
+      "axis_ms": 9.77,
+      "zoom_ms": 11.41,
+      "pan_ms": 11.38,
+      "closeup_ms": 15.25,
+      "motors_ms": 21.28
+    },
+    "memory_mib": {
+      "VmHWM": 279.6,
+      "VmRSS": 239.6
+    },
+    "sessions": [
+      {
+        "file": "20250907_aosmini_00.bbl",
+        "frames": 507783,
+        "csv_rows": 601,
+        "opening_ms": 19.73,
+        "axis_ms": 9.77,
+        "views": {
+          "Contributions": 13.8,
+          "Filtrage": 9.4,
+          "Radio": 10.25,
+          "Alimentation": 6.46,
+          "Personnalisée": 4.65,
+          "Moteurs": 20.42
+        },
+        "zoom_ms": 11.51,
+        "pan_ms": 11.32,
+        "closeup_ms": 53.45,
+        "memory_mib": {
+          "VmHWM": 239.0,
+          "VmRSS": 239.0
+        }
+      },
+      {
+        "file": "20250907_apex5_00.bbl",
+        "frames": 595169,
+        "csv_rows": 601,
+        "opening_ms": 11.4,
+        "axis_ms": 9.94,
+        "views": {
+          "Contributions": 14.77,
+          "Filtrage": 9.72,
+          "Radio": 10.77,
+          "Alimentation": 7.22,
+          "Personnalisée": 5.04,
+          "Moteurs": 21.46
+        },
+        "zoom_ms": 11.41,
+        "pan_ms": 11.38,
+        "closeup_ms": 8.91,
+        "memory_mib": {
+          "VmHWM": 260.2,
+          "VmRSS": 260.2
+        }
+      },
+      {
+        "file": "20250907_flipmini_00.bbl",
+        "frames": 493462,
+        "csv_rows": 600,
+        "opening_ms": 9.81,
+        "axis_ms": 8.8,
+        "views": {
+          "Contributions": 11.96,
+          "Filtrage": 8.33,
+          "Radio": 9.68,
+          "Alimentation": 5.73,
+          "Personnalisée": 4.54,
+          "Moteurs": 19.85
+        },
+        "zoom_ms": 16.91,
+        "pan_ms": 11.39,
+        "closeup_ms": 27.63,
+        "memory_mib": {
+          "VmHWM": 258.9,
+          "VmRSS": 238.6
+        }
+      },
+      {
+        "file": "20250908_flipmini_00.bbl",
+        "frames": 569611,
+        "csv_rows": 600,
+        "opening_ms": 10.22,
+        "axis_ms": 9.42,
+        "views": {
+          "Contributions": 12.84,
+          "Filtrage": 8.98,
+          "Radio": 10.32,
+          "Alimentation": 6.21,
+          "Personnalisée": 5.04,
+          "Moteurs": 21.28
+        },
+        "zoom_ms": 11.37,
+        "pan_ms": 11.27,
+        "closeup_ms": 11.55,
+        "memory_mib": {
+          "VmHWM": 259.8,
+          "VmRSS": 259.8
+        }
+      },
+      {
+        "file": "20250918_aosmini_00.bbl",
+        "frames": 602761,
+        "csv_rows": 601,
+        "opening_ms": 10.43,
+        "axis_ms": 10.07,
+        "views": {
+          "Contributions": 14.67,
+          "Filtrage": 9.87,
+          "Radio": 10.95,
+          "Alimentation": 7.37,
+          "Personnalisée": 5.35,
+          "Moteurs": 22.37
+        },
+        "zoom_ms": 11.66,
+        "pan_ms": 11.38,
+        "closeup_ms": 12.81,
+        "memory_mib": {
+          "VmHWM": 269.6,
+          "VmRSS": 269.6
+        }
+      },
+      {
+        "file": "20250918_aosmini_01.bbl",
+        "frames": 659380,
+        "csv_rows": 601,
+        "opening_ms": 11.49,
+        "axis_ms": 10.53,
+        "views": {
+          "Contributions": 15.48,
+          "Filtrage": 10.23,
+          "Radio": 11.43,
+          "Alimentation": 7.49,
+          "Personnalisée": 5.19,
+          "Moteurs": 22.09
+        },
+        "zoom_ms": 11.32,
+        "pan_ms": 11.38,
+        "closeup_ms": 15.25,
+        "memory_mib": {
+          "VmHWM": 279.6,
+          "VmRSS": 279.6
+        }
+      },
+      {
+        "file": "8.bbl",
+        "frames": 411941,
+        "csv_rows": 607,
+        "opening_ms": 9.13,
+        "axis_ms": 7.76,
+        "views": {
+          "Contributions": 11.5,
+          "Filtrage": 12.81,
+          "Radio": 6.04,
+          "Alimentation": 1.97,
+          "Personnalisée": 3.39,
+          "Moteurs": 18.05
+        },
+        "zoom_ms": 11.04,
+        "pan_ms": 10.91,
+        "closeup_ms": 20.31,
+        "memory_mib": {
+          "VmHWM": 278.3,
+          "VmRSS": 223.7
+        }
+      },
+      {
+        "file": "good_tune.BBL",
+        "frames": 154317,
+        "csv_rows": 296,
+        "opening_ms": 4.1,
+        "axis_ms": 2.46,
+        "views": {
+          "Contributions": 6.89,
+          "Filtrage": 3.83,
+          "Radio": 3.5,
+          "Alimentation": 2.11,
+          "Personnalisée": 2.3,
+          "Moteurs": 13.71
+        },
+        "zoom_ms": 10.46,
+        "pan_ms": 10.39,
+        "closeup_ms": 16.94,
+        "memory_mib": {
+          "VmHWM": 278.3,
+          "VmRSS": 177.3
+        }
+      },
+      {
+        "file": "stock_tune.BFL",
+        "frames": 520342,
+        "csv_rows": 2233,
+        "opening_ms": 10.93,
+        "axis_ms": 10.38,
+        "views": {
+          "Contributions": 35.79,
+          "Filtrage": 18.8,
+          "Radio": 17.36,
+          "Alimentation": 9.82,
+          "Personnalisée": 9.91,
+          "Moteurs": 72.82
+        },
+        "zoom_ms": 36.24,
+        "pan_ms": 36.23,
+        "closeup_ms": 8.61,
+        "memory_mib": {
+          "VmHWM": 278.3,
+          "VmRSS": 239.6
+        }
+      }
+    ]
+  },
+  "after_wine": {
+    "version": "1.0.0a2",
+    "cpu": "AMD64",
+    "window": [
+      1080,
+      620
+    ],
+    "python": "3.14.8",
+    "qt": "6.12.1",
+    "numpy": "2.5.5",
+    "arrow": "24.0.0",
+    "os": "Windows",
+    "platform": "offscreen",
+    "medians": {
+      "opening_ms": 52.46,
+      "axis_ms": 14.96,
+      "zoom_ms": 18.58,
+      "pan_ms": 18.54,
+      "closeup_ms": 18.4,
+      "motors_ms": 34.06
+    },
+    "memory_mib": {},
+    "sessions": [
+      {
+        "file": "20250907_aosmini_00.bbl",
+        "frames": 507783,
+        "csv_rows": 601,
+        "opening_ms": 62.35,
+        "axis_ms": 16.29,
+        "views": {
+          "Contributions": 21.41,
+          "Filtrage": 15.31,
+          "Radio": 17.42,
+          "Alimentation": 11.29,
+          "Personnalisée": 7.73,
+          "Moteurs": 34.06
+        },
+        "zoom_ms": 18.53,
+        "pan_ms": 18.34,
+        "closeup_ms": 61.21,
+        "memory_mib": {}
+      },
+      {
+        "file": "20250907_apex5_00.bbl",
+        "frames": 595169,
+        "csv_rows": 601,
+        "opening_ms": 45.12,
+        "axis_ms": 16.19,
+        "views": {
+          "Contributions": 25.18,
+          "Filtrage": 16.79,
+          "Radio": 19.62,
+          "Alimentation": 12.36,
+          "Personnalisée": 8.58,
+          "Moteurs": 35.11
+        },
+        "zoom_ms": 18.6,
+        "pan_ms": 18.4,
+        "closeup_ms": 11.44,
+        "memory_mib": {}
+      },
+      {
+        "file": "20250907_flipmini_00.bbl",
+        "frames": 493462,
+        "csv_rows": 600,
+        "opening_ms": 367.91,
+        "axis_ms": 13.69,
+        "views": {
+          "Contributions": 20.72,
+          "Filtrage": 14.5,
+          "Radio": 16.8,
+          "Alimentation": 11.59,
+          "Personnalisée": 7.98,
+          "Moteurs": 32.64
+        },
+        "zoom_ms": 25.53,
+        "pan_ms": 19.41,
+        "closeup_ms": 30.67,
+        "memory_mib": {}
+      },
+      {
+        "file": "20250908_flipmini_00.bbl",
+        "frames": 569611,
+        "csv_rows": 600,
+        "opening_ms": 76.86,
+        "axis_ms": 14.74,
+        "views": {
+          "Contributions": 22.09,
+          "Filtrage": 15.43,
+          "Radio": 17.48,
+          "Alimentation": 11.53,
+          "Personnalisée": 8.37,
+          "Moteurs": 32.49
+        },
+        "zoom_ms": 18.24,
+        "pan_ms": 18.05,
+        "closeup_ms": 14.11,
+        "memory_mib": {}
+      },
+      {
+        "file": "20250918_aosmini_00.bbl",
+        "frames": 602761,
+        "csv_rows": 601,
+        "opening_ms": 20.51,
+        "axis_ms": 14.96,
+        "views": {
+          "Contributions": 21.83,
+          "Filtrage": 15.89,
+          "Radio": 17.88,
+          "Alimentation": 11.85,
+          "Personnalisée": 8.04,
+          "Moteurs": 32.53
+        },
+        "zoom_ms": 18.58,
+        "pan_ms": 18.54,
+        "closeup_ms": 15.79,
+        "memory_mib": {}
+      },
+      {
+        "file": "20250918_aosmini_01.bbl",
+        "frames": 659380,
+        "csv_rows": 601,
+        "opening_ms": 21.79,
+        "axis_ms": 15.75,
+        "views": {
+          "Contributions": 23.64,
+          "Filtrage": 16.78,
+          "Radio": 19.89,
+          "Alimentation": 12.4,
+          "Personnalisée": 9.24,
+          "Moteurs": 35.65
+        },
+        "zoom_ms": 18.73,
+        "pan_ms": 18.82,
+        "closeup_ms": 18.4,
+        "memory_mib": {}
+      },
+      {
+        "file": "8.bbl",
+        "frames": 411941,
+        "csv_rows": 607,
+        "opening_ms": 73.0,
+        "axis_ms": 12.91,
+        "views": {
+          "Contributions": 20.5,
+          "Filtrage": 14.53,
+          "Radio": 10.53,
+          "Alimentation": 3.74,
+          "Personnalisée": 6.13,
+          "Moteurs": 34.59
+        },
+        "zoom_ms": 18.42,
+        "pan_ms": 18.59,
+        "closeup_ms": 23.91,
+        "memory_mib": {}
+      },
+      {
+        "file": "good_tune.BBL",
+        "frames": 154317,
+        "csv_rows": 296,
+        "opening_ms": 52.46,
+        "axis_ms": 5.27,
+        "views": {
+          "Contributions": 12.25,
+          "Filtrage": 8.39,
+          "Radio": 7.13,
+          "Alimentation": 4.57,
+          "Personnalisée": 4.29,
+          "Moteurs": 24.98
+        },
+        "zoom_ms": 17.5,
+        "pan_ms": 17.98,
+        "closeup_ms": 19.79,
+        "memory_mib": {}
+      },
+      {
+        "file": "stock_tune.BFL",
+        "frames": 520342,
+        "csv_rows": 2233,
+        "opening_ms": 30.63,
+        "axis_ms": 15.91,
+        "views": {
+          "Contributions": 51.27,
+          "Filtrage": 28.52,
+          "Radio": 26.09,
+          "Alimentation": 15.64,
+          "Personnalisée": 15.36,
+          "Moteurs": 104.29
+        },
+        "zoom_ms": 51.19,
+        "pan_ms": 51.45,
+        "closeup_ms": 14.04,
+        "memory_mib": {}
+      }
+    ]
+  }
+}

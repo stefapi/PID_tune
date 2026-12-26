@@ -1,3 +1,17 @@
-## History
+# Notes de version
 
-history to be written
+## 1.0.0a2 · Jalon 0.2 · Préversion
+
+Ouvrir un journal BBL ou BFL et choisir **Courbes**. Les sept vues permettent de comparer les signaux, de poser deux curseurs et de passer de la chronologie à un segment. Les modèles nommés conservent les canaux, leur ordre, leurs couleurs et leurs échelles. Les positions sont mémorisées par contenu du fichier et par session.
+
+- **Mesures** — Erreur consigne moins gyro, sommes et poids relatifs des contributions disponibles, accélération angulaire, écarts et marges des moteurs. La puissance exige une tension en V et un courant en A. Les champs électriques du corpus restent bruts.
+- **Export** — Le CSV contient une ligne par trame native de l’intervalle choisi, les temps en µs et les unités. Les valeurs absentes sont vides et les champs sensibles sont exclus. Un changement de vol pendant le dialogue conserve la sélection initiale. Les exports CSV et JSON remplacent la destination après écriture complète.
+- **Affichage** — Le rendu dense conserve les extrêmes de chaque colonne de pixels et sépare les interruptions. Les tracés fins restent lissés en vue rapprochée. Les valeurs exportées et celles des curseurs sont indépendantes de la réduction graphique.
+- **Compatibilité** — Validation sur sept journaux Betaflight 2025.12 et deux journaux 3.1.5 aux capacités réduites. La version du noyau fait partie de la clé de cache. La première ouverture après mise à jour peut donc redécoder les vols. Les fichiers d’origine restent intacts.
+- **Limites** — Le chargement des canaux est synchrone. Les estimations PID, l’énergie par bande et les conseils de réglage sont prévus aux jalons suivants. Les essais Windows ont été effectués sous Wine. La vérification native reste ouverte.
+
+Consulter le [guide de démarrage](README.md) et les [mesures de qualification](doc/qualification.md#recette-de-la-préversion-100a2).
+
+## 1.0.0a1 · Jalon 0.1
+
+Import multiple local, décodage Orangebox, cache Arrow et SQLite, rapport JSON, qualification des capacités, segmentation du vol et détection CHIRP. Interface de bureau Qt et ligne de commande.

@@ -1,6 +1,33 @@
 # Qualification du noyau et de l’interface de bureau
 
-Ce premier incrément du [plan](v1/plan-developpement.md) importe les journaux en lecture seule et produit un rapport JSON. Il fonctionne depuis le dépôt sans lancer l’interface historique. Le numéro Python est `1.0.0a1`.
+La [préversion 1.0.0a2](../HISTORY.md) couvre les jalons 0.1 et 0.2 du [plan](v1/plan-developpement.md). Le noyau importe les journaux en lecture seule, l’interface Qt permet de vérifier les résultats et d’exporter des sélections natives.
+
+## Recette de la préversion 1.0.0a2
+
+Le lot 0.2-E ajoute un [banc d’essai](../scripts/benchmark_explorer.py). Depuis la racine du dépôt sous Linux, les deux commandes suivantes rejouent les tests puis produisent le rapport de l’explorateur.
+
+```bash
+PIDCORE_CORPUS=1 uv run --locked --extra desktop --group bundle pytest -q
+uv run --locked --extra desktop python scripts/benchmark_explorer.py > build-explorer.json
+```
+
+Le script vérifie les empreintes des neuf fichiers du corpus et leur nombre de trames. Il prépare le cache dans un processus séparé et utilise des préférences temporaires. Sur chaque session non vide il ouvre les sept vues, change d’axe, zoome sur la moitié du vol, décale la fenêtre de 100 trames, cadre 300 ms et restaure deux curseurs après changement de vue. L’export Moteurs est comparé aux colonnes natives Arrow après les mesures. Le parcours couvre 4 514 766 trames et 6 740 lignes CSV par plateforme. Les neuf comparaisons ont réussi sous Linux et sous Wine.
+
+**Mesures.** AMD Ryzen 9 9950X, Qt 6.12.1 hors écran, fenêtre 1080 × 620, NumPy 2.5.5 et PyArrow 24.0.0. Les temps sont les médianes de neuf opérations, une par vol, jusqu’à la capture du tracé. Ils excluent l’import et ne constituent pas une fréquence d’affichage garantie. Le témoin utilise le moteur de `908e9a4` avec le numéro de préversion mis à jour. [Résultats détaillés par vol](qualification-0.2.json).
+
+| Opération | Linux avant | Linux après | Windows sous Wine |
+|---|---:|---:|---:|
+| Ouverture depuis Arrow | 68,06 ms | 10,43 ms | 52,46 ms |
+| Changement d’axe | 59,13 ms | 9,77 ms | 14,96 ms |
+| Vue Moteurs | 280,73 ms | 21,28 ms | 34,06 ms |
+| Zoom | 205,42 ms | 11,41 ms | 18,58 ms |
+| Déplacement | 205,04 ms | 11,38 ms | 18,54 ms |
+| Cadrage de 300 ms | 15,91 ms | 15,25 ms | 18,40 ms |
+| Pic résident de l’explorateur | 433,4 Mio | 279,6 Mio | Non mesuré |
+
+Le pic Linux correspond au maximum des relevés VmHWM dans `/proc/self/status`, incluant Qt, Python, Arrow et les exports, avant la relecture indépendante des CSV. Il reste 239,6 Mio résidents après les neuf sessions. Le cas le plus lent en vue Moteurs sous Linux reste `stock_tune.BFL`, avec 788 interruptions et 72,82 ms après optimisation. La lecture synchrone reste une limite pour des vols plus longs.
+
+**Contrôles de livraison.** Sous Linux, les 90 tests avec corpus passent. Les 19 tests Qt hors corpus passent aussi sous X11 virtuel, dont un dépôt simulé de plusieurs vols avec restauration de plage. Les tests de réduction vérifient les extrêmes et les coupures contre un calcul indépendant, y compris avec cadence irrégulière et valeurs absentes. Le [workflow](../.github/workflows/desktop.yml) rejoue le corpus et archive les mesures avec le binaire sur les deux plateformes. L’essai Windows local utilise CPython Windows 3.14.8 sous Wine, Linux utilise CPython 3.14.11. Le workflow natif reste à exécuter. Vérifier également l’ouverture par le gestionnaire de fichiers, les dialogues et le glisser-déposer avec les bureaux réels avant publication.
 
 ## Bureau Linux et Windows
 

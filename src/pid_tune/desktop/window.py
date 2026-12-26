@@ -26,6 +26,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from .. import __version__
 from ..importer import Library
 from ..storage.exports import atomic_text
 from .explorer import Explorer
@@ -138,7 +139,7 @@ class Window(QMainWindow):
         self.report: dict = {}
         self.entries: list[dict] = []
         self.closing = False
-        self.setWindowTitle("PID Tune · Blackbox")
+        self.setWindowTitle(f"PID Tune · Blackbox · {__version__}")
         self.setWindowIcon(QIcon(str(Path(__file__).with_name("pidtune.ico"))))
         self.setStyleSheet(STYLE)
         self.resize(1140, 740)
@@ -279,14 +280,24 @@ class Window(QMainWindow):
         if paths:
             self.load([Path(p) for p in paths])
 
+    def _dropped_files(self, event) -> list[Path]:
+        if self.worker or not event.possibleActions() & Qt.DropAction.CopyAction:
+            return []
+        return [
+            Path(u.toLocalFile()) for u in event.mimeData().urls() if u.isLocalFile()
+        ]
+
     def dragEnterEvent(self, event):
-        if not self.worker and any(u.isLocalFile() for u in event.mimeData().urls()):
-            event.acceptProposedAction()
+        if self._dropped_files(event):
+            event.setDropAction(Qt.DropAction.CopyAction)
+            event.accept()
 
     def dropEvent(self, event):
-        self.load(
-            [Path(u.toLocalFile()) for u in event.mimeData().urls() if u.isLocalFile()]
-        )
+        if paths := self._dropped_files(event):
+            # Never signal a move to the file manager, even with Shift held.
+            event.setDropAction(Qt.DropAction.CopyAction)
+            event.accept()
+            self.load(paths)
 
     def load(self, paths: list[Path]):
         if self.worker or not paths:

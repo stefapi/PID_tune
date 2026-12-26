@@ -138,8 +138,9 @@ class Plot(QWidget):
         font = painter.font()
         font.setPixelSize(11)
         painter.setFont(font)
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         left, right = data.interval(self.start, self.end)
+        dense = right - left > 2 * (w - 80)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, not dense)
         groups: dict[tuple[str, str, float | None, float | None], list[str]] = {}
         for name, c in data.channels.items():
             t = self.styles[name]
@@ -189,7 +190,7 @@ class Plot(QWidget):
             painter.setClipRect(QRectF(65, top, w - 80, height))
             for name in names:
                 color = self.styles[name].color
-                painter.setPen(QPen(QColor(color), 1.25))
+                painter.setPen(QPen(QColor(color), 1 if dense else 1.25))
                 for indices in data.paths(name, self.start, self.end, w - 80):
                     xs = self.map_x(data.x[indices])
                     ys = (

@@ -243,3 +243,59 @@ def test_channel_cadence_ignores_interruptions_and_missing_pairs(tmp_path):
     assert channel_hz(data, "gyroADC[0]", start, end) == 2000
     assert channel_hz(data, "gyroADC[0]", int(data.x[4499]), int(data.x[4501])) is None
     assert channel_hz(data, "flightModeFlags", start, end) is None
+
+
+def test_pixel_envelopes_match_native_samples_with_jitter_and_gaps(tmp_path):
+    traces = make_traces(tmp_path)
+    rng = np.random.default_rng(42)
+    traces.x = np.cumsum(rng.integers(1, 800, len(traces.x))) + 4_000_000_000
+    traces.cuts = np.array([17, 18, 19, 45, 375, 4100, 4150, 7890])
+    name = "gyroADC[0]"
+    y = rng.integers(-20, 21, len(traces.x)).astype(float)
+    y[[12, 21, 22, 374, 4098, 6190]] = np.nan
+    traces.values[name] = y
+    start, end = int(traces.x[10]) - 1, int(traces.x[-2])
+    for width in [1, 3, 121, 980, 5000]:
+        paths = list(traces.paths(name, start, end, width))
+        # Independent brute-force reference. A gap can split one pixel into
+        # several paths, each of which needs its own ordered extrema.
+        runs: list[list[int]] = []
+        for i, x in enumerate(traces.x):
+            if start <= x < end and np.isfinite(y[i]):
+                if not runs or runs[-1][-1] + 1 != i or i in traces.cuts:
+                    runs.append([])
+                runs[-1].append(i)
+        for indices, run in zip(paths, runs, strict=True):
+            assert indices[0] == run[0] and indices[-1] == run[-1]
+            assert np.all(np.diff(indices) > 0) and set(indices) <= set(run)
+            pixels: dict[int, list[int]] = {}
+            for i in run:
+                pixels.setdefault(
+                    (int(traces.x[i]) - start) * width // (end - start), []
+                ).append(i)
+            mandatory = {
+                op(bucket, key=y.__getitem__)
+                for bucket in pixels.values()
+                for op in (min, max)
+            }
+            assert mandatory <= set(indices)
+
+
+def test_late_null_and_inconsistent_cache_size(tmp_path):
+    path = tmp_path / "late.arrow"
+    table = pa.table({"time": range(9), "stateFlags": [2, 1, 3, 4, None, 6, 7, 8, 9]})
+    with pa.ipc.new_file(str(path), table.schema) as writer:
+        writer.write_table(table, max_chunksize=3)
+    session = {
+        "fields": {"stateFlags": {"unit": "raw"}},
+        "capabilities": {"conversions": {}},
+        "interruptions": [],
+        "frames": 9,
+    }
+    traces = Traces(path, session, ["stateFlags"])
+    np.testing.assert_array_equal(
+        traces.values["stateFlags"], [2, 1, 3, 4, np.nan, 6, 7, 8, 9]
+    )
+    for size in (8, 10):
+        with pytest.raises(ValueError, match="trames incohérent"):
+            Traces(path, dict(session, frames=size), ["stateFlags"])
