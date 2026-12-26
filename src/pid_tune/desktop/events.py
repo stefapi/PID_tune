@@ -116,7 +116,40 @@ class EventWorker(QThread):
             self.error = str(exc)
 
 
+def show_witnesses(panel, event):
+    session = panel.explorer.session
+    dialog = WitnessDialog(
+        panel,
+        panel.explorer.cache,
+        session,
+        event,
+        panel.sessions,
+    )
+    dialog.pairs_changed.connect(panel.pairs_changed)
+    if dialog.exec() and dialog.target and session is panel.explorer.session:
+        target, stop = dialog.target
+        if target is not session:
+            panel.select_session.emit(target)
+        if target is panel.explorer.session:
+            panel.open_explorer.emit()
+            data = panel.explorer.plot.traces
+            if data is not None:
+                i = AXES.index(stop.identity.axis)
+                a, b = stop.view
+                ref = Selection(
+                    int(data.x[a]),
+                    int(data.x[b - 1]) + 1,
+                    (stop.identity.anchor,),
+                    i,
+                    "Témoin",
+                    (f"setpoint[{i}]", f"gyroADC[{i}]", "setpoint[3]"),
+                )
+                panel.explorer.restore(ref.encode(data))
+    dialog.deleteLater()
+
+
 class EventsPanel(QWidget):
+    pairs_changed = Signal()
     reviewed = Signal()
     select_session = Signal(object)
     finished = Signal()
@@ -524,34 +557,7 @@ class EventsPanel(QWidget):
         self.explorer.show_frames(first, stop)
 
     def find_similar(self):
-        session = self.explorer.session
-        dialog = WitnessDialog(
-            self,
-            self.explorer.cache,
-            session,
-            self.rows[self.grid.currentRow()],
-            self.sessions,
-        )
-        if dialog.exec() and dialog.target and session is self.explorer.session:
-            target, stop = dialog.target
-            if target is not session:
-                self.select_session.emit(target)
-            if target is self.explorer.session:
-                self.open_explorer.emit()
-                data = self.explorer.plot.traces
-                if data is not None:
-                    i = AXES.index(stop.identity.axis)
-                    a, b = stop.view
-                    ref = Selection(
-                        int(data.x[a]),
-                        int(data.x[b - 1]) + 1,
-                        (stop.identity.anchor,),
-                        i,
-                        "Témoin",
-                        (f"setpoint[{i}]", f"gyroADC[{i}]", "setpoint[3]"),
-                    )
-                    self.explorer.restore(ref.encode(data))
-        dialog.deleteLater()
+        show_witnesses(self, self.rows[self.grid.currentRow()])
 
     def inspect_event(self):
         event = self.rows[self.grid.currentRow()]

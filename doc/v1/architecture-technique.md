@@ -225,6 +225,10 @@ Le travailleur de recherche projette également les canaux de contexte qualifié
 
 Les écarts B − A dépendent de la compatibilité des mesures. L’inversion échange les côtés sans relire le journal. La table SQLite `excluded_pairs` conserve les deux identités stables dans un ordre canonique. Le classement applique ces exclusions avant de choisir les critères facultatifs et les cinq témoins à afficher.
 
+**Diagnostics 0.7-D.** Le traitement en arrière-plan de `desktop/diagnostics.py` prépare les entrées de la session si un constat cite un arrêt. La sélection d’une preuve retrouve cet arrêt par son identité complète et appelle `witness_ranking.rank` en mode normal avec les exclusions courantes. Le dialogue commun aux événements et diagnostics signale chaque exclusion ou réintégration. Le panneau recalcule alors la liste locale sans toucher aux mesures, à la confiance ou à la sélection. La confirmation intersessions reste propre au dialogue.
+
+Le banc `scripts/review_witnesses.py` sépare la présentation des entrées du dépouillement. L’empreinte de la fiche lie les identités ordonnées et les quatre séries présentées. Le lecteur ne reçoit ni les rangs, ni les distances, ni les réponses. Les décisions de cette étude restent séparées des exclusions SQLite.
+
 En V1.0, un événement source produit une liste ordonnée de voisins. La V1.1 pourra appliquer une affectation bipartite de coût minimal, avec possibilité de rester sans paire, sur le même ensemble de candidats. Ne jamais réutiliser les sorties à expliquer pour sélectionner le groupe contrôle.
 
 ### Spectres et réponse

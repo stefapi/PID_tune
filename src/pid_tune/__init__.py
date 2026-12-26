@@ -1,3 +1,3 @@
 """Offline flight import for the pid_tune refactor."""
 
-__version__ = "1.0.0a7.dev3"
+__version__ = "1.0.0a7.dev4"

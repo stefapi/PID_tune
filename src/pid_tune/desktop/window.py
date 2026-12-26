@@ -273,6 +273,9 @@ class Window(QMainWindow):
         self.events_panel.finished.connect(self.task_finished)
         self.tabs.addTab(self.events_panel, "Événements")
         self.diagnostics = DiagnosticsPanel(self.explorer)
+        self.diagnostics.sessions = self.entries
+        self.diagnostics.select_session.connect(self.select_witness_session)
+        self.events_panel.pairs_changed.connect(self.diagnostics.update_witness)
         self.diagnostics.open_explorer.connect(
             lambda: self.tabs.setCurrentWidget(self.explorer)
         )

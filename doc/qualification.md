@@ -103,6 +103,46 @@ Avec le cache de qualification du classement sans exclusions, exécuter `.venv/b
 - Une nouvelle consigne limite 73 comparaisons, dont 36 sur A seul, 27 sur B seul et 10 sur les deux. La durée commune minimale est de 76,387 ms.
 - Le script vérifie l’inversion de chaque écart disponible. Les tests synthétiques couvrent aussi les cadences différentes et une borne commune située entre deux échantillons juste avant une nouvelle consigne.
 
+### Témoins dans les diagnostics
+
+Dans **Diagnostics**, analyser `20250907_aosmini_00.bbl`. Choisir un constat de contrôle ou d’autorité et parcourir ses passages. Chaque arrêt a son propre nombre de témoins dans la session active, en mode normal. Ouvrir **Gestes témoins…** et vérifier que le premier candidat correspond à l’instant annoncé. Écarter ce candidat puis le réintégrer depuis les refus. Le compteur et le meilleur candidat doivent suivre les deux opérations. Les mesures du constat restent identiques.
+
+Un arrêt sans voisin local permet encore de consulter les refus et d’élargir la recherche aux sessions confirmées. Les preuves spectrales, les inversions et les variations de gaz n’ont pas d’appariement en 0.7-D. Leur bouton est désactivé.
+
+#### Protocole à l’aveugle
+
+Le script reprend les groupes de vols du classement normal. Pour chaque arrêt disposant de cinq témoins visibles, il retient le premier et le cinquième. Il mélange les sources avec la graine 704 puis prend dix sources sans répéter de paire, même en sens inverse. Il mélange à nouveau les vingt paires. Ce protocole teste le classement parmi des gestes déjà admissibles. Il ne mesure ni les faux refus ni la qualité du premier rang quand il y a peu de candidats.
+
+Depuis la racine du dépôt avec l’environnement desktop et un cache de qualification sans exclusions, choisir un dossier de sortie inédit.
+
+```sh
+.venv/bin/python scripts/review_witnesses.py --prepare build/lecture-a
+```
+
+Donner uniquement `inputs.png` et `review.json` au lecteur. Chaque ligne montre les 150 ms précédant le retour au neutre, A en bleu et B en orange. Comparer le début, la pente et la forme du retour sur l’axe principal, puis les deux autres consignes et les gaz. Renseigner `reviewer` et compléter `ratings` dans l’ordre des lignes.
+
+- `comparable` si les deux profils et les commandes simultanées sont proches.
+- `different` en cas de décalage net du retour, de profil différent ou de commande simultanée divergente.
+- `uncertain` pour les cas intermédiaires ou ambigus.
+
+Figer la fiche avant dépouillement. Le programme refuse une lecture incomplète ou un échantillon modifié. Répéter avec un second lecteur indépendant avant de discuter les désaccords.
+
+```sh
+.venv/bin/python scripts/review_witnesses.py --score build/lecture-a/review.json
+.venv/bin/python scripts/review_witnesses.py --score doc/annotations/temoins-07d.json
+```
+
+#### Première lecture exploratoire
+
+[Annotations de Codex](annotations/temoins-07d.json) sur la planche anonymisée, sans affichage des réponses gyro, des distances ou des rangs. Cette lecture visuelle par IA ne constitue pas une validation par des pilotes humains.
+
+| Rang révélé après lecture | Comparable | Différent | Incertain |
+|---|---:|---:|---:|
+| 1 | 4 | 3 | 3 |
+| 5 | 2 | 5 | 3 |
+
+Pour une seule source, le premier témoin a été jugé comparable et le cinquième différent. Aucune source ne présente la combinaison inverse. Ces deux décomptes excluent les avis incertains et les égalités. Les 20 paires utilisent 25 gestes distincts. Toutes sont à gaz bas, 12 en tangage et 8 en roulis. Seules 9 comparent deux sessions. Conserver les poids exploratoires et étendre la lecture à des vols inédits et plus variés avant toute calibration.
+
 ## Moteur de conseil en ligne de commande
 
 Le profil `acro-advisor-v1` du lot 0.6-E examine les plages Acro libres de chaque session décodée. L’option `--advisor` ajoute `sessions[].advisor` au rapport d’import. La validation est limitée aux en-têtes Betaflight 2025.12.x reconnus par le dictionnaire du projet. Cette compatibilité concerne la lecture des réglages. Aucune direction de réglage n’est qualifiée.
@@ -155,7 +195,7 @@ Le profil expérimental `acro-diagnostics-v1` de la 0.6-C s’applique aux seuls
 - **Mécanique** — Reprendre les pics persistants des cartes 0.4 sur le gyro brut, ou filtré si le brut manque. Chercher les pics fixes selon les gaz et les rangs 1 à 3 selon le régime mécanique si les pôles sont connus. Pour un rang et un axe, conserver les pistes concurrentes, afficher le support de celle qui couvre le plus de classes puis départager par relief. Les raies et les classes voisines sont corrélées.
 - **Gaz** — Comparer la puissance gyro 20–90 Hz avant et après la transition sur 250 ms. Le fond est le 75ᵉ percentile sur au moins huit fenêtres disjointes hors des vues des variations, à gaz valides variant de moins de 10 points et consigne de l’axe dans ±40 °/s. Exiger au moins 25 (°/s)² après transition et quatre fois chacune des puissances de référence (avant, fond, consignes avant et après). Distinguer hausses et baisses. Ce fond peut provenir d’autres régimes. L’association reste compatible avec plusieurs causes, dont le propwash.
 
-La sévérité affiche l’amplitude et distingue une seule occurrence de plusieurs, sans échelle de danger calibrée. La confiance reste limitée quand le contexte ou la réponse est incomplet, les gaz sont inconnus, moins de trois raies de filtrage sont retenues, ou l’association est indirecte (mécanique, gaz). Une mesure directe ne valide aucune causalité. Aucun témoin automatique à ce stade.
+La sévérité affiche l’amplitude et distingue une seule occurrence de plusieurs, sans échelle de danger calibrée. La confiance reste limitée quand le contexte ou la réponse est incomplet, les gaz sont inconnus, moins de trois raies de filtrage sont retenues, ou l’association est indirecte (mécanique, gaz). Une mesure directe ne valide aucune causalité. Depuis la 0.7-D, les preuves associées à un arrêt proposent des témoins locaux.
 
 ### Recette sur les neuf journaux
 

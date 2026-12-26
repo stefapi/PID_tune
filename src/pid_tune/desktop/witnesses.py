@@ -169,6 +169,8 @@ class DistanceDialog(QDialog):
 
 
 class WitnessDialog(QDialog):
+    pairs_changed = Signal()
+
     def __init__(self, parent, cache, session, event, sessions):
         super().__init__(parent)
         self.setWindowTitle("Trouver un geste similaire · Acro libre")
@@ -481,6 +483,7 @@ class WitnessDialog(QDialog):
         except (sqlite3.Error, OSError, ValueError) as exc:
             self.status.setText(f"Enregistrement impossible · {exc}")
             return
+        self.pairs_changed.emit()
         self.refresh()
 
     def show_distance(self):

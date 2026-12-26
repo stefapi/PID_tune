@@ -1469,8 +1469,16 @@ def check_diagnostics(ex, app):
     assert panel.worker.wait(10000)
     app.processEvents()
     assert len(panel.rows) == 14
+    seen = set()
     for row, c in enumerate(panel.rows):
         panel.grid.selectRow(row)
+        for i, proof in enumerate(c.proofs):
+            panel.proofs.setCurrentIndex(i)
+            is_stop = bool(proof.event and proof.event.kind == "stop")
+            assert panel.similar.isEnabled() == is_stop
+            assert panel.witness_status.text()
+            seen.add(is_stop)
+        panel.proofs.setCurrentIndex(0)
         panel.jump.click()
         proof = c.proofs[0]
         assert ex.plot.pins == [proof.anchor]
@@ -1480,6 +1488,7 @@ def check_diagnostics(ex, app):
         )
         QTimer.singleShot(5, lambda: app.activeModalWidget().reject())
         panel.inspect()
+    assert seen == {False, True}
     panel.filters["family"].setCurrentIndex(1)
     assert len(panel.rows) == 3
     card = panel.card
@@ -1591,6 +1600,46 @@ def test_witness_sessions_and_anchor(tmp_path, app, monkeypatch):
     app.processEvents()
     v.grid.selectRow(next(i for i, e in enumerate(v.rows) if e.anchor == 396786))
     assert v.similar.isEnabled()
+
+    diagnostics = w.diagnostics
+    w.tabs.setCurrentWidget(diagnostics)
+    diagnostics.scan.click()
+    assert diagnostics.worker.wait(15000)
+    app.processEvents()
+    for row, card in enumerate(diagnostics.rows):
+        diagnostics.grid.selectRow(row)
+        for index, proof in enumerate(card.proofs):
+            diagnostics.proofs.setCurrentIndex(index)
+            if "plus proche" in diagnostics.witness_status.text():
+                break
+        else:
+            continue
+        break
+    else:
+        pytest.fail("Aucun témoin local trouvé")
+    before = diagnostics.witness_status.text()
+
+    def inspect_proof(d):
+        assert d.event is proof.event
+        assert d.worker.wait(10000)
+        app.processEvents()
+        assert d.rows
+        candidate = d.rows[0].candidate
+        d.grid.selectRow(0)
+        d.exclude.click()
+        assert diagnostics.witness_status.text() != before
+        d.rejected.setChecked(True)
+        d.grid.selectRow(
+            next(i for i, c in enumerate(d.rows) if c.candidate == candidate)
+        )
+        d.exclude.click()
+        assert diagnostics.witness_status.text() == before
+        d.close()
+        return 0
+
+    monkeypatch.setattr(WitnessDialog, "exec", inspect_proof)
+    diagnostics.find_similar()
+    w.tabs.setCurrentWidget(v)
 
     def inspect(d):
         def wait():

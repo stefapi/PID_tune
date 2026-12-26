@@ -2,7 +2,7 @@
 
 PID Tune importe des journaux Blackbox Betaflight dans une application de bureau Qt sous Linux et Windows ou en ligne de commande. Orangebox décode les vols localement. Le rapport JSON détaille les sessions, les champs disponibles, la cadence, les lacunes temporelles et les balayages CHIRP détectés. Le Tuning Advisor propose des vérifications en ligne de commande. Les directions de réglage restent désactivées.
 
-**Développement 1.0.0a7.dev3 · Comparaison des réponses après arrêt (0.7-C)** — [Notes de version](HISTORY.md) · [Recette de la 0.2 sur les neuf vols](doc/qualification.md#recette-de-la-préversion-100a2)
+**Développement 1.0.0a7.dev4 · Gestes témoins dans les diagnostics (0.7-D)** — [Notes de version](HISTORY.md) · [Recette de la 0.2 sur les neuf vols](doc/qualification.md#recette-de-la-préversion-100a2)
 
 ## Application de bureau
 
@@ -21,6 +21,8 @@ Sélectionner une ligne pour examiner les écarts de consigne et de gaz, les pic
 Choisir **Comparer A/B…** pour examiner les réponses après l’arrêt. **Superposer** affiche les courbes sur les mêmes axes. **Horizon commun seul** isole la durée utilisée pour les écarts B − A. **Inverser A/B** échange les deux gestes.
 
 **Écarter la paire** conserve chaque geste pour les autres comparaisons. Dans **Voir les refus**, choisir **Réintégrer la paire** pour annuler cette décision ou **Comparer manuellement…** pour examiner un témoin hors tolérances. Voir la [recette de comparaison](doc/qualification.md#comparaison-des-réponses-après-arrêt).
+
+Dans **Diagnostics**, analyser la session et sélectionner un passage associé à un arrêt. La ligne sous la sélection indique le nombre de témoins admissibles dans la session et l’instant du plus proche. **Gestes témoins…** ouvre la comparaison et permet d’étendre la recherche aux autres vols de la même machine. Voir le [protocole de relecture à l’aveugle](doc/qualification.md#témoins-dans-les-diagnostics).
 
 ### Valider les contrôles du Tuning Advisor
 

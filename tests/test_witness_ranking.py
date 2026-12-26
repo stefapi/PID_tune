@@ -182,3 +182,31 @@ def test_rank_order_blind_to_gyro(tmp_path, monkeypatch):
     ]
     channels["gyroADC[0]"] = np.random.default_rng(1).normal(size=len(time)) * 1000
     assert run() == before
+
+
+def test_blind_witness_sheet(monkeypatch):
+    from pathlib import Path
+
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1] / "scripts"))
+    from review_witnesses import score, sheet
+
+    a, b, c, d, e, f = map(stop, range(6))
+    pairs = [(5, a, c), (1, d, e), (1, a, b), (5, d, f)]
+    blank = sheet(pairs)
+    assert set(blank) == {"sample", "ratings", "reviewer"}
+    assert blank["ratings"] == [""] * 4
+    ratings = ["different", "uncertain", "comparable", "comparable"]
+    review = dict(blank, reviewer="reader", ratings=ratings)
+    result = score(pairs, review)
+    assert result["only_first"] == 1 and result["only_fifth"] == 0
+    assert result["ranks"][1] == {"comparable": 1, "different": 0, "uncertain": 1}
+    for invalid in (
+        blank,
+        dict(review, reviewer=" "),
+        dict(review, ratings=ratings[:-1]),
+        dict(review, ratings=["?"] * 4),
+    ):
+        with pytest.raises(ValueError):
+            score(pairs, invalid)
+    with pytest.raises(ValueError):
+        score(pairs[::-1], review)

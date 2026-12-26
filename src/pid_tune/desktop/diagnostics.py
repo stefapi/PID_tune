@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import sqlite3
 
 import numpy as np
 from PySide6.QtCore import QSettings, Signal
@@ -17,10 +18,13 @@ from PySide6.QtWidgets import (
 )
 
 from ..analysis.diagnostics import analyze_session
+from ..analysis.events import PROFILE
 from ..analysis.navigation import Selection
+from ..analysis.witness_ranking import rank
+from ..analysis.witnesses import load
 from ..blackbox.settings import AXES
-from ..storage.annotations import Identity, history
-from .events import MESSAGES, NAMES, STATES, EventWorker
+from ..storage.annotations import Identity, history, pair_exclusions
+from .events import MESSAGES, NAMES, STATES, EventWorker, show_witnesses
 from .filtering import FilterDialog
 from .maneuvers import table
 from .regimes import RegimeDialog
@@ -56,21 +60,35 @@ CONTEXT = {
 
 def reviewed_session(cache, session, cancelled):
     blocked = {k for k, v in history(cache, session).items() if v[0].blocked}
-    return analyze_session(
+    report = analyze_session(
         cache,
         session,
         cancelled,
         eligible=lambda method, event: Identity.of(method, event) not in blocked,
     )
+    needs_pool = any(
+        p.event and p.event.kind == "stop" for card in report.cards for p in card.proofs
+    )
+    pool = (
+        load(cache, session, cancelled)
+        if needs_pool and session.get("sha256")
+        else None
+    )
+    return report, pool
 
 
 class DiagnosticsPanel(QWidget):
+    select_session = Signal(object)
+    pairs_changed = Signal()
     finished = Signal()
     open_explorer = Signal()
 
     def __init__(self, explorer):
         super().__init__()
         self.explorer = explorer
+        self.sessions = []
+        self.pool = None
+        self.pairs_changed.connect(self.update_witness)
         self.dirty = False
         self.worker = None
         self.settings = QSettings(
@@ -136,18 +154,24 @@ class DiagnosticsPanel(QWidget):
         row = QHBoxLayout()
         layout.addLayout(row)
         self.proofs = QComboBox()
+        self.proofs.currentIndexChanged.connect(self.update_witness)
         self.proofs.currentTextChanged.connect(self.proofs.setToolTip)
         self.proofs.setMinimumContentsLength(12)
         self.proofs.setSizeAdjustPolicy(
             QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
         )
         row.addWidget(self.proofs, 1)
+        self.similar = QPushButton("Gestes témoins…")
+        self.similar.clicked.connect(self.find_similar)
+        row.addWidget(self.similar)
         self.measure = QPushButton("Mesures…")
         self.measure.clicked.connect(self.inspect)
         row.addWidget(self.measure)
         self.jump = QPushButton("Courbes")
         self.jump.clicked.connect(self.navigate)
         row.addWidget(self.jump)
+        self.witness_status = label()
+        layout.addWidget(self.witness_status)
         row = QHBoxLayout()
         layout.addLayout(row)
         self.note = QLineEdit()
@@ -163,6 +187,7 @@ class DiagnosticsPanel(QWidget):
 
     def invalidate(self):
         self.dirty = self.worker is not None or self.result is not None
+        self.pool = None
         self.result = None
         self.refresh()
         if self.worker:
@@ -174,6 +199,7 @@ class DiagnosticsPanel(QWidget):
         self.dirty = False
         if self.worker:
             self.worker.requestInterruption()
+        self.pool = None
         self.result = None
         s = self.explorer.session
         if s:
@@ -203,7 +229,7 @@ class DiagnosticsPanel(QWidget):
             self.start()
             return
         if job.session is self.explorer.session:
-            self.result = job.result
+            self.result, self.pool = job.result or (None, None)
         self.refresh()
         if job.session is self.explorer.session and job.error:
             self.status.setText(job.error)
@@ -281,6 +307,7 @@ class DiagnosticsPanel(QWidget):
 
     def select(self, row, *_):
         self.proofs.clear()
+        self.update_witness()
         self.note.clear()
         self.detail.clear()
         for widget in (
@@ -312,12 +339,56 @@ class DiagnosticsPanel(QWidget):
             else "amplitude extrême"
         )
         self.detail.setText(
-            f"{RULES[c.rule]} · {c.count}/{c.eligible} {unit} · {amplitude} et multiplicité, sévérité non calibrée. {quality}. Aucun témoin apparié.\n"
+            f"{RULES[c.rule]} · {c.count}/{c.eligible} {unit} · {amplitude} et multiplicité, sévérité non calibrée. {quality}.\n"
             + CONTEXT[c.family]
         )
         for p in c.proofs:
             t = (p.at_us - self.explorer.session["first_us"]) / 1e6
             self.proofs.addItem(f"{t:.3f} s · {p.detail}")
+
+    def update_witness(self):
+        self.similar.setEnabled(False)
+        self.witness_status.clear()
+        index = self.proofs.currentIndex()
+        if index < 0 or not self.result:
+            return
+        event = self.card.proofs[index].event
+        if not event or event.kind != "stop":
+            self.witness_status.setText(
+                "Aucun témoin · recherche réservée aux arrêts Acro."
+            )
+            return
+        key = Identity.of(PROFILE, event)
+        origin = (
+            next((s for s in self.pool.stops if s.identity == key), None)
+            if self.pool
+            else None
+        )
+        if not origin or origin.blocked:
+            self.witness_status.setText(
+                "Témoin indisponible · arrêt source non identifié ou exclu."
+            )
+            return
+        self.similar.setEnabled(True)
+        try:
+            matches = rank(
+                origin,
+                [self.pool],
+                excluded=pair_exclusions(self.explorer.cache, origin),
+            ).matches
+        except (OSError, sqlite3.Error, ValueError) as exc:
+            self.witness_status.setText(f"Témoins indisponibles · {exc}")
+            return
+        if matches:
+            best = matches[0].comparison.candidate
+            t = (best.identity.at_us - self.explorer.session["first_us"]) / 1e6
+            text = f"Témoins admissibles dans cette session · {len(matches)} · plus proche à {t:.3f} s"
+        else:
+            text = "Aucun témoin admissible dans cette session · voir les refus ou élargir la recherche."
+        self.witness_status.setText(text)
+
+    def find_similar(self):
+        show_witnesses(self, self.card.proofs[self.proofs.currentIndex()].event)
 
     def coverage(self):
         d = QDialog(self)

@@ -1,5 +1,9 @@
 # Notes de version
 
+## 1.0.0a7.dev4 · Jalon 0.7-D · En développement
+
+Chaque arrêt cité dans un diagnostic de contrôle ou d’autorité donne accès à ses gestes témoins. Le nombre de candidats locaux suit la sélection et les exclusions. Un outil de relecture compare à l’aveugle les consignes et les gaz des témoins de rangs 1 et 5.
+
 ## 1.0.0a7.dev3 · Jalon 0.7-C · En développement
 
 La comparaison A/B aligne les réponses sur le retour au neutre. Elle recalcule neuf mesures sur la durée commune et explique les écarts indisponibles. Les courbes peuvent être juxtaposées ou superposées. L’exclusion réversible concerne uniquement la paire. Les comparaisons manuelles hors critères portent la mention « Conditions différentes ».
