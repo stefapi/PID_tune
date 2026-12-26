@@ -1,5 +1,9 @@
 # Notes de version
 
+## 1.0.0a5.dev3 · Jalon 0.5-C · En développement
+
+Le suivi PID isole les répétitions CHIRP, vérifie la phase et l’axe et donne accès aux fenêtres natives. Les vues de Bode du vol libre et du CHIRP indiquent les bandes exploitables et expliquent les coupures indéterminées. Le dictionnaire d’import v4 ajoute les paramètres du balayage et peut entraîner un redécodage.
+
 ## 1.0.0a5.dev2 · Jalon 0.5-B · En développement
 
 Le suivi PID repère les attaques, arrêts et inversions candidats en Acro libre. Le pilote peut examiner et exclure des groupes de gestes, consulter la dispersion par gaz et comparer la répétabilité fréquentielle au vote historique. Le premier import peut entraîner un redécodage.

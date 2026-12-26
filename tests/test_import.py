@@ -301,6 +301,24 @@ def test_corpus(tmp_path, name, expected):
     assert [x["axis"] for x in s["chirp"]] == ["roll", "pitch", "yaw"] * 2
     assert s["nominal_hz"] == 2000
     assert not s["capabilities"]["tuning"]
+    from pid_tune.analysis.chirp import analyze_session, combine
+
+    sweeps = analyze_session(cache, s)
+    assert len(sweeps) == 6
+    assert all(
+        not q.reason
+        and not q.rejected
+        and q.stop - q.first in (39999, 40000)
+        and abs(q.duration * s["measured_hz"] - (q.stop - q.first)) < 20
+        for q in sweeps
+    )
+    for axis in ("roll", "pitch", "yaw"):
+        ref = combine([q for q in sweeps if q.axis == axis])
+        assert ref and ref.curve.bands
+        if path.name == "8.bbl" and axis == "roll":
+            assert ref.curve.status == "gap" and ref.curve.cutoff_hz is None
+        else:
+            assert ref.curve.cutoff_hz is not None
     if path.name == "8.bbl":
         # First I frame. Unsigned time, ZigZag gyro, motorOutput minimum 48.
         with path.open("rb") as source:

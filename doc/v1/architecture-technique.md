@@ -260,6 +260,10 @@ Le dialogue de comparaison partage un curseur et une plage fréquentielle entre 
 
 ### CHIRP et comparaison fréquentielle
 
+En 0.5-C, `analysis.chirp` relit uniquement les colonnes utiles de la session sur un fil de travail Qt annulable. Le dictionnaire v4 décode les bornes en dixièmes de hertz et la durée en secondes. Le profil `bf-chirp-h1-v1` limite le calcul aux révisions vérifiées. Chaque `Sweep` conserve sa plage native, son motif éventuel et les contributions spectrales par fenêtre. Le dialogue recalcule la référence en mémoire à chaque exclusion. La sélection Acro et les données du conseiller restent inchangées.
+
+`analysis.bode` applique les mêmes règles de plateau, phase et coupure aux transferts déjà masqués de chaque voie. La pente partage le calcul de `filtering.group_delay`. Les critères et leurs limites sont détaillés dans la [recette](../qualification.md#référence-chirp-et-bode).
+
 Détecter l’activité par des règles de firmware versionnées combinant états de vol et indices de balayage. Ne pas fixer un index de debug universel. Documenter l’axe explicite ou inféré et rejeter les ambiguïtés. Conserver chaque répétition séparément. Estimer H par répétition, puis comparer les valeurs complexes avant agrégation. Pour le corpus actuel, conserver à titre expérimental la règle du [banc CHIRP](../vols_chirp.py) sur deux répétitions, cohérence ≥ 0,8 et désaccord relatif ≤ 15 %. Une répétition unique ne mesure pas la répétabilité.
 
 Comparer à la sélection libre via une grille commune limitée à la résolution la plus faible. Interpoler réel et imaginaire entre voisins valides uniquement. Sur les points communs, calculer la médiane de la valeur absolue de H_libre/H_CHIRP − 1 en excluant les références quasi nulles. Renvoyer les fréquences et exclusions, y compris si le résultat est vide. Afficher les différences de feedforward, de mode, de tension et de régime quand ces informations existent. Garder les références expérimentales distinctes du profil de production.

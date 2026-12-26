@@ -2,7 +2,7 @@
 
 PID Tune importe des journaux Blackbox Betaflight dans une application de bureau Qt sous Linux et Windows ou en ligne de commande. Orangebox décode les vols localement. Le rapport JSON détaille les sessions, les champs disponibles, la cadence, les lacunes temporelles et les balayages CHIRP détectés. Les conseils de réglage restent désactivés à ce stade.
 
-**Développement 1.0.0a5.dev2 · Gestes en Acro libre (0.5-B)** — [Notes de version](HISTORY.md) · [Recette de la 0.2 sur les neuf vols](doc/qualification.md#recette-de-la-préversion-100a2)
+**Développement 1.0.0a5.dev3 · Référence CHIRP et Bode (0.5-C)** — [Notes de version](HISTORY.md) · [Recette de la 0.2 sur les neuf vols](doc/qualification.md#recette-de-la-préversion-100a2)
 
 ## Application de bureau
 
@@ -67,6 +67,15 @@ La plage affichée en haut suit les courbes. Les résultats restent attachés à
 4. **Exclure le groupe** retire localement les contextes qui se chevauchent sur cet axe. **Annuler les exclusions** les rétablit. **Ouvrir dans Courbes** rejoint les trames enregistrées. La fermeture du dialogue abandonne les exclusions.
 
 Les seuils sont exploratoires. Les candidats ne constituent ni un diagnostic de réglage ni une validation de la réponse à l’échelon. Voir la [méthode et ses limites](doc/qualification.md#gestes-candidats-en-acro-libre).
+
+### Examiner un balayage CHIRP
+
+1. Importer `20250907_aosmini_00.bbl` et ouvrir **Suivi PID → CHIRP · session…**. Le calcul porte sur la session entière, indépendamment de la plage Acro.
+2. Choisir un passage. **Ouvrir le balayage** retrouve les signaux dans l’explorateur. Dans **Fréquences**, sélectionner une raie puis **Ouvrir la fenêtre dominante** pour retrouver la fenêtre de plus forte puissance de consigne.
+3. Choisir **Référence répétable de l’axe**. Exclure puis réintégrer une répétition pour voir ce qui reste mesurable. Les exclusions disparaissent à la fermeture du dialogue.
+4. Lire le gain, la phase, la cohérence, le retard apparent et la première coupure à −3 dB. En vol libre, retrouver la même présentation dans **Welch et Wiener… → Bode · vol libre** après analyse. Le feedforward radio suit une voie distincte. Les deux réponses restent séparées.
+
+La [recette CHIRP](doc/qualification.md#référence-chirp-et-bode) précise les deux révisions prises en charge et les motifs de refus.
 
 ### Vérifier les mesures du futur conseiller
 

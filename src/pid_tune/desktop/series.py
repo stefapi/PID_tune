@@ -52,6 +52,9 @@ class Curves(QWidget):
         left = 95
         return left, max(1, self.width() - left - 48)
 
+    def tick_label(self, value):
+        return f"{value:.3g} {self.unit}"
+
     def draw(self, p):
         left, w = self.x_geometry()
         h = (self.height() - 28) / len(self.labels)
@@ -70,7 +73,7 @@ class Curves(QWidget):
             p.drawText(
                 pos - 30,
                 self.height() - 7,
-                f"{start + span * j / ticks:.3g} {self.unit}",
+                self.tick_label(start + span * j / ticks),
             )
         if start < 0 < end:
             p.setPen(QPen(QColor("#8b9db6"), 1, Qt.PenStyle.DashLine))

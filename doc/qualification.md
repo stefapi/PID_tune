@@ -2,6 +2,34 @@
 
 La [préversion 1.0.0a2](../HISTORY.md) couvre les jalons 0.1 et 0.2 du [plan](v1/plan-developpement.md). Le noyau importe les journaux en lecture seule, l’interface Qt permet de vérifier les résultats et d’exporter des sélections natives.
 
+## Référence CHIRP et Bode
+
+### Ce que mesure le transfert
+
+Le profil expérimental `bf-chirp-h1-v1` couvre les révisions Betaflight [9d3558c3f](https://github.com/betaflight/betaflight/blob/9d3558c3f/src/main/flight/pid.c#L1314) et [db7df6e48](https://github.com/betaflight/betaflight/blob/db7df6e48/src/main/flight/pid.c#L1314). Le calcul PID ajoute le CHIRP à la consigne avant l’erreur de vitesse. [Blackbox](https://github.com/betaflight/betaflight/blob/9d3558c3f/src/main/blackbox/blackbox.c#L1278) enregistre cette consigne et le gyro filtré en °/s. Le [feedforward](https://github.com/betaflight/betaflight/blob/9d3558c3f/src/main/flight/pid.c#L1396) dépend de la voie radio. La réponse mesurée en boucle fermée inclut donc les actions simultanées du pilote. Elle ne donne ni les marges de stabilité ni une compensation de F.
+
+### Qualification des répétitions
+
+- Partir des passages demandés dans la chronologie. Exiger une révision vérifiée, le debug CHIRP, une horloge exploitable et un passage armé en Acro sans interruption ni défaut de réception. Garder les passages incertains pour inspection.
+- Retirer les zéros de début et de fin de `debug[0]`. Le mode peut rester actif après l’excitation. Dérouler la phase en radians après division par 5 000 et vérifier sa progression selon la [loi exponentielle](https://github.com/betaflight/betaflight/blob/9d3558c3f/src/main/common/chirp.c). Tolérer au plus le plus grand de 3 échantillons ou 0,1 % de la longueur nominale, et de 1 cycle ou 0,2 % du nombre total de cycles pour la phase. Exiger une fréquence finale sous Nyquist. Convertir les fréquences programmées par le rapport cadence mesurée / cadence nominale.
+- Vérifier l’axe inféré à l’import par projection de la consigne centrée sur la phase dans la plage 10–60 Hz. Exiger au moins 32 points et un module moyen multiplié par √2 atteignant la moitié de l’écart type, avec un plancher de 10⁻⁶ °/s.
+- Estimer H1 par le rapport du spectre croisé consigne–gyro à la densité de puissance de la consigne. Reprendre le fenêtrage Hann, le recouvrement de 50 % et le contrôle de dérive de Welch. Exiger 12 fenêtres, une fréquence parcourue dans une fenêtre retenue, une puissance d’entrée ≥ 10⁻⁵ du maximum avec plancher absolu de 10⁻¹² et une cohérence ≥ 0,80. Le balayage ne visite chaque fréquence qu’une fois. La répétabilité est donc évaluée entre passages distincts. La cohérence seule peut être élevée avec une seule fenêtre dominante.
+- Sur la même grille et le même axe, prendre la moyenne complexe à poids égaux des passages inclus et la cohérence minimale. Exiger au moins deux passages disjoints et, pour chaque paire, |H₁ − H₂| / |(H₁ + H₂) / 2| ≤ 15 %. Écarter toute moyenne de paire quasi nulle. L’écart médian affiché inclut les raies communes avant ce dernier filtre de dispersion.
+
+### Lecture des deux vues de Bode
+
+Le vol libre conserve le masque du Welch historique. Chaque voie déroule la phase par bande continue. Le retard apparent vaut l’opposé de la pente locale de phase en fonction de la pulsation, par régression sur cinq raies consécutives. Il comprend la dynamique de la boucle. Les deux raies de chaque bord restent vides.
+
+Le plateau est la médiane des trois premières raies positives en dB, toutes qualifiées, sous 12 Hz ou à 12 Hz et d’étendue ≤ 1,5 dB. Interpoler linéairement en dB et en Hz le premier franchissement descendant à −3 dB sous ce plateau. Distinguer une bande interrompue avec reprise ultérieure et une fin de couverture sans franchissement. Aucun trou n’est comblé.
+
+### Recette T03 et T15 · référence
+
+Reproduire le [tableau par session et par axe](diagnostic-chirp.csv) avec `.venv/bin/python scripts/diagnose_chirp.py > doc/diagnostic-chirp.csv`. Les sept fichiers modernes donnent 42 passages de 39 999 ou 40 000 échantillons, 77 fenêtres par passage et aucun rejet d’horloge. Les 21 paires donnent 908 raies communes, dont 838 répétables et 693 avec retard calculable. Les fréquences sont comptées séparément pour chaque axe et chaque session.
+
+La coupure est mesurable sur 20 paires. Sur `8.bbl` en roulis, la première bande s’arrête à 27,62 Hz et la suivante commence à 35,51 Hz. La coupure reste indéterminée. La cadence mesurée de 2 020,02 Hz explique les durées proches de 19,8 s pour 20 s programmées.
+
+Les tests synthétiques contrôlent le signe du retard, le franchissement interpolé, les trous, les désaccords de phase et les refus. La recette Qt couvre l’exclusion, la réintégration et l’accès à une fenêtre native. Ces seuils restent exploratoires sur ce corpus. La comparaison chiffrée avec le vol libre et la confrontation au banc historique relèvent du lot 0.5-E.
+
 ## Gestes candidats en Acro libre
 
 Le profil exploratoire [acro-gestures-v1](../src/pid_tune/analysis/maneuvers.py) complète le suivi PID. Les seuils de détection et d’influence sont à calibrer. Les résultats restent distincts des contributions de la 0.3-C, de la qualification de Welch, des reconstructions de Wiener et des faits du conseiller.

@@ -43,7 +43,7 @@ def test_desktop_session_selection_and_export(app, tmp_path, monkeypatch):
     assert window.sessions.count() == 3
     assert window.sessions.currentRow() == 1 and window.tabs.isVisible()
     assert window.stats[2].text() == "256"
-    assert window.settings.rowCount() == 57
+    assert window.settings.rowCount() == 60
     assert not window.overview.grab().isNull()
     window.sessions.setCurrentRow(0)
     assert not window.tabs.isVisible() and window.title.text() == "Erreur"
@@ -310,6 +310,7 @@ def test_aos_mini_model_and_native_csv(app, tmp_path):
     assert reopened.views["Moteurs AOS"] == ex.views["Moteurs AOS"]
     assert reopened.reference() == reference
     check_maneuver_navigation(reopened)
+    check_chirp_navigation(reopened, app)
     check_noise_navigation(reopened)
     reopened.close()
 
@@ -833,12 +834,14 @@ def test_response_dialog_and_native_window(two_flights, monkeypatch):
     dialog.show()
     assert "montée" in dialog.info.text()
     assert dialog.windows.count() == 116
-    for i in range(3):
+    assert dialog.bode.plot.lines
+    for i in range(4):
         dialog.tabs.setCurrentIndex(i)
         assert not dialog.grab().isNull()
     dialog.axis.setCurrentIndex(1)
     assert not dialog.open_button.isEnabled() and dialog.windows.count() == 0
     assert "montée" not in dialog.info.text()
+    assert not dialog.bode.plot.lines
     dialog.close()
 
     from pid_tune.desktop.comparison import ComparisonDialog
@@ -1354,3 +1357,27 @@ def check_maneuver_navigation(ex):
     d.open_button.click()
     assert d.target == (2, e.first, e.stop)
     d.close()
+
+
+def check_chirp_navigation(ex, app):
+    from pid_tune.desktop.chirp import ChirpDialog
+    from pid_tune.desktop.tracking import LABELS
+
+    d = ChirpDialog(ex, ex, LABELS)
+    d.show()
+    assert d.worker.wait(10000)
+    app.processEvents()
+    assert len(d.results) == 6
+    d.mode.setCurrentIndex(1)
+    assert d.plot.plot.lines and "−3 dB" in d.plot.summary.text()
+    d.exclude.click()
+    assert not d.plot.plot.lines and not d.freq.rowCount()
+    d.exclude.click()
+    assert d.plot.plot.lines
+    d.mode.setCurrentIndex(0)
+    d.tabs.setCurrentIndex(1)
+    assert d.window_button.isEnabled()
+    d.window_button.click()
+    axis, start, stop = d.target
+    assert axis == 0 and stop - start == d.current.size
+    assert d.current.first <= start < stop <= d.current.stop

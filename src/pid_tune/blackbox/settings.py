@@ -3,7 +3,7 @@
 import re
 from dataclasses import dataclass
 
-DICTIONARY_VERSION = 3
+DICTIONARY_VERSION = 4
 AXES = ("roll", "pitch", "yaw")
 
 
@@ -17,6 +17,9 @@ class Setting:
 
 # Labels are part of the schema. Never infer an axis from a short vector.
 SETTINGS = {
+    "chirp_frequency_start_deci_hz": Setting("dHz"),
+    "chirp_frequency_end_deci_hz": Setting("dHz"),
+    "chirp_time_seconds": Setting("s"),
     "looptime": Setting("µs", legacy=""),
     "pid_process_denom": Setting("count", legacy=""),
     "rpm_filter_weights": Setting("%", ("1", "2", "3")),

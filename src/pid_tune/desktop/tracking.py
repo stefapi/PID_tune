@@ -18,7 +18,9 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from ..analysis.navigation import Selection
 from ..analysis.tracking import Filters, Tracking, tracking
+from .chirp import ChirpDialog
 from .comparison import ComparisonDialog, conditions
 from .contributions import ContributionsDialog
 from .evidence import EvidenceDialog
@@ -71,9 +73,14 @@ class TrackingPanel(QWidget):
         self.worker: TrackingThread | None = None
         self.result: Tracking | None = None
         layout = QVBoxLayout(self)
+        self.chirp = QPushButton("CHIRP · session…")
+        self.chirp.clicked.connect(self.open_chirp)
         self.preview = text_label()
         self.preview.setObjectName("eyebrow")
-        layout.addWidget(self.preview)
+        heading = QHBoxLayout()
+        heading.addWidget(self.preview, 1)
+        heading.addWidget(self.chirp)
+        layout.addLayout(heading)
         self.inputs = QWidget()
         controls = QVBoxLayout(self.inputs)
         controls.setContentsMargins(0, 0, 0, 0)
@@ -347,6 +354,34 @@ class TrackingPanel(QWidget):
             next((i for i, a in enumerate(analysis.axes) if a.contributions), 0)
         )
         self.navigate(dialog, analysis)
+
+    def open_chirp(self):
+        ex = self.explorer
+        session = ex.session
+        dialog = ChirpDialog(self, ex, LABELS)
+        if dialog.exec() and dialog.target and ex.session is session:
+            axis, start, end = dialog.target
+            self.open_explorer.emit()
+            data = ex.plot.traces
+            if data:
+                indices = range(3) if axis is None else (axis,)
+                names = [
+                    f"{name}[{i}]" for i in indices for name in ("setpoint", "gyroADC")
+                ]
+                names.append("debug[0]")
+                if axis is not None:
+                    names.append(f"axisF[{axis}]")
+                ref = Selection(
+                    int(data.x[start]),
+                    int(data.x[end - 1]) + 1,
+                    (),
+                    axis or 0,
+                    "CHIRP",
+                    tuple(names),
+                )
+                ex.restore(ref.encode(data))
+                ex.show_frames(start, end)
+        dialog.deleteLater()
 
     def open_gestures(self):
         if self.result:

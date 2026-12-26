@@ -17,8 +17,10 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
 )
 
+from ..analysis.bode import free_bode
 from ..analysis.response import MIN_BAND_HZ, MIN_WINDOWS, Response, Spectrum
 from ..analysis.tracking import Tracking
+from .bode import BodeView
 from .series import COLORS, Curves, Series
 
 BLOCKERS = {
@@ -181,6 +183,8 @@ class ResponseDialog(QDialog):
             "Cohérence brute avant qualification. Non définie si un canal est nul ou avec moins de deux fenêtres."
         )
         self.tabs.addTab(self.table, "Fréquences")
+        self.bode = BodeView()
+        self.tabs.addTab(self.bode, "Bode · vol libre")
         layout.addWidget(self.tabs)
         self.info = label()
         layout.addWidget(self.info)
@@ -237,6 +241,7 @@ class ResponseDialog(QDialog):
         self.table.setRowCount(0)
         self.open_button.setEnabled(bool(r and len(r.spectrum.starts)))
         plot_responses(self.transfer, self.step, [r])
+        self.bode.display(free_bode(r.spectrum) if r else None)
         if not r:
             self.summary.setText(
                 "Welch et Wiener indisponibles · " + (blockers or "cadence inconnue")
