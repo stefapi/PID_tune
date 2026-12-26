@@ -1,5 +1,6 @@
 """Summarize validation cards from a pid-tune --advisor JSON batch on stdin."""
 
+import argparse
 import csv
 import json
 import sys
@@ -30,8 +31,53 @@ def rows(batch):
                 )
 
 
+def witnesses(batch):
+    yield (
+        "file",
+        "session",
+        "source",
+        "hit",
+        "status",
+        "rank",
+        "witness",
+        "distance",
+        "counterexample",
+    )
+    for record in batch["files"]:
+        for session in record.get("sessions", ()):
+            if "advisor" not in session:
+                continue
+            for key, passage in session["advisor"]["passages"].items():
+                row = (
+                    record["file"],
+                    session["index"],
+                    key,
+                    passage["hit"],
+                    passage["witness_status"],
+                )
+                if not passage["witnesses"]:
+                    yield (*row, None, None, None, None)
+                for w in passage["witnesses"]:
+                    yield (
+                        *row,
+                        w["rank"],
+                        w["passage_id"],
+                        round(w["distance"], 7),
+                        w["counterexample"],
+                    )
+
+
 if __name__ == "__main__":
     writer = csv.writer(sys.stdout, lineterminator="\n")
+    parser = argparse.ArgumentParser()
+    parser.add_argument(
+        "--witnesses",
+        action="store_true",
+        help="list stop passages and their local controls",
+    )
+    if parser.parse_args().witnesses:
+        writer.writerows(witnesses(json.load(sys.stdin)))
+        sys.exit(0)
     writer.writerow(
         [
             "file",

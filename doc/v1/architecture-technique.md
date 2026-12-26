@@ -229,6 +229,10 @@ Les écarts B − A dépendent de la compatibilité des mesures. L’inversion �
 
 Le banc `scripts/review_witnesses.py` sépare la présentation des entrées du dépouillement. L’empreinte de la fiche lie les identités ordonnées et les quatre séries présentées. Le lecteur ne reçoit ni les rangs, ni les distances, ni les réponses. Les décisions de cette étude restent séparées des exclusions SQLite.
 
+**Preuves 0.7-E.** `advisor/controls.py` associe les arrêts complets aux contrôles `pid.stop` et `motors.low`. Les mesures de la carte et du passage proviennent de la même fonction `stop_proofs`. Le moteur classe les entrées locales une fois par arrêt et réutilise le classement pour les deux règles. Il conserve les rangs après vérification des réponses. Les liens orientés référencent des passages du même axe et de la même règle dans la session. Cette représentation évite de sérialiser récursivement les témoins.
+
+`advisor.inspect_session` produit le rapport et les arrêts natifs pour la vue Qt. La CLI exporte uniquement le rapport. La révision SHA-256 de la carte dépend de la session, des profils, des paramètres évalués, du résultat et des preuves avec leurs liens. Une exclusion de paire retire le rapport affiché avant de relancer le calcul dans un thread interruptible. Chaque ouverture relit les annotations. Le masquage dans QSettings est indexé par session, profil et révision. Une carte modifiée redevient visible. Le JSON exporté est un instantané.
+
 En V1.0, un événement source produit une liste ordonnée de voisins. La V1.1 pourra appliquer une affectation bipartite de coût minimal, avec possibilité de rester sans paire, sur le même ensemble de candidats. Ne jamais réutiliser les sorties à expliquer pour sélectionner le groupe contrôle.
 
 ### Spectres et réponse

@@ -183,6 +183,38 @@ Les seuils de détection suivent les [critères des diagnostics](#diagnostics-en
 
 Sur le premier AOS Mini, contrôler 3 rebonds candidats sur 8 arrêts complets en roulis. Exclure dans Événements l’arrêt de la preuve retenue puis relancer avec le même cache. Le résultat passe à 2/7. Seules les règles fondées sur les événements annotés utilisent ces exclusions. Les mesures continues et les fronts indépendants du suivi PID conservent leurs propres populations.
 
+### Preuves et contre-exemples du conseil
+
+En 0.7-E, **Diagnostics → Preuves Advisor…** affiche les 22 contrôles de la session. La fenêtre utilise le même moteur que `--advisor` sans objectif de lacet. Pour les six règles hors arrêt, chaque mesure disponible ouvre son passage source. Le champ `not_applicable` indique que la méthode de comparaison des arrêts ne convient pas à ces règles.
+
+Pour `pid.stop` et `motors.low`, `passage_ids` énumère la population complète de la carte. Le premier identifiant correspond à la preuve représentative de `evidence_ids`. Chaque entrée de `passages` donne une référence native, les mesures, le résultat du critère local (`hit`) et les liens `witnesses`. Le statut de la carte porte sur son passage représentatif. Chaque autre passage possède son propre statut.
+
+1. Classer les entrées de la session en mode normal, hors exclusions. Garder les cinq premiers candidats avant toute lecture de leurs résultats pour l’appariement.
+2. Exiger une réponse complète de même méthode sur 250 ms. Pour les moteurs, exiger aussi les gaz bas et une marge mesurable. Un candidat retiré conserve sa place vide dans le classement.
+3. Marquer `counterexample` uniquement si la source présente le critère et le témoin en est exempt. Pour le rebond, le critère est le pic inverse maintenu sans commande opposée. Pour les moteurs, c’est un contact détecté. Un contre-exemple limite la généralisation du constat sans démontrer sa cause ni modifier la confiance dans une action.
+
+Le statut `no_source` indique l’absence de passage évaluable, `source_unavailable` une identité introuvable, `no_eligible_input` l’absence de geste admissible et `no_qualified_response` l’absence de réponse exploitable parmi les candidats affichables. `matched` indique au moins un lien qualifié.
+
+À partir du JSON de la recette T21, reproduire le [relevé des témoins](temoins-advisor.csv).
+
+```sh
+.venv/bin/python scripts/summarize_advisor.py --witnesses < build/advisor.json > build/temoins.csv
+cmp build/temoins.csv doc/temoins-advisor.csv
+```
+
+| Contrôle | Sources | Avec témoin | Sans entrée comparable | Sans réponse qualifiée | Liens orientés | Dont contre-exemples |
+|---|---:|---:|---:|---:|---:|---:|
+| Rebond candidat | 83 | 54 | 24 | 5 | 144 | 21 |
+| Moteurs à gaz bas | 79 | 54 | 20 | 5 | 144 | 17 |
+
+Ces effectifs se recouvrent. Un arrêt peut intervenir dans les deux règles et servir à plusieurs comparaisons. Les 198 cartes conservent les mêmes résultats que la recette T21.
+
+Sur `20250907_aosmini_00.bbl`, choisir **Rebond candidat → Roulis**. Le passage à 229,751 s a trois témoins, dont un contre-exemple au rang 3 à 232,647 s. Ouvrir les courbes et vérifier les curseurs. Sur le lacet, vérifier le refus de comparaison faute de réponse qualifiée.
+
+- Masquer la carte puis la réafficher depuis **Inclure masqués**. Les mesures, liens et révisions restent identiques.
+- Écarter cette paire. Pendant le recalcul, les anciennes preuves deviennent inaccessibles. Le passage conserve deux témoins et la carte reste à 3/8 avec une nouvelle `revision`. Réintégrer la paire depuis les refus.
+- Exclure l’arrêt représentatif dans Événements puis rouvrir les preuves. Le taux passe à 2/7 et l’arrêt disparaît aussi des témoins. Relancer la CLI pour actualiser tout export antérieur.
+
 ## Diagnostics en Acro libre
 
 Le profil expérimental `acro-diagnostics-v1` de la 0.6-C s’applique aux seuls segments Acro libre de la session. Relancer `python scripts/diagnose_diagnostics.py > doc/diagnostics.csv` dans l’environnement du projet. Le [relevé par axe et famille](diagnostics.csv) conserve les lignes sans résultat. La couverture porte sur la famille entière, le dénominateur de chaque constat se limite à sa règle et à son régime.

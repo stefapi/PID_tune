@@ -32,7 +32,7 @@ def paired(ref, method, *measures):
     )
 
 
-def stops(data, axis, items, motor=False):
+def stop_cases(axis, items, motor=False):
     cases = [
         e
         for e in items
@@ -44,21 +44,20 @@ def stops(data, axis, items, motor=False):
             for e in cases
             if e.gas and e.gas.state == "low" and e.response.margin is not None
         ]
-    if not cases:
-        return Observation(
-            missing="no_low_stop_with_motors" if motor else "no_complete_stop"
-        )
+    return cases
+
+
+def longest(e):
+    return max((c.end_ms - c.start_ms for c in e.response.contacts), default=0)
+
+
+def stop_proofs(data, e, motor):
+    axis = e.axis
     i = AXES.index(axis)
     fields = [f"setpoint[{i}]", f"gyroADC[{i}]", "setpoint[3]"]
     if motor:
-
-        def longest(e):
-            return max((c.end_ms - c.start_ms for c in e.response.contacts), default=0)
-
-        hits = [e for e in cases if e.response.contacts]
-        e = max(hits or cases, key=longest)
         fields.extend(["motorMargin", "vbatLatest"])
-        if hits:
+        if e.response.contacts:
             contact = max(e.response.contacts, key=lambda c: c.end_ms - c.start_ms)
             fields.extend(
                 [contact.motor, contact.motor.replace("motorPercent", "eRPM")]
@@ -68,19 +67,32 @@ def stops(data, axis, items, motor=False):
             ("margin_percent", e.response.margin, "%"),
         )
     else:
-        hits = [e for e in cases if e.response.rebound]
-        e = max(hits or cases, key=lambda e: e.response.inverse_dps)
         fields.extend([f"axisP[{i}]", f"axisD[{i}]", "motorMargin"])
         measures = (
             ("inverse_dps", e.response.inverse_dps, "deg/s"),
             ("error_rms", e.response.rms, "deg/s"),
         )
     ref = link(data, axis, *e.view, e.anchor, fields)
+    return paired(ref, e.response.method, *measures)
+
+
+def stop_hit(e, motor):
+    return bool(e.response.contacts if motor else e.response.rebound)
+
+
+def stops(data, axis, items, motor=False):
+    cases = stop_cases(axis, items, motor)
+    if not cases:
+        return Observation(
+            missing="no_low_stop_with_motors" if motor else "no_complete_stop"
+        )
+    hits = [e for e in cases if stop_hit(e, motor)]
+    e = max(hits or cases, key=longest if motor else lambda e: e.response.inverse_dps)
     return Observation(
         len(hits),
         len(cases),
         "complete_stops",
-        paired(ref, e.response.method, *measures),
+        stop_proofs(data, e, motor),
         "few_stops",
         ("representative_stop",),
         not hits,

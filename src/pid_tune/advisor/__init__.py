@@ -1,19 +1,22 @@
 """Offline validation of inspection cards on one complete free-flight session."""
 
+import hashlib
+import json
 from dataclasses import asdict
 
-from ..analysis import diagnostics, events
+from ..analysis import diagnostics, events, witness_ranking
 from ..analysis.explorer import Traces
 from ..analysis.navigation import Selection
 from ..analysis.tracking import tracking
 from ..blackbox.settings import AXES, DICTIONARY_VERSION
 from ..storage.annotations import Identity, history
 from . import observations as obs
+from .controls import STOP_RULES, passages
 from .rules import FIRMWARE, PROFILE, RULES, Observation, evaluate
 
 
-def snapshot(cache, s):
-    timeline = events.analyze_session(cache, s)
+def snapshot(cache, s, cancelled):
+    timeline = events.analyze_session(cache, s, cancelled)
     records = history(cache, s)
     blocked = {key for key, versions in records.items() if versions[0].blocked}
 
@@ -21,7 +24,9 @@ def snapshot(cache, s):
         return Identity.of(method, e) not in blocked
 
     items = [e for e in timeline.events if eligible(timeline.method, e)]
-    report = diagnostics.analyze_session(cache, s, timeline=timeline, eligible=eligible)
+    report = diagnostics.analyze_session(
+        cache, s, cancelled, timeline=timeline, eligible=eligible
+    )
     cards = {
         (c.axis, c.rule): c
         for c in report.cards
@@ -33,7 +38,7 @@ def snapshot(cache, s):
     reference = Selection(
         int(data.x[0]), int(data.x[-1]) + 1, (), 0, "Advisor", ("gyroADC[0]",)
     ).encode(data)
-    analysis = tracking(cache, s, reference)
+    analysis = tracking(cache, s, reference, cancelled=cancelled)
     facts = {}
     for result in analysis.axes:
         axis = result.axis
@@ -51,14 +56,25 @@ def snapshot(cache, s):
         facts["feedforward.attack", axis] = obs.tracking_input(data, result)
         if axis == "yaw":
             facts["yaw.feel", axis] = obs.tracking_input(data, result, True)
-    return facts, len(timeline.events) - len(items)
+    return (
+        facts,
+        len(timeline.events) - len(items),
+        *passages(cache, data, items, cancelled),
+    )
 
 
 def analyze_session(cache, session, objective=None):
+    report, _ = inspect_session(cache, session, objective=objective)
+    return report
+
+
+def inspect_session(cache, session, cancelled=lambda: False, *, objective=None):
     if objective not in (None, "preserve", "progressive", "responsive"):
         raise ValueError("Objectif inconnu")
     family = session["family"]
     facts = {}
+    sources = {}
+    stops = {}
     excluded = None
     missing = "unsupported_firmware"
     if family == FIRMWARE:
@@ -67,16 +83,47 @@ def analyze_session(cache, session, objective=None):
         elif not session["free_flight_ranges"]:
             missing = "no_free_flight"
         else:
-            facts, excluded = snapshot(cache, session)
+            facts, excluded, sources, stops = snapshot(cache, session, cancelled)
     cards = []
     evidence = {}
     for rule in RULES:
         for axis in ("yaw",) if rule.rule_id == "yaw.feel" else AXES:
             o = facts.get((rule.rule_id, axis), Observation(missing=missing))
             card = evaluate(rule, axis, family, session["parameters"], o, objective)
-            cards.append(asdict(card))
+            entry = asdict(card)
+            prefix = f"{rule.rule_id}/{axis}/"
+            ids = [k for k in sources if k.startswith(prefix)]
+            if ids:
+                ids.sort(key=lambda k: sources[k]["reference"] != o.proofs[0].reference)
+                if (
+                    len(ids) != card.eligible
+                    or sources[ids[0]]["reference"] != o.proofs[0].reference
+                ):
+                    raise ValueError("Passage représentatif incohérent")
+            entry["passage_ids"] = ids
+            entry["witness_status"] = (
+                "no_source" if rule.rule_id in STOP_RULES else "not_applicable"
+            )
+            if ids:
+                entry["witness_status"] = sources[ids[0]]["witness_status"]
+                if entry["witness_status"] == "matched":
+                    entry["limits"] = o.limits + ("local_exploratory_matches",)
+            cards.append(entry)
             for key, p in zip(card.evidence_ids, o.proofs, strict=True):
                 evidence[key] = asdict(p)
+            payload = [
+                PROFILE,
+                session.get("sha256"),
+                session.get("offset"),
+                DICTIONARY_VERSION,
+                witness_ranking.PROFILE,
+                entry,
+                [evidence[k] for k in card.evidence_ids],
+                [sources[k] for k in ids],
+            ]
+            entry["revision"] = hashlib.sha256(
+                json.dumps(payload, sort_keys=True, allow_nan=False).encode()
+            ).hexdigest()
     return {
         "profile": PROFILE,
         "firmware_scope": FIRMWARE,
@@ -87,4 +134,6 @@ def analyze_session(cache, session, objective=None):
         "rules": [asdict(r) for r in RULES],
         "cards": cards,
         "evidence": evidence,
-    }
+        "passages": sources,
+        "witness_profile": witness_ranking.PROFILE,
+    }, stops

@@ -315,6 +315,24 @@ def test_corpus(tmp_path, name, expected):
     data = Traces(cache / session["arrow"], session, [])
     for card in advisor["cards"]:
         assert card["direction"] is None
+        ids = card["passage_ids"]
+        if ids:
+            assert len(ids) == card["eligible"]
+            passages = advisor["passages"]
+            assert sum(passages[k]["hit"] for k in ids) == card["count"]
+            assert (
+                passages[ids[0]]["reference"]
+                == advisor["evidence"][card["evidence_ids"][0]]["reference"]
+            )
+            for key in ids:
+                a = passages[key]
+                assert Selection.decode(a["reference"], data).pins == (a["anchor"],)
+                assert bool(a["witnesses"]) == (a["witness_status"] == "matched")
+                for w in a["witnesses"]:
+                    assert w["passage_id"] in ids and w["passage_id"] != key
+                    b = passages[w["passage_id"]]
+                    assert w["counterexample"] == (a["hit"] and not b["hit"])
+                    assert 1 <= w["rank"] <= 5
         if not modern:
             assert card["reason"] == "unsupported_firmware"
         for key in card["evidence_ids"]:
@@ -350,6 +368,8 @@ def test_corpus(tmp_path, name, expected):
         save(cache, session, Identity.of(PROFILE, event), 0, Review("excluded"))
         updated = advise(cache, session)
         assert updated["excluded_events"] == 1
+        assert roll(updated)["revision"] != card["revision"]
+        assert all(p["anchor"] != event.anchor for p in updated["passages"].values())
         assert (roll(updated)["count"], roll(updated)["eligible"]) == (2, 7)
     if not modern:
         assert "missing_setpoint" in s["warnings"]

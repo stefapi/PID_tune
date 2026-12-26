@@ -102,6 +102,9 @@ class DiagnosticsPanel(QWidget):
         top.addWidget(self.scan)
         self.status = label()
         top.addWidget(self.status, 1)
+        self.advisor = QPushButton("Preuves Advisor…")
+        self.advisor.clicked.connect(self.show_advisor)
+        top.addWidget(self.advisor)
         self.cover = QPushButton("Couverture…")
         self.cover.clicked.connect(self.coverage)
         top.addWidget(self.cover)
@@ -219,6 +222,7 @@ class DiagnosticsPanel(QWidget):
             self.worker.finished.connect(self.complete)
             self.worker.start()
             self.scan.setEnabled(False)
+            self.advisor.setEnabled(False)
             self.status.setText("Analyse Acro libre en cours…")
 
     def complete(self):
@@ -255,6 +259,9 @@ class DiagnosticsPanel(QWidget):
         self.rows = []
         self.select(-1)
         self.scan.setEnabled(not self.worker and bool(self.explorer.session))
+        self.advisor.setEnabled(
+            not self.worker and bool(self.explorer.session.get("sha256"))
+        )
         self.cover.setEnabled(bool(self.result))
         self.status.setText("Profil expérimental · Acro libre uniquement")
         if not self.result:
@@ -389,6 +396,15 @@ class DiagnosticsPanel(QWidget):
 
     def find_similar(self):
         show_witnesses(self, self.card.proofs[self.proofs.currentIndex()].event)
+
+    def show_advisor(self):
+        from .advisor import AdvisorDialog
+
+        dialog = AdvisorDialog(self)
+        if dialog.exec() and dialog.target and dialog.session is self.explorer.session:
+            self.open_explorer.emit()
+            self.explorer.restore(dialog.target)
+        dialog.deleteLater()
 
     def coverage(self):
         d = QDialog(self)

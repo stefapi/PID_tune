@@ -314,6 +314,7 @@ def test_aos_mini_model_and_native_csv(app, tmp_path):
     check_noise_navigation(reopened)
     check_event_navigation(reopened, app)
     check_diagnostics(reopened, app)
+    check_advisor(reopened, app)
     check_event_reviews(reopened, app)
     reopened.close()
 
@@ -1725,3 +1726,69 @@ def test_witness_sessions_and_anchor(tmp_path, app, monkeypatch):
     assert w.explorer.plot.pins == [78559]
     assert w.tabs.currentWidget() is w.explorer
     w.close()
+
+
+def check_advisor(ex, app):
+    from copy import deepcopy
+
+    from pid_tune.desktop.advisor import AdvisorDialog
+    from pid_tune.desktop.diagnostics import DiagnosticsPanel
+    from pid_tune.storage.annotations import exclude_pair
+
+    panel = DiagnosticsPanel(ex)
+    d = AdvisorDialog(panel)
+    d.show()
+
+    def wait():
+        assert d.worker.wait(20000)
+        app.processEvents()
+        assert len(d.rows) == 22
+
+    wait()
+
+    def select(axis):
+        row = next(
+            i
+            for i, c in enumerate(d.rows)
+            if c["rule_id"] == "pid.stop" and c["scope"]["axis"] == axis
+        )
+        d.grid.selectRow(row)
+        return d.rows[row]
+
+    select("yaw")
+    assert (
+        not d.compare.isEnabled()
+        and "Aucune réponse comparable" in d.witnesses.currentText()
+    )
+    c = select("roll")
+    assert d.sources.count() == 8 and d.witnesses.count() == 3
+    assert d.compare.isEnabled()
+    before = deepcopy(d.report)
+    d.toggle.click()
+    assert len(d.rows) == 21 and d.report == before
+    d.hidden.click()
+    select("roll")
+    d.toggle.click()
+    assert d.report == before
+    d.witnesses.setCurrentIndex(
+        next(i for i in range(3) if "Contre-exemple" in d.witnesses.itemText(i))
+    )
+    a, b = d.pair()
+    assert not d.grab().isNull()
+    d.exclude.click()
+    assert d.report is None and not d.open_source.isEnabled()
+    wait()
+    assert d.witnesses.count() == 2
+    changed = select("roll")
+    assert changed["revision"] != c["revision"] and changed["count"] == c["count"]
+    assert d.report["evidence"] == before["evidence"]
+    assert all(
+        d.report["passages"][w["passage_id"]]["anchor"] != b.identity.anchor
+        for w in d.origin["witnesses"]
+    )
+    exclude_pair(ex.cache, a, b, False)
+    _, other = d.pair()
+    d.open_witness.click()
+    ex.restore(d.target)
+    assert ex.plot.pins == [other.identity.anchor]
+    panel.close()
