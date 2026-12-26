@@ -1,5 +1,9 @@
 # Notes de version
 
+## 1.0.0a5.dev4 · Jalon 0.5-D · En développement
+
+Le banc hors ligne compare un FIR causal régularisé, Wiener et deux prédictions simples sur des gestes séparés entre apprentissage, validation et test. Les faux pics observés sur un retard pur empêchent d’intégrer le FIR au suivi PID. Les calculs de bureau et le conseiller restent inchangés.
+
 ## 1.0.0a5.dev3 · Jalon 0.5-C · En développement
 
 Le suivi PID isole les répétitions CHIRP, vérifie la phase et l’axe et donne accès aux fenêtres natives. Les vues de Bode du vol libre et du CHIRP indiquent les bandes exploitables et expliquent les coupures indéterminées. Le dictionnaire d’import v4 ajoute les paramètres du balayage et peut entraîner un redécodage.

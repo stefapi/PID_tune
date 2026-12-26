@@ -2,6 +2,57 @@
 
 La [préversion 1.0.0a2](../HISTORY.md) couvre les jalons 0.1 et 0.2 du [plan](v1/plan-developpement.md). Le noyau importe les journaux en lecture seule, l’interface Qt permet de vérifier les résultats et d’exporter des sélections natives.
 
+## Identification causale FIR et Wiener
+
+**Décision T28, lot 0.5-D.** Le FIR reste au banc. Sur 15 couples session–axe évaluables en vol, il prédit mieux le gyro qu’une consigne retardée dans 12 cas. Il crée pourtant un faux dépassement sur les 15 essais de retard pur sans bruit. Aucun chiffre de réponse indicielle de ce banc ne rejoint l’interface ou le conseiller.
+
+### Reproduire les mesures
+
+Depuis la racine du dépôt avec l’environnement du projet, exécuter les deux commandes dans cet ordre.
+
+```sh
+.venv/bin/python scripts/diagnose_fir.py > doc/diagnostic-fir.csv
+.venv/bin/python scripts/summarize_fir.py > doc/synthese-fir.csv
+```
+
+Le [détail](diagnostic-fir.csv) contient 546 essais, soit 21 couples session–axe × 13 conditions × 2 méthodes. Les valeurs sont **brutes**, y compris en cas de refus. Lire les trois champs `*_refusal` avant toute interprétation. La [synthèse](synthese-fir.csv) compte les absences dans les refus et calcule les biais médians uniquement sur les métriques calculables. Une cellule vide ne vaut jamais zéro.
+
+### Profil acro-fir-v1
+
+- Reprendre les 171 événements candidats d’Acro libre des sept logs modernes. Les deux anciens n’ont pas la consigne requise. Les passages CHIRP n’entrent dans aucune partition. Regrouper chronologiquement les contextes qui se chevauchent, y compris par transitivité entre axes. Fusionner les échantillons communs sur chaque axe. Les segments adjacents restent séparés. Écarter les contextes déviant de plus d’un demi-échantillon de la grille régulière.
+- Le champ `groups` donne le groupe et les trames natives sous la forme `g@début-fin`, fin exclue. Les indices modulo 4 égaux à 0 ou 1 servent à l’ajustement, 2 au choix des modèles et 3 au test. Garder les fragments d’un groupe dans le même lot. Après fusion, les 167 segments couvrent six journaux. Aucun geste admissible sur les trois axes de `8.bbl` ni sur le lacet de `20250907_apex5_00.bbl` et `20250918_aosmini_01.bbl`. Le lacet de `20250918_aosmini_00.bbl` ne fournit qu’un geste. Ces six couples sur 21 n’ont pas les trois lots. Trois autres ont un seul groupe de test. La séparation ne garantit pas l’indépendance entre machines.
+- Conserver les signaux en °/s sans centrage. Écarter les 100 premières millisecondes de chaque segment des équations temporelles et du score pour éviter toute amorce incomplète. Pour le FIR causal, construire les colonnes de retards à partir de la consigne actuelle et passée. Estimer le rang par les valeurs propres de la matrice de Gram dépassant 10⁻⁶ de la plus grande et 10⁻⁹ en absolu. Exiger quatre directions et limiter le nombre de coefficients à 16 fois ce rang. Comparer 32, 64 et 100 ms avec une pénalité sur les différences premières de 10⁻⁵, 10⁻³ ou 10⁻¹ multipliée par la diagonale moyenne de Gram. Un terme diagonal de 10⁻¹⁰ à la même échelle stabilise la résolution.
+- Pour Wiener, réutiliser l’inversion régularisée à 10⁻⁵ et 10⁻⁴ du maximum de puissance. Les contextes imposent ici des fenêtres Hann de 512 points à 50 % de recouvrement, plus courtes que dans le suivi complet. Mesurer la fraction d’énergie dans la moitié des retards négatifs avant troncature circulaire. Ce diagnostic inclut le repliement temporel. Seuls les coefficients causaux jusqu’à 100 ms servent à prédire. Ce rejeu compare les estimateurs sur gestes, indépendamment des refus du profil Wiener de production.
+- Choisir par erreur RMS de validation, avec poids égal des groupes. Évaluer une seule fois les modèles choisis sur les gestes réservés. Comparer aux consignes instantanée et retardée de 0 à 30 ms, retard également choisi en validation. Rapporter l’écart type des RMS par groupe et la corrélation à retard nul entre résidu et entrée. Celle-ci ne démontre pas la blancheur des résidus.
+- Intégrer les coefficients sur 100 ms, avec coefficients nuls après la fin des modèles courts. Réutiliser les seuils de plateau, montée 10–90 % et stabilisation à ±2 %. Comparer les modèles dont la RMS de validation reste sous 1,05 fois celle du modèle considéré plus 0,5 °/s, en incluant au minimum les deux meilleurs de sa famille quand ils existent.
+- Exiger deux groupes de test, une erreur inférieure aux deux références, un rang ≥ 8 et deux modèles comparables. Refuser séparément les valeurs absentes ou dont l’étendue dépasse 2 ms pour la montée, 2 points pour le dépassement ou 5 ms pour la stabilisation. La bande d’entrée continue depuis la première raie positive doit atteindre 80 Hz au seuil de 10⁻⁵ du maximum. Pour la montée et le pic, exiger aussi une bande au moins égale à l’inverse de la montée en secondes. Ces critères exploratoires ont été affinés après observation du faux pic. Ils nécessitent une validation externe.
+
+### Rejeu sur systèmes connus
+
+Appliquer aux commandes réelles un retard pur de 3 ms arrondi à la trame, puis deux systèmes du second ordre de fréquence propre 30 Hz avec le même retard et des amortissements de 1 et 0,45. Rejouer chaque système sans perturbation, avec bruit gaussien d’écart type 5 °/s (graine 42), avec sortie écrêtée à ±120 °/s ou avec une coupure centrale de 10 ms. Cette saturation simplifiée ne reproduit pas le mélangeur moteur. Pour l’écrêtage, les écarts sont rapportés au système linéaire initial. Les coupures ne laissent aucune fenêtre Wiener complète. Le FIR conserve 15 prédictions par système dans ce cas.
+
+| Système sans bruit | Méthode | Biais montée (ms) | Biais pic (points) | Biais stabilisation (ms) | Faux pics > 2 points / pics calculés |
+|---|---|---:|---:|---:|---:|
+| Retard pur | FIR | +1,76 | +7,91 | +8,50 | 15/15 |
+| Retard pur | Wiener | +4,96 | +12,27 | +36,46 | 13/13 |
+| Critique | FIR | −0,02 | +0,0005 | 0 | 0/15 |
+| Critique | Wiener | −5,26 | +13,35 | +36,45 | 8/8 |
+| Amorti à 0,45 | FIR | −0,02 | −0,007 | 0 | Pic attendu |
+| Amorti à 0,45 | Wiener | +1,05 | +7,81 | +12,48 | Pic attendu |
+
+Sur le retard pur, la RMS médiane du FIR est de seulement 0,074 °/s malgré le faux pic. Les entrées lentes contraignent mal la forme de l’impulsion. Sur le système amorti, un témoin synthétique indépendant à large bande retrouve un dépassement de 20,5 % et passe les trois critères dans les tests automatisés.
+
+### Prédiction du gyro réel
+
+| Modèle | RMS médiane sur 15 couples (°/s) | Meilleur que le retard seul |
+|---|---:|---:|
+| Consigne instantanée | 74,10 | — |
+| Consigne retardée | 27,68 | — |
+| FIR | 14,10 | 12/15 |
+| Wiener causal tronqué | 87,68 | 1/15 |
+
+Pour les 15 couples mesurables, la bande de consigne continue en apprentissage varie de 50,76 à 66,49 Hz. **Montée, dépassement et stabilisation sont chacun refusés dans 100 % des cas du corpus**, simulations comprises. Aucun faux pic ne passe, mais les vrais pics sont eux aussi masqués. Les refus de dépassement FIR en vol se répartissent entre six partitions incomplètes, trois tests à groupe unique, deux prédictions insuffisantes, neuf plateaux ou seuils incertains et une bande insuffisante. Le premier motif bloquant est conservé. Une qualification utile demande des gestes plus riches et répétés sur d’autres vols, sans ajuster les seuils sur ce même jeu.
+
 ## Référence CHIRP et Bode
 
 ### Ce que mesure le transfert
