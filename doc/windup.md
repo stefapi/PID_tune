@@ -1,6 +1,6 @@
 # V20 expérimentale — pertes d’autorité et suivi des consignes
 
-[Contrôleur](../scripts/windup.py) · [Banc](../scripts/study_windup.py) · [Contrôle moteur](../scripts/check_windup.py) · [Tests](../tests/test_windup.py) · [V19](reserve.md)
+[Contrôleur](../scripts/windup.py) · [Banc](../scripts/study_windup.py) · [Contrôle moteur](../scripts/check_windup.py) · [Tests](../tests/test_windup.py) · [V19](reserve.md) · [Simulation trois axes V21](quad.md)
 
 ## Ce que les journaux permettent de mesurer
 
