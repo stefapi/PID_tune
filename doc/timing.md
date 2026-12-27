@@ -2,7 +2,7 @@
 
 **Décision.** Sur les journaux AOS Mini, la principale amélioration du transfert vient de la calibration de l'amplitude d'un prédicteur fréquentiel. Le délai variable apporte un gain modeste au modèle physique. Les essais ne permettent pas d'identifier un filtre ESC matériel unique ni de prédire l'effet causal d'un changement de PID.
 
-[Modèles](../scripts/timing.py) · [Banc](../scripts/study_timing.py) · [Audit](../scripts/audit_timing.py) · [Tests](../tests/test_timing.py) · [V14](temporal.md)
+[Modèles](../scripts/timing.py) · [Banc](../scripts/study_timing.py) · [Audit](../scripts/audit_timing.py) · [Tests](../tests/test_timing.py) · [V14](temporal.md) · [Séparation de la boucle PID V16](separation.md)
 
 ## 1. Comparaisons
 

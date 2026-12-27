@@ -179,8 +179,9 @@ class Model:
 CHANNELS = {"rpm_linear": [0], "command_linear": [1], "joint_linear": [0, 1]}
 
 
-def train(flight, session):
-    mask = flight.groups % 5 < 3
+def train(flight, session, *, mask=None):
+    if mask is None:
+        mask = flight.groups % 5 < 3
     b = flight.blocks[:, mask]
     axis = flight.profile.axis
     fit = learn(b, flight.groups[mask], session, axis)
