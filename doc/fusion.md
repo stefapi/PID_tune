@@ -2,7 +2,7 @@
 
 **Décision.** La V17 retrouve le sens de variation du suivi dans les huit comparaisons de profils distincts. L'amplitude et la phase restent incertaines. La moyenne simple donne la meilleure erreur différentielle médiane, tandis que la V17 obtient le même nombre de succès simulés avec une présélection de moins. Ces résultats ne suffisent pas à activer les conseils numériques du Tuning Advisor.
 
-[Fusion](../scripts/fusion.py) · [Banc](../scripts/study_fusion.py) · [Audit](../scripts/audit_fusion.py) · [Tests](../tests/test_fusion.py) · [V16](separation.md)
+[Fusion](../scripts/fusion.py) · [Banc](../scripts/study_fusion.py) · [Audit](../scripts/audit_fusion.py) · [Tests](../tests/test_fusion.py) · [V16](separation.md) · [Préférences et transfert V18](preferences.md)
 
 ## 1. Deux contrôles distincts
 
