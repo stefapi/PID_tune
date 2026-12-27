@@ -17,7 +17,7 @@ from pid_tune.blackbox.settings import AXES
 from pid_tune.importer import Library
 
 
-def experiment(record, models, pid):
+def selection_data(record, models, pid):
     scales = grid(pid)
 
     def subset(fold):
@@ -36,13 +36,20 @@ def experiment(record, models, pid):
         "base_radius": max(m.radius() for m in models),
     }
     if row["base_radius"] >= 1:
-        return dict(row, status="unstable baseline"), None
+        return dict(row, status="unstable baseline"), scales, None
     if min(val.shape[1], test.shape[1]) < 3:
-        return dict(row, status="few windows"), None
+        return dict(row, status="few windows"), scales, None
     scores = assess(models, val, scales, np.expm1(record.fit.predict(val)), 7)
+    row["status"] = "evaluated"
+    return row, scales, scores
+
+
+def experiment(record, models, pid):
+    row, scales, scores = selection_data(record, models, pid)
+    if scores is None:
+        return row, None
     selected = [scores.choose(nominal=True), scores.choose()]
     frozen = scales[[0, *selected]]
-    row["status"] = "evaluated"
     for idx, (mode, choice) in enumerate(
         zip(("nominal", "robust"), selected, strict=True), start=1
     ):
@@ -54,7 +61,7 @@ def experiment(record, models, pid):
     return row, frozen
 
 
-def check(record, models, frozen):
+def check(record, models, frozen, modes=("nominal", "robust")):
     test = record.blocks[:, (record.groups % 5 == 4) & record.active()]
     row = {"test": test.shape[1]}
     pred = record.fit.predict(test)
@@ -63,7 +70,7 @@ def check(record, models, frozen):
     if record.bound is not None:
         limit = upper_bounds(pred, record.bound["v4"])[:, 1]
         stress = assess(models, test, frozen, np.expm1(limit), (17, 23, 31, 43))
-    for idx, mode in enumerate(("nominal", "robust"), start=1):
+    for idx, mode in enumerate(modes, start=1):
         changed = bool(np.any(frozen[idx] != 1))
         row[mode + "_change"] = int(changed)
         if not changed:
@@ -113,7 +120,7 @@ def compare(name, target, axis, source, destination):
     }
 
 
-def study():
+def study(*, run=experiment, replay=check, profiles_score=compare):
     cache = ROOT / "build/closed-loop"
     profiles = {}
     trials = {}
@@ -134,7 +141,7 @@ def study():
                 )
                 try:
                     models = ensemble(record, s)
-                    row, frozen = experiment(record, models, pid)
+                    row, frozen = run(record, models, pid)
                 except ValueError as exc:
                     yield {
                         "source": path.name,
@@ -174,7 +181,7 @@ def study():
                 "target": target,
                 "axis": axis,
                 "status": "transfer",
-                **check(dst, models, frozen),
+                **replay(dst, models, frozen),
             }
     # Only the independent check below can see CHIRP responses.
     refs = {}
@@ -187,7 +194,7 @@ def study():
     for (name, axis), source in refs.items():
         for target in AOS:
             if target != name and (target, axis) in refs:
-                yield compare(name, target, axis, source, refs[target, axis])
+                yield profiles_score(name, target, axis, source, refs[target, axis])
 
 
 if __name__ == "__main__":

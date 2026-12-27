@@ -2,7 +2,7 @@
 
 **Résultat.** Sur les trois journaux AOS Mini, la courbe de consensus prédit mieux la variation de réponse que l'hypothèse d'une réponse inchangée dans huit comparaisons orientées sur huit. L'erreur médiane vaut 53,56 % de la variation mesurée. Le résultat le plus fragile atteint 99,03 %. Les huit comparaisons réutilisent les mêmes vols et les mêmes deux profils. Cette expérience justifie de poursuivre l'identification différentielle. Elle ne valide pas de nouvelles valeurs de PID dans le Tuning Advisor.
 
-[Identification](../scripts/differential.py) · [Banc](../scripts/study_differential.py) · [Résultats](differential.csv) · [Tests](../tests/test_differential.py) · [Optimisation V7](optimisation-robuste.md) · [Étude initiale](identification-boucle-fermee.md)
+[Identification](../scripts/differential.py) · [Banc](../scripts/study_differential.py) · [Résultats](differential.csv) · [Tests](../tests/test_differential.py) · [Optimisation V7](optimisation-robuste.md) · [Optimisation hybride V9](hybride.md) · [Étude initiale](identification-boucle-fermee.md)
 
 ## 1. Question et protocole
 

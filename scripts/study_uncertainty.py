@@ -95,20 +95,17 @@ class Record:
             }
 
 
-def assess(name, data, j, details=False):
-    b, g = get_windows(data, j)
-    s = data.session
+def prepare_record(name, s, j, b, g):
     axis = AXES[j]
     active = b[0].std(1) >= 5
     training = g % 5 < 3
     validation = (g % 5 == 3) & active
-    test = (g % 5 == 4) & active
     fit = learn(b[:, training], g[training], s, axis)
     signs = mixer(b[:, training])
     if not np.array_equal(fit.baseline.model.signs, signs[j]):
         raise ValueError("inconsistent mixer")
     bound = calibrate(fit, b[:, validation], g[validation])
-    record = Record(
+    return Record(
         name,
         axis,
         tuple(s[k] for k in ("craft", "board", "firmware")),
@@ -119,8 +116,17 @@ def assess(name, data, j, details=False):
         b,
         g,
     )
+
+
+def assess(name, data, j, details=False):
+    b, g = get_windows(data, j)
+    s = data.session
+    record = prepare_record(name, s, j, b, g)
     if details:
         return record, {}
+    axis = record.axis
+    active = record.active()
+    test = (g % 5 == 4) & active
     row = record.score(record, test)
     folds = []
     for k in range(5):
