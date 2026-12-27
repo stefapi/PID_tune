@@ -17,6 +17,7 @@ from PySide6.QtWidgets import (
 from ..advisor import inspect_session
 from ..advisor.plan import identity
 from ..analysis.dashboard import BANDS, summarize
+from ..analysis.health import visible_checks
 from ..analysis.navigation import Selection
 from ..analysis.witnesses import Pool
 from ..blackbox.settings import AXES
@@ -24,6 +25,7 @@ from ..storage.profiles import live_flights
 from .advisor import RULE_NAMES
 from .advisor import reason as advisor_reason
 from .diagnostics import RULES
+from .health import HealthView
 from .maneuvers import table
 from .response import reason
 
@@ -81,10 +83,18 @@ class Dashboard(QWidget):
         self.context = ""
         self.results = {}
         self.actions = {}
+        self.checks = {}
+        self.by_id = {}
         self.timer = QTimer(self)
         self.timer.setSingleShot(True)
         self.timer.timeout.connect(self.start)
-        layout = QVBoxLayout(self)
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+        self.health = HealthView(self)
+        self.expert = QWidget()
+        outer.addWidget(self.health)
+        outer.addWidget(self.expert)
+        layout = QVBoxLayout(self.expert)
         layout.setContentsMargins(0, 0, 0, 0)
         row = QHBoxLayout()
         layout.addLayout(row)
@@ -156,7 +166,7 @@ class Dashboard(QWidget):
         if "advisor" not in self.results:
             return "Analyse incomplète. Relancez le calcul avec le bouton situé au-dessus du tableau."
         if session["status"] == "partial":
-            return "Analyse terminée avec réserves. Consultez les avertissements sous le tableau avant d’interpréter les mesures."
+            return "Analyse terminée avec réserves. Consultez les avertissements du journal avant d’interpréter les mesures."
         return "Analyse terminée. Consultez le diagnostic avant d’envisager une modification."
 
     def invalidate(self):
@@ -273,6 +283,18 @@ class Dashboard(QWidget):
         self.status.setText(self.context + " · " + self.message)
         self.actions.clear()
         stages = self.results
+        report = stages.get("advisor", ({},))[0]
+        self.by_id = {identity(c): c for c in report.get("cards", ())}
+        hidden = {
+            k
+            for k, c in self.by_id.items()
+            if self.host.diagnostics.settings.value(
+                f"{self.host.diagnostics.prefix}advisor/{c['revision']}/hidden",
+                False,
+                type=bool,
+            )
+        }
+        self.checks = visible_checks(report, hidden)
         waiting = self.pending or (
             self.worker and self.worker.generation == self.generation
         )
@@ -370,19 +392,9 @@ class Dashboard(QWidget):
                 )
             if "advisor" in stages:
                 report, _ = stages["advisor"]
-                by_id = {identity(c): c for c in report["cards"]}
-                plan = report.get("plan", {"order": [], "checks": {}})
-                visible = [
-                    k
-                    for k in plan["order"]
-                    if by_id[k]["scope"]["axis"] == axis
-                    and not h.diagnostics.settings.value(
-                        f"{h.diagnostics.prefix}advisor/{by_id[k]['revision']}/hidden",
-                        False,
-                        type=bool,
-                    )
-                ]
-                checks = plan["checks"]
+                by_id = self.by_id
+                visible = [k for k in self.checks if by_id[k]["scope"]["axis"] == axis]
+                checks = report.get("plan", {}).get("checks", {})
                 active = [k for k in visible if checks[k]["action"]]
                 blocked = [k for k in visible if checks[k]["status"] == "blocked"]
                 missing = [k for k in visible if checks[k]["status"] == "insufficient"]
@@ -413,7 +425,15 @@ class Dashboard(QWidget):
             timeline, _, excluded = stages["events"]
             note = f"{len(timeline.events)} gestes · {excluded} exclus · " + note
         self.info.setText(note)
+        self.health.refresh()
         self.updated.emit()
+
+    def open_check(self, key):
+        if key in self.checks and not self.host.diagnostics.worker:
+            self.host.diagnostics.show_advisor(
+                prepared=self.results["advisor"], focus=self.by_id[key]
+            )
+            self.draw()
 
     def open(self, row, col):
         action = self.actions.get((row, col))
@@ -480,18 +500,27 @@ class Dashboard(QWidget):
                     panel.grid.selectRow(i)
                     break
         else:
-            panel.result = results["diagnostics"][0]
-            stops = results.get("advisor", (None, {}))[1]
-            panel.pool = (
-                Pool(h.explorer.session, tuple(stops.values())) if stops else None
-            )
-            for key, box in panel.filters.items():
-                box.setCurrentIndex(box.findData(value) if key == "axis" else 0)
-            panel.hidden.setChecked(False)
-            panel.refresh()
-            if panel.rows:
-                panel.grid.selectRow(0)
-            if kind == "coverage":
-                panel.coverage()
-                return
+            self.open_diagnostics(value, kind == "coverage")
+            return
+        h.tabs.setCurrentWidget(panel)
+
+    def open_diagnostics(self, value=None, coverage=False):
+        h = self.host
+        panel = h.diagnostics
+        if panel.worker:
+            h.tabs.setCurrentWidget(panel)
+            return
+        results = self.results
+        panel.result = results["diagnostics"][0]
+        stops = results.get("advisor", (None, {}))[1]
+        panel.pool = Pool(h.explorer.session, tuple(stops.values())) if stops else None
+        for key, box in panel.filters.items():
+            box.setCurrentIndex(box.findData(value) if key == "axis" and value else 0)
+        panel.hidden.setChecked(False)
+        panel.refresh()
+        if panel.rows:
+            panel.grid.selectRow(0)
+        if coverage:
+            panel.coverage()
+            return
         h.tabs.setCurrentWidget(panel)

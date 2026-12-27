@@ -15,6 +15,9 @@ from PySide6.QtWidgets import (
 )
 
 PATHS = {
+    "undo": "M3 11a9 9 0 1 1 2 7M3 5v6h6",
+    "bar": "M4 20v-4m5 4v-9m5 9V7m5 13V3",
+    "target": "M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0M12 1v6m0 10v6M1 12h6m10 0h6M12 12h.1",
     "home": "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z",
     "pulse": "M2 12h5l3-9 4 18 3-9h5",
     "tune": "M3 6h4m4 0h10M3 12h11m4 0h3M3 18h5m4 0h9 M7 4h4v4H7z M14 10h4v4h-4z M8 16h4v4H8z",
@@ -159,6 +162,13 @@ class GuidedHeading(QWidget):
         self.next.setObjectName("primary")
         self.next.clicked.connect(self.advance)
         layout.addWidget(self.next)
+        self.quality = QPushButton(icon("bar"), "Données du vol")
+        self.quality.setObjectName("learn")
+        self.quality.clicked.connect(lambda: host.dashboard.health.navigate(0))
+        layout.addWidget(self.quality)
+        self.refresh_button = QPushButton("Actualiser")
+        self.refresh_button.clicked.connect(lambda: host.dashboard.run.click())
+        layout.addWidget(self.refresh_button)
 
     def advance(self):
         w = self.host
@@ -181,7 +191,9 @@ class GuidedHeading(QWidget):
                 "Voir le diagnostic →",
             ),
             w.diagnostics: (
-                "Lancez l’analyse de la session puis sélectionnez un phénomène pour en voir les causes possibles.",
+                "Sélectionnez un phénomène pour en voir les causes possibles."
+                if w.diagnostics.result
+                else "Lancez l’analyse de la session puis sélectionnez un phénomène.",
                 "Voir les réglages →",
             ),
             w.settings: (
@@ -195,7 +207,25 @@ class GuidedHeading(QWidget):
         }[page]
         self.heading.setText(w.sidebar.links[page].accessibleName())
         self.hint.setText(hint)
-        self.next.setVisible(bool(action))
+        overview = page is w.summary
+        self.next.setVisible(bool(action) and not overview)
+        self.quality.setVisible(overview)
+        self.refresh_button.setVisible(
+            overview and "advisor" in w.dashboard.results and not w.dashboard.worker
+        )
+        if overview and (s := w.explorer.session):
+            if s.get("duration_s") is not None:
+                minutes, seconds = divmod(round(s["duration_s"]), 60)
+                self.hint.setText(
+                    f"Session {s['index']} · {minutes} min {seconds:02d} s   ·   {hint}"
+                )
+            self.quality.setText(
+                "Données limitées"
+                if not w.dashboard.run.isEnabled()
+                else "Données avec réserves"
+                if s["status"] == "partial"
+                else "Données exploitables"
+            )
         self.next.setText(action)
         self.next.setEnabled(
             page is not w.settings or w.diagnostics.advisor.isEnabled()

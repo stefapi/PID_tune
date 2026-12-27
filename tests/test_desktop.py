@@ -2570,7 +2570,7 @@ def test_welcome_and_retry(app, tmp_path, monkeypatch):
 
 
 @pytest.mark.skipif(not os.getenv("PIDCORE_CORPUS"), reason="requires local logs")
-def test_welcome_automatic_example_analysis(app, tmp_path):
+def test_welcome_automatic_example_analysis(app, tmp_path, monkeypatch):
     from pid_tune.desktop.guide import EXAMPLES
 
     w = Window(tmp_path / "cache")
@@ -2589,6 +2589,23 @@ def test_welcome_automatic_example_analysis(app, tmp_path):
     assert list(w.dashboard.results) == ["events", "diagnostics", "tracking", "advisor"]
     w.sidebar.links[w.summary].click()
     assert "Analyse terminée" in w.heading.hint.text()
+    health = w.dashboard.health
+    assert health.first == "notches.rpm/roll"
+    assert "3 rebonds possibles sur 8" in health.entries[0].detail.text()
+    assert health.entries[0].tag.text() == "À revoir ensuite"
+    assert health.entries[2].tag.text() == "À examiner"
+    assert health.entries[4].tag.text() == "Partiel"
+    focus = []
+    monkeypatch.setattr(
+        w.diagnostics, "show_advisor", lambda **kwargs: focus.append(kwargs["focus"])
+    )
+    health.action.click()
+    assert focus[-1] is w.dashboard.by_id[health.first]
+    health.entries[0].click()
+    assert focus[-1] is w.dashboard.by_id["pid.stop/roll"]
+    health.steps[1].click()
+    assert w.tabs.currentWidget() is w.diagnostics
+    assert w.diagnostics.result is w.dashboard.results["diagnostics"][0]
     w.close()
 
 
@@ -2612,3 +2629,40 @@ def test_guided_import_priorities():
         dict(session, free_flight_ranges=[])
     )
     assert analysis_priority(invalid) > analysis_priority({"status": "error"})
+
+
+def test_guided_health_layout_and_recovery(app, tmp_path):
+    w = Window(tmp_path / "cache")
+    w.show()
+    path = tmp_path / "test.bbl"
+    with (Path(__file__).resolve().parents[1] / "data/blackbox/chirp/8.bbl").open(
+        "rb"
+    ) as stream:
+        path.write_bytes(stream.read(15063) + b"E\xffEnd of log\x00")
+    wait_import(w, [path])
+    panel = w.dashboard
+    health = panel.health
+    assert health.isVisible() and not panel.grid.isVisible()
+    health.action.click()
+    assert "Relancer" in health.action.text()
+    assert not panel.pending
+    assert all(row.target is None for row in health.rows)
+    for width, height in [(1440, 940), (960, 640)]:
+        w.resize(width, height)
+        app.processEvents()
+        app.processEvents()
+        assert health.horizontalScrollBar().maximum() == 0
+        for button in health.entries + health.steps:
+            assert button.height() >= 64
+            assert button.detail.height() >= button.detail.fontMetrics().height()
+    w.sidebar.expert.click()
+    assert panel.grid.isVisible() and w.overview.isVisible() and not health.isVisible()
+    w.mode_button.click()
+    assert health.isVisible() and not w.overview.isVisible()
+    w.explorer.session["free_flight_ranges"] = []
+    panel.invalidate()
+    assert "autre vol" in health.action.text()
+    assert not health.first and all(row.tone == "neutral" for row in health.rows)
+    health.steps[2].click()
+    assert w.tabs.currentWidget() is w.settings
+    w.close()

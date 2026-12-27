@@ -63,3 +63,20 @@ QPushButton#learn {color:#8fbeff; background:transparent; border-color:transpare
 QPushButton#learn:hover {background:#1a3051;}
 QPushButton#learn:focus {border-color:#77afff;}
 """
+
+STYLE += """
+QFrame#healthHero {background:qlineargradient(x1:0,y1:0,x2:1,y2:0,
+    stop:0 #16263e, stop:0.72 #183356, stop:1 #112036);
+    border:1px solid #2b4668; border-radius:16px;}
+QPushButton#healthEntry {text-align:left; background:transparent; padding:0;
+    border:1px solid transparent; border-bottom-color:#263142;}
+QPushButton#healthEntry:hover {background:#192941;}
+QPushButton#healthEntry:focus {border:1px solid #77afff;}
+QLabel#entryTitle {font-weight:600;}
+QLabel#healthIcon {padding:8px; border-radius:10px;}
+QLabel#healthTag {padding:5px 9px; font-size:12px; font-weight:600; border-radius:7px;}
+QLabel[tone="blue"] {background:#21314b; color:#88baff;}
+QLabel[tone="neutral"] {background:#222e40; color:#bdcde4;}
+QLabel[tone="good"] {background:#153633; color:#4cdeba;}
+QLabel[tone="warn"] {background:#392e25; color:#ffc174;}
+"""

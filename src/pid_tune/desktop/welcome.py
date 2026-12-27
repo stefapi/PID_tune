@@ -20,6 +20,15 @@ from .guide import EXAMPLES, example_folder
 from .navigation import caption, icon
 
 
+def drone_image():
+    image = QSvgWidget(str(Path(__file__).with_name("drone.svg")))
+    image.renderer().setAspectRatioMode(Qt.AspectRatioMode.KeepAspectRatio)
+    image.setAccessibleName("Illustration du quadricoptère")
+    image.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Ignored)
+    image.setStyleSheet("background: transparent")
+    return image
+
+
 def paragraph(text):
     label = caption(text, "welcomeText")
     label.setWordWrap(True)
@@ -63,11 +72,7 @@ class Welcome(QScrollArea):
         actions.addStretch()
         copy.addLayout(actions)
         row.addLayout(copy, 6)
-        self.drone = QSvgWidget(str(Path(__file__).with_name("drone.svg")))
-        self.drone.renderer().setAspectRatioMode(Qt.AspectRatioMode.KeepAspectRatio)
-        self.drone.setAccessibleName("Illustration du quadricoptère")
-        self.drone.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Ignored)
-        self.drone.setStyleSheet("background: transparent")
+        self.drone = drone_image()
         row.addWidget(self.drone, 5)
         outer.addWidget(self.drop)
 
