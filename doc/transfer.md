@@ -2,7 +2,7 @@
 
 **Décision.** Garder la V11 comme référence de recherche. Le rejeu croisé élimine plusieurs choix fragiles, mais la V12 perd aussi le seul compromis V11 qui conservait un bénéfice simulé sur le vol réservé. Aucun réglage V12 ne justifie une recommandation du Tuning Advisor.
 
-[Protocole V11](pareto.md) · [Banc V12](../scripts/study_transfer.py) · [Décisions par vol](transfer.csv) · [Audit](../scripts/audit_transfer.py) · [Tests](../tests/test_transfer.py)
+[Protocole V11](pareto.md) · [Banc V12](../scripts/study_transfer.py) · [Décisions par vol](transfer.csv) · [Audit](../scripts/audit_transfer.py) · [Tests](../tests/test_transfer.py) · [Probabilités de transfert V13](risk.md)
 
 ## Hypothèse et protocole
 
