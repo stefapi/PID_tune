@@ -1,6 +1,6 @@
 # V26 expérimentale — prédire l’effet d’un changement de PID sans CHIRP
 
-[Modèle](../scripts/instrumental.py) · [Banc](../scripts/study_instrumental.py) · [Tests](../tests/test_instrumental.py) · [V25](observer.md)
+[Modèle](../scripts/instrumental.py) · [Banc](../scripts/study_instrumental.py) · [Tests](../tests/test_instrumental.py) · [V25](observer.md) · [Fusion adaptative V27](adaptive.md)
 
 **Décision.** Les quatre variantes retrouvent le sens du changement de suivi dans les huit comparaisons AOS Mini avec modification des PID. La précision sur l’amplitude et la phase reste insuffisante pour proposer des valeurs numériques. Le Tuning Advisor reste inchangé.
 
