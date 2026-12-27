@@ -2,7 +2,7 @@
 
 La V9 demande à chaque modification de gagner sur les gestes du pilote et sur la bande 5–60 Hz. La sélection se fait exclusivement sur les plages Acro. Les CHIRP servent ensuite à contrôler la sensibilité des résultats au modèle initial. Les journaux ne contiennent aucun essai contrôlé avec les valeurs choisies. Les bénéfices des candidats restent simulés.
 
-[Optimiseur](../scripts/hybrid.py) · [Banc](../scripts/study_hybrid.py) · [Résultats historiques et transferts](hybrid.csv) · [Cinq découpages](hybrid-rotations.csv) · [Tests](../tests/test_hybrid.py) · [V7](optimisation-robuste.md) · [V8](differentielle.md)
+[Optimiseur](../scripts/hybrid.py) · [Banc](../scripts/study_hybrid.py) · [Résultats historiques et transferts](hybrid.csv) · [Cinq découpages](hybrid-rotations.csv) · [Tests](../tests/test_hybrid.py) · [V7](optimisation-robuste.md) · [V8](differentielle.md) · [Identification multi-vol V10](identification-multivol.md)
 
 ## 1. Comment les deux modèles travaillent ensemble
 
