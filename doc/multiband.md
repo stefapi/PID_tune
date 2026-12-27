@@ -1,6 +1,6 @@
 # V31 expérimentale — optimisation multibande par axe et par groupe de vols
 
-[Optimiseur](../scripts/multiband.py) · [Banc](../scripts/study_multiband.py) · [Tests](../tests/test_multiband.py) · [V30](lpv.md)
+[Optimiseur](../scripts/multiband.py) · [Banc](../scripts/study_multiband.py) · [Tests](../tests/test_multiband.py) · [V30](lpv.md) · [Marges et incertitude V32](loop_margins.md)
 
 **Décision.** Aucun candidat ne passe à la fois la recherche dense et le contrôle sur les données réservées. Les modèles du vol AOS Mini du 7 septembre révèlent un pic de sensibilité entre les points de fonctionnement de la grille initiale. Le Tuning Advisor reste inchangé.
 
