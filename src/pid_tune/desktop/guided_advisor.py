@@ -442,13 +442,14 @@ class GuidedAdvisor(QScrollArea):
         w = self.host
         key = self.picker.currentData()
         w.tabs.setCurrentWidget(w.settings)
-        w.settings.clearSelection()
+        w.raw_settings.clearSelection()
         if key:
+            w.guided_settings.focus(key)
             source = self.panel.by_id[key]["parameters"][0]["key"].split(".")[0]
-            for i in range(w.settings.rowCount()):
-                if w.settings.item(i, 0).text() == source:
-                    w.settings.selectRow(i)
-                    w.settings.scrollToItem(w.settings.item(i, 0))
+            for i in range(w.raw_settings.rowCount()):
+                if w.raw_settings.item(i, 0).text() == source:
+                    w.raw_settings.selectRow(i)
+                    w.raw_settings.scrollToItem(w.raw_settings.item(i, 0))
                     break
 
     def draw(self):

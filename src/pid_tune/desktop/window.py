@@ -22,6 +22,7 @@ from PySide6.QtWidgets import (
     QPushButton,
     QSizePolicy,
     QSplitter,
+    QStackedWidget,
     QTableWidget,
     QTableWidgetItem,
     QTabWidget,
@@ -39,6 +40,7 @@ from .events import NAMES, EventsPanel, navigate_stop
 from .explorer import Explorer
 from .guide import Guide
 from .guided_advisor import GuidedAdvisor
+from .guided_settings import GuidedSettings
 from .multiflight import MultiDialog
 from .navigation import ComparisonStart, GuidedHeading, Sidebar
 from .noise import NoisePanel
@@ -299,7 +301,9 @@ class Window(QMainWindow):
         self.overview = Overview()
         self.overview.setFixedHeight(75)
         section.addWidget(self.overview)
-        self.settings = table("Réglage", "Valeur brute", "Unité", "État")
+        self.settings = QStackedWidget()
+        self.raw_settings = table("Réglage", "Valeur brute", "Unité", "État")
+        self.settings.addWidget(self.raw_settings)
         self.segments = table("Début (trame)", "Fin exclue", "Mode", "Sélection")
         self.signals = table("Champ", "Unité", "Facteur")
         self.tabs.addTab(summary, "Tableau de bord")
@@ -355,6 +359,8 @@ class Window(QMainWindow):
         shell.insertWidget(0, self.sidebar)
         self.dashboard = Dashboard(self)
         self.guided_advisor = GuidedAdvisor(self)
+        self.guided_settings = GuidedSettings(self)
+        self.settings.addWidget(self.guided_settings)
         self.diagnostics.layout().addWidget(self.guided_advisor)
         self.dashboard.finished.connect(self.task_finished)
         self.dashboard.updated.connect(self.heading.refresh)
@@ -455,6 +461,9 @@ class Window(QMainWindow):
         self.dashboard.expert.setVisible(not guided)
         self.dashboard.health.setVisible(guided)
         self.guided_advisor.setVisible(guided)
+        self.settings.setCurrentWidget(
+            self.guided_settings if guided else self.raw_settings
+        )
         self.diagnostics.expert.setVisible(not guided)
         rows = self.dashboard.grid.verticalHeader()
         rows.setMinimumSectionSize(28)
@@ -961,7 +970,7 @@ class Window(QMainWindow):
         self.overview.session = s
         self.overview.update()
         fill(
-            self.settings,
+            self.raw_settings,
             [
                 (k, v["raw"], v["unit"], PARAMETERS[v["state"]])
                 for k, v in s["parameters"].items()

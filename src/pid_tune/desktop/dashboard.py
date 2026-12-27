@@ -444,11 +444,11 @@ class Dashboard(QWidget):
         results = self.results
         if kind == "settings":
             h.tabs.setCurrentWidget(h.settings)
-            h.settings.clearSelection()
-            for item in h.settings.findItems(value, Qt.MatchFlag.MatchExactly):
+            h.raw_settings.clearSelection()
+            for item in h.raw_settings.findItems(value, Qt.MatchFlag.MatchExactly):
                 if item.column() == 0:
-                    h.settings.selectRow(item.row())
-                    h.settings.scrollToItem(item)
+                    h.raw_settings.selectRow(item.row())
+                    h.raw_settings.scrollToItem(item)
                     break
             return
         panel = {"events": h.events_panel, "noise": h.noise, "tracking": h.pid}.get(

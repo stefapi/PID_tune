@@ -4,7 +4,7 @@ PID Tune importe des journaux Blackbox Betaflight dans une application de bureau
 
 **1.0.0rc2 · Synthèse et validation (1.0-D)** — [Notes de version](HISTORY.md) · [Recette Linux hors ligne](doc/qualification.md#recette-linux-de-la-100rc2)
 
-## 1.1 en développement · Parcours guidé (1.1-A à 1.1-D)
+## 1.1 en développement · Parcours guidé (1.1-A à 1.1-E)
 
 Lancez `./run.sh` ou `./run.sh --gui data/blackbox/chirp/8.bbl`. Le **mode guidé** démarre par défaut. Importez un fichier avec **Ctrl+O** ou par glisser-déposer. **Mes vols** permet de choisir une autre session du dernier import, y compris un fichier en erreur. La barre latérale se réduit aux icônes sous 1 050 pixels de largeur.
 
@@ -12,7 +12,7 @@ Lancez `./run.sh` ou `./run.sh --gui data/blackbox/chirp/8.bbl`. Le **mode guid�
 |---|---|
 | Vue générale | Lire le bilan du vol et ouvrir le premier contrôle à examiner. |
 | Diagnostic | Parcourir les cartes du Tuning Advisor et les mesures de chaque contrôle. |
-| Réglages | Consulter les valeurs enregistrées puis ouvrir le Tuning Advisor. |
+| Réglages | Choisir un axe, comprendre chaque réglage et vérifier si un essai est justifié. |
 | Avant / Après | Préparer une fiche de référence ou comparer deux sessions exploitables du même import. |
 
 **Mode expert** affiche les onglets techniques et la liste des sessions. Une commande qui ouvre une vue technique, par exemple **Alt+2** pour les courbes, active également ce mode. **Revenir au mode guidé** conserve la session. Les raccourcis **F1** et **F2** ouvrent respectivement les accès rapides et le guide.
@@ -43,13 +43,21 @@ Le bouton de qualité du journal affiche la durée, la cadence, la couverture et
 
 ### Diagnostic guidé et Tuning Advisor (1.1-D)
 
-Le sélecteur classe les contrôles visibles du vol par priorité et par axe. Le bilan, le menu **Diagnostic** et le bouton **Ouvrir le Tuning Advisor** de la page Réglages donnent accès aux mêmes cartes. Les mesures portent sur les passages Acro libre de la session active, indépendamment du zoom des courbes.
+Le sélecteur classe les contrôles visibles du vol par priorité et par axe. Le bilan, le menu **Diagnostic** et le bouton **Voir le diagnostic associé** de la page Réglages donnent accès aux mêmes cartes. Les mesures portent sur les passages Acro libre de la session active, indépendamment du zoom des courbes.
 
 - **Arrêts** — chaque barre représente un arrêt complet. Les barres orange signalent la présence du critère. Cliquez sur une barre ou sélectionnez un instant pour changer de passage. Le premier arrêt est celui choisi comme exemple par l’Advisor. Le graphique compare la consigne au gyroscope ou montre les extrêmes des commandes moteur.
 - **Vibrations et filtres** — le spectre affiche une fenêtre représentative du pic lié au régime. Le retard et l’atténuation utilisent les fréquences évaluables. La proportion affichée concerne des plages de régime ou des fréquences, jamais une probabilité de panne.
 - **Réglage Betaflight** — la valeur actuelle vient de l’en-tête du journal. Une cible de gain nécessite une proposition qualifiée pour ce paramètre et cette valeur. Les contrôles bloqués renvoient à leurs prérequis. **Voir les réglages concernés** sélectionne le paramètre principal dans la table du journal.
 
 **Voir les preuves** ouvre le détail technique du contrôle et conserve l’arrêt choisi. **Alt+7** conserve l’accès direct à l’Advisor détaillé, notamment depuis une sélection en mode expert. Aucune commande n’est envoyée au drone.
+
+### Réglages guidés (1.1-E)
+
+Choisissez **PID et Feedforward**, **Filtres et RPM** ou **Gaz et moteurs**, puis l’axe à examiner. La fiche de la ligne sélectionnée explique le rôle du réglage, la décision et la prochaine vérification. Pour les réglages communs aux trois axes, l’axe sélectionne les observations du diagnostic. Le mode expert conserve la table brute du journal.
+
+- **Actuel** reprend les paramètres du journal. Un tiret signale une valeur manquante ou inexploitable. Le ralenti dynamique est exprimé en tours par minute.
+- **Cible** reste vide (—) tant que l’Advisor ne valide aucun essai pour ce gain, cet axe et cette valeur actuelle. Une proposition qualifiée indique la plage et la variation du premier essai. Les simulations des filtres ne fournissent aucune cible.
+- **Bloqué** indique les contrôles à examiner en premier. **Voir le diagnostic associé** revient au contrôle lorsqu’il est disponible. **Préparer le prochain vol** ouvre Avant / Après pour enregistrer une référence ou comparer deux sessions.
 
 ## Essayer la RC2
 

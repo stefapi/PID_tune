@@ -1,0 +1,258 @@
+"""Guided Betaflight settings with context for the selected axis."""
+
+from PySide6.QtCore import QSignalBlocker, Qt
+from PySide6.QtWidgets import (
+    QBoxLayout,
+    QComboBox,
+    QFrame,
+    QHBoxLayout,
+    QHeaderView,
+    QPushButton,
+    QScrollArea,
+    QTabBar,
+    QTableWidgetItem,
+    QVBoxLayout,
+    QWidget,
+)
+
+from .health import badge, card
+from .maneuvers import table
+from .navigation import caption
+from .setting_rows import GAINS, ROUTES, advanced, filters, gains
+from .welcome import paragraph
+
+AXES = {"roll": "Roulis (Roll)", "pitch": "Tangage (Pitch)", "yaw": "Lacet (Yaw)"}
+
+
+class GuidedSettings(QScrollArea):
+    def __init__(self, host):
+        super().__init__()
+        self.host = host
+        self.session = None
+        self.origin = None
+        self.rows = []
+        self.setWidgetResizable(True)
+        self.setFrameShape(QFrame.Shape.NoFrame)
+        body = QWidget()
+        self.setWidget(body)
+        layout = QVBoxLayout(body)
+        layout.setContentsMargins(0, 8, 6, 6)
+        layout.setSpacing(18)
+        self.banner = paragraph("")
+        self.banner.setStyleSheet(
+            "background:#192941; border:1px solid #2c486e; border-radius:10px; padding:16px; color:#e4edfa"
+        )
+        layout.addWidget(self.banner)
+        self.columns = QHBoxLayout()
+        self.columns.setSpacing(18)
+        layout.addLayout(self.columns, 1)
+        left = card(self.columns, "", 3)
+        left.itemAt(0).widget().hide()
+        self.groups = QTabBar()
+        for title in ("PID et Feedforward", "Filtres et RPM", "Gaz et moteurs"):
+            self.groups.addTab(title)
+        left.addWidget(self.groups)
+        line = QHBoxLayout()
+        self.axis = QComboBox()
+        for key, label in AXES.items():
+            self.axis.addItem(label, key)
+        line.addWidget(self.axis)
+        line.addStretch()
+        self.source = caption("", "muted")
+        line.addWidget(self.source)
+        left.addLayout(line)
+        self.grid = table(["Réglage", "Actuel", "Cible", "Décision"])
+        self.grid.setShowGrid(False)
+        self.grid.setMinimumHeight(300)
+        self.grid.verticalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+        self.grid.verticalHeader().setMinimumSectionSize(44)
+        self.grid.setStyleSheet(
+            "QTableWidget {background:#131c29; border:0; selection-background-color:#1b2c45;} QTableWidget::item {border-bottom:1px solid #273547; padding:4px;}"
+        )
+        for i in (1, 2):
+            self.grid.horizontalHeader().setSectionResizeMode(
+                i, QHeaderView.ResizeMode.ResizeToContents
+            )
+        self.grid.horizontalHeader().setMinimumSectionSize(85)
+        self.grid.horizontalHeader().setDefaultAlignment(
+            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
+        )
+        left.addWidget(self.grid, 1)
+        note = caption(
+            "Un tiret indique une valeur inconnue ou une cible non validée.\nSélectionnez une ligne pour comprendre son rôle.",
+            "muted",
+        )
+        note.setWordWrap(True)
+        left.addWidget(note)
+        right = card(self.columns, "", 2)
+        right.setSpacing(12)
+        self.title = right.itemAt(0).widget()
+        self.title.setWordWrap(True)
+        top = QHBoxLayout()
+        self.scope = caption("", "step")
+        top.addWidget(self.scope, 1)
+        self.tag = caption("", "healthTag")
+        top.addWidget(self.tag)
+        right.insertLayout(0, top)
+        self.role = paragraph("")
+        right.addWidget(self.role)
+        inset = QFrame()
+        inset.setObjectName("inset")
+        inset.setStyleSheet("QFrame#inset {background:#0d1521; border-radius:10px;}")
+        values = QHBoxLayout(inset)
+        self.current = caption("", "cardTitle")
+        self.target = caption("", "entryTitle")
+        for label, field in (
+            ("Valeur actuelle", self.current),
+            ("Valeur cible", self.target),
+        ):
+            column = QVBoxLayout()
+            column.addWidget(caption(label, "muted"))
+            field.setWordWrap(True)
+            column.addWidget(field)
+            values.addLayout(column, 1)
+        right.addWidget(inset)
+        self.reason = caption("", "entryTitle")
+        right.addWidget(self.reason)
+        self.why = paragraph("")
+        right.addWidget(self.why)
+        right.addWidget(caption("Prochaine étape", "entryTitle"))
+        self.tip = paragraph("")
+        right.addWidget(self.tip)
+        right.addStretch()
+        self.diagnostic = QPushButton("Voir le diagnostic associé")
+        self.diagnostic.clicked.connect(lambda: host.guided_check(self.check))
+        right.addWidget(self.diagnostic)
+        self.compare = QPushButton("Comparer les vols A et B  →")
+        self.compare.setObjectName("primary")
+        self.compare.clicked.connect(
+            lambda: host.tabs.setCurrentWidget(host.before_after)
+        )
+        right.addWidget(self.compare)
+        self.grid.currentCellChanged.connect(self.detail)
+        self.groups.currentChanged.connect(self.refresh)
+        self.axis.currentIndexChanged.connect(self.refresh)
+        host.dashboard.updated.connect(self.refresh)
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self.columns.setDirection(
+            QBoxLayout.Direction.TopToBottom
+            if self.viewport().width() < 900
+            else QBoxLayout.Direction.LeftToRight
+        )
+
+    def focus(self, key):
+        rule, _, axis = key.partition("/")
+        if rule not in ROUTES or axis not in AXES:
+            return
+        group, selected = ROUTES[rule]
+        with QSignalBlocker(self.groups), QSignalBlocker(self.axis):
+            self.groups.setCurrentIndex(group)
+            self.axis.setCurrentIndex(self.axis.findData(axis))
+        self.origin = key
+        self.refresh(selected=selected)
+        self.verticalScrollBar().setValue(0)
+
+    def refresh(self, *_, selected=None):
+        d = self.host.dashboard
+        session = self.host.explorer.session
+        if session is not self.session:
+            self.session = session
+            self.origin = None
+            with QSignalBlocker(self.groups), QSignalBlocker(self.axis):
+                self.groups.setCurrentIndex(0)
+                self.axis.setCurrentIndex(0)
+            selected = "D"
+        session = session or {}
+        self.source.setText(f"Session {session.get('index', '—')}")
+        plan = d.results.get("advisor", ({},))[0].get("plan", {})
+        group = self.groups.currentIndex()
+        axis = self.axis.currentData()
+        if selected is None and self.grid.currentRow() >= 0:
+            selected = self.rows[self.grid.currentRow()].key
+        self.rows = list((gains, filters, advanced)[group](session, plan, axis))
+        if any(r.target != "—" for r in self.rows):
+            message = "Un essai est proposé sur cet axe. Vérifiez la plage et ne changez qu’un réglage à la fois."
+        elif not plan and (
+            d.pending or (d.worker and d.worker.generation == d.generation)
+        ):
+            message = "Analyse en cours. Gardez vos réglages pendant la vérification des mesures."
+        else:
+            message = "Gardez vos réglages pour le moment. Aucune cible chiffrée n’est validée pour ce tableau."
+        self.banner.setText(message)
+        with QSignalBlocker(self.grid):
+            for i in range(len(self.rows), self.grid.rowCount()):
+                self.grid.cellWidget(i, 3).hide()
+            self.grid.setRowCount(len(self.rows))
+            index = 2 if group == 0 else 0
+            for i, r in enumerate(self.rows):
+                if r.key == selected:
+                    index = i
+                for j, text in enumerate((r.label, r.current, r.target, r.decision)):
+                    item = QTableWidgetItem(text)
+                    item.setToolTip(text)
+                    self.grid.setItem(i, j, item)
+                cell = self.grid.cellWidget(i, 3)
+                if cell is None:
+                    cell = QWidget()
+                    cell.setObjectName("decisionCell")
+                    cell.setStyleSheet(
+                        "QWidget#decisionCell { background:transparent; }"
+                    )
+                    line = QHBoxLayout(cell)
+                    line.setContentsMargins(3, 0, 4, 0)
+                    line.addWidget(
+                        caption("", "healthTag"), 0, Qt.AlignmentFlag.AlignVCenter
+                    )
+                    line.addStretch()
+                    line.addWidget(caption("›", "muted"))
+                    self.grid.setCellWidget(i, 3, cell)
+                badge(cell.layout().itemAt(0).widget(), r.decision, r.tone)
+                self.grid.item(i, 3).setText("")
+                self.grid.item(i, 3).setData(
+                    Qt.ItemDataRole.AccessibleTextRole, r.decision
+                )
+            self.grid.setCurrentCell(index, 0)
+        self.detail(index)
+
+    def detail(self, index, *_):
+        if index < 0:
+            return
+        row = self.rows[index]
+        group = self.groups.currentIndex()
+        axis = self.axis.currentData()
+        self.scope.setText("AXE DE " + AXES[axis].split()[0].upper())
+        self.title.setText(
+            f"{row.label} · {GAINS[row.key][0]}" if group == 0 else row.label
+        )
+        badge(self.tag, row.decision, row.tone)
+        self.role.setText(row.role)
+        self.current.setText(row.current)
+        self.target.setText(row.target if row.target != "—" else "Non déterminée")
+        self.target.setStyleSheet(
+            "color:#4cdeba" if row.target != "—" else "color:#ffc174"
+        )
+        self.reason.setText(
+            "Pourquoi cet essai ?" if row.target != "—" else "Pourquoi attendre ?"
+        )
+        self.why.setText(row.why)
+        self.tip.setText(row.tip)
+        keys = [
+            f"{rule}/{axis}"
+            for rule, destination in ROUTES.items()
+            if destination == (group, row.key)
+        ]
+        if row.key in ("D", "D Max"):
+            keys.append(f"pid.stop/{axis}")
+        related = keys.copy()
+        keys = [*row.blockers, *keys]
+        if self.origin in related:
+            keys.insert(0, self.origin)
+        self.check = next((k for k in keys if k in self.host.dashboard.checks), None)
+        self.diagnostic.setText(
+            "Voir le contrôle prioritaire"
+            if self.check in row.blockers
+            else "Voir le diagnostic associé"
+        )
+        self.diagnostic.setVisible(bool(self.check))

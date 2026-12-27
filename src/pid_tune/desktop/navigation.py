@@ -174,7 +174,7 @@ class GuidedHeading(QWidget):
         w = self.host
         page = w.tabs.currentWidget()
         if page is w.settings:
-            w.guided_check()
+            w.tabs.setCurrentWidget(w.before_after)
         elif page is w.summary:
             w.tabs.setCurrentWidget(w.diagnostics)
         elif page is w.diagnostics:
@@ -195,8 +195,8 @@ class GuidedHeading(QWidget):
                 "Voir les réglages concernés →",
             ),
             w.settings: (
-                "Ces valeurs proviennent du journal. Ouvrez le Tuning Advisor pour examiner les contrôles à effectuer.",
-                "Ouvrir le Tuning Advisor",
+                "Valeurs enregistrées dans le journal Betaflight du vol sélectionné.",
+                "Préparer le prochain vol →",
             ),
             w.before_after: (
                 "Comparez des vols du même drone dans des conditions similaires.",
@@ -225,9 +225,7 @@ class GuidedHeading(QWidget):
                 else "Données exploitables"
             )
         self.next.setText(action)
-        self.next.setEnabled(
-            page is not w.settings or w.diagnostics.advisor.isEnabled()
-        )
+        self.next.setEnabled(True)
 
 
 class ComparisonStart(QWidget):

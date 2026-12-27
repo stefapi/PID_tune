@@ -45,9 +45,10 @@ def test_desktop_session_selection_and_export(app, tmp_path, monkeypatch):
     assert window.stats[2].text() == "256"
     from pid_tune.blackbox.settings import SETTINGS
 
-    assert window.settings.rowCount() == len(SETTINGS)
+    assert window.raw_settings.rowCount() == len(SETTINGS)
     assert {
-        window.settings.item(i, 0).text() for i in range(window.settings.rowCount())
+        window.raw_settings.item(i, 0).text()
+        for i in range(window.raw_settings.rowCount())
     } == SETTINGS.keys()
     assert not window.overview.grab().isNull()
     window.sessions.setCurrentRow(0)
@@ -2107,7 +2108,7 @@ def test_dashboard_proofs_and_return(tmp_path, app, monkeypatch):
     assert d.grid.item(2, 1).text() == "8 · 3 rebonds"
     assert "64 gestes" in d.info.text()
     d.open(5, 1)
-    assert w.settings.item(w.settings.currentRow(), 0).text() == "rollPID"
+    assert w.raw_settings.item(w.raw_settings.currentRow(), 0).text() == "rollPID"
     QTest.keyClick(w, Qt.Key.Key_Left, Qt.KeyboardModifier.AltModifier)
     assert w.tabs.currentWidget() is w.summary
     d.open(0, 2)
@@ -2338,7 +2339,7 @@ def test_navigation_contrast(app, tmp_path):
     for widget, foreground, background in (
         (w.status, "WindowText", "Window"),
         (w.open_button, "ButtonText", "Button"),
-        (w.settings, "HighlightedText", "Highlight"),
+        (w.raw_settings, "HighlightedText", "Highlight"),
         (w.compare, "ButtonText", "Button"),
     ):
         widget.ensurePolished()
@@ -2591,6 +2592,9 @@ def test_welcome_automatic_example_analysis(app, tmp_path, monkeypatch):
     assert "Analyse terminée" in w.heading.hint.text()
     health = w.dashboard.health
     assert health.first == "notches.rpm/roll"
+    assert w.guided_settings.current.text() == "26"
+    assert w.guided_settings.check == health.first
+    assert w.guided_settings.target.text() == "Non déterminée"
     assert "3 rebonds possibles sur 8" in health.entries[0].detail.text()
     assert health.entries[0].tag.text() == "À revoir ensuite"
     assert health.entries[2].tag.text() == "À examiner"
@@ -2630,8 +2634,9 @@ def test_welcome_automatic_example_analysis(app, tmp_path, monkeypatch):
     )
     assert guided.stops.currentData() == passage
     w.heading.next.click()
-    assert w.settings.item(w.settings.currentRow(), 0).text() == "rollPID"
-    w.heading.next.click()
+    assert w.raw_settings.item(w.raw_settings.currentRow(), 0).text() == "rollPID"
+    assert w.guided_settings.title.text() == "P · Réactivité"
+    w.guided_settings.diagnostic.click()
     assert guided.picker.currentData() == "pid.stop/roll"
     guided.parent_check.click()
     assert guided.picker.currentData() == health.first
@@ -2722,3 +2727,83 @@ def test_guided_targets_require_current_matching_qualified_gain(app):
     )
     row["reason"] = "no_calibration"
     assert target(plan, parameter, "confirm") == "Aucune cible validée"
+
+
+def test_settings_targets_are_bound_to_plan_axis_and_value(app):
+    from pid_tune.blackbox.settings import resolve
+    from pid_tune.desktop.setting_rows import gains
+
+    session = {"parameters": resolve({"rollPID": "33,52,26"}, "2025.12.x")}
+    proposal = {
+        "parameter": "rollPID.D",
+        "current": 26,
+        "axes": ["roll"],
+        "lower": 27,
+        "upper": 28,
+        "first_trial": 27,
+        "confidence": "validated_in_domain",
+    }
+    row = {
+        "axis": "roll",
+        "gain": "D",
+        "parameter": "rollPID.D",
+        "current": 26,
+        "reason": "qualified",
+        "proposal": proposal,
+        "blocked_by": [],
+    }
+
+    def damping(axis="roll", **changes):
+        plan = {"gains": {"rows": [dict(row, **changes)]}}
+        return list(gains(session, plan, axis))[2]
+
+    assert damping().target == "27 à 28"
+    assert "(+1)" in damping().why
+    assert damping("pitch").current == "—"
+    assert damping("pitch").target == "—"
+    assert damping(reason="no_calibration").target == "—"
+    assert damping(blocked_by=["motors.low/roll"]).target == "—"
+    for change in (
+        {"axes": ["pitch"]},
+        {"current": 25},
+        {"first_trial": 29},
+        {"parameter": "rollPID.I"},
+        {"confidence": None},
+    ):
+        assert damping(proposal=dict(proposal, **change)).target == "—"
+
+
+def test_settings_navigation_and_session_reset(two_flights, app):
+    w, flights = two_flights
+    w.set_guided(True)
+    w.sidebar.links[w.settings].click()
+    g = w.guided_settings
+    assert w.settings.currentWidget() is g
+    for axis in range(3):
+        g.axis.setCurrentIndex(axis)
+        for group, count in enumerate((5, 6, 8)):
+            g.groups.setCurrentIndex(group)
+            assert g.grid.rowCount() == count
+            for i, row in enumerate(g.rows):
+                g.grid.setCurrentCell(i, 0)
+                assert g.current.text() == row.current
+                assert g.target.text() == "Non déterminée"
+                assert g.role.text() and g.tip.text()
+                assert (
+                    g.grid.cellWidget(i, 3).layout().itemAt(0).widget().text()
+                    == row.decision
+                )
+    g.focus("filters.attenuation/pitch")
+    assert g.axis.currentData() == "pitch" and g.title.text() == "Gyro LPF 2"
+    g.refresh()
+    assert g.title.text() == "Gyro LPF 2"
+    g.compare.click()
+    assert w.tabs.currentWidget() is w.before_after
+    w.sidebar.links[w.settings].click()
+    w.heading.next.click()
+    assert w.tabs.currentWidget() is w.before_after
+    wait_import(w, [flights[1]])
+    assert g.axis.currentData() == "roll" and g.title.text() == "D · Amortissement"
+    assert g.session is w.explorer.session and g.origin is None
+    w.set_guided(False)
+    assert w.settings.currentWidget() is w.raw_settings
