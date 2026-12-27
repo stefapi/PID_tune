@@ -292,7 +292,7 @@ def simulate(body, b, rate, h, ctrl, base, candidates):
             ctrl.config.thrust,
         )
         if plant is not None:
-            history[slot] = plant.step(k, new, tile(old))
+            history[slot] = plant.step(k, new, tile(old), speed)
         else:
             drpm = pole * drpm + (1 - pole) * slope * (new - tile(old))
             rpm = tile(b[10:14, :, min(k + 1, b.shape[-1] - 1)]) / 1000

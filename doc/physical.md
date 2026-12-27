@@ -1,6 +1,6 @@
 # V22 expérimentale — tension batterie, retards et incertitude du modèle
 
-[Identification et simulation](../scripts/physical.py) · [Banc](../scripts/study_physical.py) · [Tests](../tests/test_physical.py) · [V21](quad.md)
+[Identification et simulation](../scripts/physical.py) · [Banc](../scripts/study_physical.py) · [Tests](../tests/test_physical.py) · [V21](quad.md) · [Aérodynamique et lacet V23](aerodynamics.md)
 
 **Décision.** La courbe moteur non linéaire améliore la prévision des eRPM. Le bénéfice de la tension est net pour les moteurs qui la retiennent, variable pour la réponse angulaire. Le choix robuste perd un cas local face au choix nominal. Le modèle reste au stade expérimental et le Tuning Advisor est inchangé.
 

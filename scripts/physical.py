@@ -192,7 +192,7 @@ class Plant:
         self.commands = np.zeros((1 + max(body.motors.delay), 4, n))
         self.acc = np.zeros((1 + max(body.delays), 3, n))
 
-    def step(self, k, new, old):
+    def advance(self, k, new, old):
         m = self.body
         drive = m.motors
         v = np.tile(self.v[:, k], self.count)
@@ -203,6 +203,11 @@ class Plant:
         t = min(k + 1, self.rpm.shape[-1] - 1)
         rpm = np.tile(self.rpm[:, :, t], self.count)
         speed = np.maximum(0, rpm + self.drpm)
+        return rpm, speed, t
+
+    def step(self, k, new, old, gyro_delta=None):
+        m = self.body
+        rpm, speed, t = self.advance(k, new, old)
         torque = (
             np.array(
                 [
