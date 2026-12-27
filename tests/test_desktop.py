@@ -2459,3 +2459,72 @@ def test_pilot_retry_and_close(tmp_path, app):
     g.begin.click()
     w.close()
     assert g.start_ns is None and folder.read_bytes() == b""
+
+
+def test_guided_navigation_and_expert_return(app, tmp_path, monkeypatch):
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+
+    w = Window(tmp_path / "cache")
+    w.resize(1440, 940)
+    w.show()
+    w.activateWindow()
+    app.processEvents()
+    assert w.guided and w.sidebar.isVisible()
+    assert all(not button.isEnabled() for button in w.sidebar.links.values())
+    assert not w.sidebar.flights.isEnabled()
+    source = Path(__file__).resolve().parents[1] / "data/blackbox/chirp/8.bbl"
+    path = tmp_path / "vol & été.bbl"
+    with source.open("rb") as stream:
+        path.write_bytes(stream.read(15063) + b"E\xffEnd of log\x00")
+    monkeypatch.setattr(
+        widgets.QFileDialog, "getOpenFileNames", lambda *a, **kw: ([str(path)], "")
+    )
+    QTest.keyClick(w, Qt.Key.Key_O, Qt.KeyboardModifier.ControlModifier)
+    assert w.worker and not w.sidebar.importer.isEnabled()
+    assert w.worker.wait(10000)
+    app.processEvents()
+    assert w.sidebar.links[w.summary].isChecked()
+    assert w.tabs.isVisible() and not w.tabs.tabBar().isVisible()
+    assert w.sidebar.flights.isEnabled()
+    session = w.explorer.session
+    assert session["frames"] == 256
+    w.heading.next.click()
+    assert w.sidebar.links[w.diagnostics].isChecked()
+    w.heading.next.click()
+    assert w.tabs.currentWidget() is w.settings
+    w.sidebar.links[w.before_after].click()
+    assert w.before_after.isVisible() and not w.before_after.compare.isEnabled()
+    w.sidebar.expert.click()
+    assert w.tabs.tabBar().isVisible() and w.sessions.isVisible()
+    assert w.tabs.currentWidget() is w.before_after
+    w.tabs.setCurrentWidget(w.explorer)
+    reference = w.explorer.reference()
+    w.mode_button.click()
+    assert w.guided and w.tabs.currentWidget() is w.summary
+    w.sidebar.expert.click()
+    assert w.tabs.currentWidget() is w.explorer
+    assert w.explorer.session is session and w.explorer.reference() == reference
+    w.mode_button.click()
+    w.routes[2].trigger()
+    assert not w.guided and w.tabs.currentWidget() is w.pid
+    w.mode_button.click()
+    w.resize(960, 640)
+    app.processEvents()
+    assert w.sidebar.compact
+    w.sidebar.links[w.diagnostics].click()
+    assert w.heading.heading.text() == "Diagnostic"
+    assert w.sidebar.links[w.diagnostics].accessibleName() == "Diagnostic"
+    w.resize(1440, 940)
+    app.processEvents()
+    assert w.sidebar.links[w.diagnostics].text() == "Diagnostic"
+    wait_import(w, [tmp_path / "missing.bbl", path])
+    w.sidebar.flight_menu()
+    actions = w.sidebar.flights.menu().actions()
+    assert actions[1].isChecked()
+    actions[0].trigger()
+    assert not w.heading.isVisible() and not w.sidebar.links[w.summary].isEnabled()
+    assert w.title.isVisible() and "missing" in w.flight_header.text()
+    actions[1].trigger()
+    assert w.heading.isVisible() and w.sidebar.links[w.summary].isEnabled()
+    w.close()

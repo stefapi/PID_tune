@@ -20,6 +20,7 @@ from PySide6.QtWidgets import (
     QMessageBox,
     QProgressBar,
     QPushButton,
+    QSizePolicy,
     QSplitter,
     QTableWidget,
     QTableWidgetItem,
@@ -38,6 +39,7 @@ from .events import NAMES, EventsPanel, navigate_stop
 from .explorer import Explorer
 from .guide import Guide
 from .multiflight import MultiDialog
+from .navigation import ComparisonStart, GuidedHeading, Sidebar
 from .noise import NoisePanel
 from .profiles import ProfilesDialog
 from .theme import STYLE
@@ -160,19 +162,32 @@ class Window(QMainWindow):
         self.setWindowTitle(f"PID Tune · Blackbox · {__version__}")
         self.setWindowIcon(QIcon(str(Path(__file__).with_name("pidtune.ico"))))
         self.setStyleSheet(STYLE)
-        self.resize(1140, 740)
+        self.guided = True
+        self.expert_page = None
+        screen = self.screen().availableGeometry()
+        self.resize(min(1440, screen.width() - 48), min(940, screen.height() - 80))
         self.setMinimumSize(880, 570)
         self.setAcceptDrops(True)
         body = QWidget()
         self.setCentralWidget(body)
-        layout = QVBoxLayout(body)
+        shell = QHBoxLayout(body)
+        shell.setContentsMargins(0, 0, 0, 0)
+        shell.setSpacing(0)
+        layout = QVBoxLayout()
+        shell.addLayout(layout, 1)
         layout.setContentsMargins(24, 18, 24, 16)
         layout.setSpacing(9)
         bar = QHBoxLayout()
-        bar.addWidget(label("PID Tune", "brand"))
-        bar.addSpacing(10)
-        bar.addWidget(label("BLACKBOX", "eyebrow"))
-        bar.addStretch()
+        bar.setSpacing(6)
+        self.flight_header = label("PID Tune · Blackbox", "flightHeader")
+        self.flight_header.setMinimumWidth(0)
+        self.flight_header.setSizePolicy(
+            QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred
+        )
+        bar.addWidget(self.flight_header, 1)
+        self.mode_button = QPushButton()
+        self.mode_button.setObjectName("mode")
+        self.mode_button.clicked.connect(lambda: self.set_guided(not self.guided))
         self.save = QPushButton("Exporter le rapport")
         self.save.clicked.connect(self.export)
         self.save.hide()
@@ -181,7 +196,8 @@ class Window(QMainWindow):
         self.stop.hide()
         self.open_button = QPushButton("Ouvrir des vols…")
         self.open_button.setObjectName("primary")
-        self.open_button.setShortcut(QKeySequence.StandardKey.Open)
+        self.open_key = QShortcut(QKeySequence.StandardKey.Open, self)
+        self.open_key.activated.connect(self.open_button.click)
         self.open_button.clicked.connect(self.choose)
         self.checks = QPushButton("Fiches…")
         self.checks.clicked.connect(self.open_checks)
@@ -199,8 +215,10 @@ class Window(QMainWindow):
             self.stop,
             self.open_button,
         ):
+            button.setProperty("toolbar", True)
             bar.addWidget(button)
         self.navigation = QPushButton("Accès · F1")
+        bar.addWidget(self.mode_button)
         bar.addWidget(self.navigation)
         layout.addLayout(bar)
         self.preview = label("")
@@ -241,6 +259,7 @@ class Window(QMainWindow):
         layout.addWidget(split, 1)
         self.sessions = QListWidget()
         self.sessions.setMinimumWidth(210)
+        split.setChildrenCollapsible(False)
         self.sessions.setAccessibleName("Sessions du dernier import")
         self.sessions.currentRowChanged.connect(self.select)
         split.addWidget(self.sessions)
@@ -253,6 +272,8 @@ class Window(QMainWindow):
             "Déposez des fichiers .BBL ou .BFL ici, ou utilisez Ctrl+O."
         )
         self.subtitle.setWordWrap(True)
+        self.heading = GuidedHeading(self)
+        right.addWidget(self.heading)
         right.addWidget(self.title)
         right.addWidget(self.subtitle)
         self.tabs = QTabWidget()
@@ -315,6 +336,7 @@ class Window(QMainWindow):
         self.tabs.addTab(self.events_panel, "Événements")
         self.diagnostics = DiagnosticsPanel(self.explorer)
         self.diagnostics.sessions = self.entries
+        self.diagnostics.grid.horizontalHeader().setMinimumSectionSize(112)
         self.diagnostics.open_proof.connect(self.open_check_proof)
         self.diagnostics.select_session.connect(self.select_witness_session)
         self.events_panel.pairs_changed.connect(self.diagnostics.update_witness)
@@ -328,6 +350,10 @@ class Window(QMainWindow):
         self.tabs.addTab(self.segments, "Segments")
         self.tabs.addTab(self.settings, "Réglages")
         self.tabs.addTab(self.signals, "Signaux")
+        self.before_after = ComparisonStart(self)
+        self.tabs.addTab(self.before_after, "Avant / Après")
+        self.sidebar = Sidebar(self)
+        shell.insertWidget(0, self.sidebar)
         self.dashboard = Dashboard(self)
         self.dashboard.finished.connect(self.task_finished)
         section.addWidget(self.dashboard, 1)
@@ -390,7 +416,6 @@ class Window(QMainWindow):
         self.context.setWordWrap(True)
         self.context.hide()
         right.addWidget(self.context)
-        self.update_routes()
         right.addWidget(self.tabs)
         self.tabs.hide()
         self.notes = label("")
@@ -409,6 +434,69 @@ class Window(QMainWindow):
         layout.addWidget(self.position_warning)
         self.status = label("Analyse locale   ·   BBL / BFL")
         layout.addWidget(self.status)
+        self.set_guided(True)
+        self.update_routes()
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self.sidebar.adapt(event.size().width())
+
+    def set_guided(self, guided):
+        self.guided = guided
+        self.sidebar.setVisible(guided)
+        self.flight_header.setVisible(guided)
+        self.sessions.setVisible(not guided)
+        self.tabs.tabBar().setVisible(not guided)
+        rows = self.dashboard.grid.verticalHeader()
+        rows.setMinimumSectionSize(28)
+        rows.setSectionResizeMode(
+            QHeaderView.ResizeMode.Stretch
+            if guided
+            else QHeaderView.ResizeMode.Interactive
+        )
+        for button in (self.drones, self.compare, self.checks, self.open_button):
+            button.setVisible(not guided)
+        self.mode_button.setText("Mode guidé" if guided else "Revenir au mode guidé")
+        self.mode_button.setToolTip(
+            "Passer en mode expert" if guided else "Revenir au mode guidé"
+        )
+        if guided and self.tabs.currentWidget() not in self.sidebar.links:
+            self.expert_page = self.tabs.currentWidget()
+            self.tabs.setCurrentWidget(self.summary)
+        elif not guided and self.expert_page is not None:
+            page, self.expert_page = self.expert_page, None
+            if self.tabs.currentWidget() is self.summary:
+                self.tabs.setCurrentWidget(page)
+        self.refresh_shell()
+
+    def refresh_shell(self):
+        session = self.explorer.session
+        active = bool(session)
+        self.sidebar.refresh()
+        self.heading.setVisible(self.guided and active)
+        self.heading.refresh()
+        self.title.setVisible(not self.guided or not active)
+        self.subtitle.setVisible(not self.guided or not active)
+        self.context.setVisible(active and not self.guided)
+        self.before_after.checks.setEnabled(self.checks.isEnabled())
+        self.before_after.compare.setEnabled(self.compare.isEnabled())
+        text = "PID Tune · Blackbox"
+        if active:
+            text = "   ·   ".join(
+                filter(
+                    None,
+                    [
+                        session.get("craft"),
+                        session.get("firmware"),
+                        session["file"],
+                        f"Session {session['index']}",
+                    ],
+                )
+            )
+        elif self.sessions.currentItem():
+            text = self.sessions.currentItem().text().splitlines()[0]
+        self.flight_header.setText(text)
+        self.flight_header.setToolTip(text)
 
     def open_advisor(self):
         if not self.diagnostics.advisor.isEnabled():
@@ -433,6 +521,7 @@ class Window(QMainWindow):
         self.guide.activateWindow()
 
     def update_routes(self):
+        self.refresh_shell()
         active = bool(self.explorer.session)
         for action in self.routes[:7]:
             action.setEnabled(active)
@@ -458,6 +547,8 @@ class Window(QMainWindow):
             self.history.append((self.current_tab, ref))
             del self.history[:-32]
         self.current_tab = index
+        if self.guided and self.tabs.currentWidget() not in self.sidebar.links:
+            self.set_guided(False)
         self.update_routes()
         self.sync_range()
 
@@ -669,7 +760,7 @@ class Window(QMainWindow):
 
     def sync_range(self):
         s = self.explorer.session
-        self.context.setVisible(bool(s))
+        self.context.setVisible(bool(s) and not self.guided)
         if s:
             plot = self.explorer.plot
             span = "Vol entier"
@@ -728,6 +819,9 @@ class Window(QMainWindow):
                 (i for i, s in enumerate(self.entries) if s.get("frames")), 0
             )
             self.sessions.setCurrentRow(selected)
+            if self.guided:
+                self.tabs.setCurrentWidget(self.summary)
+                self.history.clear()
             count = len(self.report["files"])
             self.status.setText(
                 f"{STATES[self.report['status']]}   ·   {count} fichier{'s' if count > 1 else ''}"
@@ -756,6 +850,7 @@ class Window(QMainWindow):
         if index < 0:
             return
         self.history.clear()
+        self.expert_page = None
         s = self.entries[index]
         valid = bool(s.get("frames"))
         self.overview.selection = None

@@ -4,6 +4,21 @@ PID Tune importe des journaux Blackbox Betaflight dans une application de bureau
 
 **1.0.0rc2 · Synthèse et validation (1.0-D)** — [Notes de version](HISTORY.md) · [Recette Linux hors ligne](doc/qualification.md#recette-linux-de-la-100rc2)
 
+## 1.1 en développement · Navigation du lot 1.1-A
+
+Lancez `./run.sh` ou `./run.sh --gui data/blackbox/chirp/8.bbl`. Le **mode guidé** démarre par défaut. Importez un fichier avec **Ctrl+O** ou par glisser-déposer. **Mes vols** permet de choisir une autre session du dernier import, y compris un fichier en erreur. La barre latérale se réduit aux icônes sous 1 050 pixels de largeur.
+
+| Étape | Fonction disponible |
+|---|---|
+| Vue générale | Suivre les calculs du tableau de bord sur la session active. |
+| Diagnostic | Lancer l’analyse et examiner les phénomènes détectés. |
+| Réglages | Consulter les valeurs enregistrées puis ouvrir le Tuning Advisor. |
+| Avant / Après | Préparer une fiche de référence ou comparer deux sessions exploitables du même import. |
+
+**Mode expert** affiche les onglets techniques et la liste des sessions. Une commande qui ouvre une vue technique, par exemple **Alt+2** pour les courbes, active également ce mode. **Revenir au mode guidé** conserve la session. Les raccourcis **F1** et **F2** ouvrent respectivement les accès rapides et le guide.
+
+Ce premier lot installe la navigation et le thème des [maquettes](doc/maquettes/index.html). Les vues métier utilisent encore les outils de la RC2. La maquette contient des données fictives.
+
 ## Essayer la RC2
 
 **Alt+7 → Synthèse** présente les contrôles par priorité et leurs prérequis. Double-cliquer sur une ligne pour examiner les preuves. Le rapport JSON expose les plages et les conflits dans `advisor.plan.synthesis`. [Guide de la RC2](doc/RC2.md) · [Qualification](doc/qualification.md#synthèse-et-validation-10-d).
