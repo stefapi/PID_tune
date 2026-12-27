@@ -38,6 +38,7 @@ from .diagnostics import DiagnosticsPanel
 from .events import NAMES, EventsPanel, navigate_stop
 from .explorer import Explorer
 from .guide import Guide
+from .guided_advisor import GuidedAdvisor
 from .multiflight import MultiDialog
 from .navigation import ComparisonStart, GuidedHeading, Sidebar
 from .noise import NoisePanel
@@ -353,6 +354,8 @@ class Window(QMainWindow):
         self.guide_button = self.sidebar.guide
         shell.insertWidget(0, self.sidebar)
         self.dashboard = Dashboard(self)
+        self.guided_advisor = GuidedAdvisor(self)
+        self.diagnostics.layout().addWidget(self.guided_advisor)
         self.dashboard.finished.connect(self.task_finished)
         self.dashboard.updated.connect(self.heading.refresh)
         summary_layout.addWidget(self.dashboard, 1)
@@ -451,6 +454,8 @@ class Window(QMainWindow):
         self.statistics.setVisible(not guided)
         self.dashboard.expert.setVisible(not guided)
         self.dashboard.health.setVisible(guided)
+        self.guided_advisor.setVisible(guided)
+        self.diagnostics.expert.setVisible(not guided)
         rows = self.dashboard.grid.verticalHeader()
         rows.setMinimumSectionSize(28)
         rows.setSectionResizeMode(
@@ -478,6 +483,9 @@ class Window(QMainWindow):
         active = bool(session)
         self.sidebar.refresh()
         self.dashboard.health.sync_actions()
+        self.guided_advisor.proofs.setEnabled(
+            "advisor" in self.dashboard.results and not self.diagnostics.worker
+        )
         self.heading.setVisible(self.guided and active)
         self.heading.refresh()
         self.title.setVisible(not self.guided or not active)
@@ -504,6 +512,11 @@ class Window(QMainWindow):
             text = self.sessions.currentItem().text().splitlines()[0]
         self.flight_header.setText(text)
         self.flight_header.setToolTip(text)
+
+    def guided_check(self, key=None):
+        self.tabs.setCurrentWidget(self.diagnostics)
+        if key:
+            self.guided_advisor.focus(key)
 
     def open_advisor(self):
         if not self.diagnostics.advisor.isEnabled():

@@ -428,10 +428,10 @@ class Dashboard(QWidget):
         self.health.refresh()
         self.updated.emit()
 
-    def open_check(self, key):
+    def open_check(self, key, passage=None):
         if key in self.checks and not self.host.diagnostics.worker:
             self.host.diagnostics.show_advisor(
-                prepared=self.results["advisor"], focus=self.by_id[key]
+                prepared=self.results["advisor"], focus=self.by_id[key], passage=passage
             )
             self.draw()
 

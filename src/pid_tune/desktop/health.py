@@ -200,7 +200,7 @@ class HealthView(QScrollArea):
         if isinstance(target, tuple):
             self.panel.open(*target)
         elif target:
-            self.panel.open_check(target)
+            self.host.guided_check(target)
         else:
             self.navigate(0)
 

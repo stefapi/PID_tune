@@ -2595,14 +2595,47 @@ def test_welcome_automatic_example_analysis(app, tmp_path, monkeypatch):
     assert health.entries[0].tag.text() == "À revoir ensuite"
     assert health.entries[2].tag.text() == "À examiner"
     assert health.entries[4].tag.text() == "Partiel"
+    from pid_tune.desktop.advisor import AdvisorDialog
+
     focus = []
-    monkeypatch.setattr(
-        w.diagnostics, "show_advisor", lambda **kwargs: focus.append(kwargs["focus"])
-    )
+
+    def inspect(dialog):
+        focus.append(
+            (dialog.rows[dialog.grid.currentRow()], dialog.sources.currentData())
+        )
+        return 0
+
+    monkeypatch.setattr(AdvisorDialog, "exec", inspect)
     health.action.click()
-    assert focus[-1] is w.dashboard.by_id[health.first]
+    guided = w.guided_advisor
+    assert guided.isVisible() and guided.picker.currentData() == health.first
+    assert guided.total.text() == "27 sur 34" and guided.plot.lines
+    guided.proofs.click()
+    assert focus[-1][0] is w.dashboard.by_id[health.first]
+    w.sidebar.links[w.summary].click()
     health.entries[0].click()
-    assert focus[-1] is w.dashboard.by_id["pid.stop/roll"]
+    assert guided.picker.currentData() == "pid.stop/roll"
+    assert guided.stops.count() == 8 and len(guided.plot.lines) == 2
+    assert guided.total.text() == "3 sur 8"
+    assert guided.value.text() == "Actuel · 33" and "Aucune cible" in guided.goal.text()
+    assert guided.parent_check.isVisible()
+    guided.stops.setCurrentIndex(guided.strip.hits.index(False))
+    assert "ne présente pas" in guided.explanation.text()
+    passage = guided.stops.currentData()
+    guided.proofs.click()
+    assert focus[-1][0] is w.dashboard.by_id["pid.stop/roll"]
+    assert (
+        focus[-1][1]
+        == w.dashboard.results["advisor"][0]["passages"][passage]["reference"]
+    )
+    assert guided.stops.currentData() == passage
+    w.heading.next.click()
+    assert w.settings.item(w.settings.currentRow(), 0).text() == "rollPID"
+    w.heading.next.click()
+    assert guided.picker.currentData() == "pid.stop/roll"
+    guided.parent_check.click()
+    assert guided.picker.currentData() == health.first
+    w.sidebar.links[w.summary].click()
     health.steps[1].click()
     assert w.tabs.currentWidget() is w.diagnostics
     assert w.diagnostics.result is w.dashboard.results["diagnostics"][0]
@@ -2666,3 +2699,26 @@ def test_guided_health_layout_and_recovery(app, tmp_path):
     health.steps[2].click()
     assert w.tabs.currentWidget() is w.settings
     w.close()
+
+
+def test_guided_targets_require_current_matching_qualified_gain(app):
+    from pid_tune.desktop.guided_advisor import target
+
+    parameter = {"key": "rollPID.P", "value": 33, "state": "present"}
+    row = {
+        "parameter": "rollPID.P",
+        "current": 33,
+        "reason": "qualified",
+        "proposal": {"first_trial": 34, "lower": 34, "upper": 35},
+    }
+    plan = {"gains": {"rows": [row]}}
+    assert "34 à 35" in target(plan, parameter, "confirm")
+    for status in ("blocked", "insufficient", "clear", "optional"):
+        assert target(plan, parameter, status) == "Aucune cible validée"
+    assert target(plan, dict(parameter, value=31), "confirm") == "Aucune cible validée"
+    assert (
+        target(plan, dict(parameter, state="invalid"), "confirm")
+        == "Aucune cible validée"
+    )
+    row["reason"] = "no_calibration"
+    assert target(plan, parameter, "confirm") == "Aucune cible validée"

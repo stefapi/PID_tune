@@ -174,11 +174,11 @@ class GuidedHeading(QWidget):
         w = self.host
         page = w.tabs.currentWidget()
         if page is w.settings:
-            w.open_advisor()
+            w.guided_check()
         elif page is w.summary:
             w.tabs.setCurrentWidget(w.diagnostics)
         elif page is w.diagnostics:
-            w.tabs.setCurrentWidget(w.settings)
+            w.guided_advisor.settings()
 
     def refresh(self):
         w = self.host
@@ -191,10 +191,8 @@ class GuidedHeading(QWidget):
                 "Voir le diagnostic →",
             ),
             w.diagnostics: (
-                "Sélectionnez un phénomène pour en voir les causes possibles."
-                if w.diagnostics.result
-                else "Lancez l’analyse de la session puis sélectionnez un phénomène.",
-                "Voir les réglages →",
+                "Tuning Advisor · Contrôles classés par priorité sur le vol libre.",
+                "Voir les réglages concernés →",
             ),
             w.settings: (
                 "Ces valeurs proviennent du journal. Ouvrez le Tuning Advisor pour examiner les contrôles à effectuer.",

@@ -95,7 +95,11 @@ class DiagnosticsPanel(QWidget):
         self.settings = QSettings(
             str(explorer.cache / "diagnostics.ini"), QSettings.Format.IniFormat
         )
-        layout = QVBoxLayout(self)
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+        self.expert = QWidget()
+        outer.addWidget(self.expert)
+        layout = QVBoxLayout(self.expert)
         top = QHBoxLayout()
         layout.addLayout(top)
         self.scan = QPushButton("Analyser la session")
@@ -433,10 +437,14 @@ class DiagnosticsPanel(QWidget):
     def find_similar(self):
         show_witnesses(self, self.card.proofs[self.proofs.currentIndex()].event)
 
-    def show_advisor(self, checked=False, *, prepared=None, focus=None, selected=False):
+    def show_advisor(
+        self, checked=False, *, prepared=None, focus=None, selected=False, passage=None
+    ):
         from .advisor import AdvisorDialog
 
         dialog = AdvisorDialog(self, prepared, focus, selected)
+        if passage and focus and passage in focus["passage_ids"]:
+            dialog.sources.setCurrentIndex(focus["passage_ids"].index(passage))
         if dialog.exec() and dialog.target and dialog.session is self.explorer.session:
             self.open_explorer.emit()
             self.explorer.restore(dialog.target)

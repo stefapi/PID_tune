@@ -4,14 +4,14 @@ PID Tune importe des journaux Blackbox Betaflight dans une application de bureau
 
 **1.0.0rc2 · Synthèse et validation (1.0-D)** — [Notes de version](HISTORY.md) · [Recette Linux hors ligne](doc/qualification.md#recette-linux-de-la-100rc2)
 
-## 1.1 en développement · Parcours guidé (1.1-A à 1.1-C)
+## 1.1 en développement · Parcours guidé (1.1-A à 1.1-D)
 
 Lancez `./run.sh` ou `./run.sh --gui data/blackbox/chirp/8.bbl`. Le **mode guidé** démarre par défaut. Importez un fichier avec **Ctrl+O** ou par glisser-déposer. **Mes vols** permet de choisir une autre session du dernier import, y compris un fichier en erreur. La barre latérale se réduit aux icônes sous 1 050 pixels de largeur.
 
 | Étape | Fonction disponible |
 |---|---|
 | Vue générale | Lire le bilan du vol et ouvrir le premier contrôle à examiner. |
-| Diagnostic | Lancer l’analyse et examiner les phénomènes détectés. |
+| Diagnostic | Parcourir les cartes du Tuning Advisor et les mesures de chaque contrôle. |
 | Réglages | Consulter les valeurs enregistrées puis ouvrir le Tuning Advisor. |
 | Avant / Après | Préparer une fiche de référence ou comparer deux sessions exploitables du même import. |
 
@@ -27,7 +27,7 @@ L’analyse se lance sur la session sélectionnée et continue si vous changez d
 
 ### Bilan du vol (1.1-C)
 
-La **Vue générale** reprend les [maquettes](doc/maquettes/index.html) avec les mesures de la session active. Le bandeau suit l’ordre des contrôles visibles du Tuning Advisor. **Examiner ce contrôle** ouvre la vérification correspondante avec les mesures déjà calculées. Le nombre de contrôles tient compte des axes. Une même vibration détectée sur trois axes peut ainsi correspondre à trois contrôles.
+La **Vue générale** reprend les [maquettes](doc/maquettes/index.html) avec les mesures de la session active. Le bandeau suit l’ordre des contrôles visibles du Tuning Advisor. **Examiner ce contrôle** ouvre la carte de diagnostic correspondante avec les mesures déjà calculées. Le nombre de contrôles tient compte des axes. Une même vibration détectée sur trois axes peut ainsi correspondre à trois contrôles.
 
 Les cinq lignes regroupent les arrêts, le suivi et les reprises de gaz, les vibrations liées au régime moteur, la marge moteur à gaz bas et le filtrage. Cliquez sur une ligne pour consulter le contrôle, une mesure ou les informations du journal. **Votre parcours** permet de consulter les données, le diagnostic, les réglages et la comparaison. Sur une fenêtre étroite, ce panneau se trouve sous le bilan.
 
@@ -40,6 +40,16 @@ Les cinq lignes regroupent les arrêts, le suivi et les reprises de gaz, les vib
 | Partiel ou non évalué | Une partie des données manque ou certains contrôles sont masqués. |
 
 Le bouton de qualité du journal affiche la durée, la cadence, la couverture et les avertissements. Le mode expert conserve la chronologie, les mesures par axe et le choix de bande gyro. Aucun score global ni réglage numérique supplémentaire n’est déduit du bilan.
+
+### Diagnostic guidé et Tuning Advisor (1.1-D)
+
+Le sélecteur classe les contrôles visibles du vol par priorité et par axe. Le bilan, le menu **Diagnostic** et le bouton **Ouvrir le Tuning Advisor** de la page Réglages donnent accès aux mêmes cartes. Les mesures portent sur les passages Acro libre de la session active, indépendamment du zoom des courbes.
+
+- **Arrêts** — chaque barre représente un arrêt complet. Les barres orange signalent la présence du critère. Cliquez sur une barre ou sélectionnez un instant pour changer de passage. Le premier arrêt est celui choisi comme exemple par l’Advisor. Le graphique compare la consigne au gyroscope ou montre les extrêmes des commandes moteur.
+- **Vibrations et filtres** — le spectre affiche une fenêtre représentative du pic lié au régime. Le retard et l’atténuation utilisent les fréquences évaluables. La proportion affichée concerne des plages de régime ou des fréquences, jamais une probabilité de panne.
+- **Réglage Betaflight** — la valeur actuelle vient de l’en-tête du journal. Une cible de gain nécessite une proposition qualifiée pour ce paramètre et cette valeur. Les contrôles bloqués renvoient à leurs prérequis. **Voir les réglages concernés** sélectionne le paramètre principal dans la table du journal.
+
+**Voir les preuves** ouvre le détail technique du contrôle et conserve l’arrêt choisi. **Alt+7** conserve l’accès direct à l’Advisor détaillé, notamment depuis une sélection en mode expert. Aucune commande n’est envoyée au drone.
 
 ## Essayer la RC2
 

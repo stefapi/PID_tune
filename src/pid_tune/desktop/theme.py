@@ -80,3 +80,10 @@ QLabel[tone="neutral"] {background:#222e40; color:#bdcde4;}
 QLabel[tone="good"] {background:#153633; color:#4cdeba;}
 QLabel[tone="warn"] {background:#392e25; color:#ffc174;}
 """
+
+STYLE += """
+QComboBox#checkPicker {padding:9px 14px; background:#192941; border:1px solid #375279;
+    border-radius:9px; color:#d5e5ff; font-weight:600;}
+QComboBox#checkPicker:focus {border-color:#77afff;}
+QComboBox#checkPicker QAbstractItemView {background:#131c29; selection-background-color:#1a3051;}
+"""
