@@ -2,11 +2,43 @@
 
 La [préversion 1.0.0a2](../HISTORY.md) couvre les jalons 0.1 et 0.2 du [plan](v1/plan-developpement.md). Le noyau importe les journaux en lecture seule, l’interface Qt permet de vérifier les résultats et d’exporter des sélections natives.
 
+## Tuning Advisor intégré
+
+### Recette T21–T26 · 0.9-E
+
+Le [gel de la 1.0.0b1.dev5](beta-candidates.json) conserve les règles de mesure de la 0.9-D. Le [plan des contrôles](plan-advisor.csv) précise l’ordre, les prérequis, les regroupements et la première vérification avant masquage. Sur le corpus de développement avec objectif de lacet explicite « conserver », les mesures des 198 cartes et les effectifs par famille restent identiques à la 0.9-D. Le classement porte sur les contrôles à examiner.
+
+| État | Cartes | Interprétation |
+|---|---:|---|
+| Recommandée | 32 | Vérification d’une piste RPM ou d’un contact moteur |
+| À confirmer | 3 | Mesure à confronter à une hypothèse alternative |
+| Bloquée | 19 | Prérequis à examiner avant d’interpréter le réglage |
+| Optionnelle | 6 | Objectif de lacet explicite |
+| Données insuffisantes | 104 | Couverture, mesure ou configuration insuffisante |
+| Sans écart observé | 34 | Résultat limité aux cas évaluables |
+
+Sans objectif de lacet, les contrôles de préférence demandent un objectif. Une carte masquée reste dans le graphe. Les liens vers un même paramètre permettent de retrouver les autres axes. Une carte « Recommandée » conseille une vérification, avec direction nulle. L’activation de directions reste conditionnée à une qualification indépendante.
+
+1. Ouvrir le premier AOS Mini, attendre la synthèse, cliquer sur la cellule Advisor de roulis. Vérifier la priorité donnée à l’harmonique moteur. Sur le rebond de roulis, retrouver le contrôle mécanique, le contact à gaz bas sur un arrêt commun et la première fenêtre de puissance D entre 100 et 400 Hz. La puissance D n’a pas de seuil de danger qualifié.
+2. Masquer l’harmonique et filtrer sur les blocages. La ligne de rebond reste bloquée. Ouvrir le prérequis masqué, puis le réafficher. Le test de résolution couvre aussi le recouvrement d’un curseur partagé et d’un gain direct sur des empreintes synthétiques, ainsi que deux intentions incompatibles. Les journaux du corpus ne décrivent pas la portée réelle des curseurs Betaflight.
+3. Choisir le retard gyro en tangage. Vérifier que l’essai statique reprend la preuve et l’axe, puis le mode théorique si l’entrée exacte est inconnue. La variante ne modifie ni les données ni les prérequis.
+4. Dans Courbes, sélectionner les trames 405000 à 486999 en roulis puis utiliser Alt+7. Sept contrôles sont visibles sur cet axe. Toutes les ancres de la nouvelle analyse restent dans la plage. Vérifier le recalcul après choix de l’objectif de lacet. Revenir à la session entière pour ouvrir une fiche A et appliquer la [recette avant/après](#fiches-avantaprès).
+5. Les tests de démarrage des deux exécutables vérifient les 22 cartes sur un extrait de 256 trames. La synthèse ne doit pas conclure à l’absence de changement sur cet extrait.
+
+Pour reproduire le relevé depuis la racine après activation de l’environnement du projet, utiliser une bibliothèque sans annotations ni profils personnels.
+
+```bash
+python scripts/qualify_beta.py check
+python -m pid_tune --cache build/qualify09e --advisor --yaw-objective preserve data/blackbox/chirp/*.bbl good_tune.BBL stock_tune.BFL > build/advisor09e.json
+python scripts/summarize_advisor.py --plan < build/advisor09e.json > build/plan-advisor.csv
+cmp build/plan-advisor.csv doc/plan-advisor.csv
+```
+
 ## Bêta de test
 
 ### État du lot 0.9-D
 
-Le [gel de la 1.0.0b1.dev4](beta-candidates.json) identifie les huit règles Advisor, les cinq familles de diagnostics, le détecteur, le code, les dépendances, le protocole et les neuf fichiers déjà utilisés pendant le développement. Ces neuf journaux sont exclus de la campagne indépendante. Le recalcul sans exclusion avec l’objectif de lacet `preserve` reproduit le fichier [diagnostic-advisor.csv](diagnostic-advisor.csv) à l’octet près.
+Le [gel de la 1.0.0b1.dev4](beta-candidates-09d.json) identifie les huit règles Advisor, les cinq familles de diagnostics, le détecteur, le code, les dépendances, le protocole et les neuf fichiers déjà utilisés pendant le développement. Ces neuf journaux sont exclus de la campagne indépendante. Le recalcul sans exclusion avec l’objectif de lacet `preserve` reproduit le fichier [diagnostic-advisor.csv](diagnostic-advisor.csv) à l’octet près.
 
 Le [relevé détaillé par famille, axe et régime](beta-coverage.csv) inclut les groupes d’événements vides. Les lignes de diagnostic comptent les cartes effectivement émises par règle et les lignes Advisor les évaluations par statut. Une carte peut résumer plusieurs passages. Les nombres de cartes et d’événements ne s’additionnent pas.
 

@@ -125,9 +125,23 @@ def main() -> int:
                 app.exit(1)
 
         def check_noise():
+            from ..advisor import inspect_session
+            from .advisor import AdvisorDialog
             from .chain import ChainDialog
             from .trial import TrialDialog
 
+            snapshot = inspect_session(window.cache, window.explorer.session)
+            advisor = AdvisorDialog(window.diagnostics, snapshot)
+            checked = (
+                len(advisor.rows) == 22
+                and not advisor.plan["all_clear"]
+                and all(c["direction"] is None for c in advisor.rows)
+                and not advisor.grab().isNull()
+            )
+            advisor.close()
+            if not checked:
+                app.exit(1)
+                return
             panel = window.noise
             dialog = ChainDialog(panel, panel.ex.session)
             simulator = TrialDialog(

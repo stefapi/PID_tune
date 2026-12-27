@@ -31,6 +31,37 @@ def rows(batch):
                 )
 
 
+def inspections(batch):
+    yield (
+        "file",
+        "session",
+        "objective",
+        "check",
+        "status",
+        "first",
+        "prerequisites",
+        "related",
+    )
+    for record in batch["files"]:
+        for s in record.get("sessions", ()):
+            if "advisor" not in s:
+                continue
+            report = s["advisor"]
+            plan = report["plan"]
+            for key in plan["order"]:
+                check = plan["checks"][key]
+                yield (
+                    record["file"],
+                    s["index"],
+                    report["objective"],
+                    key,
+                    check["status"],
+                    int(key == plan["first"]),
+                    " ".join(check["blocked_by"]),
+                    " ".join(check.get("related", ())),
+                )
+
+
 def witnesses(batch):
     yield (
         "file",
@@ -70,12 +101,20 @@ def witnesses(batch):
 if __name__ == "__main__":
     writer = csv.writer(sys.stdout, lineterminator="\n")
     parser = argparse.ArgumentParser()
-    parser.add_argument(
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument(
+        "--plan", action="store_true", help="list ordered inspections and dependencies"
+    )
+    group.add_argument(
         "--witnesses",
         action="store_true",
         help="list stop passages and their local controls",
     )
-    if parser.parse_args().witnesses:
+    args = parser.parse_args()
+    if args.plan:
+        writer.writerows(inspections(json.load(sys.stdin)))
+        sys.exit(0)
+    if args.witnesses:
         writer.writerows(witnesses(json.load(sys.stdin)))
         sys.exit(0)
     writer.writerow(

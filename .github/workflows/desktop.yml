@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       beta:
-        description: Produire les archives du gel bêta 0.9-D
+        description: Produire les archives du gel bêta courant
         type: boolean
         default: false
   push:

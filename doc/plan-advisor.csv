@@ -1,0 +1,199 @@
+file,session,objective,check,status,first,prerequisites,related
+20250907_aosmini_00.bbl,1,preserve,notches.rpm/roll,recommended,1,,notches.rpm/pitch notches.rpm/yaw
+20250907_aosmini_00.bbl,1,preserve,notches.rpm/pitch,recommended,0,,notches.rpm/roll notches.rpm/yaw
+20250907_aosmini_00.bbl,1,preserve,notches.rpm/yaw,recommended,0,,notches.rpm/pitch notches.rpm/roll
+20250907_aosmini_00.bbl,1,preserve,motors.low/pitch,recommended,0,,motors.low/roll
+20250907_aosmini_00.bbl,1,preserve,motors.low/roll,recommended,0,,motors.low/pitch
+20250907_aosmini_00.bbl,1,preserve,yaw.feel/yaw,optional,0,,
+20250907_aosmini_00.bbl,1,preserve,pid.stop/roll,blocked,0,notches.rpm/roll motors.low/roll,
+20250907_aosmini_00.bbl,1,preserve,transients.relax/pitch,blocked,0,notches.rpm/pitch notches.rpm/roll,transients.relax/roll
+20250907_aosmini_00.bbl,1,preserve,transients.relax/roll,blocked,0,notches.rpm/pitch notches.rpm/roll,transients.relax/pitch
+20250907_aosmini_00.bbl,1,preserve,motors.low/yaw,clear,0,,
+20250907_aosmini_00.bbl,1,preserve,filters.gyro/pitch,clear,0,,
+20250907_aosmini_00.bbl,1,preserve,filters.gyro/roll,clear,0,,
+20250907_aosmini_00.bbl,1,preserve,filters.gyro/yaw,clear,0,,
+20250907_aosmini_00.bbl,1,preserve,pid.stop/pitch,clear,0,,
+20250907_aosmini_00.bbl,1,preserve,filters.attenuation/pitch,insufficient,0,,
+20250907_aosmini_00.bbl,1,preserve,filters.attenuation/roll,insufficient,0,,
+20250907_aosmini_00.bbl,1,preserve,filters.attenuation/yaw,insufficient,0,,
+20250907_aosmini_00.bbl,1,preserve,pid.stop/yaw,insufficient,0,,
+20250907_aosmini_00.bbl,1,preserve,feedforward.attack/pitch,insufficient,0,,
+20250907_aosmini_00.bbl,1,preserve,feedforward.attack/roll,insufficient,0,,
+20250907_aosmini_00.bbl,1,preserve,feedforward.attack/yaw,insufficient,0,,
+20250907_aosmini_00.bbl,1,preserve,transients.relax/yaw,insufficient,0,,
+20250907_apex5_00.bbl,1,preserve,notches.rpm/yaw,recommended,1,,notches.rpm/pitch notches.rpm/roll
+20250907_apex5_00.bbl,1,preserve,notches.rpm/pitch,recommended,0,,notches.rpm/roll notches.rpm/yaw
+20250907_apex5_00.bbl,1,preserve,notches.rpm/roll,recommended,0,,notches.rpm/pitch notches.rpm/yaw
+20250907_apex5_00.bbl,1,preserve,motors.low/pitch,recommended,0,,
+20250907_apex5_00.bbl,1,preserve,filters.attenuation/yaw,confirm,0,,
+20250907_apex5_00.bbl,1,preserve,yaw.feel/yaw,optional,0,,
+20250907_apex5_00.bbl,1,preserve,pid.stop/pitch,blocked,0,notches.rpm/pitch motors.low/pitch,
+20250907_apex5_00.bbl,1,preserve,transients.relax/pitch,blocked,0,notches.rpm/pitch notches.rpm/roll,transients.relax/roll
+20250907_apex5_00.bbl,1,preserve,transients.relax/roll,blocked,0,notches.rpm/pitch notches.rpm/roll,transients.relax/pitch
+20250907_apex5_00.bbl,1,preserve,motors.low/roll,clear,0,,
+20250907_apex5_00.bbl,1,preserve,filters.gyro/pitch,clear,0,,
+20250907_apex5_00.bbl,1,preserve,filters.gyro/roll,clear,0,,
+20250907_apex5_00.bbl,1,preserve,filters.gyro/yaw,clear,0,,
+20250907_apex5_00.bbl,1,preserve,pid.stop/roll,clear,0,,
+20250907_apex5_00.bbl,1,preserve,motors.low/yaw,insufficient,0,,
+20250907_apex5_00.bbl,1,preserve,filters.attenuation/pitch,insufficient,0,,
+20250907_apex5_00.bbl,1,preserve,filters.attenuation/roll,insufficient,0,,
+20250907_apex5_00.bbl,1,preserve,pid.stop/yaw,insufficient,0,,
+20250907_apex5_00.bbl,1,preserve,feedforward.attack/pitch,insufficient,0,,
+20250907_apex5_00.bbl,1,preserve,feedforward.attack/roll,insufficient,0,,
+20250907_apex5_00.bbl,1,preserve,feedforward.attack/yaw,insufficient,0,,
+20250907_apex5_00.bbl,1,preserve,transients.relax/yaw,insufficient,0,,
+20250907_flipmini_00.bbl,1,preserve,notches.rpm/yaw,recommended,1,,notches.rpm/pitch notches.rpm/roll
+20250907_flipmini_00.bbl,1,preserve,notches.rpm/roll,recommended,0,,notches.rpm/pitch notches.rpm/yaw
+20250907_flipmini_00.bbl,1,preserve,notches.rpm/pitch,recommended,0,,notches.rpm/roll notches.rpm/yaw
+20250907_flipmini_00.bbl,1,preserve,motors.low/roll,recommended,0,,motors.low/pitch
+20250907_flipmini_00.bbl,1,preserve,motors.low/pitch,recommended,0,,motors.low/roll
+20250907_flipmini_00.bbl,1,preserve,yaw.feel/yaw,optional,0,,
+20250907_flipmini_00.bbl,1,preserve,pid.stop/yaw,blocked,0,notches.rpm/yaw,
+20250907_flipmini_00.bbl,1,preserve,transients.relax/pitch,blocked,0,notches.rpm/pitch notches.rpm/roll notches.rpm/yaw,transients.relax/roll transients.relax/yaw
+20250907_flipmini_00.bbl,1,preserve,transients.relax/roll,blocked,0,notches.rpm/pitch notches.rpm/roll notches.rpm/yaw,transients.relax/pitch transients.relax/yaw
+20250907_flipmini_00.bbl,1,preserve,transients.relax/yaw,blocked,0,notches.rpm/pitch notches.rpm/roll notches.rpm/yaw,transients.relax/pitch transients.relax/roll
+20250907_flipmini_00.bbl,1,preserve,motors.low/yaw,clear,0,,
+20250907_flipmini_00.bbl,1,preserve,filters.gyro/pitch,clear,0,,
+20250907_flipmini_00.bbl,1,preserve,filters.gyro/roll,clear,0,,
+20250907_flipmini_00.bbl,1,preserve,filters.gyro/yaw,clear,0,,
+20250907_flipmini_00.bbl,1,preserve,pid.stop/pitch,clear,0,,
+20250907_flipmini_00.bbl,1,preserve,pid.stop/roll,clear,0,,
+20250907_flipmini_00.bbl,1,preserve,filters.attenuation/pitch,insufficient,0,,
+20250907_flipmini_00.bbl,1,preserve,filters.attenuation/roll,insufficient,0,,
+20250907_flipmini_00.bbl,1,preserve,filters.attenuation/yaw,insufficient,0,,
+20250907_flipmini_00.bbl,1,preserve,feedforward.attack/pitch,insufficient,0,,
+20250907_flipmini_00.bbl,1,preserve,feedforward.attack/roll,insufficient,0,,
+20250907_flipmini_00.bbl,1,preserve,feedforward.attack/yaw,insufficient,0,,
+20250908_flipmini_00.bbl,1,preserve,notches.rpm/yaw,recommended,1,,notches.rpm/pitch notches.rpm/roll
+20250908_flipmini_00.bbl,1,preserve,notches.rpm/roll,recommended,0,,notches.rpm/pitch notches.rpm/yaw
+20250908_flipmini_00.bbl,1,preserve,notches.rpm/pitch,recommended,0,,notches.rpm/roll notches.rpm/yaw
+20250908_flipmini_00.bbl,1,preserve,motors.low/pitch,recommended,0,,motors.low/roll
+20250908_flipmini_00.bbl,1,preserve,motors.low/roll,recommended,0,,motors.low/pitch
+20250908_flipmini_00.bbl,1,preserve,yaw.feel/yaw,optional,0,,
+20250908_flipmini_00.bbl,1,preserve,pid.stop/yaw,blocked,0,notches.rpm/yaw,
+20250908_flipmini_00.bbl,1,preserve,transients.relax/pitch,blocked,0,notches.rpm/pitch notches.rpm/roll,transients.relax/roll
+20250908_flipmini_00.bbl,1,preserve,transients.relax/roll,blocked,0,notches.rpm/pitch notches.rpm/roll,transients.relax/pitch
+20250908_flipmini_00.bbl,1,preserve,motors.low/yaw,clear,0,,
+20250908_flipmini_00.bbl,1,preserve,filters.gyro/pitch,clear,0,,
+20250908_flipmini_00.bbl,1,preserve,filters.gyro/roll,clear,0,,
+20250908_flipmini_00.bbl,1,preserve,filters.gyro/yaw,clear,0,,
+20250908_flipmini_00.bbl,1,preserve,pid.stop/pitch,clear,0,,
+20250908_flipmini_00.bbl,1,preserve,pid.stop/roll,clear,0,,
+20250908_flipmini_00.bbl,1,preserve,filters.attenuation/pitch,insufficient,0,,
+20250908_flipmini_00.bbl,1,preserve,filters.attenuation/roll,insufficient,0,,
+20250908_flipmini_00.bbl,1,preserve,filters.attenuation/yaw,insufficient,0,,
+20250908_flipmini_00.bbl,1,preserve,feedforward.attack/pitch,insufficient,0,,
+20250908_flipmini_00.bbl,1,preserve,feedforward.attack/roll,insufficient,0,,
+20250908_flipmini_00.bbl,1,preserve,feedforward.attack/yaw,insufficient,0,,
+20250908_flipmini_00.bbl,1,preserve,transients.relax/yaw,insufficient,0,,
+20250918_aosmini_00.bbl,1,preserve,notches.rpm/yaw,recommended,1,,notches.rpm/pitch notches.rpm/roll
+20250918_aosmini_00.bbl,1,preserve,notches.rpm/pitch,recommended,0,,notches.rpm/roll notches.rpm/yaw
+20250918_aosmini_00.bbl,1,preserve,notches.rpm/roll,recommended,0,,notches.rpm/pitch notches.rpm/yaw
+20250918_aosmini_00.bbl,1,preserve,motors.low/roll,recommended,0,,motors.low/pitch
+20250918_aosmini_00.bbl,1,preserve,motors.low/pitch,recommended,0,,motors.low/roll
+20250918_aosmini_00.bbl,1,preserve,filters.attenuation/yaw,confirm,0,,
+20250918_aosmini_00.bbl,1,preserve,yaw.feel/yaw,optional,0,,
+20250918_aosmini_00.bbl,1,preserve,transients.relax/pitch,blocked,0,notches.rpm/pitch notches.rpm/roll,transients.relax/roll
+20250918_aosmini_00.bbl,1,preserve,transients.relax/roll,blocked,0,notches.rpm/pitch notches.rpm/roll,transients.relax/pitch
+20250918_aosmini_00.bbl,1,preserve,filters.gyro/pitch,clear,0,,
+20250918_aosmini_00.bbl,1,preserve,filters.gyro/roll,clear,0,,
+20250918_aosmini_00.bbl,1,preserve,filters.gyro/yaw,clear,0,,
+20250918_aosmini_00.bbl,1,preserve,pid.stop/pitch,clear,0,,
+20250918_aosmini_00.bbl,1,preserve,pid.stop/roll,clear,0,,
+20250918_aosmini_00.bbl,1,preserve,motors.low/yaw,insufficient,0,,
+20250918_aosmini_00.bbl,1,preserve,filters.attenuation/pitch,insufficient,0,,
+20250918_aosmini_00.bbl,1,preserve,filters.attenuation/roll,insufficient,0,,
+20250918_aosmini_00.bbl,1,preserve,pid.stop/yaw,insufficient,0,,
+20250918_aosmini_00.bbl,1,preserve,feedforward.attack/pitch,insufficient,0,,
+20250918_aosmini_00.bbl,1,preserve,feedforward.attack/roll,insufficient,0,,
+20250918_aosmini_00.bbl,1,preserve,feedforward.attack/yaw,insufficient,0,,
+20250918_aosmini_00.bbl,1,preserve,transients.relax/yaw,insufficient,0,,
+20250918_aosmini_01.bbl,1,preserve,notches.rpm/pitch,recommended,1,,notches.rpm/roll notches.rpm/yaw
+20250918_aosmini_01.bbl,1,preserve,notches.rpm/yaw,recommended,0,,notches.rpm/pitch notches.rpm/roll
+20250918_aosmini_01.bbl,1,preserve,notches.rpm/roll,recommended,0,,notches.rpm/pitch notches.rpm/yaw
+20250918_aosmini_01.bbl,1,preserve,motors.low/pitch,recommended,0,,motors.low/roll
+20250918_aosmini_01.bbl,1,preserve,motors.low/roll,recommended,0,,motors.low/pitch
+20250918_aosmini_01.bbl,1,preserve,filters.attenuation/yaw,confirm,0,,
+20250918_aosmini_01.bbl,1,preserve,yaw.feel/yaw,optional,0,,
+20250918_aosmini_01.bbl,1,preserve,pid.stop/roll,blocked,0,notches.rpm/roll motors.low/roll,
+20250918_aosmini_01.bbl,1,preserve,pid.stop/pitch,blocked,0,notches.rpm/pitch motors.low/pitch,
+20250918_aosmini_01.bbl,1,preserve,transients.relax/pitch,blocked,0,notches.rpm/pitch notches.rpm/roll,transients.relax/roll
+20250918_aosmini_01.bbl,1,preserve,transients.relax/roll,blocked,0,notches.rpm/pitch notches.rpm/roll,transients.relax/pitch
+20250918_aosmini_01.bbl,1,preserve,motors.low/yaw,clear,0,,
+20250918_aosmini_01.bbl,1,preserve,filters.gyro/pitch,clear,0,,
+20250918_aosmini_01.bbl,1,preserve,filters.gyro/roll,clear,0,,
+20250918_aosmini_01.bbl,1,preserve,filters.gyro/yaw,clear,0,,
+20250918_aosmini_01.bbl,1,preserve,filters.attenuation/pitch,insufficient,0,,
+20250918_aosmini_01.bbl,1,preserve,filters.attenuation/roll,insufficient,0,,
+20250918_aosmini_01.bbl,1,preserve,pid.stop/yaw,insufficient,0,,
+20250918_aosmini_01.bbl,1,preserve,feedforward.attack/pitch,insufficient,0,,
+20250918_aosmini_01.bbl,1,preserve,feedforward.attack/roll,insufficient,0,,
+20250918_aosmini_01.bbl,1,preserve,feedforward.attack/yaw,insufficient,0,,
+20250918_aosmini_01.bbl,1,preserve,transients.relax/yaw,insufficient,0,,
+8.bbl,1,preserve,notches.rpm/yaw,recommended,1,,notches.rpm/pitch notches.rpm/roll
+8.bbl,1,preserve,notches.rpm/pitch,recommended,0,,notches.rpm/roll notches.rpm/yaw
+8.bbl,1,preserve,notches.rpm/roll,recommended,0,,notches.rpm/pitch notches.rpm/yaw
+8.bbl,1,preserve,filters.gyro/pitch,clear,0,,
+8.bbl,1,preserve,filters.gyro/roll,clear,0,,
+8.bbl,1,preserve,filters.gyro/yaw,clear,0,,
+8.bbl,1,preserve,motors.low/pitch,insufficient,0,,
+8.bbl,1,preserve,motors.low/roll,insufficient,0,,
+8.bbl,1,preserve,motors.low/yaw,insufficient,0,,
+8.bbl,1,preserve,filters.attenuation/pitch,insufficient,0,,
+8.bbl,1,preserve,filters.attenuation/roll,insufficient,0,,
+8.bbl,1,preserve,filters.attenuation/yaw,insufficient,0,,
+8.bbl,1,preserve,pid.stop/pitch,insufficient,0,,
+8.bbl,1,preserve,pid.stop/roll,insufficient,0,,
+8.bbl,1,preserve,pid.stop/yaw,insufficient,0,,
+8.bbl,1,preserve,feedforward.attack/pitch,insufficient,0,,
+8.bbl,1,preserve,feedforward.attack/roll,insufficient,0,,
+8.bbl,1,preserve,feedforward.attack/yaw,insufficient,0,,
+8.bbl,1,preserve,transients.relax/pitch,insufficient,0,,
+8.bbl,1,preserve,transients.relax/roll,insufficient,0,,
+8.bbl,1,preserve,transients.relax/yaw,insufficient,0,,
+8.bbl,1,preserve,yaw.feel/yaw,insufficient,0,,
+good_tune.BBL,1,preserve,notches.rpm/pitch,insufficient,0,,
+good_tune.BBL,1,preserve,notches.rpm/roll,insufficient,0,,
+good_tune.BBL,1,preserve,notches.rpm/yaw,insufficient,0,,
+good_tune.BBL,1,preserve,motors.low/pitch,insufficient,0,,
+good_tune.BBL,1,preserve,motors.low/roll,insufficient,0,,
+good_tune.BBL,1,preserve,motors.low/yaw,insufficient,0,,
+good_tune.BBL,1,preserve,filters.attenuation/pitch,insufficient,0,,
+good_tune.BBL,1,preserve,filters.attenuation/roll,insufficient,0,,
+good_tune.BBL,1,preserve,filters.attenuation/yaw,insufficient,0,,
+good_tune.BBL,1,preserve,filters.gyro/pitch,insufficient,0,,
+good_tune.BBL,1,preserve,filters.gyro/roll,insufficient,0,,
+good_tune.BBL,1,preserve,filters.gyro/yaw,insufficient,0,,
+good_tune.BBL,1,preserve,pid.stop/pitch,insufficient,0,,
+good_tune.BBL,1,preserve,pid.stop/roll,insufficient,0,,
+good_tune.BBL,1,preserve,pid.stop/yaw,insufficient,0,,
+good_tune.BBL,1,preserve,feedforward.attack/pitch,insufficient,0,,
+good_tune.BBL,1,preserve,feedforward.attack/roll,insufficient,0,,
+good_tune.BBL,1,preserve,feedforward.attack/yaw,insufficient,0,,
+good_tune.BBL,1,preserve,transients.relax/pitch,insufficient,0,,
+good_tune.BBL,1,preserve,transients.relax/roll,insufficient,0,,
+good_tune.BBL,1,preserve,transients.relax/yaw,insufficient,0,,
+good_tune.BBL,1,preserve,yaw.feel/yaw,insufficient,0,,
+stock_tune.BFL,12,preserve,notches.rpm/pitch,insufficient,0,,
+stock_tune.BFL,12,preserve,notches.rpm/roll,insufficient,0,,
+stock_tune.BFL,12,preserve,notches.rpm/yaw,insufficient,0,,
+stock_tune.BFL,12,preserve,motors.low/pitch,insufficient,0,,
+stock_tune.BFL,12,preserve,motors.low/roll,insufficient,0,,
+stock_tune.BFL,12,preserve,motors.low/yaw,insufficient,0,,
+stock_tune.BFL,12,preserve,filters.attenuation/pitch,insufficient,0,,
+stock_tune.BFL,12,preserve,filters.attenuation/roll,insufficient,0,,
+stock_tune.BFL,12,preserve,filters.attenuation/yaw,insufficient,0,,
+stock_tune.BFL,12,preserve,filters.gyro/pitch,insufficient,0,,
+stock_tune.BFL,12,preserve,filters.gyro/roll,insufficient,0,,
+stock_tune.BFL,12,preserve,filters.gyro/yaw,insufficient,0,,
+stock_tune.BFL,12,preserve,pid.stop/pitch,insufficient,0,,
+stock_tune.BFL,12,preserve,pid.stop/roll,insufficient,0,,
+stock_tune.BFL,12,preserve,pid.stop/yaw,insufficient,0,,
+stock_tune.BFL,12,preserve,feedforward.attack/pitch,insufficient,0,,
+stock_tune.BFL,12,preserve,feedforward.attack/roll,insufficient,0,,
+stock_tune.BFL,12,preserve,feedforward.attack/yaw,insufficient,0,,
+stock_tune.BFL,12,preserve,transients.relax/pitch,insufficient,0,,
+stock_tune.BFL,12,preserve,transients.relax/roll,insufficient,0,,
+stock_tune.BFL,12,preserve,transients.relax/yaw,insufficient,0,,
+stock_tune.BFL,12,preserve,yaw.feel/yaw,insufficient,0,,

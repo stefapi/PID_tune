@@ -2142,6 +2142,61 @@ def test_dashboard_proofs_and_return(tmp_path, app, monkeypatch):
     d.open(4, 1)
     assert seen == [d.actions[4, 1][1]]
     assert seen[0]["scope"]["axis"] == "roll"
+    from pid_tune.advisor.plan import identity
+    from pid_tune.desktop.trial import TrialDialog
+
+    dialog = AdvisorDialog(w.diagnostics, d.results["advisor"])
+    dialog.show()
+    assert dialog.primary == identity(seen[0]) == "notches.rpm/roll"
+    dialog.toggle.click()
+    dialog.follow("pid.stop/roll")
+    assert "Bloquée" in dialog.detail.toPlainText()
+    assert "Puissance D" in dialog.detail.toPlainText()
+    assert dialog.blockers.isEnabled()
+    dialog.dependencies.actions()[0].trigger()
+    assert dialog.hidden.isChecked()
+    assert identity(dialog.rows[dialog.grid.currentRow()]) == "notches.rpm/roll"
+    dialog.toggle.click()
+    dialog.follow("filters.gyro/pitch")
+    trials = []
+
+    def examine(trial):
+        trials.append((trial.axis.currentIndex(), trial.reference, trial.stage.key))
+        return 0
+
+    monkeypatch.setattr(TrialDialog, "exec", examine)
+    dialog.trial.click()
+    assert trials == [(1, dialog.sources.currentData(), "gyro_lpf2")]
+    dialog.filters[4].setCurrentIndex(dialog.filters[4].findData("blocked"))
+    assert dialog.rows and all(
+        dialog.plan["checks"][identity(c)]["status"] == "blocked" for c in dialog.rows
+    )
+    dialog.first.click()
+    assert dialog.grid.currentRow() == 0
+    dialog.close()
+    w.tabs.setCurrentWidget(w.explorer)
+    w.explorer.axis.setCurrentIndex(0)
+    w.explorer.show_frames(405000, 487000)
+
+    def scope(dialog):
+        assert dialog.worker.wait(15000)
+        app.processEvents()
+        assert dialog.report["frames"] == (405000, 487000)
+        assert len(dialog.rows) == 7
+        assert all(
+            405000 <= p["anchor"] < 487000 for p in dialog.report["passages"].values()
+        )
+        dialog.follow("pid.stop/roll")
+        assert not dialog.check.isEnabled()
+        dialog.objective.setCurrentIndex(1)
+        assert dialog.worker.wait(15000)
+        app.processEvents()
+        assert dialog.report["objective"] == "preserve"
+        dialog.close()
+        return 0
+
+    monkeypatch.setattr(AdvisorDialog, "exec", scope)
+    w.routes[6].trigger()
     w.close()
 
 

@@ -1,6 +1,6 @@
-# PID Tune · Bêta de test 0.9-D
+# PID Tune · Bêta de test 0.9-E
 
-Version 1.0.0b1.dev4 · Application de bureau hors ligne · Linux ou Windows x64
+Version 1.0.0b1.dev5 · Application de bureau hors ligne · Linux ou Windows x64
 
 ## Premier lancement
 
@@ -8,6 +8,12 @@ Version 1.0.0b1.dev4 · Application de bureau hors ligne · Linux ou Windows x64
 2. Lancer `PIDTune` sous Linux ou `PIDTune.exe` sous Windows. Python et Qt sont embarqués. Pour isoler les essais des profils existants, démarrer avec `--cache` suivi du chemin d’un dossier de test.
 3. Déposer un fichier Blackbox BBL ou BFL. Attendre la fin de l’import puis choisir une session. **F1** ouvre les accès, **F2** le guide, **Alt+1** le tableau de bord. Pour les exemples, sélectionner le dossier `data/blackbox/chirp` du dépôt contenant les deux AOS Mini, vols 00 du 7 et du 18 septembre 2025. Les vols sont externes au paquet.
 4. Cliquer sur une mesure pour retrouver ses preuves. **Alt+←** revient au précédent onglet. Dans Courbes, le début est relatif à la première trame, en secondes. La durée est en millisecondes. Le CSV conserve aussi le temps natif en microsecondes.
+
+## Tuning Advisor
+
+**Alt+7** ouvre le plan des vérifications. Depuis Courbes, l’axe et le cadrage actif servent de point de départ. Le calcul conserve uniquement l’Acro libre. Depuis le tableau de bord, ouvrir une cellule Advisor pour examiner une session entière.
+
+**Prérequis et liens** retrouve un contrôle bloquant, une piste mécanique ou la première fenêtre du D si elle existe. Masquer un contrôle conserve son effet sur les autres cartes. **Essai statique** ouvre le LPF 2 gyro modélisable sur la preuve choisie. Revenir à la session entière pour **Avant/après…**.
 
 ## Limites de cette bêta
 

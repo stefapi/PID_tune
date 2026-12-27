@@ -350,7 +350,10 @@ class Window(QMainWindow):
             ("Drones", self.drones),
         ):
             action = menu.addAction(name)
-            action.triggered.connect(button.click)
+            if button is self.diagnostics.advisor:
+                action.triggered.connect(self.open_advisor)
+            else:
+                action.triggered.connect(button.click)
             self.routes.append(action)
         for i, action in enumerate(self.routes, 1):
             action.setShortcut(QKeySequence(f"Alt+{i}"))
@@ -399,6 +402,16 @@ class Window(QMainWindow):
         layout.addWidget(self.position_warning)
         self.status = label("Analyse locale   ·   BBL / BFL")
         layout.addWidget(self.status)
+
+    def open_advisor(self):
+        if not self.diagnostics.advisor.isEnabled():
+            return
+        selected = self.tabs.currentWidget() is self.explorer
+        self.diagnostics.show_advisor(
+            selected=selected,
+            prepared=None if selected else self.dashboard.results.get("advisor"),
+        )
+        self.dashboard.draw()
 
     def open_guide(self):
         if self.guide is None:

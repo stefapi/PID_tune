@@ -361,7 +361,17 @@ L’entrée `advisor.analyze_session` construit l’instantané Acro libre par s
 
 `advisor.rules` déclare les règles versionnées et évalue chaque axe sans accès au stockage. Les paramètres proviennent du dictionnaire de la session. Les unités, états, sources et composantes sont contrôlés. Le contrat fermé de la carte sépare confiance d’observation et confiance d’action. Les seuls résultats publiables sont une inspection ou une abstention avec direction nulle. Chaque référence est locale à un rapport de session. Le fichier, l’offset, les trames, les temps et les champs sont encodés par `Selection`. Les règles, preuves et cartes sont sérialisées séparément dans le rapport à la demande. Le cache de décodage ne contient aucun conseil.
 
-La [recette T21 et T22](../qualification.md#moteur-de-conseil-en-ligne-de-commande) décrit le périmètre effectif. Le contrat cible ci-dessous sera étendu aux dépendances et aux directions qualifiées en 0.9.
+La [recette T21 et T22](../qualification.md#moteur-de-conseil-en-ligne-de-commande) décrit le périmètre effectif. La 0.9-E ajoute le plan de contrôle décrit ci-dessous.
+
+#### Plan intégré en 0.9-E
+
+`advisor.inspect_session` accepte un intervalle facultatif de trames [début, fin[. L’intersection avec chaque plage Acro libre conserve les indices natifs. Les témoins et les preuves utilisent cette même sélection. Les révisions des cartes de sélection incorporent ses bornes. Les fiches avant/après restent limitées à la session entière.
+
+`advisor.plan` construit `acro-inspections-v1` avant tout masquage. Les 22 observations et leurs identifiants restent accessibles sous `cards`. Le nouveau champ `plan` contient les décisions par règle et axe, l’ordre, les paramètres regroupés et le premier contrôle. `context` relie les pistes mécaniques à leurs fenêtres et la puissance D 100–400 Hz à sa première fenêtre disponible. Le profil de mesures et le profil d’ordonnancement sont distincts.
+
+Les dépendances statiques sont vérifiées par tri topologique. Un contact moteur à gaz bas ne bloque un contrôle de rebond que si les critères sont présents sur une même trame d’arrêt. Un pic mécanique peut limiter l’interprétation du rebond sans prouver une causalité. Les conflits sur un réglage sont résolus par composantes connexes des couples axe et paramètre pour un même régime. Les contrôles équivalents partagent les preuves. Un conflit rend toute la composante indisponible. Les curseurs ne sont développés que si leur portée est explicitement résolue. Les journaux du corpus ne permettent pas de reconstituer la position des curseurs Betaflight.
+
+Le bureau traduit `recommended`, `confirm`, `blocked`, `optional` et `insufficient`. `clear` désigne une observation sans écart et `pending` un calcul inachevé. Les cartes recommandées n’autorisent qu’une inspection. L’activation d’une orientation reste soumise au contrat cible et à une qualification indépendante.
 
 #### Contrat et exécution des règles
 
@@ -504,7 +514,7 @@ Le module Qt `desktop.guide` embarque les consignes et les points de contrôle d
 
 Chaque sauvegarde explicite écrit atomiquement un JSON de schéma 1 dans `pilot-tests/` sous la racine du cache. Les observations sont séparées des profils, annotations et contrôles Advisor. Le [script de synthèse](../../scripts/summarize_pilots.py) agrège les effectifs et les temps sans recopier les notes. Le [protocole T20](../parcours-pilotes.md) précise les limites de ces mesures.
 
-### Gel et distribution de la bêta 0.9-D
+### Gel et distribution des bêtas 0.9-D et 0.9-E
 
 Le [manifeste de qualification](../beta-candidates.json) associe au code de la bêta les dépendances verrouillées, les profils d’analyse, le protocole, le relevé et les empreintes des journaux de développement. Le contrôle est volontairement strict sur l’ensemble de la version. Rejouer les mesures historiques depuis la révision du gel. Toute évolution des candidats appelle une nouvelle référence et une nouvelle campagne indépendante.
 

@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (
 )
 
 from ..advisor import inspect_session
+from ..advisor.plan import identity
 from ..analysis.dashboard import BANDS, summarize
 from ..analysis.navigation import Selection
 from ..analysis.witnesses import Pool
@@ -345,33 +346,44 @@ class Dashboard(QWidget):
                 )
             if "advisor" in stages:
                 report, _ = stages["advisor"]
-                cards = [
-                    c
-                    for c in report["cards"]
-                    if c["scope"]["axis"] == axis
+                by_id = {identity(c): c for c in report["cards"]}
+                plan = report.get("plan", {"order": [], "checks": {}})
+                visible = [
+                    k
+                    for k in plan["order"]
+                    if by_id[k]["scope"]["axis"] == axis
                     and not h.diagnostics.settings.value(
-                        f"{h.diagnostics.prefix}advisor/{c['revision']}/hidden",
+                        f"{h.diagnostics.prefix}advisor/{by_id[k]['revision']}/hidden",
                         False,
                         type=bool,
                     )
                 ]
-                reviews = [c for c in cards if c["status"] == "review"]
-                blocked = [c for c in cards if c["status"] == "insufficient"]
-                clean = len(cards) - len(reviews) - len(blocked)
-                first = next(iter(reviews or blocked or cards), None)
+                checks = plan["checks"]
+                active = [k for k in visible if checks[k]["action"]]
+                blocked = [k for k in visible if checks[k]["status"] == "blocked"]
+                missing = [k for k in visible if checks[k]["status"] == "insufficient"]
+                first = (
+                    by_id[(active or blocked or missing or visible)[0]]
+                    if visible
+                    else None
+                )
                 text = (
                     RULE_NAMES[first["rule_id"]]
-                    if reviews
-                    else "Données insuffisantes"
+                    if active
+                    else "Prérequis bloquants"
                     if blocked
+                    else "Données insuffisantes"
+                    if missing
                     else "Sans écart observé"
-                    if cards
+                    if visible
                     else "Tous masqués"
                 )
-                tip = f"{report['profile']} · {len(reviews)} à examiner · {clean} sans écart · {len(blocked)} insuffisants"
+                tip = f"{report['profile']} · {len(active)} à examiner · {len(blocked)} bloqués · {len(missing)} insuffisants"
                 if first:
                     tip += "\n" + advisor_reason(first["reason"])
-                self.cell(4, col, text, tip, ("advisor", first), bool(reviews))
+                self.cell(
+                    4, col, text, tip, ("advisor", first), bool(active or blocked)
+                )
         note = "Cliquer sur une mesure pour voir sa source · Alt+← pour revenir."
         if "events" in stages:
             timeline, _, excluded = stages["events"]

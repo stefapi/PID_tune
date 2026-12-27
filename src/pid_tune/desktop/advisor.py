@@ -1,6 +1,7 @@
 """Inspect a fresh session snapshot. Visibility is independent of evidence."""
 
 import sqlite3
+from functools import partial
 
 from PySide6.QtCore import QSettings
 from PySide6.QtWidgets import (
@@ -8,11 +9,16 @@ from PySide6.QtWidgets import (
     QComboBox,
     QDialog,
     QHBoxLayout,
+    QMenu,
+    QPlainTextEdit,
     QPushButton,
     QVBoxLayout,
 )
 
 from ..advisor import inspect_session
+from ..advisor.plan import identity
+from ..analysis.chain import chain
+from ..blackbox.settings import AXES
 from ..storage.annotations import exclude_pair
 from .events import NAMES, EventWorker
 from .maneuvers import table
@@ -31,9 +37,37 @@ RULE_NAMES = {
     "yaw.feel": "Ressenti du lacet",
 }
 STATES = {
-    "review": "À examiner",
+    "recommended": "Recommandée",
+    "confirm": "À confirmer",
+    "blocked": "Bloquée",
+    "optional": "Optionnelle",
+    "clear": "Sans écart observé",
+    "pending": "Calcul en cours",
     "insufficient": "Données insuffisantes",
-    "no_deviation": "Sans écart observé",
+}
+FAMILIES = {
+    "notches": "Mécanique et RPM",
+    "motors": "Moteurs",
+    "filters": "Filtres",
+    "pid": "PID",
+    "feedforward": "Avance et radio",
+    "transients": "Transitoires",
+    "yaw": "Ressenti",
+}
+REGIMES = {
+    "rpm": "Régime moteur",
+    "mixed": "Mixte",
+    "low": "Gaz bas",
+    "rise": "Reprise",
+}
+PRIORITIES = {
+    "recommended": "En premier",
+    "confirm": "Ensuite",
+    "blocked": "En attente",
+    "insufficient": "En attente",
+    "optional": "Préférences",
+    "clear": "Sans écart",
+    "pending": "En attente",
 }
 ABSENT = {
     "no_source": "Aucun arrêt évaluable",
@@ -70,7 +104,7 @@ REASONS = {
     "unknown_firmware": "Version de firmware inconnue",
     "invalid_clock": "Horloge invalide",
     "no_free_flight": "Aucune plage Acro libre",
-    "pilot_objective_required": "Objectif pilote requis en ligne de commande",
+    "pilot_objective_required": "Choisir un objectif de lacet",
     "few_stops": "Trop peu d’arrêts complets",
     "no_low_stop_with_motors": "Aucun arrêt complet à gaz bas avec mesures moteur",
     "no_complete_stop": "Aucun arrêt complet",
@@ -107,8 +141,21 @@ def measures(rows):
     return " · ".join(f"{METRICS[p['key']]} {p['value']:.3f} {p['unit']}" for p in rows)
 
 
+def parameter_text(p):
+    units = {
+        "raw": "brut",
+        "count": "nombre",
+        "bool": "booléen",
+        "poles": "pôles",
+        "enum": "mode",
+    }
+    if p["value"] is None:
+        return reason(f"{p['state']}:{p['key']}")
+    return f"{p['key']} = {p['value']} ({units.get(p['unit'], p['unit'])})"
+
+
 class AdvisorDialog(QDialog):
-    def __init__(self, panel, prepared=None, focus=None):
+    def __init__(self, panel, prepared=None, focus=None, selected=False):
         super().__init__(panel)
         self.panel = panel
         self.explorer = panel.explorer
@@ -117,9 +164,74 @@ class AdvisorDialog(QDialog):
         self.target = None
         self.resume = None
         self.worker = None
-        self.setWindowTitle("Tuning Advisor · preuves des contrôles")
-        self.resize(1040, 670)
+        self.setWindowTitle(
+            f"Tuning Advisor · {self.session.get('file', '')} · Session {self.session.get('index', 1)} · Acro libre"
+        )
+        self.resize(1130, 790)
+        self.stage = next(
+            (
+                s
+                for s in chain(self.session).stages
+                if s.key == "gyro_lpf2" and s.modeled
+            ),
+            None,
+        )
         layout = QVBoxLayout(self)
+        self.summary = label()
+        self.summary.setObjectName("eyebrow")
+        layout.addWidget(self.summary)
+        filters = QHBoxLayout()
+        layout.addLayout(filters)
+        self.filters = []
+        for title, items in (
+            ("Toutes familles", FAMILIES),
+            ("Tous axes", {a: NAMES[a] for a in AXES}),
+            ("Tous régimes", REGIMES),
+            ("Toutes priorités", {p: p for p in PRIORITIES.values()}),
+            ("Tous états", STATES),
+        ):
+            box = QComboBox()
+            box.setAccessibleName(title)
+            box.addItem(title, None)
+            for value, name in items.items():
+                box.addItem(name, value)
+            filters.addWidget(box)
+            self.filters.append(box)
+        self.objective = QComboBox()
+        self.objective.addItem("Lacet · sans objectif", None)
+        for key, name in (
+            ("preserve", "Conserver"),
+            ("progressive", "Plus progressif"),
+            ("responsive", "Plus réactif"),
+        ):
+            self.objective.addItem(name, key)
+        filters.addWidget(self.objective)
+        scope = QHBoxLayout()
+        layout.addLayout(scope)
+        self.selection = QComboBox()
+        self.selection.addItem("Session entière · Acro libre", None)
+        if self.explorer.plot.traces and self.explorer.strip.selection:
+            a, b = self.explorer.strip.selection
+            self.selection.addItem(f"Courbes · trames [{a}, {b}[ · Acro libre", (a, b))
+            if selected and (a, b) != (0, self.session["frames"]):
+                self.selection.setCurrentIndex(1)
+        if selected:
+            self.filters[1].setCurrentIndex(1 + self.explorer.axis.currentIndex())
+        scope.addWidget(self.selection)
+        self.blockers = QPushButton("Prérequis et liens")
+        self.dependencies = QMenu(self.blockers)
+        self.blockers.setMenu(self.dependencies)
+        scope.addWidget(self.blockers)
+        self.trial = QPushButton("Essai statique · LPF 2 gyro…")
+        self.trial.clicked.connect(self.open_trial)
+        scope.addWidget(self.trial)
+        self.first = QPushButton("Premier contrôle")
+        self.first.clicked.connect(self.open_first)
+        scope.addWidget(self.first)
+        for box in self.filters:
+            box.currentIndexChanged.connect(self.refresh)
+        self.objective.currentIndexChanged.connect(self.start)
+        self.selection.currentIndexChanged.connect(self.start)
         top = QHBoxLayout()
         layout.addLayout(top)
         self.status = label()
@@ -134,11 +246,21 @@ class AdvisorDialog(QDialog):
         self.toggle.clicked.connect(self.mask)
         top.addWidget(self.toggle)
         self.grid = table(
-            ["Contrôle", "Axe", "État", "Cas / évaluables", "Contre-exemples¹"]
+            [
+                "Priorité",
+                "Contrôle",
+                "Axe",
+                "Régime",
+                "État",
+                "Cas / évaluables",
+                "Contre-exemples¹",
+            ]
         )
         self.grid.currentCellChanged.connect(self.select)
         layout.addWidget(self.grid, 1)
-        self.detail = label()
+        self.detail = QPlainTextEdit()
+        self.detail.setReadOnly(True)
+        self.detail.setMaximumHeight(155)
         layout.addWidget(self.detail)
         self.sources = QComboBox()
         self.sources.currentIndexChanged.connect(self.source_changed)
@@ -185,13 +307,26 @@ class AdvisorDialog(QDialog):
     def present(self, prepared):
         self.report, self.stops = prepared
         self.rules = {r["rule_id"]: r for r in self.report["rules"]}
+        self.plan = self.report["plan"]
+        self.by_id = {identity(c): c for c in self.report["cards"]}
         self.refresh()
 
     def start(self):
+        if self.worker:
+            return
+        self.selection.setEnabled(False)
+        self.objective.setEnabled(False)
         self.report = None
         self.refresh()
         self.status.setText("Calcul des preuves de la session…")
-        self.worker = EventWorker(self.explorer, inspect_session)
+        self.worker = EventWorker(
+            self.explorer,
+            partial(
+                inspect_session,
+                objective=self.objective.currentData(),
+                frames=self.selection.currentData(),
+            ),
+        )
         self.worker.finished.connect(self.complete)
         self.worker.start()
 
@@ -199,6 +334,8 @@ class AdvisorDialog(QDialog):
         job = self.worker
         self.worker = None
         job.deleteLater()
+        self.selection.setEnabled(True)
+        self.objective.setEnabled(True)
         if self.session is not self.explorer.session:
             self.reject()
         elif job.result:
@@ -231,10 +368,29 @@ class AdvisorDialog(QDialog):
         self.grid.setRowCount(0)
         self.select(-1)
         self.rows = []
+        self.first.setEnabled(False)
+        self.summary.clear()
         if not self.report:
             return
         lines = []
-        for c in self.report["cards"]:
+        selected = [box.currentData() for box in self.filters]
+        for key in self.plan["order"]:
+            c = self.by_id[key]
+            decision = self.plan["checks"][key]
+            status = decision["status"]
+            regime = c["scope"]["regime"]
+            fields = (
+                c["rule_id"].split(".")[0],
+                c["scope"]["axis"],
+                regime,
+                PRIORITIES[status],
+                status,
+            )
+            if any(
+                wanted and wanted != actual
+                for wanted, actual in zip(selected, fields, strict=True)
+            ):
+                continue
             masked = self.masked(c)
             if masked and not self.hidden.isChecked():
                 continue
@@ -247,13 +403,37 @@ class AdvisorDialog(QDialog):
             ]
             lines.append(
                 [
+                    PRIORITIES[status],
                     RULE_NAMES[c["rule_id"]],
                     NAMES[c["scope"]["axis"]],
-                    "Masqué" if masked else STATES[c["status"]],
+                    REGIMES[regime],
+                    ("Masqué · " if masked else "") + STATES[status],
                     f"{c['count']} / {c['eligible']}",
                     str(sum(links)) if links else "Sans témoin" if ids else "—",
                 ]
             )
+        self.primary = next(
+            (
+                k
+                for k in self.plan["order"]
+                if self.plan["checks"][k]["action"] and not self.masked(self.by_id[k])
+            ),
+            None,
+        )
+        self.first.setEnabled(bool(self.primary))
+        states = [v["status"] for v in self.plan["checks"].values()]
+        title = (
+            "À vérifier · " + self.describe(self.primary)
+            if self.primary
+            else (
+                "Aucun changement justifié sur les conditions analysées"
+                if self.plan["all_clear"]
+                else "Aucun contrôle visible exploitable"
+            )
+        )
+        self.summary.setText(
+            f"{title}  ·  {states.count('clear')} sans écart  ·  {states.count('blocked')} bloqués  ·  {states.count('insufficient')} insuffisants"
+        )
         fill(self.grid, lines)
         if lines:
             self.grid.selectRow(max(0, min(previous, len(lines) - 1)))
@@ -267,11 +447,36 @@ class AdvisorDialog(QDialog):
                         break
                 self.resume = None
         self.status.setText(
-            f"{len(lines)} / {len(self.report['cards'])} contrôles · session active"
+            f"{len(lines)} / {len(self.report['cards'])} cartes · {len(self.plan['controls'])} contrôles distincts avant filtrage"
         )
 
+    def describe(self, key):
+        name, axis = key.split("/")
+        return f"{RULE_NAMES.get(name, 'Pic mécanique')} · {NAMES[axis]}"
+
+    def open_first(self):
+        self.follow(self.primary)
+
+    def follow(self, key):
+        for box in self.filters:
+            box.setCurrentIndex(0)
+        card = self.by_id[key]
+        if self.masked(card):
+            self.hidden.setChecked(True)
+        self.grid.selectRow(self.rows.index(card))
+
+    def open_trial(self):
+        from .trial import TrialDialog
+
+        card = self.rows[self.grid.currentRow()]
+        dialog = TrialDialog(self, self.session, self.stage, self.explorer)
+        dialog.reference = self.sources.currentData() or ""
+        dialog.axis.setCurrentIndex(AXES.index(card["scope"]["axis"]))
+        dialog.refresh()
+        dialog.exec()
+        dialog.deleteLater()
+
     def open_check(self):
-        from ..blackbox.settings import AXES
         from .checks import open_checks
 
         card = self.rows[self.grid.currentRow()]
@@ -290,8 +495,16 @@ class AdvisorDialog(QDialog):
 
     def select(self, row, *_):
         self.check.setEnabled(
-            row >= 0 and self.rows[row]["status"] in ("review", "no_deviation")
+            row >= 0
+            and self.selection.currentData() is None
+            and self.rows[row]["status"] in ("review", "no_deviation")
         )
+        self.check.setToolTip(
+            "Les fiches avant/après exigent la session entière en Acro libre."
+        )
+        self.trial.setEnabled(False)
+        self.blockers.setEnabled(False)
+        self.dependencies.clear()
         self.sources.clear()
         self.source_changed()
         self.detail.clear()
@@ -301,14 +514,85 @@ class AdvisorDialog(QDialog):
         c = self.rows[row]
         rule = self.rules[c["rule_id"]]
         self.toggle.setText("Réafficher" if self.masked(c) else "Masquer")
-        self.detail.setText(
-            f"{rule['check']} {rule['alternative']}\n{c['rule_id']} · v{c['rule_version']} · {reason(c['reason'])}"
+        key = identity(c)
+        axis = c["scope"]["axis"]
+        decision = self.plan["checks"][key]
+        self.trial.setEnabled(bool(self.stage and c["rule_id"].startswith("filters.")))
+        self.trial.setToolTip(
+            "Variante locale sur la preuve choisie"
+            if self.stage
+            else "LPF 2 gyro non modélisable"
+        )
+        lines = [
+            f"{rule['check']} {rule['alternative']}",
+            f"{c['rule_id']} · v{c['rule_version']} · {reason(c['reason'])}",
+        ]
+        blockers = decision["blocked_by"]
+        if blockers:
+            lines.insert(
+                0,
+                "Bloquée · vérifier d’abord "
+                + ", ".join(self.describe(k) for k in blockers),
+            )
+            for parent in blockers:
+                if parent in self.by_id:
+                    self.dependencies.addAction(
+                        self.describe(parent), partial(self.follow, parent)
+                    )
+        related = decision.get("related", [])
+        if related:
+            self.dependencies.addSection("Même réglage")
+            for link in related:
+                self.dependencies.addAction(
+                    self.describe(link), partial(self.follow, link)
+                )
+        params = " · ".join(parameter_text(p) for p in c["parameters"])
+        lines.append(params)
+        if decision["status"] == "recommended":
+            lines.insert(0, "Vérification recommandée · aucune modification qualifiée")
+        if len(decision["axes"]) > 1:
+            lines.append(
+                "Réglage commun · roulis, tangage et lacet · un seul contrôle du paramètre"
+            )
+        lines.extend(
+            [
+                f"Prérequis · {rule['required']}",
+                f"Intérêt · {rule['benefit']} Contrepartie · {rule['tradeoff']}",
+                "Confiance dans la mesure "
+                + (
+                    "limitée"
+                    if c["observation_confidence"] == "limited"
+                    else "insuffisante"
+                )
+                + " · "
+                + (
+                    "Contrôle exploratoire"
+                    if decision["action"]
+                    else "Aucune action proposée"
+                )
+                + " · Betaflight "
+                + self.report["firmware_scope"],
+            ]
         )
         if rpm := c.get("rpm_context"):
-            self.detail.setText(
-                self.detail.text()
-                + f" · Régime mécanique calculé avec {rpm['poles']} pôles ({rpm['source']})"
+            lines.append(
+                f"Régime mécanique calculé avec {rpm['poles']} pôles ({rpm['source']})"
             )
+        context = self.report["context"].get(axis, {})
+        if c["rule_id"] == "pid.stop":
+            if power := context.get("d_power"):
+                lines.append(
+                    f"Puissance D 100–400 Hz · {power['value']:.3g} unités² · {power['windows']} fenêtres · seuil non qualifié"
+                )
+                self.dependencies.addAction(
+                    "D · première fenêtre", partial(self.jump, power["reference"])
+                )
+            for peak in context.get("peaks", []):
+                self.dependencies.addAction(
+                    peak["detail"], partial(self.jump, peak["reference"])
+                )
+        self.blockers.setEnabled(not self.dependencies.isEmpty())
+        self.detail.setPlainText("\n".join(lines))
         for key in c["passage_ids"]:
             p = self.report["passages"][key]
             state = "présent" if p["hit"] else "absent"
@@ -356,7 +640,10 @@ class AdvisorDialog(QDialog):
             button.setEnabled(bool(self.witnesses.currentData()))
 
     def open_reference(self, combo):
-        self.target = combo.currentData()
+        self.jump(combo.currentData())
+
+    def jump(self, ref):
+        self.target = ref
         self.accept()
 
     def pair(self):

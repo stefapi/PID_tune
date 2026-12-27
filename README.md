@@ -1,12 +1,12 @@
 # pid_tune
 
-PID Tune importe des journaux Blackbox Betaflight dans une application de bureau Qt sous Linux et Windows ou en ligne de commande. Orangebox décode les vols localement. Le rapport JSON détaille les sessions, les champs disponibles, la cadence, les lacunes temporelles et les balayages CHIRP détectés. Le Tuning Advisor propose des vérifications en ligne de commande. Les directions de réglage restent désactivées.
+PID Tune importe des journaux Blackbox Betaflight dans une application de bureau Qt sous Linux et Windows ou en ligne de commande. Orangebox décode les vols localement. Le rapport JSON détaille les sessions, les champs disponibles, la cadence, les lacunes temporelles et les balayages CHIRP détectés. Le Tuning Advisor hiérarchise les vérifications dans le bureau et dans le rapport CLI. Les directions de réglage restent désactivées.
 
-**Développement 1.0.0b1.dev4 · Bêta de test (0.9-D)** — [Notes de version](HISTORY.md) · [Recette de la 0.2 sur les neuf vols](doc/qualification.md#recette-de-la-préversion-100a2)
+**Développement 1.0.0b1.dev5 · Tuning Advisor intégré (0.9-E)** — [Notes de version](HISTORY.md) · [Recette de la 0.2 sur les neuf vols](doc/qualification.md#recette-de-la-préversion-100a2)
 
 ## Bêta de test
 
-Les archives autonomes de la 0.9-D sont produites dans `dist/`. Chaque archive contient l’exécutable, la licence, le [guide de démarrage](doc/BETA.md), le gel des candidats, les effectifs et un manifeste. Les journaux d’exemple restent dans le dépôt. La [qualification](doc/qualification.md#bêta-de-test) distingue les effectifs du développement et les scores indépendants encore indisponibles.
+Les archives autonomes de la 0.9-E sont produites dans `dist/`. Chaque archive contient l’exécutable, la licence, le [guide de démarrage](doc/BETA.md), le gel des candidats, les effectifs et un manifeste. Les journaux d’exemple restent dans le dépôt. La [qualification](doc/qualification.md#bêta-de-test) distingue les effectifs du développement et les scores indépendants encore indisponibles.
 
 Après compilation et vérification du binaire correspondant, lancer `python scripts/package_beta.py linux` ou `python scripts/package_beta.py win32` avec l’environnement du projet. Le workflow Bureau accepte aussi l’option manuelle `beta` sur la révision gelée. Le contrôle refuse de mélanger un ancien exécutable et de nouvelles sources.
 
@@ -79,6 +79,16 @@ Choisir **Comparer A/B…** pour examiner les réponses après l’arrêt. **Sup
 **Écarter la paire** conserve chaque geste pour les autres comparaisons. Dans **Voir les refus**, choisir **Réintégrer la paire** pour annuler cette décision ou **Comparer manuellement…** pour examiner un témoin hors tolérances. Voir la [recette de comparaison](doc/qualification.md#comparaison-des-réponses-après-arrêt).
 
 Dans **Diagnostics**, analyser la session et sélectionner un passage associé à un arrêt. La ligne sous la sélection indique le nombre de témoins admissibles dans la session et l’instant du plus proche. **Gestes témoins…** ouvre la comparaison et permet d’étendre la recherche aux autres vols de la même machine. Voir le [protocole de relecture à l’aveugle](doc/qualification.md#témoins-dans-les-diagnostics).
+
+### Choisir le premier contrôle dans le Tuning Advisor
+
+Ouvrir **Alt+7**. Depuis Courbes, l’Advisor reprend l’axe et le cadrage actif. Depuis le tableau de bord, sélectionner la cellule Advisor de l’axe voulu pour retrouver les mesures de la session entière. Le calcul porte sur les intersections avec les segments Acro libres. L’objectif de lacet est facultatif.
+
+**Premier contrôle** enlève les filtres de la liste et sélectionne la première vérification visible. Une vérification recommandée consiste à examiner les preuves. Une hypothèse à confirmer demande un contrôle supplémentaire. Une préférence est optionnelle. Les données insuffisantes sont séparées des mesures exploitables sans écart.
+
+Sur une ligne bloquée, ouvrir **Prérequis et liens**. On peut retrouver un contrôle masqué, examiner la puissance du D ou une piste mécanique et confronter les mesures d’un réglage commun. Le masquage change uniquement la liste affichée.
+
+Depuis une carte de filtrage, **Essai statique** reprend la preuve choisie sur le LPF 2 gyro modélisable. Une variante est locale et ne lève aucun blocage. Revenir à la session entière pour ouvrir une fiche **Avant/après…**. [Exemple et limites](doc/qualification.md#tuning-advisor-intégré).
 
 ### Valider les contrôles du Tuning Advisor
 

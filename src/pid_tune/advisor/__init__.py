@@ -1,4 +1,4 @@
-"""Offline validation of inspection cards on one complete free-flight session."""
+"""Offline inspection of free-flight ranges in one session or selection."""
 
 import hashlib
 import json
@@ -12,11 +12,12 @@ from ..blackbox.settings import AXES, DICTIONARY_VERSION
 from ..storage.annotations import Identity, history
 from ..storage.profiles import rpm_view
 from . import observations as obs
+from . import plan
 from .controls import STOP_RULES, passages
 from .rules import FIRMWARE, PROFILE, RULES, Observation, evaluate
 
 
-def snapshot(cache, s, cancelled, publish=None):
+def snapshot(cache, s, cancelled, publish=None, context=None):
     timeline = events.analyze_session(cache, s, cancelled)
     records = history(cache, s)
     blocked = {key for key, versions in records.items() if versions[0].blocked}
@@ -52,6 +53,47 @@ def snapshot(cache, s, cancelled, publish=None):
     for result in analysis.axes:
         axis = result.axis
         spec = report.spectra.get(axis)
+        if context is not None:
+            extra = {}
+            contribution = result.contributions
+            if (
+                contribution
+                and contribution.band_power is not None
+                and contribution.band_spans
+            ):
+                span = contribution.band_spans[0]
+                extra["d_power"] = {
+                    "value": contribution.band_power,
+                    "windows": contribution.windows,
+                    "reference": obs.link(
+                        data,
+                        axis,
+                        span.first,
+                        span.stop,
+                        span.first,
+                        [f"axisD[{AXES.index(axis)}]"],
+                    ),
+                }
+            peaks = []
+            for finding in report.cards:
+                if finding.axis == axis and finding.family == "mechanical" and spec:
+                    proof = finding.proofs[0]
+                    peaks.append(
+                        {
+                            "detail": proof.detail,
+                            "rule": finding.rule,
+                            "reference": obs.link(
+                                data,
+                                axis,
+                                proof.first,
+                                proof.stop,
+                                proof.anchor,
+                                [spec.source, proof.motor, "setpoint[3]"],
+                            ),
+                        }
+                    )
+            extra["peaks"] = peaks
+            context[axis] = extra
         facts["pid.stop", axis] = obs.stops(data, axis, items)
         facts["motors.low", axis] = obs.stops(data, axis, items, True)
         facts["filters.gyro", axis] = obs.gyro(data, axis, spec, "delay")
@@ -78,11 +120,32 @@ def analyze_session(cache, session, objective=None):
 
 
 def inspect_session(
-    cache, session, cancelled=lambda: False, *, objective=None, publish=None
+    cache,
+    session,
+    cancelled=lambda: False,
+    *,
+    objective=None,
+    publish=None,
+    frames=None,
 ):
     if objective not in (None, "preserve", "progressive", "responsive"):
         raise ValueError("Objectif inconnu")
     session = rpm_view(cache, session)
+    context = {}
+    if frames is not None:
+        first, stop = frames
+        if (
+            type(first) is not int
+            or type(stop) is not int
+            or not 0 <= first < stop <= session["frames"]
+        ):
+            raise ValueError("Plage Advisor hors session")
+        ranges = [
+            [max(a, first), min(b, stop)]
+            for a, b in session["free_flight_ranges"]
+            if max(a, first) < min(b, stop)
+        ]
+        session = dict(session, free_flight_ranges=ranges)
     family = session["family"]
     facts = {}
     sources = {}
@@ -96,7 +159,7 @@ def inspect_session(
             missing = "no_free_flight"
         else:
             facts, excluded, sources, stops = snapshot(
-                cache, session, cancelled, publish
+                cache, session, cancelled, publish, context
             )
     elif (
         publish
@@ -147,6 +210,8 @@ def inspect_session(
                 [evidence[k] for k in card.evidence_ids],
                 [sources[k] for k in ids],
             ]
+            if frames is not None:
+                payload.append(frames)
             entry["revision"] = hashlib.sha256(
                 json.dumps(payload, sort_keys=True, allow_nan=False).encode()
             ).hexdigest()
@@ -159,6 +224,9 @@ def inspect_session(
         "excluded_events": excluded,
         "rules": [asdict(r) for r in RULES],
         "cards": cards,
+        "frames": frames,
+        "context": context,
+        "plan": plan.build(cards, sources, context),
         "evidence": evidence,
         "passages": sources,
         "witness_profile": witness_ranking.PROFILE,

@@ -1,5 +1,11 @@
 # Notes de version
 
+## 1.0.0b1.dev5 · Jalon 0.9-E · Tuning Advisor intégré
+
+- Accès par Alt+7 depuis la sélection ou la session, filtres, objectif de lacet et première vérification du tableau de bord.
+- Plan des contrôles dans Qt et dans le rapport CLI. Priorités, regroupement des réglages communs, preuves des prérequis, liens vers la puissance D et les pics mécaniques.
+- Essai statique du LPF 2 gyro et fiches avant/après depuis les cartes. Les orientations de réglage restent désactivées en attente de qualification indépendante.
+
 ## 1.0.0b1.dev4 · Jalon 0.9-D · Bêta de test
 
 - Gel du détecteur, des diagnostics et des huit règles Advisor. Relevé reproductible par famille, axe et régime sur neuf journaux.
