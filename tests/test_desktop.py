@@ -2939,6 +2939,29 @@ def test_guided_comparison_real_stops(tmp_path, app):
     app.processEvents()
     assert not p.result and "Aucun arrêt comparable" in p.note.text()
     assert not p.plot.lines and not p.pair.count()
+    from pid_tune.analysis.witnesses import source
+    from pid_tune.desktop.setting_history import SettingHistory
+    from pid_tune.desktop.trends import Trends
+    from pid_tune.storage import profiles
+
+    profile = profiles.save(w.cache, profiles.Hardware("AOS Mini"))
+    for flight in profiles.live_flights(w.cache, w.entries):
+        profiles.associate(w.cache, flight, profile)
+    w.sessions.setCurrentRow(0)
+    w.guided_settings.refresh()
+    history = SettingHistory(
+        w.guided_settings, profiles.setting_history(w.cache, source(w.entries[0]))
+    )
+    assert history.trends.isEnabled()
+    dialog = Trends(history, w.guided_settings)
+    dialog.worker.start()
+    assert dialog.worker.wait(30000)
+    app.processEvents()
+    assert dialog.mode.isEnabled() and dialog.grid.rowCount() == 2
+    dialog.mode.setCurrentIndex(1)
+    assert [dialog.grid.item(i, 2).text() for i in range(2)] == ["4", "4"]
+    assert [dialog.grid.item(i, 3).text() for i in range(2)] == ["0,59 %", "0,45 %"]
+    dialog.close()
     w.close()
 
 

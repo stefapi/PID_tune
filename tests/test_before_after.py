@@ -37,3 +37,35 @@ def test_machine_guard_before_reading_traces(
     monkeypatch.setattr(ab, "live_flights", lambda cache, sessions: flights)
     with pytest.raises(ValueError, match=message):
         ab.compare(None, [], "roll", confirmed)
+
+
+def test_trends_intersect_active_stops_and_keep_missing_metrics(monkeypatch):
+    from pid_tune.analysis import trends as t
+
+    sessions = [{"sha256": k, "offset": 0} for k in "abc"]
+    flights = [SimpleNamespace(key=(k, 0), uid="same") for k in "abc"]
+    monkeypatch.setattr(t, "live_flights", lambda *_: flights)
+    monkeypatch.setattr(
+        t, "load", lambda _, s, c: SimpleNamespace(reason="", name=s["sha256"])
+    )
+    edges = {"b": [(0, 1, 1), (1, 2, 1), (2, 2, 2)], "c": [(0, 2, 3), (1, 3, 1)]}
+    monkeypatch.setattr(t, "ranked_edges", lambda _, a, b, *args: edges[b.name])
+    stops = {
+        i: ab.Sample(ab.GRID, i, None if i == 1 else 30, 5, None if i == 3 else 3)
+        for i in [1, 2, 3]
+    }
+    monkeypatch.setattr(t, "samples", lambda *_: stops)
+    full, common = t.trends(None, sessions, "roll", ("a", 0))
+    assert all(r.count == 3 and r.metrics == (2, None, 5, None) for r in full.values())
+    assert all(r.count == 1 for r in common.values())
+    assert common["a", 0].metrics == (2, 30, 5, 3)
+    assert common["b", 0].metrics == (2, 30, 5, 3)
+    assert common["c", 0].metrics == (3, 30, 5, None)
+    edges["b"] = []
+    _, common = t.trends(None, sessions, "roll", ("a", 0))
+    assert all(not r.count and r.metrics == (None,) * 4 for r in common.values())
+    with pytest.raises(InterruptedError):
+        t.trends(None, sessions, "roll", ("a", 0), lambda: True)
+    flights[1].uid = None
+    with pytest.raises(ValueError, match="profil"):
+        t.trends(None, sessions, "roll", ("a", 0))

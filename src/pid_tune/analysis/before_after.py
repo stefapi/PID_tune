@@ -135,6 +135,14 @@ def compare(cache, sessions, axis, confirmed=False, cancelled=lambda: False):
         raise ValueError(
             "Il faut deux vols avec une horloge valide et des arrêts en Acro libre."
         )
+    edges = ranked_edges(cache, left, right, axis, cancelled)
+    if not edges:
+        return aggregate([])
+    x, y = (samples(cache, pool, axis, cancelled) for pool in (left, right))
+    return aggregate([(x[i], y[j]) for i, j in matched(edges, x, y).items()])
+
+
+def ranked_edges(cache, left, right, axis, cancelled):
     # Rank by the inputs only, before reading any gyro or D response.
     edges = []
     for stop in left.stops:
@@ -151,11 +159,14 @@ def compare(cache, sessions, axis, confirmed=False, cancelled=lambda: False):
                 (m.distance, stop.identity, m.comparison.candidate.identity)
                 for m in matches
             )
-    if not edges:
-        return aggregate([])
-    x, y = (samples(cache, pool, axis, cancelled) for pool in (left, right))
-    pairs = []
-    for _, i, j in sorted(edges, key=lambda edge: edge[0]):
-        if i in x and j in y:
-            pairs.append((x.pop(i), y.pop(j)))
-    return aggregate(pairs)
+    return sorted(edges, key=lambda edge: edge[0])
+
+
+def matched(edges, x, y):
+    pairs = {}
+    used = set()
+    for _, i, j in edges:
+        if i in x and j in y and i not in pairs and j not in used:
+            pairs[i] = j
+            used.add(j)
+    return pairs

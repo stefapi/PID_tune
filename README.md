@@ -4,7 +4,7 @@ PID Tune importe des journaux Blackbox Betaflight dans une application de bureau
 
 **1.0.0rc2 · Synthèse et validation (1.0-D)** — [Notes de version](HISTORY.md) · [Recette Linux hors ligne](doc/qualification.md#recette-linux-de-la-100rc2)
 
-## 1.1 en développement · Parcours guidé (1.1-A à 1.1-K)
+## 1.1 en développement · Parcours guidé (1.1-A à 1.1-L)
 
 Lancez `./run.sh` ou `./run.sh --gui data/blackbox/chirp/8.bbl`. Le **mode guidé** démarre par défaut. Importez un fichier avec **Ctrl+O** ou par glisser-déposer. **Mes vols** permet de choisir une autre session du dernier import, y compris un fichier en erreur. La barre latérale se réduit aux icônes sous 1 050 pixels de largeur.
 
@@ -120,6 +120,17 @@ Dans **Réglages**, choisissez un axe et une ligne, puis ouvrez **Historique du 
 - Les dates proviennent des journaux. Les horodatages avec fuseau sont convertis en UTC. Les vols sans date apparaissent en dernier. Vérifiez l’horloge du drone avant de déduire un ordre de vol.
 - Sélectionnez une autre session puis **Comparer les réglages** pour examiner les écarts avec le vol actif, même sans les fichiers d’origine.
 - Si les deux sessions figurent dans l’import actuel, **Avant / Après** place la ligne sélectionnée en A et le vol actif en B, en conservant l’axe et le réglage. La référence mémorisée reste inchangée. Un changement de valeur ne suffit pas à démontrer une amélioration.
+
+### Tendances multivols (1.1-L)
+
+Importez ensemble au moins deux vols associés au même profil. Dans **Réglages**, sélectionnez une ligne et un axe, puis **Historique du réglage → Tendances multivols**. Seules les sessions de ce profil présentes dans l’import sont analysées. Les vols sans date apparaissent en dernier.
+
+Chaque ligne rapproche la valeur enregistrée du réglage et les médianes de rebond, de stabilisation, d’erreur de suivi et de bruit D. Les unités et fenêtres de mesure sont celles de la page **Avant / Après**. Les barres ont une échelle propre à chaque colonne. Si une mesure manque sur un seul des arrêts retenus, la médiane correspondante reste indisponible.
+
+- **Tous les arrêts** résume les arrêts exploitables de chaque vol en Acro libre. Le type et le nombre des gestes peuvent varier.
+- **Gestes communs au vol actif** apparie séparément chaque vol au vol actif selon les critères A/B, sans réutiliser un arrêt dans la même paire de vols. Seuls les gestes du vol actif retrouvés dans tous les vols sont conservés. Le choix du vol actif peut donc changer les résultats. Si un vol ne fournit aucun geste compatible, essayez une comparaison A/B ou un autre axe.
+
+En dessous de cinq gestes communs, un message invite à répéter les manœuvres. Ce repère de lecture ne constitue pas un seuil de validation statistique. Les tendances restent descriptives et ne déclenchent aucune recommandation de réglage.
 
 ## Essayer la RC2
 
