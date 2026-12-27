@@ -8,6 +8,8 @@ La question décisive est de savoir si le modèle construit sur A prédit **la d
 
 [Banc Python](../scripts/study_closed_loop.py) · [Résultats détaillés](boucle-fermee.csv) · [Tests sur systèmes connus](../tests/test_closed_loop_study.py) · [Audit des blocages actuels](activation-conseils-v1.md)
 
+Nouvelle expérience · [Troisième modèle avec mélangeur, eRPM et simulation temporelle](propulsion.md).
+
 ## 1. Ce qui est identifiable
 
 On travaille localement sur un axe, à régime suffisamment constant et sans limitation. Les signaux sont synchronisés sur la grille Blackbox. Toutes les fonctions de transfert ci-dessous sont complexes et dépendent de la fréquence.
