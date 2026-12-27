@@ -1,6 +1,6 @@
 # V28 expérimentale — identifier ensemble le drone et le contrôleur
 
-[Modèle](../scripts/joint_loop.py) · [Banc](../scripts/study_joint_loop.py) · [Tests](../tests/test_joint_loop.py) · [V27](adaptive.md)
+[Modèle](../scripts/joint_loop.py) · [Banc](../scripts/study_joint_loop.py) · [Tests](../tests/test_joint_loop.py) · [V27](adaptive.md) · [Modèles locaux V29](regimes.md)
 
 **Décision.** Sur les huit comparaisons AOS Mini avec changement de PID, l’ajustement conjoint réduit l’erreur complexe médiane de 94,88 % à 83,76 % face à la MIMO directe V26. Il sous-estime systématiquement l’amplitude du changement de suivi. L’incertitude mesurée sur la source ne couvre pas ce biais. Le Tuning Advisor reste inchangé.
 
