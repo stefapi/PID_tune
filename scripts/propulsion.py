@@ -239,7 +239,7 @@ def identify(blocks, session, axis, *, instrumental=False, endpoint=None):
     )
 
 
-def replay(model, blocks, scales):
+def replay(model, blocks, scales, *, disturbance=None):
     """Simulate all windows and candidates in parallel, holding other axes fixed."""
     p, i, d = np.array(model.pid)[:, None, None] * np.asarray(scales).T[:, :, None]
     r, y, _, initial, _, ff = blocks[:6]
@@ -263,6 +263,8 @@ def replay(model, blocks, scales):
     for k in range(r.shape[-1]):
         slot = k % model.delay
         acc = (history[slot] - model.damping * speed) / (1 + model.damping / model.rate)
+        if disturbance is not None:
+            acc += disturbance[:, k] / (1 + model.damping / model.rate)
         speed += acc / model.rate
         out[:, :, k] = speed
         filtered = acc

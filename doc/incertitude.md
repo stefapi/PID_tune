@@ -2,7 +2,7 @@
 
 **Décision.** Conserver la dynamique [V4](airframe.md) comme référence et lui associer l'estimation d'erreur V6 à titre diagnostique. Sur un autre vol, l'estimation tenant compte des régimes moteur bat celle fondée sur les consignes seules dans les 24 comparaisons. Pondérer l'identification améliore 12 comparaisons sur 24. Ces résultats ne justifient pas de modifier les conseils PID.
 
-[Modèle](../scripts/uncertainty.py) · [Banc](../scripts/study_uncertainty.py) · [Résultats par axe](uncertainty.csv) · [Tests](../tests/test_uncertainty.py) · [Étude V5](couplages.md)
+[Modèle](../scripts/uncertainty.py) · [Banc](../scripts/study_uncertainty.py) · [Résultats par axe](uncertainty.csv) · [Tests](../tests/test_uncertainty.py) · [Étude V5](couplages.md) · [Optimisation robuste V7](optimisation-robuste.md)
 
 ## 1. La pondération améliore-t-elle la dynamique ?
 
