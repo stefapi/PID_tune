@@ -1,0 +1,11 @@
+flight,mode,sources,v23,required,hybrid,physical,qualified,blocked_by,v24,accepted,hybrid_test,forecast_test,v23_simulation
+20250907_aosmini_00.bbl,local,20250907_aosmini_00.bbl,0 18 8,8,0,0,0,hybrid-pitch-50 hybrid-yaw-50 physical-pitch-5 physical-yaw-5 physical-pitch-10 physical-yaw-10 physical-pitch-20 physical-yaw-20 physical-pitch-50 physical-yaw-50,0 0 0,0,0,0,1
+20250907_aosmini_00.bbl,transfer,20250918_aosmini_00.bbl 20250918_aosmini_01.bbl,0 0 8,4,1,0,0,physical-yaw-5 physical-yaw-10 physical-yaw-20 physical-yaw-50,0 0 0,0,1,0,0
+20250907_apex5_00.bbl,local,20250907_apex5_00.bbl,24 0 8,8,1,0,4,physical-roll-5 physical-yaw-5 physical-roll-10 physical-roll-20,0 0 0,0,1,0,1
+20250907_flipmini_00.bbl,local,20250907_flipmini_00.bbl,18 18 8,12,0,0,0,hybrid-roll-50 physical-roll-5 physical-pitch-5 physical-yaw-5 physical-roll-10 physical-pitch-10 physical-yaw-10 physical-roll-20 physical-pitch-20 physical-yaw-20 physical-pitch-50 physical-yaw-50,0 0 0,0,0,0,1
+20250908_flipmini_00.bbl,local,20250908_flipmini_00.bbl,18 18 8,12,0,0,0,hybrid-roll-50 physical-roll-5 physical-pitch-5 physical-yaw-5 physical-roll-10 physical-pitch-10 physical-yaw-10 physical-roll-20 physical-pitch-20 physical-yaw-20 physical-roll-50 physical-pitch-50 physical-yaw-50,0 0 0,0,0,0,1
+20250918_aosmini_00.bbl,local,20250918_aosmini_00.bbl,0 0 8,4,1,0,0,physical-yaw-5 physical-yaw-10 physical-yaw-20 physical-yaw-50,0 0 0,0,1,0,1
+20250918_aosmini_00.bbl,transfer,20250907_aosmini_00.bbl 20250918_aosmini_01.bbl,0 18 8,8,0,0,0,hybrid-pitch-50 hybrid-yaw-50 physical-pitch-5 physical-yaw-5 physical-pitch-10 physical-yaw-10 physical-pitch-20 physical-yaw-20 physical-pitch-50 physical-yaw-50,0 0 0,0,0,0,1
+20250918_aosmini_01.bbl,local,20250918_aosmini_01.bbl,7 18 8,12,1,0,2,physical-roll-5 physical-pitch-5 physical-yaw-5 physical-roll-10 physical-pitch-10 physical-yaw-10 physical-roll-20 physical-pitch-20 physical-roll-50 physical-pitch-50,0 0 0,0,1,0,0
+20250918_aosmini_01.bbl,transfer,20250907_aosmini_00.bbl 20250918_aosmini_00.bbl,0 0 8,4,0,0,0,hybrid-yaw-50 physical-yaw-5 physical-yaw-10 physical-yaw-20 physical-yaw-50,0 0 0,0,1,0,1
+8.bbl,local,8.bbl,3 0 0,4,1,0,0,physical-roll-5 physical-roll-10 physical-roll-20 physical-roll-50,0 0 0,0,1,0,0

@@ -1,6 +1,6 @@
 # V23 expérimentale — perturbations, lacet et pondération des modèles
 
-[Modèle](../scripts/aerodynamics.py) · [Banc](../scripts/study_aerodynamics.py) · [Tests](../tests/test_aerodynamics.py) · [V22](physical.md)
+[Modèle](../scripts/aerodynamics.py) · [Banc](../scripts/study_aerodynamics.py) · [Tests](../tests/test_aerodynamics.py) · [V22](physical.md) · [Prévision du gyro V24](forecast.md)
 
 ## Protocole
 
