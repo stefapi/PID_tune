@@ -1,0 +1,158 @@
+"""Descriptive A/B measurements on independent, input-matched Acro stops."""
+
+from dataclasses import dataclass
+
+import numpy as np
+
+from ..blackbox.settings import AXES
+from ..storage.annotations import pair_exclusions
+from ..storage.profiles import live_flights
+from .contributions import _damping
+from .explorer import Traces
+from .stop_response import measure
+from .witness_ranking import rank
+from .witnesses import load, source
+
+GRID = np.arange(-100, 151)
+
+
+@dataclass(frozen=True)
+class Sample:
+    curve: np.ndarray
+    rebound: float
+    settled: float | None
+    error: float
+    noise: float | None
+
+
+@dataclass(frozen=True)
+class Result:
+    count: int
+    curves: tuple
+    metrics: tuple
+
+
+def aggregate(pairs):
+    if not pairs:
+        raise ValueError(
+            "Aucun arrêt comparable sur cet axe. Essayez un autre axe ou deux vols avec des gestes et des gaz similaires."
+        )
+    curves = tuple(
+        np.median([s.curve for s in side], axis=0) for side in zip(*pairs, strict=True)
+    )
+    metrics = []
+    for field in ("rebound", "settled", "error", "noise"):
+        valid = [
+            (getattr(a, field), getattr(b, field))
+            for a, b in pairs
+            if getattr(a, field) is not None and getattr(b, field) is not None
+        ]
+        # Missing settling times are censored. Do not silently drop slow stops.
+        values = (
+            tuple(np.median(valid, axis=0))
+            if len(valid) == len(pairs)
+            else (None, None)
+        )
+        metrics.append(values)
+    return Result(len(pairs), curves, tuple(metrics))
+
+
+def samples(cache, pool, axis, cancelled):
+    s = pool.session
+    i = AXES.index(axis)
+    target, gyro, d = f"setpoint[{i}]", f"gyroADC[{i}]", f"axisD[{i}]"
+    data = Traces(cache / s["arrow"], s, [target, gyro, d])
+    if any(
+        k not in data.channels or data.channels[k].unit != "deg/s"
+        for k in (target, gyro)
+    ):
+        raise ValueError("Consigne ou gyroscope indisponible sur cet axe.")
+    result = {}
+    for stop in pool.stops:
+        if cancelled():
+            raise InterruptedError
+        key = stop.identity
+        if key.axis != axis or stop.blocked or not stop.complete_input:
+            continue
+        a, b = stop.view
+        if np.any((data.cuts > a) & (data.cuts < b)):
+            continue
+        t = data.time[a:b].astype(np.int64)
+        x = data.values[target][a:b]
+        y = data.values[gyro][a:b]
+        if np.any(np.diff(t) <= 0) or not np.isfinite(x).all():
+            continue
+        response = measure(
+            t, x, y, {}, key.anchor - a, key.direction, horizon_us=150000
+        )
+        if response is None or response.duration_ms != 150 or response.opposing_input:
+            continue
+        relative = t - key.at_us
+        first = relative.searchsorted(-100000, side="right") - 1
+        last = relative.searchsorted(150000) + 1
+        if first < 0 or last > len(t) or not np.isfinite(y[first:last]).all():
+            continue
+        curve = np.interp(GRID * 1000, relative, y) * key.direction
+        noise = None
+        if d in data.channels:
+            sl = slice(first, last)
+            _, power, _, _ = _damping(
+                t[sl],
+                y[sl],
+                data.values[d][a:b][sl],
+                np.diff(t[sl]) / 1e6,
+                s.get("measured_hz"),
+                a + first,
+            )
+            if power is not None:
+                noise = float(np.sqrt(power))
+        result[key] = Sample(
+            curve,
+            100 * response.inverse_dps / stop.peak,
+            response.settled_ms,
+            response.rms,
+            noise,
+        )
+    return result
+
+
+def compare(cache, sessions, axis, confirmed=False, cancelled=lambda: False):
+    a, b = live_flights(cache, sessions)
+    if a.key == b.key:
+        raise ValueError("Sélectionnez deux sessions distinctes.")
+    if a.uid and b.uid:
+        if a.uid != b.uid:
+            raise ValueError(
+                "Profils différents. Vérifiez les associations dans Mes drones."
+            )
+    elif not confirmed:
+        raise ValueError("Confirmez que les deux vols proviennent du même drone.")
+    left, right = (load(cache, s, cancelled) for s in sessions)
+    if left.reason or right.reason:
+        raise ValueError(
+            "Il faut deux vols avec une horloge valide et des arrêts en Acro libre."
+        )
+    # Rank by the inputs only, before reading any gyro or D response.
+    edges = []
+    for stop in left.stops:
+        if cancelled():
+            raise InterruptedError
+        if stop.identity.axis == axis and not stop.blocked:
+            matches = rank(
+                stop,
+                [right],
+                confirmed={source(right.session)},
+                excluded=pair_exclusions(cache, stop),
+            ).matches
+            edges.extend(
+                (m.distance, stop.identity, m.comparison.candidate.identity)
+                for m in matches
+            )
+    if not edges:
+        return aggregate([])
+    x, y = (samples(cache, pool, axis, cancelled) for pool in (left, right))
+    pairs = []
+    for _, i, j in sorted(edges, key=lambda edge: edge[0]):
+        if i in x and j in y:
+            pairs.append((x.pop(i), y.pop(j)))
+    return aggregate(pairs)

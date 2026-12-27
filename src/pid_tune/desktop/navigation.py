@@ -9,7 +9,6 @@ from PySide6.QtWidgets import (
     QLabel,
     QMenu,
     QPushButton,
-    QSizePolicy,
     QVBoxLayout,
     QWidget,
 )
@@ -173,8 +172,10 @@ class GuidedHeading(QWidget):
     def advance(self):
         w = self.host
         page = w.tabs.currentWidget()
-        if page is w.settings:
-            w.tabs.setCurrentWidget(w.before_after)
+        if page is w.before_after:
+            w.before_after.promote()
+        elif page is w.settings:
+            w.before_after.from_settings()
         elif page is w.summary:
             w.tabs.setCurrentWidget(w.diagnostics)
         elif page is w.diagnostics:
@@ -199,8 +200,8 @@ class GuidedHeading(QWidget):
                 "Préparer le prochain vol →",
             ),
             w.before_after: (
-                "Comparez des vols du même drone dans des conditions similaires.",
-                "",
+                w.before_after.hint(),
+                "Prendre B comme référence ✓" if w.before_after.result else "",
             ),
         }[page]
         self.heading.setText(w.sidebar.links[page].accessibleName())
@@ -226,50 +227,3 @@ class GuidedHeading(QWidget):
             )
         self.next.setText(action)
         self.next.setEnabled(True)
-
-
-class ComparisonStart(QWidget):
-    def __init__(self, host):
-        super().__init__()
-        row = QHBoxLayout(self)
-        row.setContentsMargins(0, 12, 0, 0)
-        row.setSpacing(18)
-        for key, title, hint, button in (
-            (
-                "file",
-                "Préparer une référence",
-                "Choisissez une mesure et un réglage à suivre. Enregistrez le premier vol dans une fiche avant de le comparer au suivant.",
-                host.checks,
-            ),
-            (
-                "swap",
-                "Comparer deux vols",
-                "Ouvrez au moins deux sessions exploitables dans le même import. Sélectionnez les vols à comparer dans la fenêtre multivol.",
-                host.compare,
-            ),
-        ):
-            frame = QFrame()
-            frame.setObjectName("card")
-            frame.setSizePolicy(
-                QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Maximum
-            )
-            layout = QVBoxLayout(frame)
-            layout.setContentsMargins(24, 24, 24, 24)
-            layout.setSpacing(18)
-            symbol = QLabel()
-            symbol.setPixmap(icon(key, "#77afff", 28).pixmap(28, 28))
-            layout.addWidget(symbol)
-            layout.addWidget(caption(title, "cardTitle"))
-            label = caption(hint, "muted")
-            label.setWordWrap(True)
-            layout.addWidget(label, 1)
-            action = QPushButton(
-                "Ouvrir les fiches" if button is host.checks else "Comparer les vols"
-            )
-            action.clicked.connect(button.click)
-            if button is host.checks:
-                self.checks = action
-            else:
-                self.compare = action
-            layout.addWidget(action)
-            row.addWidget(frame, 1, Qt.AlignmentFlag.AlignTop)

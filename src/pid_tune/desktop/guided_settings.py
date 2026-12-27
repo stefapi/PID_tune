@@ -125,9 +125,7 @@ class GuidedSettings(QScrollArea):
         right.addWidget(self.diagnostic)
         self.compare = QPushButton("Comparer les vols A et B  →")
         self.compare.setObjectName("primary")
-        self.compare.clicked.connect(
-            lambda: host.tabs.setCurrentWidget(host.before_after)
-        )
+        self.compare.clicked.connect(host.before_after.from_settings)
         right.addWidget(self.compare)
         self.grid.currentCellChanged.connect(self.detail)
         self.groups.currentChanged.connect(self.refresh)

@@ -34,6 +34,7 @@ from .. import __version__
 from ..importer import Library
 from ..storage.exports import atomic_text
 from ..storage.profiles import live_flights, register, rpm_view
+from .before_after import BeforeAfter
 from .dashboard import Dashboard
 from .diagnostics import DiagnosticsPanel
 from .events import NAMES, EventsPanel, navigate_stop
@@ -42,7 +43,7 @@ from .guide import Guide
 from .guided_advisor import GuidedAdvisor
 from .guided_settings import GuidedSettings
 from .multiflight import MultiDialog
-from .navigation import ComparisonStart, GuidedHeading, Sidebar
+from .navigation import GuidedHeading, Sidebar
 from .noise import NoisePanel
 from .profiles import ProfilesDialog
 from .theme import STYLE
@@ -352,7 +353,10 @@ class Window(QMainWindow):
         self.tabs.addTab(self.segments, "Segments")
         self.tabs.addTab(self.settings, "Réglages")
         self.tabs.addTab(self.signals, "Signaux")
-        self.before_after = ComparisonStart(self)
+        self.before_after = BeforeAfter(self)
+        self.events_panel.reviewed.connect(self.before_after.reset)
+        self.events_panel.pairs_changed.connect(self.before_after.reset)
+        self.diagnostics.pairs_changed.connect(self.before_after.reset)
         self.tabs.addTab(self.before_after, "Avant / Après")
         self.sidebar = Sidebar(self)
         self.guide_button = self.sidebar.guide
@@ -588,12 +592,12 @@ class Window(QMainWindow):
             if ref and ref != self.explorer.reference():
                 self.explorer.restore(ref)
 
-    def open_checks(self):
+    def open_checks(self, *, session=None, axis=0):
         from .checks import open_checks
 
-        s = self.explorer.session
+        s = session or self.explorer.session
         target = open_checks(
-            self, self.cache, self.entries, (s.get("sha256"), s.get("offset"))
+            self, self.cache, self.entries, (s.get("sha256"), s.get("offset")), axis
         )
         if target:
             self.open_check_proof(target)
@@ -621,6 +625,7 @@ class Window(QMainWindow):
             self.multi_dialog = MultiDialog(self, self.cache, flights, active)
             self.multi_dialog.pairs_changed.connect(self.diagnostics.update_witness)
             self.multi_dialog.pairs_changed.connect(self.dashboard.invalidate)
+            self.multi_dialog.pairs_changed.connect(self.before_after.reset)
             self.multi_dialog.open_proof.connect(self.open_check_proof)
             self.multi_dialog.open_stop.connect(self.open_compared_stop)
         else:
@@ -649,6 +654,7 @@ class Window(QMainWindow):
         except (ValueError, OSError, sqlite3.Error) as exc:
             self.status.setText(f"Bibliothèque indisponible · {exc}")
             return
+        self.before_after.changed()
         self.dashboard.profile()
         self.dashboard.draw()
         if (view.get("rpm_poles"), view.get("rpm_origin")) != (
@@ -701,6 +707,7 @@ class Window(QMainWindow):
         if self.worker or not paths:
             return
         self.open_button.setEnabled(False)
+        self.before_after.reset()
         self.checks.setEnabled(False)
         self.drones.setEnabled(False)
         self.compare.setEnabled(False)
@@ -749,8 +756,11 @@ class Window(QMainWindow):
 
     def closeEvent(self, event):
         self.dashboard.cancel()
+        if self.before_after.worker:
+            self.before_after.worker.requestInterruption()
         if (
-            self.dashboard.worker
+            self.before_after.worker
+            or self.dashboard.worker
             or self.worker
             or self.explorer.writer
             or self.pid.worker
@@ -899,6 +909,7 @@ class Window(QMainWindow):
         self.compare.setEnabled(sum(bool(s.get("frames")) for s in self.entries) >= 2)
         self.save.setEnabled(bool(self.report))
         self.update_routes()
+        self.before_after.reset()
         self.loaded.emit()
 
     def select_witness_session(self, session):
@@ -917,6 +928,7 @@ class Window(QMainWindow):
         self.overview.selection = None
         self.overview.drag = None
         self.explorer.bind(s if valid else {})
+        self.before_after.bind()
         self.pid.bind()
         self.events_panel.bind()
         self.diagnostics.bind()

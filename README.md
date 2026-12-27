@@ -4,7 +4,7 @@ PID Tune importe des journaux Blackbox Betaflight dans une application de bureau
 
 **1.0.0rc2 · Synthèse et validation (1.0-D)** — [Notes de version](HISTORY.md) · [Recette Linux hors ligne](doc/qualification.md#recette-linux-de-la-100rc2)
 
-## 1.1 en développement · Parcours guidé (1.1-A à 1.1-E)
+## 1.1 en développement · Parcours guidé (1.1-A à 1.1-F)
 
 Lancez `./run.sh` ou `./run.sh --gui data/blackbox/chirp/8.bbl`. Le **mode guidé** démarre par défaut. Importez un fichier avec **Ctrl+O** ou par glisser-déposer. **Mes vols** permet de choisir une autre session du dernier import, y compris un fichier en erreur. La barre latérale se réduit aux icônes sous 1 050 pixels de largeur.
 
@@ -58,6 +58,18 @@ Choisissez **PID et Feedforward**, **Filtres et RPM** ou **Gaz et moteurs**, pui
 - **Actuel** reprend les paramètres du journal. Un tiret signale une valeur manquante ou inexploitable. Le ralenti dynamique est exprimé en tours par minute.
 - **Cible** reste vide (—) tant que l’Advisor ne valide aucun essai pour ce gain, cet axe et cette valeur actuelle. Une proposition qualifiée indique la plage et la variation du premier essai. Les simulations des filtres ne fournissent aucune cible.
 - **Bloqué** indique les contrôles à examiner en premier. **Voir le diagnostic associé** revient au contrôle lorsqu’il est disponible. **Préparer le prochain vol** ouvre Avant / Après pour enregistrer une référence ou comparer deux sessions.
+
+### Avant / Après (1.1-F)
+
+Importez les deux journaux ensemble avec **Ctrl+O**. Choisissez A comme référence et B comme essai, puis l’axe à étudier. Si les profils ne suffisent pas à reconnaître le drone, vérifiez les fichiers avant de cocher la confirmation. Deux profils distincts empêchent la comparaison guidée. Le bouton des écarts ouvre le détail des réglages, y compris les champs non comparables.
+
+**Comparer A et B** rapproche les arrêts Acro libre dans le même sens et le même régime de gaz. Les limites sont de 20 % sur le pic de consigne, 30 ms sur la durée et 10 points sur les gaz. Le classement utilise les entrées avant l’arrêt. Les gestes et paires exclus sont écartés. Les paires admissibles sont retenues par distance croissante, sans réutiliser un arrêt.
+
+- Les deux courbes montrent la vitesse angulaire médiane orientée dans le sens du geste, de 100 ms avant le retour au neutre à 150 ms après. Seul le tracé est rééchantillonné à 1 ms.
+- Les cartes résument les médianes par vol. Le rebond est le pic de vitesse inverse rapporté au pic de consigne. L’erreur de suivi est la valeur RMS sur les 150 ms suivantes. La stabilisation exige au moins 40 ms dans une bande de ±20 °/s. L’indice D est la valeur RMS brute entre 100 et 400 Hz sur les 250 ms du tracé.
+- Une mesure manquante sur une paire rend la carte indisponible. Les variations sont relatives à A et restent indéfinies si A vaut zéro. Une différence observée ne prouve pas l’effet d’un réglage.
+
+**Prendre B comme référence** place B dans le sélecteur A pour la prochaine comparaison de cet import. **Préparer un vol de contrôle** ouvre les fiches avec A et l’axe sélectionné. **Mode avancé** conserve l’analyse multivol.
 
 ## Essayer la RC2
 

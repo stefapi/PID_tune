@@ -1,0 +1,430 @@
+"""Guided A/B comparison of two distinct sessions from one import."""
+
+import sqlite3
+
+from PySide6.QtCore import QSignalBlocker, QThread
+from PySide6.QtWidgets import (
+    QBoxLayout,
+    QCheckBox,
+    QComboBox,
+    QFrame,
+    QGridLayout,
+    QHBoxLayout,
+    QPushButton,
+    QScrollArea,
+    QVBoxLayout,
+    QWidget,
+)
+
+from ..analysis.before_after import GRID, compare
+from ..analysis.configuration import settings
+from ..analysis.witnesses import source
+from ..storage.profiles import live_flights
+from .configuration import ConfigurationDialog
+from .health import badge, card
+from .navigation import caption
+from .series import COLORS, Curves, Series
+from .welcome import paragraph
+from .witnesses import AXIS_NAMES
+
+ERRORS = (ValueError, KeyError, OSError, sqlite3.Error)
+METRICS = (
+    ("Rebond médian", " %"),
+    ("Stabilisation", " ms"),
+    ("Erreur de suivi", " °/s"),
+    ("Bruit du terme D", ""),
+)
+HELP = (
+    "Pic de vitesse inverse en pourcentage du pic de consigne.",
+    "Retour à ±20 °/s pendant au moins 40 ms. Indisponible si un arrêt reste instable.",
+    "Erreur quadratique moyenne sur les 150 ms après le retour au neutre.",
+    "Indice RMS brut de 100 à 400 Hz, de −100 à +150 ms. Ce n’est pas une température.",
+)
+
+
+class Worker(QThread):
+    def __init__(self, cache, sessions, axis, confirmed):
+        super().__init__()
+        self.discarded = False
+        self.args = cache, sessions, axis, confirmed
+        self.result = None
+        self.error = ""
+
+    def run(self):
+        try:
+            self.result = compare(*self.args, cancelled=self.isInterruptionRequested)
+        except InterruptedError:
+            pass
+        except ERRORS as exc:
+            self.error = str(exc)
+
+
+def number(value):
+    return f"{value:.2f}".rstrip("0").rstrip(".").replace(".", ",")
+
+
+class Tile(QFrame):
+    def __init__(self, index):
+        super().__init__()
+        self.setObjectName("stepCard")
+        self.setToolTip(HELP[index])
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(15, 13, 15, 13)
+        title, self.unit = METRICS[index]
+        layout.addWidget(caption(title, "muted"))
+        line = QHBoxLayout()
+        self.value = caption("—", "title")
+        self.delta = caption("", "healthTag")
+        line.addWidget(self.value, 1)
+        line.addWidget(self.delta)
+        layout.addLayout(line)
+        self.previous = caption("", "muted")
+        layout.addWidget(self.previous)
+
+    def display(self, a=None, b=None):
+        self.value.setText("—" if b is None else number(b) + self.unit)
+        self.previous.setText(
+            "Avant   " + ("—" if a is None else number(a) + self.unit)
+        )
+        if a is None or b is None or not a:
+            badge(self.delta, "—", "neutral")
+        else:
+            pct = round(100 * (b - a) / a)
+            badge(
+                self.delta,
+                f"{pct:+d} %" if pct else "0 %",
+                "good" if pct < 0 else "warn" if pct else "neutral",
+            )
+
+
+class BeforeAfter(QScrollArea):
+    def __init__(self, host):
+        super().__init__()
+        self.host = host
+        self.worker = None
+        self.result = None
+        self.flights = []
+        self.setFrameShape(QFrame.Shape.NoFrame)
+        self.setWidgetResizable(True)
+        body = QWidget()
+        self.setWidget(body)
+        layout = QVBoxLayout(body)
+        layout.setContentsMargins(0, 6, 6, 6)
+        layout.setSpacing(14)
+        strip = QFrame()
+        strip.setObjectName("stepCard")
+        layout.addWidget(strip)
+        row = QHBoxLayout(strip)
+        row.setContentsMargins(16, 14, 16, 14)
+        self.a, self.b = QComboBox(), QComboBox()
+        self.summaries = []
+        for picker, letter, title, tone in (
+            (self.a, "A", "Avant", "warn"),
+            (self.b, "B", "Après", "good"),
+        ):
+            if picker is self.b:
+                row.addWidget(caption("→", "cardTitle"))
+            tag = caption("", "healthTag")
+            badge(tag, letter, tone)
+            row.addWidget(tag)
+            picker.setAccessibleName(title)
+            picker.setSizeAdjustPolicy(
+                QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
+            )
+            picker.setMinimumContentsLength(8)
+            column = QVBoxLayout()
+            row.addLayout(column, 2)
+            column.addWidget(picker)
+            summary = caption("", "muted")
+            summary.setWordWrap(True)
+            self.summaries.append(summary)
+            column.addWidget(summary)
+            picker.currentIndexChanged.connect(self.changed)
+        self.changes = QPushButton()
+        self.changes.clicked.connect(self.details)
+        row.addWidget(self.changes)
+        controls = QHBoxLayout()
+        layout.addLayout(controls)
+        self.axis = QComboBox()
+        self.axis.setAccessibleName("Axe de comparaison")
+        for key, label in AXIS_NAMES.items():
+            self.axis.addItem(label, key)
+        self.axis.currentIndexChanged.connect(self.reset)
+        controls.addWidget(self.axis)
+        self.confirm = QCheckBox("Je confirme le même drone")
+        self.confirm.toggled.connect(self.reset)
+        controls.addWidget(self.confirm)
+        controls.addStretch()
+        self.run = QPushButton("Comparer A et B")
+        self.run.setObjectName("primary")
+        self.run.clicked.connect(self.start)
+        controls.addWidget(self.run)
+        self.compare = QPushButton("Mode avancé…")
+        self.compare.clicked.connect(host.compare.click)
+        controls.addWidget(self.compare)
+        self.grid = QGridLayout()
+        self.grid.setSpacing(12)
+        layout.addLayout(self.grid)
+        self.tiles = [Tile(i) for i in range(4)]
+        self.columns = QHBoxLayout()
+        self.columns.setSpacing(16)
+        layout.addLayout(self.columns, 1)
+        left = card(self.columns, "Réponse des deux vols", 5)
+        legend = QHBoxLayout()
+        for text, color in zip(
+            ("━  A · Avant", "━  B · Après"), COLORS[1::-1], strict=True
+        ):
+            tag = caption(text, "entryTitle")
+            tag.setStyleSheet(f"color:{color}")
+            legend.addWidget(tag)
+        legend.addStretch()
+        left.addLayout(legend)
+        self.plot = Curves()
+        self.plot.setMinimumHeight(216)
+        left.addWidget(self.plot, 1)
+        left.addWidget(caption("Temps depuis le retour au neutre (ms)", "muted"))
+        right = card(self.columns, "", 3)
+        right.setSpacing(12)
+        self.title = right.itemAt(0).widget()
+        self.title.setWordWrap(True)
+        self.note = paragraph("")
+        right.addWidget(self.note)
+        self.warning = paragraph("")
+        self.warning.setStyleSheet("color:#ffc174")
+        right.addWidget(self.warning)
+        right.addStretch()
+        self.checks = QPushButton("Préparer un vol de contrôle →")
+        self.checks.setObjectName("primary")
+        self.checks.clicked.connect(self.prepare)
+        right.addWidget(self.checks)
+        self.arrange()
+
+    def arrange(self):
+        compact = self.viewport().width() < 930
+        self.columns.setDirection(
+            QBoxLayout.Direction.TopToBottom
+            if compact
+            else QBoxLayout.Direction.LeftToRight
+        )
+        n = 2 if compact else 4
+        for i, tile in enumerate(self.tiles):
+            self.grid.addWidget(tile, i // n, i % n)
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self.arrange()
+
+    def from_settings(self):
+        self.axis.setCurrentIndex(
+            self.axis.findData(self.host.guided_settings.axis.currentData())
+        )
+        self.host.tabs.setCurrentWidget(self)
+
+    def bind(self):
+        s = self.host.explorer.session
+        unique = {source(f): f for f in self.host.entries if f.get("frames")}
+        self.flights = list(unique.values())
+        index = list(unique).index(source(s)) if s else -1
+        with QSignalBlocker(self.a), QSignalBlocker(self.b):
+            for picker in (self.a, self.b):
+                picker.clear()
+                for f in self.flights:
+                    picker.addItem(f"{f['file']} · {f['index']}")
+            self.a.setCurrentIndex(index)
+            self.b.setPlaceholderText("Choisir le vol B")
+            self.b.setCurrentIndex(
+                next(
+                    (
+                        i
+                        for i, f in enumerate(self.flights)
+                        if i != index
+                        and s
+                        and s.get("craft")
+                        and f.get("craft") == s["craft"]
+                    ),
+                    -1,
+                )
+            )
+        self.changed()
+
+    def selected(self):
+        return [
+            self.flights[p.currentIndex()]
+            for p in (self.a, self.b)
+            if p.currentIndex() >= 0
+        ]
+
+    def changed(self):
+        with QSignalBlocker(self.confirm):
+            self.confirm.setChecked(False)
+        self.reset()
+
+    def details(self):
+        dialog = ConfigurationDialog(self, self.profiles, self.profiles[0])
+        dialog.exec()
+        dialog.deleteLater()
+
+    def hint(self):
+        if not self.result:
+            return "Comparez des vols du même drone dans des conditions similaires."
+        n = self.result.count
+        suffix = "arrêt comparable" if n == 1 else "arrêts comparables"
+        return f"{self.axis.currentText()} · {n} {suffix} par vol"
+
+    def reset(self):
+        if self.worker:
+            self.worker.discarded = True
+            self.worker.requestInterruption()
+        for picker, label, title in zip(
+            (self.a, self.b), self.summaries, ("Avant", "Après"), strict=True
+        ):
+            label.setText(title)
+            picker.setToolTip(picker.currentText())
+            if picker.currentIndex() >= 0:
+                flight = self.flights[picker.currentIndex()]
+                minutes, seconds = divmod(round(flight.get("duration_s") or 0), 60)
+                craft = flight.get("craft") or "Drone inconnu"
+                label.setText(f"{title} · {craft} · {minutes} min {seconds:02d} s")
+        self.profiles = []
+        self.changes.hide()
+        self.result = None
+        for tile in self.tiles:
+            tile.display()
+        self.plot.display([], (), "", "En attente de deux vols comparables")
+        self.changes.setText("")
+        self.changes.setToolTip("")
+        self.warning.clear()
+        self.confirm.hide()
+        self.run.setEnabled(False)
+        self.host.heading.refresh()
+        self.title.setText("Préparer une référence")
+        sessions = self.selected()
+        if len(self.flights) < 2:
+            self.note.setText(
+                "Enregistrez le vol A dans une fiche. Pour comparer ensuite, importez A et B ensemble avec Ctrl+O."
+            )
+            return
+        if len(sessions) != 2 or self.a.currentIndex() == self.b.currentIndex():
+            self.note.setText("Choisissez deux sessions distinctes du même drone.")
+            return
+        try:
+            a, b = live_flights(self.host.cache, sessions)
+        except ERRORS as exc:
+            self.note.setText(str(exc))
+            return
+        if a.uid and b.uid and a.uid != b.uid:
+            self.note.setText(
+                "Profils différents. Vérifiez les associations dans Mes drones."
+            )
+            return
+        self.profiles = [a, b]
+        self.changes.show()
+        changes = [
+            r
+            for r in settings(*sessions)
+            if r.status == "changed" and r.group != "logging"
+        ]
+        details = [f"{r.key}   {r.a.value} → {r.b.value}" for r in changes]
+        self.changes.setText(
+            "1 écart détecté ›"
+            if len(details) == 1
+            else f"{len(details)} écarts détectés ›"
+            if details
+            else "Aucun écart détecté"
+        )
+        self.change_count = len(details)
+        self.changes.setToolTip("\n".join(details))
+        self.title.setText("Comparer les arrêts")
+        if not (a.uid and b.uid):
+            self.confirm.show()
+            if not self.confirm.isChecked():
+                self.note.setText(
+                    "Vérifiez les deux journaux puis confirmez qu’ils proviennent du même drone."
+                )
+                return
+        self.note.setText(
+            "Le rapprochement utilise les commandes et les gaz avant l’arrêt. Chaque geste ne sert qu’une fois."
+        )
+        self.run.setEnabled(not self.worker and self.host.open_button.isEnabled())
+
+    def start(self):
+        if self.worker or not self.run.isEnabled():
+            return
+        self.reset()
+        if not self.run.isEnabled():
+            return
+        self.run.setEnabled(False)
+        self.title.setText("Recherche des arrêts…")
+        self.worker = Worker(
+            self.host.cache,
+            self.selected(),
+            self.axis.currentData(),
+            self.confirm.isChecked(),
+        )
+        self.worker.finished.connect(self.finished)
+        self.worker.start()
+
+    def finished(self):
+        worker, self.worker = self.worker, None
+        worker.deleteLater()
+        if self.host.closing:
+            self.host.task_finished()
+            return
+        self.reset()
+        if worker.discarded:
+            return
+        if not worker.result:
+            self.title.setText("Comparaison indisponible")
+            self.note.setText(worker.error)
+            return
+        self.result = r = worker.result
+        for tile, values in zip(self.tiles, r.metrics, strict=True):
+            tile.display(*values)
+        self.plot.display(
+            [
+                Series(GRID, (curve,), color)
+                for curve, color in zip(r.curves, COLORS[1::-1], strict=True)
+            ],
+            ("°/s",),
+            "ms",
+            "",
+        )
+        a, b = r.metrics[0]
+        self.title.setText(
+            "Le rebond a diminué"
+            if b < a
+            else "Le rebond a augmenté"
+            if b > a
+            else "Rebond inchangé"
+        )
+        self.note.setText(
+            "Les courbes montrent la vitesse médiane, orientée dans le sens du geste. L’écart entre ces deux vols ne suffit pas à en établir la cause."
+        )
+        x, y = r.metrics[3]
+        warnings = []
+        if self.change_count > 1:
+            warnings.append("Plusieurs réglages diffèrent entre les vols.")
+        if x is not None and y > x:
+            warnings.append(
+                "Le bruit du terme D augmente. Cet indice ne mesure pas la température des moteurs."
+            )
+        if r.count < 5:
+            warnings.append(
+                "Peu d’arrêts comparables. Vérifiez la tendance sur un autre vol."
+            )
+        self.warning.setText(" ".join(warnings))
+        self.host.heading.refresh()
+
+    def promote(self):
+        if self.result:
+            with QSignalBlocker(self.a), QSignalBlocker(self.b):
+                self.a.setCurrentIndex(self.b.currentIndex())
+                self.b.setCurrentIndex(-1)
+            self.changed()
+
+    def prepare(self):
+        if self.a.currentIndex() >= 0:
+            self.host.open_checks(
+                session=self.flights[self.a.currentIndex()],
+                axis=self.axis.currentIndex(),
+            )

@@ -2807,3 +2807,74 @@ def test_settings_navigation_and_session_reset(two_flights, app):
     assert g.session is w.explorer.session and g.origin is None
     w.set_guided(False)
     assert w.settings.currentWidget() is w.raw_settings
+
+
+def test_guided_comparison_rejects_late_results(two_flights, app, monkeypatch):
+    from pid_tune.analysis.before_after import GRID, Result
+    from pid_tune.desktop import before_after
+
+    w, files = two_flights
+    wait_import(w, files)
+    w.set_guided(True)
+    p = w.before_after
+    w.sidebar.links[p].click()
+    p.a.setCurrentIndex(0)
+    p.b.setCurrentIndex(0)
+    assert not p.run.isEnabled()
+    p.b.setCurrentIndex(1)
+    assert not p.run.isEnabled()
+    p.confirm.click()
+    assert p.run.isEnabled()
+    result = Result(2, (GRID, GRID), ((0, 3), (None, None), (4, 2), (1, 3)))
+    monkeypatch.setattr(before_after, "compare", lambda *a, **kw: result)
+    p.run.click()
+    assert p.worker.wait(10000)
+    p.axis.setCurrentIndex(1)
+    app.processEvents()
+    assert p.result is None and not p.plot.lines
+    assert p.run.isEnabled()
+    p.run.click()
+    assert p.worker.wait(10000)
+    app.processEvents()
+    assert p.result is result and len(p.plot.lines) == 2
+    assert p.tiles[0].delta.text() == "—"
+    assert p.tiles[1].value.text() == "—"
+    assert p.tiles[2].delta.text() == "-50 %"
+    assert "bruit" in p.warning.text()
+    monkeypatch.setattr(before_after.ConfigurationDialog, "exec", lambda self: 0)
+    p.details()
+    w.heading.next.click()
+    assert p.a.currentIndex() == 1 and p.b.currentIndex() == -1
+    assert p.result is None and not p.confirm.isChecked()
+    calls = []
+    monkeypatch.setattr(w, "open_checks", lambda **kw: calls.append(kw))
+    p.checks.click()
+    assert calls == [{"session": p.flights[1], "axis": 1}]
+
+
+@pytest.mark.skipif(not os.getenv("PIDCORE_CORPUS"), reason="requires local logs")
+def test_guided_comparison_real_stops(tmp_path, app):
+    root = Path(__file__).resolve().parents[1] / "data/blackbox/chirp"
+    w = Window(tmp_path / "cache")
+    w.show()
+    w.set_guided(False)
+    loop = QEventLoop()
+    w.loaded.connect(loop.quit)
+    w.load([root / "20250907_aosmini_00.bbl", root / "20250918_aosmini_00.bbl"])
+    QTimer.singleShot(90000, loop.quit)
+    loop.exec()
+    assert not w.worker
+    p = w.before_after
+    p.confirm.setChecked(True)
+    p.run.click()
+    assert p.worker.wait(30000)
+    app.processEvents()
+    assert p.result.count == 4
+    assert p.result.metrics[0] == pytest.approx((0.59, 0.45), abs=0.01)
+    assert p.result.metrics[3][1] > p.result.metrics[3][0]
+    p.axis.setCurrentIndex(2)
+    p.run.click()
+    assert p.worker.wait(30000)
+    app.processEvents()
+    assert not p.result and "Aucun arrêt comparable" in p.note.text()
+    w.close()
