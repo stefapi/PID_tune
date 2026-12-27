@@ -14,6 +14,7 @@ from PySide6.QtWidgets import (
 )
 
 PATHS = {
+    "help": "M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0 M9 9a3 3 0 1 1 4 2.8Q12 12 12 14 M12 17v.1",
     "undo": "M3 11a9 9 0 1 1 2 7M3 5v6h6",
     "bar": "M4 20v-4m5 4v-9m5 9V7m5 13V3",
     "target": "M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0M12 1v6m0 10v6M1 12h6m10 0h6M12 12h.1",
@@ -45,6 +46,23 @@ def caption(text, role):
     label = QLabel(text)
     label.setObjectName(role)
     return label
+
+
+def flight_actions(host, menu):
+    """Keep the original import order, including sessions with decoding errors."""
+    sessions = host.sessions
+    for i, session in enumerate(host.entries):
+        parts = [session.get("craft"), sessions.item(i).text().replace("\n", " · ")]
+        if (duration := session.get("duration_s")) is not None:
+            minutes, seconds = divmod(round(duration), 60)
+            parts.append(f"{minutes} min {seconds:02d} s")
+        text = " · ".join(filter(None, parts))
+        action = menu.addAction(text.replace("&", "&&"))
+        action.setCheckable(True)
+        action.setChecked(i == sessions.currentRow())
+        action.triggered.connect(
+            lambda checked=False, row=i: sessions.setCurrentRow(row)
+        )
 
 
 class Sidebar(QFrame):
@@ -123,15 +141,7 @@ class Sidebar(QFrame):
     def flight_menu(self):
         menu = self.flights.menu()
         menu.clear()
-        sessions = self.host.sessions
-        for i in range(sessions.count()):
-            text = sessions.item(i).text().replace("\n", " · ").replace("&", "&&")
-            action = menu.addAction(text)
-            action.setCheckable(True)
-            action.setChecked(i == sessions.currentRow())
-            action.triggered.connect(
-                lambda checked=False, row=i: sessions.setCurrentRow(row)
-            )
+        flight_actions(self.host, menu)
 
     def refresh(self):
         w = self.host

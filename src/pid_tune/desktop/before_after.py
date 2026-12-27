@@ -24,6 +24,7 @@ from .configuration import ConfigurationDialog
 from .health import badge, card
 from .navigation import caption
 from .series import COLORS, Curves, Series
+from .views import write_settings
 from .welcome import paragraph
 from .witnesses import AXIS_NAMES
 
@@ -104,6 +105,8 @@ class BeforeAfter(QScrollArea):
         self.worker = None
         self.result = None
         self.flights = []
+        self.scopes = []
+        self.saved = set()
         self.setFrameShape(QFrame.Shape.NoFrame)
         self.setWidgetResizable(True)
         body = QWidget()
@@ -143,6 +146,17 @@ class BeforeAfter(QScrollArea):
         self.changes = QPushButton()
         self.changes.clicked.connect(self.details)
         row.addWidget(self.changes)
+        reference = QHBoxLayout()
+        self.reference = caption("", "muted")
+        self.reference.setWordWrap(True)
+        reference.addWidget(self.reference, 1)
+        self.forget = QPushButton("Oublier la référence")
+        self.forget.setObjectName("learn")
+        self.forget.clicked.connect(self.clear_reference)
+        reference.addWidget(self.forget)
+        self.reference.hide()
+        self.forget.hide()
+        layout.addLayout(reference)
         controls = QHBoxLayout()
         layout.addLayout(controls)
         self.axis = QComboBox()
@@ -220,32 +234,78 @@ class BeforeAfter(QScrollArea):
         )
         self.host.tabs.setCurrentWidget(self)
 
+    def identity(self, index):
+        sha, offset = source(self.flights[index])
+        return f"{sha}:{offset}"
+
+    def load_references(self):
+        self.saved.clear()
+        try:
+            flights = (
+                live_flights(self.host.cache, self.flights) if self.flights else []
+            )
+        except ERRORS:
+            self.scopes = []
+            return
+        self.scopes = [
+            f"comparison/reference/{f.uid or 'unconfirmed'}" for f in flights
+        ]
+        for i, scope in enumerate(self.scopes):
+            if self.host.explorer.settings.value(scope, "") == self.identity(i):
+                self.saved.add(i)
+
     def bind(self):
         s = self.host.explorer.session
         unique = {source(f): f for f in self.host.entries if f.get("frames")}
         self.flights = list(unique.values())
         index = list(unique).index(source(s)) if s else -1
+        self.load_references()
+        candidates = []
+        if index >= 0 and self.scopes:
+            scope = self.scopes[index]
+            candidates = [
+                i
+                for i, f in enumerate(self.flights)
+                if i != index
+                and self.scopes[i] == scope
+                and (
+                    not scope.endswith("/unconfirmed")
+                    or (s.get("craft") and f.get("craft") == s["craft"])
+                )
+            ]
+        reference = next((i for i in candidates if i in self.saved), index)
+        other = index if reference != index else next(iter(candidates), -1)
         with QSignalBlocker(self.a), QSignalBlocker(self.b):
             for picker in (self.a, self.b):
                 picker.clear()
                 for f in self.flights:
                     picker.addItem(f"{f['file']} · {f['index']}")
-            self.a.setCurrentIndex(index)
+            self.a.setCurrentIndex(reference)
             self.b.setPlaceholderText("Choisir le vol B")
-            self.b.setCurrentIndex(
-                next(
-                    (
-                        i
-                        for i, f in enumerate(self.flights)
-                        if i != index
-                        and s
-                        and s.get("craft")
-                        and f.get("craft") == s["craft"]
-                    ),
-                    -1,
-                )
-            )
+            self.b.setCurrentIndex(other)
         self.changed()
+
+    def show_reference(self, message=""):
+        saved = self.a.currentIndex() in self.saved
+        self.forget.setVisible(saved)
+        self.reference.setVisible(saved or bool(message))
+        self.reference.setText(message or "Référence A mémorisée sur cet ordinateur.")
+
+    def store_reference(self, index, value):
+        if not self.scopes or index < 0:
+            return False
+        if not write_settings(self.host.explorer.settings, {self.scopes[index]: value}):
+            return False
+        self.load_references()
+        return True
+
+    def clear_reference(self):
+        if self.store_reference(self.a.currentIndex(), ""):
+            self.show_reference()
+        else:
+            self.show_reference(
+                "Impossible d’oublier cette référence. Vérifiez le dossier de données."
+            )
 
     def selected(self):
         return [
@@ -285,6 +345,7 @@ class BeforeAfter(QScrollArea):
                 minutes, seconds = divmod(round(flight.get("duration_s") or 0), 60)
                 craft = flight.get("craft") or "Drone inconnu"
                 label.setText(f"{title} · {craft} · {minutes} min {seconds:02d} s")
+        self.show_reference()
         self.profiles = []
         self.changes.hide()
         self.result = None
@@ -417,10 +478,16 @@ class BeforeAfter(QScrollArea):
 
     def promote(self):
         if self.result:
+            index = self.b.currentIndex()
+            stored = self.store_reference(index, self.identity(index))
             with QSignalBlocker(self.a), QSignalBlocker(self.b):
                 self.a.setCurrentIndex(self.b.currentIndex())
                 self.b.setCurrentIndex(-1)
             self.changed()
+            if not stored:
+                self.show_reference(
+                    "Référence changée pour cette comparaison uniquement. Enregistrement local impossible."
+                )
 
     def prepare(self):
         if self.a.currentIndex() >= 0:

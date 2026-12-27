@@ -80,6 +80,7 @@ class Dashboard(QWidget):
         self.worker = None
         self.pending = False
         self.message = ""
+        self.hardware = None
         self.context = ""
         self.results = {}
         self.actions = {}
@@ -199,9 +200,11 @@ class Dashboard(QWidget):
         self.schedule()
 
     def profile(self):
+        self.hardware = None
         s = self.host.explorer.session
         try:
             f = live_flights(self.host.cache, [s])[0]
+            self.hardware = f.snapshot if f.uid else None
             text = (
                 f"{f.snapshot.name} · {f.uid[:8]}"
                 if f.snapshot and f.uid

@@ -20,7 +20,6 @@ from PySide6.QtWidgets import (
     QMessageBox,
     QProgressBar,
     QPushButton,
-    QSizePolicy,
     QSplitter,
     QStackedWidget,
     QTableWidget,
@@ -41,9 +40,10 @@ from .events import NAMES, EventsPanel, navigate_stop
 from .explorer import Explorer
 from .guide import Guide
 from .guided_advisor import GuidedAdvisor
+from .guided_header import FlightHeader, GuidedHelp
 from .guided_settings import GuidedSettings
 from .multiflight import MultiDialog
-from .navigation import GuidedHeading, Sidebar
+from .navigation import GuidedHeading, Sidebar, icon
 from .noise import NoisePanel
 from .profiles import ProfilesDialog
 from .theme import STYLE
@@ -192,15 +192,11 @@ class Window(QMainWindow):
         layout.setSpacing(9)
         bar = QHBoxLayout()
         bar.setSpacing(6)
-        self.flight_header = label("PID Tune · Blackbox", "flightHeader")
-        self.flight_header.setMinimumWidth(0)
-        self.flight_header.setSizePolicy(
-            QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred
-        )
+        self.flight_header = FlightHeader(self)
         bar.addWidget(self.flight_header, 1)
         self.mode_button = QPushButton()
         self.mode_button.setObjectName("mode")
-        self.mode_button.clicked.connect(lambda: self.set_guided(not self.guided))
+        self.mode_button.clicked.connect(self.mode_action)
         self.save = QPushButton("Exporter le rapport")
         self.save.clicked.connect(self.export)
         self.save.hide()
@@ -232,6 +228,12 @@ class Window(QMainWindow):
             bar.addWidget(button)
         self.navigation = QPushButton("Accès · F1")
         bar.addWidget(self.mode_button)
+        self.help_button = QPushButton(icon("help"), "")
+        self.help_button.setObjectName("learn")
+        self.help_button.setAccessibleName("Aide sur cet écran")
+        self.help_button.setToolTip("Aide sur cet écran")
+        self.help_button.clicked.connect(self.mode_action)
+        bar.addWidget(self.help_button)
         bar.addWidget(self.navigation)
         layout.addLayout(bar)
         self.preview = label("")
@@ -374,6 +376,8 @@ class Window(QMainWindow):
         self.tabs.currentChanged.connect(self.tab_changed)
         menu = QMenu(self.navigation)
         self.navigation.setMenu(menu)
+        self.export_action = menu.addAction("Exporter le rapport…")
+        self.export_action.triggered.connect(self.save.click)
         self.help_key = QShortcut(QKeySequence("F1"), self)
         self.help_key.activated.connect(self.navigation.showMenu)
         self.guide: Guide | None = None
@@ -459,6 +463,8 @@ class Window(QMainWindow):
             self.dashboard.schedule()
         self.sidebar.setVisible(guided)
         self.flight_header.setVisible(guided)
+        self.help_button.setVisible(guided)
+        self.mode_button.setIcon(icon("book", "#8fbeff") if guided else QIcon())
         self.sessions.setVisible(not guided)
         self.tabs.tabBar().setVisible(not guided)
         self.statistics.setVisible(not guided)
@@ -480,7 +486,7 @@ class Window(QMainWindow):
             button.setVisible(not guided)
         self.mode_button.setText("Mode guidé" if guided else "Revenir au mode guidé")
         self.mode_button.setToolTip(
-            "Passer en mode expert" if guided else "Revenir au mode guidé"
+            "Découvrir le mode guidé" if guided else "Revenir au mode guidé"
         )
         if guided and self.tabs.currentWidget() not in self.sidebar.links:
             self.expert_page = self.tabs.currentWidget()
@@ -508,23 +514,17 @@ class Window(QMainWindow):
         self.context.setVisible(active and not self.guided)
         self.before_after.checks.setEnabled(self.checks.isEnabled())
         self.before_after.compare.setEnabled(self.compare.isEnabled())
-        text = "PID Tune · Blackbox"
-        if active:
-            text = "   ·   ".join(
-                filter(
-                    None,
-                    [
-                        session.get("craft"),
-                        session.get("firmware"),
-                        session["file"],
-                        f"Session {session['index']}",
-                    ],
-                )
-            )
-        elif self.sessions.currentItem():
-            text = self.sessions.currentItem().text().splitlines()[0]
-        self.flight_header.setText(text)
-        self.flight_header.setToolTip(text)
+        self.flight_header.refresh()
+        self.save.setVisible(not self.guided and bool(self.report))
+        self.export_action.setEnabled(bool(self.report) and self.save.isEnabled())
+
+    def mode_action(self):
+        if self.guided:
+            dialog = GuidedHelp(self)
+            dialog.exec()
+            dialog.deleteLater()
+        else:
+            self.set_guided(True)
 
     def guided_check(self, key=None):
         self.tabs.setCurrentWidget(self.diagnostics)
@@ -654,8 +654,9 @@ class Window(QMainWindow):
         except (ValueError, OSError, sqlite3.Error) as exc:
             self.status.setText(f"Bibliothèque indisponible · {exc}")
             return
-        self.before_after.changed()
+        self.before_after.bind()
         self.dashboard.profile()
+        self.flight_header.refresh()
         self.dashboard.draw()
         if (view.get("rpm_poles"), view.get("rpm_origin")) != (
             ex.rpm_session.get("rpm_poles"),
@@ -852,7 +853,6 @@ class Window(QMainWindow):
         else:
             self.welcome.hide()
             self.split.show()
-            self.save.show()
             self.report = worker.result
             self.sessions.clear()
             self.entries.clear()

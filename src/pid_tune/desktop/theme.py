@@ -42,7 +42,9 @@ QFrame#sidebar QPushButton:focus, QFrame#sidebar QPushButton#importFlight:focus 
 QLabel#logo {background:#3279ff; border-radius:10px; padding:6px;}
 QLabel#category {color:#96a6bf; font-size:11px; font-weight:700; letter-spacing:1px; padding:16px 10px 6px;}
 QLabel#pageTitle {font-size:30px; font-weight:700;}
-QLabel#flightHeader {font-weight:600; color:#c8d6ed;}
+QPushButton#dronePicker {background:transparent; color:#e8eef8; font-weight:600; padding:7px 22px 7px 6px; border-color:transparent;}
+QPushButton#dronePicker:hover {background:#1a3051;}
+QPushButton#dronePicker:focus {border-color:#77afff;}
 QLabel#cardTitle {font-size:18px; font-weight:600;}
 QPushButton[toolbar="true"] {padding:9px 10px;}
 QPushButton#mode {background:#1a3051; color:#8fbeff; font-weight:600;}

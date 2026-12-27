@@ -2525,7 +2525,7 @@ def test_guided_navigation_and_expert_return(app, tmp_path, monkeypatch):
     assert actions[1].isChecked()
     actions[0].trigger()
     assert not w.heading.isVisible() and not w.sidebar.links[w.summary].isEnabled()
-    assert w.title.isVisible() and "missing" in w.flight_header.text()
+    assert w.title.isVisible() and "missing" in w.flight_header.filename
     actions[1].trigger()
     assert w.heading.isVisible() and w.sidebar.links[w.summary].isEnabled()
     w.close()
@@ -2878,3 +2878,79 @@ def test_guided_comparison_real_stops(tmp_path, app):
     app.processEvents()
     assert not p.result and "Aucun arrêt comparable" in p.note.text()
     w.close()
+
+
+def test_guided_header_and_help(two_flights, app, monkeypatch):
+    from pid_tune.desktop.guided_header import GuidedHelp
+
+    w, files = two_flights
+    wait_import(w, files)
+    w.set_guided(True)
+    header = w.flight_header
+    header.populate()
+    choices = [a for a in header.picker.menu().actions() if a.isCheckable()]
+    assert len(choices) == 2
+    choices[1].trigger()
+    assert w.sessions.currentRow() == 1
+    assert files[1].name in header.filename
+    assert "non confirmé" in header.picker.toolTip()
+    assert w.export_action.isEnabled() and not w.save.isVisible()
+    seen = []
+
+    def follow(dialog):
+        seen.append(dialog.title.text())
+        dialog.action.click()
+
+    monkeypatch.setattr(GuidedHelp, "exec", follow)
+    w.sidebar.links[w.summary].click()
+    w.help_button.click()
+    assert w.tabs.currentWidget() is w.diagnostics
+    w.mode_button.click()
+    assert w.tabs.currentWidget() is w.settings
+    w.guided_settings.axis.setCurrentIndex(1)
+    w.help_button.click()
+    assert w.tabs.currentWidget() is w.before_after
+    assert w.before_after.axis.currentIndex() == 1
+    assert seen == ["Vue générale", "Diagnostic", "Réglages"]
+    w.sidebar.expert.click()
+    assert (
+        not header.isVisible() and not w.help_button.isVisible() and w.save.isVisible()
+    )
+
+
+def test_reference_persistence_and_profile_isolation(two_flights, app, monkeypatch):
+    from pid_tune.desktop import before_after
+    from pid_tune.storage import profiles
+
+    w, files = two_flights
+    wait_import(w, files)
+    profile = profiles.save(w.cache, profiles.Hardware("Test & vol", size_in=3.5))
+    for f in profiles.live_flights(w.cache, w.entries):
+        profiles.associate(w.cache, f, profile)
+    w.dashboard.profile()
+    w.refresh_shell()
+    assert w.flight_header.label == "Test & vol 3,5″"
+    p = w.before_after
+    p.bind()
+    p.a.setCurrentIndex(0)
+    p.b.setCurrentIndex(1)
+    p.result = object()
+    p.promote()
+    assert p.saved == {1} and p.a.currentIndex() == 1
+    wait_import(w, list(reversed(files)))
+    assert p.saved == {0} and p.a.currentIndex() == 0
+    assert p.b.currentIndex() == 1 and not p.confirm.isChecked()
+    other = profiles.save(w.cache, profiles.Hardware("Autre drone"))
+    profiles.associate(w.cache, profiles.live_flights(w.cache, w.entries)[0], other)
+    p.bind()
+    assert not p.saved
+    profiles.associate(w.cache, profiles.live_flights(w.cache, w.entries)[0], profile)
+    p.bind()
+    assert p.saved == {0}
+    p.forget.click()
+    p.bind()
+    assert not p.saved
+    monkeypatch.setattr(before_after, "write_settings", lambda *a: False)
+    p.result = object()
+    p.promote()
+    assert not p.saved and "impossible" in p.reference.text()

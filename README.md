@@ -4,7 +4,7 @@ PID Tune importe des journaux Blackbox Betaflight dans une application de bureau
 
 **1.0.0rc2 · Synthèse et validation (1.0-D)** — [Notes de version](HISTORY.md) · [Recette Linux hors ligne](doc/qualification.md#recette-linux-de-la-100rc2)
 
-## 1.1 en développement · Parcours guidé (1.1-A à 1.1-F)
+## 1.1 en développement · Parcours guidé (1.1-A à 1.1-G)
 
 Lancez `./run.sh` ou `./run.sh --gui data/blackbox/chirp/8.bbl`. Le **mode guidé** démarre par défaut. Importez un fichier avec **Ctrl+O** ou par glisser-déposer. **Mes vols** permet de choisir une autre session du dernier import, y compris un fichier en erreur. La barre latérale se réduit aux icônes sous 1 050 pixels de largeur.
 
@@ -69,7 +69,19 @@ Importez les deux journaux ensemble avec **Ctrl+O**. Choisissez A comme référe
 - Les cartes résument les médianes par vol. Le rebond est le pic de vitesse inverse rapporté au pic de consigne. L’erreur de suivi est la valeur RMS sur les 150 ms suivantes. La stabilisation exige au moins 40 ms dans une bande de ±20 °/s. L’indice D est la valeur RMS brute entre 100 et 400 Hz sur les 250 ms du tracé.
 - Une mesure manquante sur une paire rend la carte indisponible. Les variations sont relatives à A et restent indéfinies si A vaut zéro. Une différence observée ne prouve pas l’effet d’un réglage.
 
-**Prendre B comme référence** place B dans le sélecteur A pour la prochaine comparaison de cet import. **Préparer un vol de contrôle** ouvre les fiches avec A et l’axe sélectionné. **Mode avancé** conserve l’analyse multivol.
+**Prendre B comme référence** place B dans le sélecteur A et mémorise ce choix localement. **Préparer un vol de contrôle** ouvre les fiches avec A et l’axe sélectionné. **Mode avancé** conserve l’analyse multivol.
+
+### Navigation, aide et références (1.1-G)
+
+Le sélecteur en haut à gauche indique le profil confirmé ou le nom du drone inscrit dans le journal. Son infobulle précise la source du nom, le fichier, la session et la version complète de Betaflight. Ouvrez-le pour changer de vol, gérer vos drones ou importer d’autres journaux. **Mes vols** affiche les mêmes sessions, y compris les erreurs de lecture.
+
+**Mode guidé** et **?** expliquent la page en cours et proposent une action pour continuer. **Guide du pilote** ou **F2** ouvre les exemples et exercices hors ligne. Pour ouvrir les outils techniques, choisissez **Mode expert** en bas à gauche. En mode guidé, **Accès · F1** permet aussi d’exporter le rapport JSON.
+
+**Retrouver une référence** — importez le journal de référence et le nouveau vol ensemble. PID Tune identifie la référence par l’empreinte du fichier et la position de la session, même si le fichier a changé de nom. Le choix reste local dans `explorer.ini`, avec une référence par profil confirmé et une référence commune pour les vols sans profil. Aucun fichier de vol n’est copié.
+
+- Pour un profil confirmé, le vol mémorisé reprend la place A quand il figure dans l’import avec le même profil.
+- Sans profil, la présélection utilise le nom du drone pour rapprocher les journaux. Vérifiez leur origine et confirmez le même drone à chaque nouvelle paire.
+- **Oublier la référence** retire cette préférence. Les journaux, les associations de profils et les fiches de contrôle restent intacts.
 
 ## Essayer la RC2
 
