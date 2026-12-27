@@ -1,6 +1,6 @@
 # V21 expérimentale — quatre moteurs et optimisation conjointe des trois axes
 
-[Modèle](../scripts/quad.py) · [Banc](../scripts/study_quad.py) · [Tests](../tests/test_quad.py) · [V20](windup.md)
+[Modèle](../scripts/quad.py) · [Banc](../scripts/study_quad.py) · [Tests](../tests/test_quad.py) · [V20](windup.md) · [Modèle physique V22](physical.md)
 
 **Décision.** Retenir les mesures sur les régimes, l’Anti-Gravity et le TPA pour la recherche. L’optimisation conjointe ne surpasse pas le profil équilibré V20 sur les sept journaux. La relation entre les régimes et l’accélération reste trop incertaine pour transmettre ces choix au Tuning Advisor.
 

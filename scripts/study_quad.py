@@ -39,7 +39,7 @@ class Log:
     groups: np.ndarray
 
 
-def load():
+def load(*, battery=False):
     cache = ROOT / "build/closed-loop"
     with closing(Library(cache)) as library:
         for path in sorted((ROOT / "data/blackbox/chirp").glob("*.bbl")):
@@ -49,7 +49,10 @@ def load():
             names = [f"{k}[{i}]" for i in range(3) for k in FIELDS] + [
                 f"{k}[{i}]" for k in ("motorPercent", "eRPM") for i in range(4)
             ]
-            data = Traces(cache / s["arrow"], s, [*names, "motorMargin", "setpoint[3]"])
+            voltage = ["vbatLatest"] if battery and "vbatLatest" in s["fields"] else []
+            data = Traces(
+                cache / s["arrow"], s, [*names, "motorMargin", "setpoint[3]", *voltage]
+            )
             if "axisD[2]" not in data.values and pid[2, 2] == 0:
                 data.values["axisD[2]"] = np.zeros_like(data.time)
             channels = ["setpoint[3]"] + [
@@ -57,7 +60,7 @@ def load():
                 for k in ("gyroADC", "axisI", "axisD", "axisP", "axisF")
                 for i in range(3)
             ]
-            b, g = get_windows(data, 0, contacts=True, channels=channels)
+            b, g = get_windows(data, 0, contacts=True, channels=channels + voltage)
             rate = s["measured_hz"]
             body = Body.fit(b[:, g % 5 < 3], rate)
             yield Log(

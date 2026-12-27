@@ -234,7 +234,10 @@ def simulate(body, b, rate, h, ctrl, base, candidates):
                 for _ in range(order)
             ]
         )
+    plant = body.plant(b, count, rate) if hasattr(body, "plant") else None
     lag = round(0.002 * rate)
+    if plant is not None:
+        lag = 1
     history = np.zeros((lag, *shape))
     speed = np.zeros(shape)
     integ = np.zeros(shape)
@@ -288,11 +291,14 @@ def simulate(body, b, rate, h, ctrl, base, candidates):
             tile(idle),
             ctrl.config.thrust,
         )
-        drpm = pole * drpm + (1 - pole) * slope * (new - tile(old))
-        rpm = tile(b[10:14, :, min(k + 1, b.shape[-1] - 1)]) / 1000
-        torque = body.signs @ (np.maximum(0, rpm + drpm) ** 2 - rpm**2) / 4
-        history[slot] = gain * torque + lead * (torque - previous) * rate
-        previous = torque
+        if plant is not None:
+            history[slot] = plant.step(k, new, tile(old))
+        else:
+            drpm = pole * drpm + (1 - pole) * slope * (new - tile(old))
+            rpm = tile(b[10:14, :, min(k + 1, b.shape[-1] - 1)]) / 1000
+            torque = body.signs @ (np.maximum(0, rpm + drpm) ** 2 - rpm**2) / 4
+            history[slot] = gain * torque + lead * (torque - previous) * rate
+            previous = torque
         if k >= tail:
             tracking += (error - speed) ** 2
             effort += new_d**2
