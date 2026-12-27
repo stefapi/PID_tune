@@ -4,7 +4,7 @@ PID Tune importe des journaux Blackbox Betaflight dans une application de bureau
 
 **1.0.0rc2 · Synthèse et validation (1.0-D)** — [Notes de version](HISTORY.md) · [Recette Linux hors ligne](doc/qualification.md#recette-linux-de-la-100rc2)
 
-## 1.1 en développement · Parcours guidé (1.1-A à 1.1-L)
+## 1.1 en développement · Parcours guidé (1.1-A à 1.1-M)
 
 Lancez `./run.sh` ou `./run.sh --gui data/blackbox/chirp/8.bbl`. Le **mode guidé** démarre par défaut. Importez un fichier avec **Ctrl+O** ou par glisser-déposer. **Mes vols** permet de choisir une autre session du dernier import, y compris un fichier en erreur. La barre latérale se réduit aux icônes sous 1 050 pixels de largeur.
 
@@ -131,6 +131,15 @@ Chaque ligne rapproche la valeur enregistrée du réglage et les médianes de re
 - **Gestes communs au vol actif** apparie séparément chaque vol au vol actif selon les critères A/B, sans réutiliser un arrêt dans la même paire de vols. Seuls les gestes du vol actif retrouvés dans tous les vols sont conservés. Le choix du vol actif peut donc changer les résultats. Si un vol ne fournit aucun geste compatible, essayez une comparaison A/B ou un autre axe.
 
 En dessous de cinq gestes communs, un message invite à répéter les manœuvres. Ce repère de lecture ne constitue pas un seuil de validation statistique. Les tendances restent descriptives et ne déclenchent aucune recommandation de réglage.
+
+### Asymétries des arrêts (1.1-M)
+
+Dans **Diagnostic → Comparer les deux sens**, choisissez **Roulis**, **Tangage** ou **Lacet**. Une seule session suffit. Les signes positif et négatif suivent la consigne Betaflight de l’axe choisi. L’analyse prend les passages Acro libre du vol actif, indépendamment du zoom.
+
+- Les paires réunissent un arrêt positif et un arrêt négatif, selon les mêmes limites de vitesse, durée et gaz que dans **Avant / Après**. La sélection repose sur les commandes précédant l’arrêt. Les deux fenêtres d’une paire ne doivent pas se chevaucher. Les exclusions sont respectées et chaque arrêt ne sert qu’une fois.
+- Les cartes donnent les médianes de chaque sens sur les paires retenues. Pour l’écart, le logiciel soustrait la mesure négative de la mesure positive dans chaque paire, puis prend la médiane des différences. L’écart de rebond est exprimé en points de pourcentage. Une mesure incomplète donne un tiret.
+- Les courbes sont orientées dans le sens du geste et alignées au retour au neutre. Sélectionnez une paire pour examiner les deux passages et leurs instants dans le journal. Les cartes conservent le bilan de toutes les paires.
+- Sous cinq paires, le logiciel invite à répéter les gestes. Ce repère ne valide aucune asymétrie. Les écarts ne permettent pas à eux seuls de diagnostiquer un défaut ou de modifier les PID.
 
 ## Essayer la RC2
 

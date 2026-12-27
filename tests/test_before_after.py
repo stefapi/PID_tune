@@ -69,3 +69,17 @@ def test_trends_intersect_active_stops_and_keep_missing_metrics(monkeypatch):
     flights[1].uid = None
     with pytest.raises(ValueError, match="profil"):
         t.trends(None, sessions, "roll", ("a", 0))
+
+
+def test_asymmetries_use_paired_differences():
+    from pid_tune.analysis.asymmetry import Directions
+
+    a = ab.Sample(ab.GRID, 1, 50, 6, 2)
+    pairs = [
+        (replace(a, rebound=x), replace(a, rebound=y))
+        for x, y in [(1, 9), (3, 2), (11, 10)]
+    ]
+    pairs[0] = (replace(pairs[0][0], settled=None), pairs[0][1])
+    d = Directions(3, 3, ab.aggregate(pairs))
+    assert d.result.metrics[0] == (3, 9)
+    assert d.differences() == (1, None, 0, 0)

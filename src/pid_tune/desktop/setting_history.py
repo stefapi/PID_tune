@@ -155,12 +155,7 @@ class SettingHistory(QDialog):
     def show_trends(self):
         from .trends import Trends
 
-        dialog = Trends(self, self.view)
-        dialog.worker.start()
-        dialog.exec()
-        dialog.worker.requestInterruption()
-        dialog.worker.wait()
-        dialog.deleteLater()
+        Trends(self, self.view).run_analysis()
 
     def inspect(self):
         dialog = ConfigurationDialog(self, [self.selected, self.active], self.selected)

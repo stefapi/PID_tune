@@ -2962,6 +2962,23 @@ def test_guided_comparison_real_stops(tmp_path, app):
     assert [dialog.grid.item(i, 2).text() for i in range(2)] == ["4", "4"]
     assert [dialog.grid.item(i, 3).text() for i in range(2)] == ["0,59 %", "0,45 %"]
     dialog.close()
+    from pid_tune.desktop.asymmetry import Asymmetry
+
+    directions = Asymmetry(w, w.cache, w.entries[0], "roll")
+    directions.worker.start()
+    assert directions.worker.wait(30000)
+    app.processEvents()
+    assert directions.result.count == 2
+    assert directions.pair.count() == 3
+    assert directions.worker.result["roll"].differences()[1] == pytest.approx(5.992)
+    directions.pair.setCurrentIndex(1)
+    assert directions.plot.lines[0].rows[0] is directions.result.pairs[0][0].curve
+    directions.mode.setCurrentIndex(2)
+    assert not directions.result and not directions.plot.lines
+    assert not directions.pair.isEnabled()
+    directions.mode.setCurrentIndex(1)
+    assert directions.result.count == 2 and directions.pair.currentIndex() == 0
+    directions.close()
     w.close()
 
 

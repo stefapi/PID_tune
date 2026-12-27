@@ -337,6 +337,12 @@ class GuidedAdvisor(QScrollArea):
         )
         self.picker.currentIndexChanged.connect(self.draw)
         toolbar.addWidget(self.picker, 1)
+        self.asymmetry = QPushButton("Comparer les deux sens")
+        self.asymmetry.setToolTip(
+            "Comparer les arrêts positifs et négatifs du vol actif en Acro libre"
+        )
+        self.asymmetry.clicked.connect(self.open_asymmetry)
+        toolbar.addWidget(self.asymmetry)
         self.proofs = QPushButton("Voir les preuves…")
         self.proofs.clicked.connect(self.open_proofs)
         toolbar.addWidget(self.proofs)
@@ -461,6 +467,15 @@ class GuidedAdvisor(QScrollArea):
             self.picker.setCurrentIndex(self.picker.findData(key))
             self.verticalScrollBar().setValue(0)
 
+    def open_asymmetry(self):
+        from .asymmetry import Asymmetry
+
+        session = self.host.explorer.session
+        if session:
+            check = self.panel.by_id.get(self.picker.currentData(), {})
+            axis = check.get("scope", {}).get("axis")
+            Asymmetry(self, self.host.cache, session, axis).run_analysis()
+
     def open_proofs(self):
         key = self.picker.currentData()
         if key:
@@ -490,6 +505,7 @@ class GuidedAdvisor(QScrollArea):
         self.empty.setVisible(not ready)
         self.back.setVisible(not ready)
         self.picker.setVisible(ready)
+        self.asymmetry.setEnabled(bool(self.host.explorer.session))
         self.proofs.setEnabled(
             not self.host.diagnostics.worker and "advisor" in d.results
         )

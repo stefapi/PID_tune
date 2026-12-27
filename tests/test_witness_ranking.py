@@ -210,3 +210,40 @@ def test_blind_witness_sheet(monkeypatch):
             score(pairs, invalid)
     with pytest.raises(ValueError):
         score(pairs[::-1], review)
+
+
+def test_mirrored_rank_keeps_exclusions_and_gates(tmp_path):
+    from pid_tune.analysis.before_after import ranked_edges
+    from pid_tune.storage.annotations import exclude_pair
+
+    origin = stop(1)
+
+    def negative(i):
+        s = stop(i)
+        return replace(s, identity=replace(s.identity, direction=-1))
+
+    opposite = negative(2)
+    same = stop(3)
+    session = {"sha256": "flight", "offset": 0}
+    left = Pool(session, (origin,))
+    right = Pool(
+        session,
+        (
+            opposite,
+            same,
+            replace(negative(4), blocked=True),
+            replace(negative(5), view=origin.view),
+            replace(negative(6), gas_mean=45),
+            replace(negative(7), peak=200),
+        ),
+    )
+
+    def edges(mirror):
+        return ranked_edges(
+            tmp_path, left, right, "roll", lambda: False, opposite=mirror
+        )
+
+    assert edges(False) == [(0, origin.identity, same.identity)]
+    assert edges(True) == [(0, origin.identity, opposite.identity)]
+    exclude_pair(tmp_path, opposite, origin, True)
+    assert not edges(True)

@@ -143,7 +143,9 @@ def refresh_motor_inputs(cache, pool, view, cancelled):
     return replace(pool, stops=tuple(stops))
 
 
-def compare(a: Stop, b: Stop, *, strict=False, confirmed=False) -> Comparison:
+def compare(
+    a: Stop, b: Stop, *, strict=False, confirmed=False, opposite=False
+) -> Comparison:
     reasons = []
     same = a.source == b.source
     if same:
@@ -163,7 +165,9 @@ def compare(a: Stop, b: Stop, *, strict=False, confirmed=False) -> Comparison:
         reasons.append("method")
     if a.identity.axis != b.identity.axis:
         reasons.append("axis")
-    if a.identity.direction != b.identity.direction:
+    if a.identity.direction != (
+        -b.identity.direction if opposite else b.identity.direction
+    ):
         reasons.append("direction")
     if not a.complete_input or not b.complete_input:
         reasons.append("short")
@@ -184,7 +188,7 @@ def compare(a: Stop, b: Stop, *, strict=False, confirmed=False) -> Comparison:
     return Comparison(b, peak, duration, gas, tuple(reasons))
 
 
-def search(origin, pools, *, strict=False, confirmed=()):
+def search(origin, pools, *, strict=False, confirmed=(), opposite=False):
     """Source session first. Chronological within each session, without ranking."""
     seen = set()
     for pool in sorted(pools, key=lambda p: source(p.session) != origin.source):
@@ -193,4 +197,10 @@ def search(origin, pools, *, strict=False, confirmed=()):
             continue
         seen.add(key)
         for stop in pool.stops:
-            yield compare(origin, stop, strict=strict, confirmed=key in confirmed)
+            yield compare(
+                origin,
+                stop,
+                strict=strict,
+                confirmed=key in confirmed,
+                opposite=opposite,
+            )

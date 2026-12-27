@@ -1,9 +1,8 @@
 """Guided, read-only flight trends opened from the selected setting."""
 
-from PySide6.QtCore import Qt, QThread
+from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
-    QDialog,
     QHBoxLayout,
     QHeaderView,
     QPushButton,
@@ -13,27 +12,12 @@ from PySide6.QtWidgets import (
 )
 
 from ..analysis.trends import trends
-from .before_after import ERRORS, HELP, METRICS, number
+from .analysis_dialog import AnalysisDialog, Worker
+from .before_after import HELP, METRICS, number
 from .maneuvers import table
 from .navigation import caption
 from .stop_response import fill
 from .welcome import paragraph
-
-
-class Worker(QThread):
-    def __init__(self, parent, *args):
-        super().__init__(parent)
-        self.args = args
-        self.result = None
-        self.error = ""
-
-    def run(self):
-        try:
-            self.result = trends(*self.args, cancelled=self.isInterruptionRequested)
-        except InterruptedError:
-            pass
-        except ERRORS as exc:
-            self.error = str(exc)
 
 
 class Bars(QStyledItemDelegate):
@@ -48,7 +32,7 @@ class Bars(QStyledItemDelegate):
         painter.fillRect(track, QColor("#54d6bc" if index.column() != 6 else "#ffb660"))
 
 
-class Trends(QDialog):
+class Trends(AnalysisDialog):
     def __init__(self, history, view):
         super().__init__(history)
         self.setWindowTitle("Tendances multivols")
@@ -64,7 +48,12 @@ class Trends(QDialog):
             view.host.before_after.flights[history.live[k]] for k, _ in self.rows
         ]
         self.worker = Worker(
-            self, view.host.cache, sessions, view.axis.currentData(), self.active
+            self,
+            trends,
+            view.host.cache,
+            sessions,
+            view.axis.currentData(),
+            self.active,
         )
         self.worker.finished.connect(self.finished_analysis)
         layout = QVBoxLayout(self)
@@ -126,25 +115,6 @@ class Trends(QDialog):
         self.close_button.clicked.connect(self.reject)
         buttons.addWidget(self.close_button)
         self.mode.currentChanged.connect(self.draw)
-
-    def done(self, result):
-        if self.worker.isRunning():
-            self.worker.requestInterruption()
-            self.close_button.setEnabled(False)
-            self.message.setText("Annulation en cours…")
-            return
-        super().done(result)
-
-    def finished_analysis(self):
-        if not self.close_button.isEnabled():
-            self.reject()
-            return
-        self.close_button.setText("Fermer")
-        if not self.worker.result:
-            self.message.setText(self.worker.error or "Analyse interrompue.")
-            return
-        self.mode.setEnabled(True)
-        self.draw()
 
     def draw(self):
         totals, paired = self.worker.result

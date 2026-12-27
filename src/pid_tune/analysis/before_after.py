@@ -142,7 +142,7 @@ def compare(cache, sessions, axis, confirmed=False, cancelled=lambda: False):
     return aggregate([(x[i], y[j]) for i, j in matched(edges, x, y).items()])
 
 
-def ranked_edges(cache, left, right, axis, cancelled):
+def ranked_edges(cache, left, right, axis, cancelled, *, opposite=False):
     # Rank by the inputs only, before reading any gyro or D response.
     edges = []
     for stop in left.stops:
@@ -154,6 +154,7 @@ def ranked_edges(cache, left, right, axis, cancelled):
                 [right],
                 confirmed={source(right.session)},
                 excluded=pair_exclusions(cache, stop),
+                opposite=opposite,
             ).matches
             edges.extend(
                 (m.distance, stop.identity, m.comparison.candidate.identity)
