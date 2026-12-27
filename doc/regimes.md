@@ -1,6 +1,6 @@
 # V29 expérimentale — variations de PID selon les conditions de vol
 
-[Modèles](../scripts/regimes.py) · [Banc](../scripts/study_regimes.py) · [Tests](../tests/test_joint_regimes.py) · [V28](joint_loop.md)
+[Modèles](../scripts/regimes.py) · [Banc](../scripts/study_regimes.py) · [Tests](../tests/test_joint_regimes.py) · [V28](joint_loop.md) · [LPV et optimisation robuste V30](lpv.md)
 
 **Décision.** Sur les trois AOS Mini, la variante locale seule obtient la plus petite erreur médiane sur la variation de réponse. Elle bat la prédiction de variation nulle dans les huit comparaisons avec changement de PID. Le gain vient surtout du retour depuis le profil réduit. La prédiction du gyro en vol ordinaire régresse. Le corpus ne permet pas de valider des recommandations numériques dans le Tuning Advisor.
 

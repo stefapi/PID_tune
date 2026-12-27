@@ -89,6 +89,7 @@ class Bank:
     loops: list
     labels: np.ndarray
     factors: np.ndarray
+    mimo: list | None = None
 
     def predict(self, x, factors=None, pilot=True, pid_ratio=None):
         _, labels = partition(self.x, x)
@@ -135,13 +136,16 @@ def train(f, b):
     x = features(f, b)
     labels, _ = partition(x, x)
     models = [loops["joint"]]
+    mimo = []
     for j in range(3):
         mask = labels == j
         if mask.sum() < 12:
             models.append(loops["joint"])
+            mimo.append(loops["mimo"])
             continue
         _, local_signs, local, _ = fit(f, b[:, mask])
         if not np.array_equal(signs, local_signs):
             raise ValueError("inconsistent mixer")
         models.append(local["joint"])
-    return Bank(hz, signs, x, models, labels, gains(f, b, signs, f.pid)[0])
+        mimo.append(local["mimo"])
+    return Bank(hz, signs, x, models, labels, gains(f, b, signs, f.pid)[0], mimo)
