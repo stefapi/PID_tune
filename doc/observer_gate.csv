@@ -1,0 +1,11 @@
+flight,mode,sources,candidate,required,qualified,blocked_by,accepted,forecast_test,v23_simulation
+20250907_aosmini_00.bbl,local,20250907_aosmini_00.bbl,0 18 8,8,0,hybrid-yaw-5 hybrid-yaw-10 kalman-pitch-5 kalman-yaw-5 kalman-pitch-10 kalman-yaw-10 kalman-pitch-20 kalman-yaw-20 kalman-pitch-50 kalman-yaw-50,0,0,1
+20250907_aosmini_00.bbl,transfer,20250918_aosmini_00.bbl 20250918_aosmini_01.bbl,0 0 8,4,0,kalman-yaw-5 kalman-yaw-10 kalman-yaw-20 kalman-yaw-50,0,0,0
+20250907_apex5_00.bbl,local,20250907_apex5_00.bbl,24 0 8,8,0,kalman-roll-5 kalman-yaw-5 kalman-roll-10 kalman-yaw-10 kalman-roll-20 kalman-yaw-20 kalman-roll-50 kalman-yaw-50,0,0,1
+20250907_flipmini_00.bbl,local,20250907_flipmini_00.bbl,18 18 8,12,1,hybrid-yaw-10 kalman-roll-5 kalman-pitch-5 kalman-yaw-5 kalman-roll-10 kalman-pitch-10 kalman-yaw-10 kalman-roll-20 kalman-pitch-20 kalman-yaw-20 kalman-pitch-50 kalman-yaw-50,0,0,1
+20250908_flipmini_00.bbl,local,20250908_flipmini_00.bbl,18 18 8,12,0,hybrid-roll-50 kalman-roll-5 kalman-pitch-5 kalman-yaw-5 kalman-roll-10 kalman-pitch-10 kalman-yaw-10 kalman-roll-20 kalman-pitch-20 kalman-yaw-20 kalman-roll-50 kalman-pitch-50 kalman-yaw-50,0,0,1
+20250918_aosmini_00.bbl,local,20250918_aosmini_00.bbl,0 0 8,4,0,kalman-yaw-5 kalman-yaw-10 kalman-yaw-20 kalman-yaw-50,0,0,1
+20250918_aosmini_00.bbl,transfer,20250907_aosmini_00.bbl 20250918_aosmini_01.bbl,0 18 8,8,0,hybrid-yaw-5 hybrid-yaw-10 kalman-pitch-5 kalman-yaw-5 kalman-pitch-10 kalman-yaw-10 kalman-pitch-20 kalman-yaw-20 kalman-pitch-50 kalman-yaw-50,0,0,1
+20250918_aosmini_01.bbl,local,20250918_aosmini_01.bbl,7 18 8,12,5,kalman-pitch-5 kalman-yaw-5 kalman-pitch-10 kalman-yaw-10 kalman-pitch-20 kalman-yaw-20 kalman-pitch-50,0,0,0
+20250918_aosmini_01.bbl,transfer,20250907_aosmini_00.bbl 20250918_aosmini_00.bbl,0 0 8,4,0,hybrid-yaw-5 hybrid-yaw-10 kalman-yaw-5 kalman-yaw-10 kalman-yaw-20 kalman-yaw-50,0,0,1
+8.bbl,local,8.bbl,3 0 0,4,1,kalman-roll-5 kalman-roll-10 kalman-roll-20,0,0,0

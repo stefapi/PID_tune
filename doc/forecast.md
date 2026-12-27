@@ -1,6 +1,6 @@
 # V24 expérimentale — prévision du gyro avant sélection des PID
 
-[Modèles](../scripts/forecast.py) · [Banc](../scripts/study_forecast.py) · [Tests](../tests/test_forecast.py) · [V23](aerodynamics.md)
+[Modèles](../scripts/forecast.py) · [Banc](../scripts/study_forecast.py) · [Tests](../tests/test_forecast.py) · [V23](aerodynamics.md) · [Identification fréquentielle et Kalman V25](observer.md)
 
 **Décision.** Le modèle hybride prédit mieux le gyro que le maintien de la dernière mesure sur les 84 comparaisons locales. Le simulateur physique seul reste peu fiable à court terme. Aucun des sept choix locaux et des trois choix en transfert de la V23 ne satisfait le double contrôle proposé ici. Le Tuning Advisor reste inchangé.
 
