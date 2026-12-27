@@ -1,6 +1,6 @@
 # V30 expérimentale — interpolation continue, couplages locaux et recherche robuste des PID
 
-[Modèle](../scripts/lpv.py) · [Banc](../scripts/study_lpv.py) · [Tests](../tests/test_lpv.py) · [V29](regimes.md)
+[Modèle](../scripts/lpv.py) · [Banc](../scripts/study_lpv.py) · [Tests](../tests/test_lpv.py) · [V29](regimes.md) · [Optimisation multibande V31](multiband.md)
 
 **Décision.** Sur les sept vols, l’interpolation continue améliore la prédiction du gyro. La V29 locale garde une légère avance pour prédire l’effet des changements de PID. Aucun candidat ne passe l’ensemble des contrôles complémentaires. Le Tuning Advisor reste inchangé.
 
