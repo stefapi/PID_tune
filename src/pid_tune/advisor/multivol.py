@@ -108,9 +108,17 @@ def reviewed_trial(
     step = recorded_step(a, b, key)
     if step.status != "isolated":
         raise ValueError(f"Changement non qualifiable · {step.status}")
+    _, deltas = paired_measures(cache, sessions, axis, minimum_pairs, cancelled)
+    return configuration(a.log), Trial(
+        a.key[0], b.key[0], step.changes, step.value, deltas, validation
+    )
+
+
+def paired_measures(cache, sessions, axis, minimum_pairs, cancelled):
+    """Same paired metrics for repeatability and single-change trials."""
     result = compare(cache, sessions, axis, cancelled=cancelled, margins=True)
     if result.count < minimum_pairs:
-        raise ValueError("Nombre de gestes appariés insuffisant.")
+        raise ValueError(f"{result.count} gestes appariés sur {minimum_pairs} requis.")
 
     def metrics(side):
         if any(
@@ -136,6 +144,4 @@ def reviewed_trial(
     deltas = {k: float(after[k] - v) for k, v in before.items()}
     if not all(isfinite(v) for v in deltas.values()):
         raise ValueError("Écart non fini.")
-    return configuration(a.log), Trial(
-        a.key[0], b.key[0], step.changes, step.value, deltas, validation
-    )
+    return result.count, deltas

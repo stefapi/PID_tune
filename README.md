@@ -4,7 +4,7 @@ PID Tune importe des journaux Blackbox Betaflight dans une application de bureau
 
 **1.0.0rc2 · Synthèse et validation (1.0-D)** — [Notes de version](HISTORY.md) · [Recette Linux hors ligne](doc/qualification.md#recette-linux-de-la-100rc2)
 
-## 1.1 en développement · Parcours guidé (1.1-A à 1.1-P)
+## 1.1 en développement · Parcours guidé (1.1-A à 1.1-Q)
 
 Lancez `./run.sh` ou `./run.sh --gui data/blackbox/chirp/8.bbl`. Le **mode guidé** démarre par défaut. Importez un fichier avec **Ctrl+O** ou par glisser-déposer. **Mes vols** permet de choisir une autre session du dernier import, y compris un fichier en erreur. La barre latérale se réduit aux icônes sous 1 050 pixels de largeur.
 
@@ -168,6 +168,18 @@ Dans **Réglages → Historique du réglage → Tendances multivols → Fourchet
 - Une valeur isolée signifie que seul ce paramètre diffère parmi les réglages enregistrés et comparables. Le matériel non renseigné et les options absentes du journal restent à vérifier. Le vol actif sert de référence visuelle et ne participe pas aux essais de validation.
 - Pour les filtres PT statiques, la plage de simulation limite le retard supplémentaire à 0,1 ms et la perte d’atténuation à 0,5 dB. Seule une calibration contrôlée et confirmée sur les trois axes peut fournir une cible en Hz.
 - Les registres de calibration livrés sont vides. Les imports locaux ne les alimentent pas. Une valeur observée, même répétée, ne suffit pas à autoriser un essai.
+
+### Calibration personnelle (1.1-Q)
+
+Dans **Mes drones**, associez les vols au même profil. Sélectionnez votre vol de référence dans **Mes vols**, puis une ligne P, D, D Max ou passe-bas PT statique dans **Réglages**. Ouvrez **Calibration personnelle**. Pour documenter une valeur B, prévoyez au moins sept fichiers distincts, dont la référence qui reste à part.
+
+1. **Répétition A/A** — Deux vols aux réglages de référence permettent de mesurer les écarts naturels.
+2. **Calibration A/B** — Comparez un nouveau vol de référence A à un vol B où seul le réglage choisi varie parmi les paramètres enregistrés.
+3. **Validation A/B** — Reproduisez cette comparaison avec deux autres fichiers et la même valeur B.
+
+Chaque paire exige par défaut cinq gestes appariés par axe, sur les trois axes pour un filtre commun. Le seuil est modifiable jusqu’au premier enregistrement. Vérifiez aussi les conditions de vol et le matériel. L’assistant affiche les écarts du second vol par rapport au premier, y compris les dégradations.
+
+Pour reprendre après un autre import, ouvrez le même journal de référence avec les nouveaux fichiers et sélectionnez la même session et le même réglage. Les paires restent sur cet ordinateur. Une modification des associations ou des exclusions peut écarter une paire. Ses fichiers restent réservés dans ce dossier. La collecte ne déclenche aucune recommandation automatique.
 
 ## Essayer la RC2
 

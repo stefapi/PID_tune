@@ -78,3 +78,9 @@ Pour reconstruire une paire déjà affectée à la calibration ou à la validati
 Les écarts B moins A utilisent les médianes de l’erreur RMS et du pic inverse en °/s, la médiane de la puissance D brute entre 100 et 400 Hz et le minimum de la marge moteur en points sur les fenêtres appariées. La puissance provient du carré de l’indice RMS de chaque geste. Le rebond en pourcentage affiché dans Tendances a une autre unité. Une saturation ou une mesure manquante invalide la paire.
 
 Le registre `filters.QUALIFIED` est indexé par signature, paramètre et axe. Chaque cran retenu doit réduire la puissance D au-delà du minimum fixé, respecter les tolérances, rester dans l’enveloppe simulée et satisfaire les contrôles de disponibilité et de risque. Les trois axes doivent partager une plage entière confirmée. Un fichier utilisé sur plusieurs axes doit conserver sa paire, sa valeur et son rôle. La vérification F21 dédiée aux gains ne s’étend pas encore aux filtres. Aucune calibration réelle n’est publiée avec ce lot.
+
+### Calibration personnelle (1.1-Q)
+
+L’assistant de Réglages conserve dans la base locale des profils les essais A/A, A/B et leur reproduction indépendante. Le dossier distingue le profil, sa révision, le fichier et la session de référence, la configuration et le paramètre. Le premier enregistrement fixe le seuil de gestes appariés. Les filtres communs exigent des mesures complètes sur les trois axes avant enregistrement.
+
+La validation désigne ici la collecte sur de nouveaux fichiers. Elle ne démontre ni que les écarts dépassent la variabilité naturelle, ni qu’un changement est bénéfique. Les mesures de rebond, d’erreur RMS, de puissance D et de marge moteur restent disponibles pour examen, quel que soit leur signe. Le registre de règles qualifiées reste indépendant.

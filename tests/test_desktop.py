@@ -2953,6 +2953,13 @@ def test_guided_comparison_real_stops(tmp_path, app):
         w.guided_settings, profiles.setting_history(w.cache, source(w.entries[0]))
     )
     assert history.trends.isEnabled()
+    from pid_tune.desktop.personal import Personal
+
+    assistant = Personal(w.guided_settings)
+    assert assistant.book.reference.key == source(w.entries[0])
+    assert len(assistant.flights) == 1 and not assistant.run.isEnabled()
+    assert "Ctrl+O" in assistant.message.text()
+    assistant.close()
     dialog = Trends(history, w.guided_settings)
     dialog.worker.start()
     assert dialog.worker.wait(30000)

@@ -17,6 +17,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from ..advisor.personal import parameter_key
 from .flight_plan import setting_plan, show_plan
 from .health import badge, card
 from .maneuvers import table
@@ -126,7 +127,12 @@ class GuidedSettings(QScrollArea):
         right.addStretch()
         self.history = QPushButton("Historique du réglage")
         self.history.clicked.connect(self.open_history)
-        right.addWidget(self.history)
+        tools = QHBoxLayout()
+        tools.addWidget(self.history)
+        self.calibration = QPushButton("Calibration personnelle")
+        self.calibration.clicked.connect(self.open_calibration)
+        tools.addWidget(self.calibration)
+        right.addLayout(tools)
         self.diagnostic = QPushButton("Voir le diagnostic associé")
         self.diagnostic.clicked.connect(lambda: host.guided_check(self.check))
         right.addWidget(self.diagnostic)
@@ -146,6 +152,12 @@ class GuidedSettings(QScrollArea):
             if self.viewport().width() < 900
             else QBoxLayout.Direction.LeftToRight
         )
+
+    def open_calibration(self):
+        from .personal import show_calibration
+
+        if self.session and self.grid.currentRow() >= 0:
+            show_calibration(self)
 
     def open_history(self):
         from .setting_history import show_history
@@ -268,6 +280,7 @@ class GuidedSettings(QScrollArea):
         row = self.rows[index]
         group = self.groups.currentIndex()
         axis = self.axis.currentData()
+        self.calibration.setVisible(bool(self.session and parameter_key(row.key, axis)))
         if self.context:
             evidence, setting, generation = self.context
             if (

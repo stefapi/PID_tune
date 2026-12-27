@@ -37,7 +37,7 @@ class AnalysisDialog(QDialog):
             self.deleteLater()
 
     def done(self, result):
-        if self.worker.isRunning():
+        if self.worker and self.worker.isRunning():
             self.worker.requestInterruption()
             self.close_button.setEnabled(False)
             self.message.setText("Annulation en cours…")

@@ -147,3 +147,114 @@ def test_filter_requires_three_axes_and_reviewed_steps(monkeypatch):
     checks["motors.low/yaw"]["status"] = "clear"
     registry.pop((cfg, CUT, "pitch"))
     assert run()[1] is None
+
+
+def personal_sessions(cache):
+    from pid_tune.storage import profiles
+
+    sessions = [
+        flight(str(i), d=d).log
+        | {"frames": 2000, "offset": 0, "index": 1, "file": f"{i}.bbl"}
+        for i, d in enumerate((26, 26, 26, 26, 27, 26, 27, 28))
+    ]
+    profiles.register(cache, sessions)
+    profile = profiles.save(cache, Hardware("AOS"))
+    for f in profiles.live_flights(cache, sessions):
+        profiles.associate(cache, f, profile)
+    return sessions
+
+
+def test_personal_book_reopens_and_guards_roles(tmp_path, monkeypatch):
+    from pid_tune.advisor import personal
+    from pid_tune.storage import profiles
+
+    sessions = personal_sessions(tmp_path)
+
+    def read():
+        return personal.read_book(tmp_path, sessions[0], "D", "roll")
+
+    def record(a, b, role, minimum=5):
+        book = read()
+        entry = personal.measure(
+            tmp_path, book, [sessions[a], sessions[b]], role, minimum
+        )
+        personal.save(tmp_path, book, entry)
+
+    monkeypatch.setattr(
+        personal, "paired_measures", lambda *args: (6, {k: 1.0 for k in gains.GUARDS})
+    )
+    with pytest.raises(ValueError, match="répétition"):
+        record(3, 4, "calibration")
+    with pytest.raises(ValueError, match="distincts"):
+        record(0, 1, "repeat")
+    record(1, 2, "repeat")
+    assert read().minimum == 5 and read().used == {"0", "1", "2"}
+    with pytest.raises(ValueError, match="distincts"):
+        record(1, 4, "calibration")
+    with pytest.raises(ValueError, match="protocole"):
+        record(3, 4, "calibration", 3)
+    record(3, 4, "calibration")
+    with pytest.raises(ValueError, match="reproduire"):
+        record(5, 7, "validation")
+    record(5, 6, "validation")
+    assert read().values("validation") == {27}
+    assert len(read().entries) == 3
+    assert not personal.read_book(tmp_path, sessions[0], "P", "roll").entries
+    assert not personal.read_book(tmp_path, sessions[1], "D", "roll").entries
+    f = profiles.live_flights(tmp_path, sessions)[6]
+    profiles.associate(tmp_path, f, None)
+    assert read().stale == 1 and not read().values("validation")
+    assert "6" in read().used
+
+
+def test_personal_filter_requires_all_axes(tmp_path, monkeypatch):
+    from pid_tune.advisor import personal
+
+    sessions = personal_sessions(tmp_path)
+    book = personal.read_book(tmp_path, sessions[0], "dterm_lpf2", "pitch")
+
+    def incomplete(cache, pair, axis, minimum, cancelled):
+        if axis == "yaw":
+            raise ValueError("Mesure absente")
+        return 6, {}
+
+    monkeypatch.setattr(personal, "paired_measures", incomplete)
+    with pytest.raises(ValueError, match="Lacet"):
+        personal.measure(tmp_path, book, sessions[1:3], "repeat", 5)
+    assert not book.entries
+
+
+def test_personal_dialog_progress(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    widgets = pytest.importorskip("PySide6.QtWidgets")
+    from pid_tune.advisor import personal
+    from pid_tune.desktop.personal import Personal
+
+    app = widgets.QApplication.instance() or widgets.QApplication([])
+    sessions = personal_sessions(tmp_path)
+    view = widgets.QWidget()
+    view.host = SimpleNamespace(
+        cache=tmp_path, before_after=SimpleNamespace(flights=sessions)
+    )
+    view.session = sessions[0]
+    view.axis = SimpleNamespace(currentData=lambda: "roll")
+    view.rows = [SimpleNamespace(key="D", label="D", current="26")]
+    view.grid = SimpleNamespace(currentRow=lambda: 0)
+    monkeypatch.setattr(
+        personal, "paired_measures", lambda *args: (6, {k: 1.0 for k in gains.GUARDS})
+    )
+    dialog = Personal(view)
+    dialog.show()
+    for i in range(3):
+        assert dialog.mode.currentIndex() == i
+        assert dialog.run.isEnabled(), dialog.message.text()
+        dialog.run.click()
+        assert dialog.worker.wait(5000)
+        app.processEvents()
+        assert dialog.grid.rowCount() == i + 1
+        assert not dialog.minimum.isEnabled()
+    assert "collectées" in dialog.progress.text()
+    dialog.close()
+    view.close()
