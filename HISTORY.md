@@ -1,5 +1,17 @@
 # Notes de version
 
+## 1.0.0rc2.dev3 · Lot 1.0-C
+
+- Nouvel onglet **Gaz, I et radio** du Tuning Advisor. Mesures conditionnées par régime, liens vers les trames et simulation du TPA classique.
+- Dix-huit nouveaux champs Blackbox. La comparaison avant/après distingue les paramètres saisis des coupures de lissage calculées et de la fréquence estimée du récepteur.
+- [Recette sur les neuf journaux](doc/qualification.md#gaz-i-et-radio-10-c). La validation indépendante des modifications reste ouverte.
+
+## 1.0.0rc2.dev2 · Lot 1.0-B
+
+- **Alt+7 → Filtres et RPM** compare les réglages RPM et Dynamic Notch aux pistes persistantes de chaque axe.
+- Simulation des plages de coupures PT1, PT2 et PT3 pour les LPF gyro et D. Choix d’un objectif au pic ou à basse fréquence, ouverture de la variante dans F20.
+- [Recette sur les neuf journaux](doc/qualification.md#filtres-et-rpm-10-b). Les simulations restent distinctes des recommandations validées.
+
 ## 1.0.0rc2.dev1 · Lot 1.0-A en cours
 
 - Tableau par axe pour P, I, D, D Max et feedforward, avec valeurs enregistrées, mesures, accès aux trames et contrôles prioritaires.

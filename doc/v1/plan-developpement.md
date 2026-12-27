@@ -200,6 +200,10 @@ La RC1 reste la référence des contrôles exploratoires. Son moteur ne produit 
 
 **1.0-A en cours · `1.0.0rc2.dev1`.** Le contrat des fourchettes et les vues Qt et JSON sont intégrés. La [recette des neuf journaux](../qualification.md#pid-et-feedforward-10-a) ne trouve aucun changement de gain isolé. Le critère de qualification indépendante reste ouvert. Aucune recommandation numérique réelle n’est activée.
 
+**1.0-B en cours · `1.0.0rc2.dev2`.** Le calcul de plages théoriques, l’ouverture d’une variante F20 et la confrontation des pistes aux réglages RPM et Dynamic Notch sont intégrés. [Recette sur les neuf journaux](../qualification.md#filtres-et-rpm-10-b). Les journaux récents sont décimés. La validation sur entrées à pleine cadence et la qualification indépendante restent ouvertes.
+
+**1.0-C en cours · `1.0.0rc2.dev3`.** [Recette sur neuf journaux](../qualification.md#gaz-i-et-radio-10-c). Les contrôles des gaz, de I, des régimes moteurs et de la radio sont intégrés dans Qt et dans le rapport JSON. La simulation TPA chiffre un objectif saisi. Aucune modification n’est qualifiée sur des vols indépendants.
+
 #### Recette de publication
 
 1. Installer la RC sur poste Linux vierge sans environnement Python ou Node préinstallé. Tester hors ligne l’import, le calcul, l’export, la fermeture et la migration depuis la bêta.

@@ -3,7 +3,11 @@
 import re
 from dataclasses import dataclass
 
-DICTIONARY_VERSION = 4
+DICTIONARY_VERSION = 5
+# Live receiver estimates, not settings entered by the pilot.
+SESSION_READINGS = frozenset(
+    {"rc_smoothing_active_cutoffs_ff_sp_thr", "rc_smoothing_rx_smoothed"}
+)
 AXES = ("roll", "pitch", "yaw")
 
 
@@ -44,6 +48,24 @@ SETTINGS = {
     "tpa_mode": Setting("enum"),
     "tpa_low_rate": Setting("%"),
     "tpa_low_breakpoint": Setting(),
+    "tpa_low_always": Setting("bool"),
+    "throttle_boost": Setting(),
+    "iterm_relax_type": Setting("enum"),
+    "anti_gravity_gain": Setting(off_at_zero=True),
+    "anti_gravity_cutoff_hz": Setting("Hz"),
+    "anti_gravity_p_gain": Setting(),
+    "dyn_idle_min_rpm": Setting("100 rpm", off_at_zero=True),
+    "dyn_idle_p_gain": Setting(),
+    "dyn_idle_i_gain": Setting(),
+    "dyn_idle_d_gain": Setting(),
+    "dyn_idle_max_increase": Setting(),
+    "rc_smoothing": Setting("bool", off_at_zero=True),
+    "rc_smoothing_auto_factor": Setting(),
+    "rc_smoothing_auto_factor_throttle": Setting(),
+    "rc_smoothing_setpoint_cutoff": Setting("Hz"),
+    "rc_smoothing_throttle_cutoff": Setting("Hz"),
+    "rc_smoothing_active_cutoffs_ff_sp_thr": Setting("Hz", ("setpoint", "throttle")),
+    "rc_smoothing_rx_smoothed": Setting("Hz"),
     "iterm_limit": Setting("raw"),
     "iterm_relax": Setting("enum", off_at_zero=True),
     "iterm_relax_cutoff": Setting("Hz"),
@@ -97,6 +119,7 @@ def parse_setting(key: str, spec: Setting, raw: str) -> tuple[str, int | dict | 
     if (
         (spec.unit == "bool" and values[0] not in (0, 1))
         or (spec.unit in {"Hz", "count", "enum", "deg/s"} and min(values) < 0)
+        or (key == "dyn_idle_min_rpm" and values[0] < 0)
         or (key == "iterm_limit" and values[0] <= 0)
         or (key == "motor_poles" and not (2 <= values[0] <= 254 and values[0] % 2 == 0))
         or (key == "motorOutput" and not 0 <= values[0] < values[1])

@@ -1,4 +1,26 @@
-# PID Tune 1.0.0rc2.dev1 · Essai du lot 1.0-A
+# PID Tune 1.0.0rc2.dev3 · Essai du lot 1.0-C
+
+## Examiner les gaz, le terme I et la radio
+
+Ouvrir **Alt+7 → Gaz, I et radio**. Choisir la session entière ou la sélection de Courbes. Le calcul conserve uniquement les segments Acro libres. L’axe filtre les contrôles à l’écran. Le Dynamic Idle concerne tous les moteurs.
+
+- **TPA et Low TPA** affichent le niveau RMS de D sous et au-dessus du seuil enregistré. Choisir les gaz théoriques, l’atténuation souhaitée et la tolérance en points pour obtenir les taux entiers compatibles avec la branche classique. La simulation suppose la branche active. Elle ne modifie aucun réglage.
+- **Anti-Gravity** montre les variations du terme I sur les montées et baisses de gaz. **I-Term Relax** les mesure sur les attaques de consigne. Les deux contrôles indiquent les axes concernés.
+- **Dynamic Idle** compare la consigne au régime du moteur le plus lent à très bas gaz. Vérifier les pôles utilisés et la télémétrie avant toute interprétation.
+- **Radio et lissage** distingue les coupures actives, les réglages enregistrés et les intervalles entre changements de commande.
+
+Sous le tableau, choisir une mesure puis **Voir les trames**. Le nombre indiqué correspond aux intervalles retenus pour le D, aux gestes pour I, aux passages à bas gaz pour le percentile moteur, aux trames pour la part sous la cible, aux intervalles RC pour le P95 et aux paires de trames pour l’erreur RMS. Le fichier `advanced-10c.csv` reprend ces observations. Aucune proposition en vol n’est encore qualifiée.
+
+## Simuler un filtre sur un pic observé
+
+1. Ouvrir le journal, puis **Alt+7 → Filtres et RPM**. Sélectionner un axe et une piste persistante dans le tableau du bas. **Voir les trames** ouvre une fenêtre représentative du pic.
+2. Choisir un LPF statique dans le tableau du haut. Les coupures sont communes aux axes. Le modèle garde le type du filtre. La plage initiale montre les variantes entières qui respectent les deux limites d’essai, modifiables en haut de la fenêtre.
+3. Choisir **Atténuer le pic sélectionné de** et une valeur en dB pour chercher une baisse de coupure. Choisir **Réduire le retard à 0 Hz de** et une durée en ms pour chercher une hausse. « Aucun cran » signifie qu’aucune variante entière ne satisfait les deux contraintes.
+4. Ajuster la coupure dans la plage puis ouvrir **Simuler la variante…**. Les courbes comparent uniquement cet étage. Si le signal d’entrée et sa cadence sont compatibles, le rejeu porte sur le plus long segment Acro de la sélection.
+
+Les limites initiales de 0,10 ms de retard supplémentaire à basse fréquence et de 0,50 dB de perte maximale d’atténuation servent à explorer le modèle. Elles ne constituent pas une recommandation pour le drone. Un pic dans la plage d’un notch ne prouve ni son suivi effectif ni sa suppression. Le fichier `filters-10b.csv` consigne les résultats avec les limites initiales.
+
+## Examiner les gains
 
 Cette version de développement ajoute le tableau **PID et feedforward**. Ouvrir un journal et choisir **Alt+7**. Sélectionner un axe puis un gain. La colonne de droite donne la mesure observée. La liste sous le tableau donne les mesures associées et les effectifs. **Voir les trames** ouvre une fenêtre représentative. **Voir le contrôle** ouvre le premier prérequis disponible.
 

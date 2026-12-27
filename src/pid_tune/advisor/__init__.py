@@ -11,7 +11,7 @@ from ..analysis.tracking import tracking
 from ..blackbox.settings import AXES, DICTIONARY_VERSION
 from ..storage.annotations import Identity, history
 from ..storage.profiles import rpm_view
-from . import gains, plan
+from . import advanced, filters, gains, plan
 from . import observations as obs
 from .controls import STOP_RULES, passages
 from .rules import FIRMWARE, PROFILE, RULES, Observation, evaluate
@@ -40,6 +40,8 @@ def snapshot(cache, s, cancelled, publish=None, context=None):
     }
     # Other channels are resolved from the catalogue when constructing links.
     fields = [f"axisI[{i}]" for i in range(3)]
+    if context is not None:
+        fields.extend(advanced.fields(s))
     data = Traces(cache / s["arrow"], s, fields)
     reference = Selection(
         int(data.x[0]), int(data.x[-1]) + 1, (), 0, "Advisor", ("gyroADC[0]",)
@@ -49,6 +51,8 @@ def snapshot(cache, s, cancelled, publish=None, context=None):
         publish("tracking", analysis)
         if s["family"] != FIRMWARE:
             return {}, 0, {}, {}
+    if context is not None:
+        context["advanced"] = advanced.analyze(data, analysis, items, cancelled)
     facts = {}
     for result in analysis.axes:
         axis = result.axis
@@ -74,6 +78,17 @@ def snapshot(cache, s, cancelled, publish=None, context=None):
                         [f"axisD[{AXES.index(axis)}]"],
                     ),
                 }
+            if spec:
+                extra["spectrum"] = {
+                    "source": spec.source,
+                    "rpm": bool(spec.conditions.poles and spec.conditions.electrical),
+                    "gas": spec.gas_tested,
+                    "windows": len(spec.windows.starts),
+                    "resolution_hz": float(spec.windows.resolution),
+                }
+                # F20 is confined to a continuous Acro interval of this selection.
+                a, b = max(s["free_flight_ranges"], key=lambda pair: pair[1] - pair[0])
+                extra["trial_reference"] = obs.link(data, axis, a, b, a, [spec.source])
             peaks = []
             for finding in report.cards:
                 if finding.axis == axis and finding.family == "mechanical" and spec:
@@ -81,6 +96,13 @@ def snapshot(cache, s, cancelled, publish=None, context=None):
                     peaks.append(
                         {
                             "detail": proof.detail,
+                            "frequency_hz": float(spec.windows.frequency[proof.column]),
+                            "width_hz": float(proof.width_hz),
+                            "prominence_db": float(proof.magnitude),
+                            "classes": int(finding.count),
+                            "eligible": int(finding.eligible),
+                            "motor": proof.motor,
+                            "source": spec.source,
                             "rule": finding.rule,
                             "reference": obs.link(
                                 data,
@@ -215,7 +237,14 @@ def inspect_session(
             entry["revision"] = hashlib.sha256(
                 json.dumps(payload, sort_keys=True, allow_nan=False).encode()
             ).hexdigest()
+    advanced_rows = context.pop("advanced", [])
     decisions = plan.build(cards, sources, context)
+    decisions["filters"] = filters.analyze(session, context)
+    decisions["advanced"] = {
+        "profile": advanced.PROFILE,
+        "reason": decisions["filters"]["reason"],
+        "rows": advanced_rows,
+    }
     decisions["gains"] = gains.decisions(session, context, decisions["checks"])
     return {
         "profile": PROFILE,

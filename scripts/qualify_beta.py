@@ -76,6 +76,14 @@ def manifest():
         "gain_audit": hashlib.sha256(
             (ROOT / "doc/gains-10a.csv").read_bytes().replace(b"\r\n", b"\n")
         ).hexdigest(),
+        "filter_audit": hashlib.sha256(
+            (ROOT / "doc/filters-10b.csv").read_bytes().replace(b"\r\n", b"\n")
+        ).hexdigest(),
+        "advanced_audit": hashlib.sha256(
+            (ROOT / "doc/advanced-10c.csv").read_bytes().replace(b"\r\n", b"\n")
+        ).hexdigest(),
+        "advanced_profile": advisor.advanced.PROFILE,
+        "filter_profile": advisor.filters.PROFILE,
         "gain_profile": advisor.gains.PROFILE,
         "gain_calibrations": [rule.revision for rule in advisor.gains.QUALIFIED],
     }

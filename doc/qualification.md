@@ -2,6 +2,57 @@
 
 La [préversion 1.0.0a2](../HISTORY.md) couvre les jalons 0.1 et 0.2 du [plan](v1/plan-developpement.md). Le noyau importe les journaux en lecture seule, l’interface Qt permet de vérifier les résultats et d’exporter des sélections natives.
 
+## Gaz, I et radio 1.0-C
+
+Reproduire le [relevé du lot](advanced-10c.csv) avec `python scripts/audit_advanced.py > build/advanced.csv` puis le comparer au fichier de référence. Le [gel de développement](1.0.0rc2.dev3-candidates.json) identifie le code, le dictionnaire via les sources et les résultats de l’audit. Les sept sessions récentes fournissent chacune quinze contrôles. Les deux sessions historiques sont hors périmètre.
+
+| État principal | Nombre de lignes |
+|---|---:|
+| Mesures disponibles pour examen | 69 |
+| Low TPA potentiellement désactivé après franchissement | 20 |
+| Lacet exclu du mode I-Term Relax enregistré | 7 |
+| Geste ou terme I manquant | 4 |
+| Variations RC insuffisantes | 3 |
+| Terme D absent ou nul | 2 |
+
+### Reproduire sur AOS Mini
+
+Sur `20250907_aosmini_00.bbl`, ouvrir **Alt+7 → Gaz, I et radio**, session entière. Le TPA de 50 % commence à 40 % des gaz théoriques. À 70 % de gaz, la branche haute donne un facteur 0,75. Une demande de 30 % d’atténuation avec une tolérance de ±1 point donne les taux entiers 58 à 62 %. Cette fourchette résout uniquement l’équation pour l’objectif saisi. Le journal ne démontre aucun besoin de changer le taux.
+
+Sur le roulis, le D RMS vaut 11,634 unités brutes sous le seuil et 18,483 au-dessus. Les 33 et 25 intervalles n’ont pas été appariés par geste. Le boost des gaz peut faire diverger le signal enregistré de l’entrée du TPA. La variation de D ne mesure donc pas l’efficacité du TPA.
+
+Le Dynamic Idle indique 2 500 tr/min. Dans 19 passages à très bas gaz, le 5ᵉ percentile du minimum instantané des moteurs est de 2 450 tr/min, avec 22,714 % des 85 986 trames retenues sous la cible. Un passage sous cette valeur ne démontre ni désynchronisation ni perte de poussée.
+
+Entre les AOS Mini du 7 et du 18 septembre à gains identiques, les coupures actives de lissage passent de 41 à 40 Hz. La comparaison les affiche comme observations de session et conserve une empreinte de configuration identique.
+
+### Limites de validation
+
+Avant d’activer des recommandations, contrôler les régimes sur vols indépendants de configuration connue, avec un paramètre modifié à la fois, des gestes comparables et un état d’activation vérifié. Distinguer une variation de consigne d’une variation de gaz, et le comportement du récepteur de celui du pilote. Sur les moteurs, confronter les mesures au régime de chaque moteur, à la batterie et aux conditions de vol.
+
+## Filtres et RPM 1.0-B
+
+Reproduire le [relevé du lot](filters-10b.csv) avec `python scripts/audit_filters.py > build/filters-10b.csv` puis le comparer au fichier de référence. Le [gel de développement](1.0.0rc2.dev2-candidates.json) identifie les sources et le corpus. Le CSV reprend les contraintes par défaut. Les observations et références de trames sont accessibles avec `--advisor`.
+
+| Vérification | Résultat |
+|---|---|
+| Sept vols Betaflight 2025.12.x | 14 étages statiques simulables, 13 désactivés et un LPF dynamique exclu |
+| Entrées de rejeu | Aucune entrée à la cadence de ces 14 étages. Journaux à 2 kHz, traitements à 4 ou 8 kHz |
+| Pistes RPM | 33 pistes représentatives dont le rang est configuré |
+| Pistes fixes | 10 pics représentatifs dans la bande déclarée du Dynamic Notch |
+| Deux sessions Betaflight 3.1.x | Révision hors périmètre du conseiller de filtrage |
+
+Les pistes correspondent à des hypothèses par axe et par rang. Elles ne dénombrent ni des moteurs distincts ni des filtres à ajouter. Un pic peut correspondre à plusieurs régimes. Une position dans la bande ne renseigne pas sur l’atténuation obtenue. La couverture d’un pic fixe reste consultable en l’absence d’eRPM.
+
+### Reproduire le cas AOS Mini
+
+Ouvrir `20250907_aosmini_00.bbl` en session entière, puis **Alt+7 → Filtres et RPM**. Sélectionner la piste H1 de roulis à 560,686 Hz, présente dans 27 classes sur 34. Choisir le deuxième LPF du D, un PT3 à 120 Hz traité à 4 kHz.
+
+- Les limites d’exploration initiales de 0,10 ms et 0,50 dB donnent 115 à 122 Hz.
+- Demander 0,50 dB d’atténuation supplémentaire au pic réduit la plage à 115–117 Hz. Ouvrir la variante à 117 Hz dans le simulateur. La cadence enregistrée interdit le rejeu.
+- Ramener la limite de retard supplémentaire à zéro ne laisse aucun cran pour cet objectif. Demander à la place une réduction du retard de 0,010 ms donne 121–122 Hz.
+
+Les tests comparent chaque cran du calcul à la réponse discrète de F20 pour PT1, PT2 et PT3. Ils couvrent les objectifs impossibles, les limites de Nyquist, les cadences absentes et la couverture des notches. **Aucune proposition de réglage en vol n’est qualifiée.** Pour ouvrir la qualification, il manque des mesures d’entrée à pleine cadence et des vols indépendants avec changement isolé, contrôle des effets sur le bruit, le suivi, la marge moteur et les autres axes.
+
 ## PID et feedforward 1.0-A
 
 La version `1.0.0rc2.dev1` expose quinze lignes par session. Le [relevé complet](gains-10a.csv) a été obtenu avec `python scripts/audit_gains.py > build/gains.csv`. Le script utilise un cache dédié, traite les neuf journaux, vérifie la sérialisation JSON stricte et affiche les différences de gains entre enregistrements de même nom, carte et firmware. Cette présélection ne certifie pas l’identité physique du matériel.

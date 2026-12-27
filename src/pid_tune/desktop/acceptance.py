@@ -45,7 +45,13 @@ def exercise(window, directory: Path):
             first=advisor["plan"]["first"],
             cards=len(advisor["cards"]),
             directions=sum(
-                row["proposal"] is not None for row in advisor["plan"]["gains"]["rows"]
+                row["proposal"] is not None
+                for row in (
+                    *advisor["plan"]["gains"]["rows"],
+                    *advisor["plan"]["advanced"]["rows"],
+                    *advisor["plan"]["filters"]["stages"],
+                    *advisor["plan"]["filters"]["notches"],
+                )
             ),
             profile=flight.uid,
             annotations=len(annotations.history(window.cache, session)),

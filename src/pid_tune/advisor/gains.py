@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from hashlib import sha256
 from math import isfinite
 
-from ..blackbox.settings import AXES, DICTIONARY_VERSION
+from ..blackbox.settings import AXES, DICTIONARY_VERSION, SESSION_READINGS
 from .observations import link
 from .rules import FIRMWARE, parameter
 
@@ -109,7 +109,11 @@ def configuration(session):
         session.get("firmware"),
         session.get("board"),
         session.get("craft"),
-        session.get("parameters"),
+        {
+            key: value
+            for key, value in session.get("parameters", {}).items()
+            if key not in SESSION_READINGS
+        },
     ]
     return sha256(
         json.dumps(body, sort_keys=True, allow_nan=False).encode()

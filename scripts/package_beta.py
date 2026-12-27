@@ -38,6 +38,8 @@ def package(dist: Path, platform: str, locked: dict):
             lock_path(version),
             ROOT / "doc/beta-coverage.csv",
             *([ROOT / "doc/gains-10a.csv"] if guide == "DEV.md" else []),
+            *([ROOT / "doc/filters-10b.csv"] if "filter_audit" in locked else []),
+            *([ROOT / "doc/advanced-10c.csv"] if "advanced_audit" in locked else []),
         ]
         manifest = work / "manifest.json"
         manifest.write_text(

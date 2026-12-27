@@ -6,7 +6,13 @@ from dataclasses import dataclass
 from math import isfinite
 
 from ..blackbox.headers import Session
-from ..blackbox.settings import DICTIONARY_VERSION, LEGACY_RC, SETTINGS, parse_setting
+from ..blackbox.settings import (
+    DICTIONARY_VERSION,
+    LEGACY_RC,
+    SESSION_READINGS,
+    SETTINGS,
+    parse_setting,
+)
 
 PROFILE = "configuration-v1"
 FAMILIES = ("3.1.x", "2025.12.x")
@@ -141,17 +147,19 @@ def difference(group, key, unit, a, b, *, blocked="", numeric=False, relative=Fa
 
 
 def group(key):
+    if key in SESSION_READINGS:
+        return "session"
     if key.startswith(("rates", "rc", "rate_")):
         return "rates"
     if key.startswith("tpa"):
         return "tpa"
     if key.endswith("PID") or key.startswith(
-        ("iterm", "ff_", "feedforward", "d_max", "use_integrated")
+        ("anti_gravity", "iterm", "ff_", "feedforward", "d_max", "use_integrated")
     ):
         return "pid"
     if key.startswith(("gyro", "dterm", "yaw_lowpass", "dyn_notch", "rpm_")):
         return "filters"
-    if key.startswith(("motor", "dshot")):
+    if key.startswith(("motor", "dshot", "dyn_idle", "throttle_boost")):
         return "motors"
     return "logging"
 

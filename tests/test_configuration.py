@@ -159,7 +159,16 @@ def test_aos_headers():
     )
     left, right = fingerprints(compare(a, b))
     assert left == right and left
-    changes = {r.key: r.delta for r in compare(a, c) if r.status == "changed"}
+    live = {r.key: r.delta for r in compare(a, b) if r.status == "changed"}
+    assert live == {
+        "rc_smoothing_active_cutoffs_ff_sp_thr.setpoint": -1,
+        "rc_smoothing_active_cutoffs_ff_sp_thr.throttle": -1,
+    }
+    changes = {
+        r.key: r.delta
+        for r in compare(a, c)
+        if r.status == "changed" and r.group != "session"
+    }
     assert changes == {
         "rollPID.P": -7,
         "rollPID.I": -10,

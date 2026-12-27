@@ -104,7 +104,8 @@ class TrialDialog(QDialog):
         self.axis.addItems(["Roulis", "Tangage", "Lacet"])
         if explorer:
             self.axis.setCurrentIndex(explorer.axis.currentIndex())
-        self.run_button = QPushButton("Rejouer la plage de Courbes")
+        self.replay_label = "Rejouer la plage de Courbes"
+        self.run_button = QPushButton(self.replay_label)
         self.run_button.clicked.connect(self.start)
         row.addWidget(self.axis)
         row.addWidget(self.run_button)
@@ -207,7 +208,7 @@ class TrialDialog(QDialog):
         self.worker = None
         for control in self.inputs:
             control.setEnabled(True)
-        self.run_button.setText("Rejouer la plage de Courbes")
+        self.run_button.setText(self.replay_label)
         result = job.result
         job.deleteLater()
         if not result:

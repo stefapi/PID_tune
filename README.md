@@ -2,9 +2,13 @@
 
 PID Tune importe des journaux Blackbox Betaflight dans une application de bureau Qt sous Linux et Windows ou en ligne de commande. Orangebox décode les vols localement. Le rapport JSON détaille les sessions, les champs disponibles, la cadence, les lacunes temporelles et les balayages CHIRP détectés. Le Tuning Advisor hiérarchise les vérifications dans le bureau et dans le rapport CLI. Les directions de réglage restent désactivées.
 
-**1.0.0rc2.dev1 · PID et feedforward (1.0-A)** — [Notes de version](HISTORY.md) · [Recette Linux hors ligne](doc/qualification.md#recette-linux-de-la-100rc1)
+**1.0.0rc2.dev3 · Gaz, I et radio (1.0-C)** — [Notes de version](HISTORY.md) · [Recette Linux hors ligne](doc/qualification.md#recette-linux-de-la-100rc1)
 
 ## Essayer la version de développement
+
+Dans **Alt+7 → Gaz, I et radio**, examiner le TPA et le Low TPA, l’Anti-Gravity, l’I-Term Relax, le Dynamic Idle et le lissage RC. Sélectionner une ligne TPA pour simuler l’effet d’un taux à une position de gaz donnée. Les contrôles et les facteurs théoriques figurent dans `advisor.plan.advanced` avec `--advisor`. [Résultats et limites du lot 1.0-C](doc/qualification.md#gaz-i-et-radio-10-c).
+
+Dans **Alt+7 → Filtres et RPM**, sélectionner un LPF gyro ou D et une piste mesurée. Choisir un objectif de retard ou d’atténuation pour obtenir une plage théorique en Hz, puis **Simuler la variante…**. Le rapport `--advisor` contient le calcul initial sous `advisor.plan.filters`. Les valeurs personnalisées restent locales au simulateur. [Résultats et limites](doc/qualification.md#filtres-et-rpm-10-b).
 
 Dans **Alt+7 → PID et feedforward**, sélectionner un gain puis **Voir les trames** ou **Voir le contrôle**. Le [guide de test](doc/DEV.md) explique les colonnes. Aucune plage n’est encore qualifiée sur les vols réels. Consulter les [135 décisions du corpus](doc/gains-10a.csv). Pour reproduire la RC1 historique, utiliser la révision `9813749`.
 
@@ -92,7 +96,7 @@ Ouvrir **Alt+7**. Depuis Courbes, l’Advisor reprend l’axe et le cadrage acti
 
 L’onglet **PID et feedforward** indique les valeurs enregistrées et les conditions qui empêchent une proposition. Le JSON de `--advisor` contient les mêmes lignes sous `advisor.plan.gains.rows`. Les preuves se trouvent sous `advisor.context.<axe>.gains.readings`.
 
-Dans **Contrôles et filtres**, **Premier contrôle** enlève les filtres de la liste et sélectionne la première vérification visible. Une vérification recommandée consiste à examiner les preuves. Une hypothèse à confirmer demande un contrôle supplémentaire. Une préférence est optionnelle. Les données insuffisantes sont séparées des mesures exploitables sans écart.
+Dans **Contrôles**, **Premier contrôle** enlève les filtres de la liste et sélectionne la première vérification visible. Une vérification recommandée consiste à examiner les preuves. Une hypothèse à confirmer demande un contrôle supplémentaire. Une préférence est optionnelle. Les données insuffisantes sont séparées des mesures exploitables sans écart.
 
 Sur une ligne bloquée, ouvrir **Prérequis et liens**. On peut retrouver un contrôle masqué, examiner la puissance du D ou une piste mécanique et confronter les mesures d’un réglage commun. Le masquage change uniquement la liste affichée.
 

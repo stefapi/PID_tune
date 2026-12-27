@@ -22,7 +22,9 @@ from ..advisor.plan import identity
 from ..analysis.chain import chain
 from ..blackbox.settings import AXES
 from ..storage.annotations import exclude_pair
+from .advanced import AdvancedPanel
 from .events import NAMES, EventWorker
+from .filter_advisor import FilterPanel
 from .gains import GainsPanel
 from .maneuvers import table
 from .paired_stops import PairDialog
@@ -190,7 +192,11 @@ class AdvisorDialog(QDialog):
         self.gains = GainsPanel(self)
         self.pages.addTab(self.gains, "PID et feedforward")
         controls = QWidget()
-        self.pages.addTab(controls, "Contrôles et filtres")
+        self.pages.addTab(controls, "Contrôles")
+        self.filter_panel = FilterPanel(self)
+        self.pages.addTab(self.filter_panel, "Filtres et RPM")
+        self.advanced = AdvancedPanel(self)
+        self.pages.addTab(self.advanced, "Gaz, I et radio")
         if focus:
             self.pages.setCurrentIndex(1)
         layout = QVBoxLayout(controls)
@@ -244,7 +250,7 @@ class AdvisorDialog(QDialog):
         scope.addWidget(self.first)
         for box in self.filters:
             box.currentIndexChanged.connect(self.refresh)
-        self.filters[1].currentIndexChanged.connect(self.show_gains)
+        self.filters[1].currentIndexChanged.connect(self.show_tables)
         self.objective.currentIndexChanged.connect(self.start)
         self.selection.currentIndexChanged.connect(self.start)
         top = QHBoxLayout()
@@ -325,11 +331,13 @@ class AdvisorDialog(QDialog):
         self.plan = self.report["plan"]
         self.by_id = {identity(c): c for c in self.report["cards"]}
         self.refresh()
-        self.show_gains()
+        self.show_tables()
 
-    def show_gains(self):
+    def show_tables(self):
         if self.report:
             self.gains.present(self.report, self.filters[1].currentData())
+            self.filter_panel.present(self.report, self.filters[1].currentData())
+            self.advanced.present(self.report, self.filters[1].currentData())
 
     def start(self):
         if self.worker:
@@ -338,6 +346,8 @@ class AdvisorDialog(QDialog):
         self.objective.setEnabled(False)
         self.report = None
         self.gains.clear()
+        self.advanced.clear("Calcul des preuves de la session…")
+        self.filter_panel.clear("Calcul des preuves de la session…")
         self.gains.title.setText("Calcul des preuves de la session…")
         self.refresh()
         self.status.setText("Calcul des preuves de la session…")
@@ -363,6 +373,8 @@ class AdvisorDialog(QDialog):
         elif job.result:
             self.present(job.result)
         else:
+            self.advanced.clear(job.error or "Analyse indisponible")
+            self.filter_panel.clear(job.error or "Analyse indisponible")
             self.gains.title.setText(job.error or "Analyse indisponible")
             self.status.setText(job.error or "Analyse indisponible")
 

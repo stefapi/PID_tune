@@ -1,0 +1,237 @@
+"""Static PT sensitivity and observed notch coverage, independent of flight advice."""
+
+from math import ceil, isfinite, log10, pi, sin
+
+from ..analysis.chain import MODERN, PT_CORRECTION, chain
+from ..analysis.trial import inlet
+from ..blackbox.settings import AXES
+
+PROFILE = "acro-filters-v1"
+DEFAULT_DELAY_MS = 0.1
+DEFAULT_LOSS_DB = 0.5
+STAGES = ("gyro_lpf1", "gyro_lpf2", "dterm_lpf1", "dterm_lpf2")
+
+
+def envelope(
+    stage,
+    delay_ms=DEFAULT_DELAY_MS,
+    loss_db=DEFAULT_LOSS_DB,
+    *,
+    peak_hz=None,
+    reduction_db=0.0,
+    advance_ms=0.0,
+):
+    """Integer cutoffs limiting extra DC delay and worst-case attenuation loss."""
+    if (
+        not stage.modeled
+        or not stage.rate
+        or not 32 <= stage.rate <= 100000
+        or type(stage.cutoff) is not int
+        or any(
+            not isfinite(x) or x < 0
+            for x in (delay_ms, loss_db, reduction_db, advance_ms)
+        )
+    ):
+        raise ValueError("Étage ou budgets invalides")
+    if reduction_db and (
+        advance_ms
+        or not peak_hz
+        or not isfinite(peak_hz)
+        or not 0 < peak_hz < stage.rate / 2
+    ):
+        raise ValueError("Objectif incompatible ou pic hors bande")
+    current = stage.cutoff
+    order = int(stage.kind[-1])
+    factor = 2 * pi * PT_CORRECTION[stage.kind]
+
+    def delay(hz):
+        return 1000 * order / (factor * hz)
+
+    def attenuation(hz):
+        # The attenuation difference for two cutoffs of the same PT cascade
+        # is monotone in 1-cos(omega). Its maximum is at Nyquist.
+        return 20 * order * log10(1 + 2 * stage.rate / (factor * hz))
+
+    baseline = delay(current)
+    reference = attenuation(current)
+    a, b = 1, current
+    while a < b:
+        mid = (a + b) // 2
+        if delay(mid) - baseline <= delay_ms:
+            b = mid
+        else:
+            a = mid + 1
+    lower = a
+    a, b = current, min(65535, ceil(stage.rate / 2) - 1)
+    while a < b:
+        mid = (a + b + 1) // 2
+        if reference - attenuation(mid) <= loss_db:
+            a = mid
+        else:
+            b = mid - 1
+    upper = a
+    if reduction_db:
+        # Exact squared magnitude at a measured frequency, same discrete PT as F20.
+        shape = 4 * sin(pi * peak_hz / stage.rate) ** 2
+
+        def at_peak(hz):
+            k = factor * hz / stage.rate
+            return 10 * order * log10(1 + shape * (1 + k) / k**2)
+
+        goal = at_peak(current) + reduction_db
+        if at_peak(lower) < goal:
+            return None
+        a, b = lower, current - 1
+        while a < b:
+            mid = (a + b + 1) // 2
+            if at_peak(mid) >= goal:
+                a = mid
+            else:
+                b = mid - 1
+        upper = a
+    elif advance_ms:
+        if baseline - delay(upper) < advance_ms:
+            return None
+        a, b = current + 1, upper
+        while a < b:
+            mid = (a + b) // 2
+            if baseline - delay(mid) >= advance_ms:
+                b = mid
+            else:
+                a = mid + 1
+        lower = a
+    return {
+        "lower": lower,
+        "upper": upper,
+        "delta_lower": lower - current,
+        "delta_upper": upper - current,
+        "extra_delay_ms": max(0.0, delay(lower) - baseline),
+        "loss_db": max(0.0, reference - attenuation(upper)),
+        "baseline_delay_ms": baseline,
+        "nyquist_hz": stage.rate / 2,
+    }
+
+
+def stage_row(session, stage):
+    row = {
+        "stage": stage.key,
+        "parameter": stage.sources[0],
+        "kind": stage.kind,
+        "setting": stage.setting,
+        "current": stage.cutoff,
+        "rate_hz": stage.rate,
+        "simulation": None,
+        "proposal": None,
+        "replay": {},
+    }
+    if stage.enabled is False:
+        reason = "disabled"
+    elif not stage.rate or not 32 <= stage.rate <= 100000:
+        reason = "unknown_rate"
+    elif stage.enabled and stage.cutoff is None:
+        reason = "dynamic"
+    elif not stage.modeled:
+        reason = "unsupported_stage"
+    else:
+        reason = "simulation_only"
+        row["simulation"] = envelope(stage)
+        for i, axis in enumerate(AXES):
+            try:
+                field = inlet(session, stage, i)
+            except ValueError as exc:
+                row["replay"][axis] = {"field": None, "reason": str(exc)}
+            else:
+                row["replay"][axis] = {"field": field, "reason": None}
+    row["reason"] = reason
+    return row
+
+
+def coverage(peak, settings, rate):
+    """Compare the representative bin, never equate a match to effective rejection."""
+    hz = peak["frequency_hz"]
+    if peak["rule"] == "h0":
+        low, high = settings.get("dyn_notch_min_hz"), settings.get("dyn_notch_max_hz")
+        if settings.get("dyn_notch_count") == 0:
+            return "disabled"
+        if not settings.get("dyn_notch_count") or not low or not high or high < low:
+            return "unknown"
+        return "in_band" if low <= hz <= high else "outside_band"
+    rank = int(peak["rule"][1:])
+    count = settings.get("rpm_filter_harmonics")
+    weights = settings.get("rpm_filter_weights") or {}
+    minimum = settings.get("rpm_filter_min_hz")
+    if count == 0 or settings.get("dshot_bidir") == 0:
+        return "disabled"
+    if not count or count > 3 or not settings.get("dshot_bidir"):
+        return "unknown"
+    if rank > count or weights.get(str(rank)) == 0:
+        return "uncovered_rank"
+    fade = settings.get("rpm_filter_fade_range_hz")
+    if (
+        not rate
+        or fade is None
+        or not 0 < weights.get(str(rank), 0) <= 100
+        or not minimum
+    ):
+        return "unknown"
+    if hz > 0.48 * rate:
+        return "above_max"
+    if hz < minimum:
+        return "below_min"
+    return "fade" if hz < minimum + fade else "configured_rank"
+
+
+def analyze(session, context):
+    model = chain(session)
+    result = {
+        "profile": PROFILE,
+        "stages": [],
+        "notches": [],
+        "reason": None,
+        "budgets": {"delay_ms": DEFAULT_DELAY_MS, "loss_db": DEFAULT_LOSS_DB},
+    }
+    if model.layout is not MODERN:
+        result["reason"] = "unsupported_firmware"
+    elif not session.get("capabilities", {}).get("clock_valid"):
+        result["reason"] = "invalid_clock"
+    elif not session.get("free_flight_ranges"):
+        result["reason"] = "no_free_flight"
+    if result["reason"]:
+        return result
+    stages = {s.key: s for s in model.stages}
+    result["stages"] = [stage_row(session, stages[k]) for k in STAGES]
+    for key in ("rpm", "dyn_notch"):
+        stage = stages[key]
+        settings = {
+            k: session["parameters"].get(k, {}).get("value") for k in stage.sources
+        }
+        for axis in AXES:
+            extra = context.get(axis, {})
+            peaks = [
+                {**p, "coverage": coverage(p, settings, stage.rate)}
+                for p in extra.get("peaks", [])
+                if (p["rule"] == "h0") == (key == "dyn_notch")
+            ]
+            if peaks:
+                reason = "inspect"
+            elif not extra.get("spectrum"):
+                reason = "no_spectrum"
+            elif key == "rpm" and not extra["spectrum"]["rpm"]:
+                reason = "no_telemetry"
+            elif key == "dyn_notch" and not extra["spectrum"]["gas"]:
+                reason = "no_throttle"
+            else:
+                reason = "no_track"
+            result["notches"].append(
+                {
+                    "stage": key,
+                    "axis": axis,
+                    "enabled": stage.enabled,
+                    "setting": stage.setting,
+                    "settings": settings,
+                    "reason": reason,
+                    "peaks": peaks,
+                    "proposal": None,
+                }
+            )
+    return result

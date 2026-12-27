@@ -43,7 +43,12 @@ def test_desktop_session_selection_and_export(app, tmp_path, monkeypatch):
     assert window.sessions.count() == 3
     assert window.sessions.currentRow() == 1 and window.tabs.isVisible()
     assert window.stats[2].text() == "256"
-    assert window.settings.rowCount() == 60
+    from pid_tune.blackbox.settings import SETTINGS
+
+    assert window.settings.rowCount() == len(SETTINGS)
+    assert {
+        window.settings.item(i, 0).text() for i in range(window.settings.rowCount())
+    } == SETTINGS.keys()
     assert not window.overview.grab().isNull()
     window.sessions.setCurrentRow(0)
     assert not window.tabs.isVisible() and window.title.text() == "Erreur"
@@ -1680,7 +1685,12 @@ def test_witness_sessions_and_anchor(tmp_path, app, monkeypatch):
         from pid_tune.desktop.configuration import ConfigurationDialog
 
         def verify_settings(dialog):
-            assert [r.key for r in dialog.visible_rows] == ["measured_hz"]
+            assert [r.key for r in dialog.visible_rows] == [
+                "measured_hz",
+                "rc_smoothing_active_cutoffs_ff_sp_thr.setpoint",
+                "rc_smoothing_active_cutoffs_ff_sp_thr.throttle",
+            ]
+            assert all(r.group == "session" for r in dialog.visible_rows)
             dialog.close()
 
         with monkeypatch.context() as patch:
@@ -2148,6 +2158,18 @@ def test_dashboard_proofs_and_return(tmp_path, app, monkeypatch):
     dialog = AdvisorDialog(w.diagnostics, d.results["advisor"])
     dialog.show()
     assert dialog.pages.currentWidget() is dialog.gains
+    tuning = dialog.advanced
+    dialog.pages.setCurrentWidget(tuning)
+    assert len(tuning.rows) == 15 and tuning.proofs.count() == 2
+    assert tuning.gas.value() == 70
+    tuning.target.setValue(30)
+    tuning.tolerance.setValue(1)
+    assert "58–62" in tuning.simulation.text()
+    tuning.grid.selectRow(11)
+    assert tuning.row is None and tuning.model.isHidden()
+    assert tuning.rows[11]["target_rpm"] == 2500
+    assert tuning.open.isEnabled() and tuning.proofs.currentData()
+    dialog.pages.setCurrentWidget(dialog.gains)
     assert dialog.gains.grid.rowCount() == 15
     assert dialog.gains.grid.item(0, 2).text() == "33"
     assert dialog.gains.grid.item(4, 2).text() == "0"
@@ -2175,6 +2197,34 @@ def test_dashboard_proofs_and_return(tmp_path, app, monkeypatch):
     monkeypatch.setattr(TrialDialog, "exec", examine)
     dialog.trial.click()
     assert trials == [(1, dialog.sources.currentData(), "gyro_lpf2")]
+    panel = dialog.filter_panel
+    dialog.pages.setCurrentWidget(panel)
+    assert panel.grid.rowCount() == 4 and panel.tracks.rowCount() >= 6
+    assert panel.jump.isEnabled() and "gyroUnfilt" in panel.info.text()
+    panel.grid.selectRow(3)
+    assert panel.cutoff.value() == 120 and panel.cutoff.minimum() == 115
+    panel.cutoff.setValue(118)
+    assert "D LPF 2" in panel.info.text()
+
+    def check_variant(trial):
+        assert trial.test.variant.cutoff == 118 and trial.test.reference.cutoff == 120
+        assert trial.reference and not trial.run_button.isEnabled()
+        trials.append("D")
+        return 0
+
+    monkeypatch.setattr(TrialDialog, "exec", check_variant)
+    panel.trial.click()
+    assert trials[-1] == "D"
+    panel.objective.setCurrentIndex(1)
+    assert panel.cutoff.maximum() < 120 and panel.trial.isEnabled()
+    panel.delay.setValue(0)
+    assert not panel.trial.isEnabled()
+    panel.objective.setCurrentIndex(2)
+    assert panel.cutoff.minimum() > 120 and panel.trial.isEnabled()
+    panel.objective.setCurrentIndex(0)
+    assert panel.cutoff.minimum() == 120
+    panel.grid.selectRow(0)
+    assert not panel.trial.isEnabled()
     dialog.filters[4].setCurrentIndex(dialog.filters[4].findData("blocked"))
     assert dialog.rows and all(
         dialog.plan["checks"][identity(c)]["status"] == "blocked" for c in dialog.rows
@@ -2192,6 +2242,7 @@ def test_dashboard_proofs_and_return(tmp_path, app, monkeypatch):
         assert dialog.report["frames"] == (405000, 487000)
         assert len(dialog.rows) == 7
         assert dialog.gains.grid.rowCount() == 5
+        assert all(r["axis"] in (None, "roll") for r in dialog.advanced.rows)
         assert all(
             405000 <= p["anchor"] < 487000 for p in dialog.report["passages"].values()
         )
