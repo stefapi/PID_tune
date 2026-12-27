@@ -239,3 +239,68 @@ def test_aos_reproducibility_and_pair_exclusion(tmp_path):
     annotations.exclude_pair(tmp_path, *stops, True)
     assert v.signature(tmp_path, a) != first.data["a"]["signature"]
     assert v.signature(tmp_path, b) != result["b"]["signature"]
+
+
+@pytest.mark.parametrize(
+    "value,state",
+    [(35, "inside"), (33, "outside"), (40, "unchanged"), (None, "unverified")],
+)
+def test_frozen_gain_and_cost(pair, tmp_path, monkeypatch, value, state):
+    _, a, _ = pair
+    b = flight(2, f"{value},30,20") if value is not None else flight(2, "")
+    p = {
+        "current": 40,
+        "lower": 34,
+        "upper": 35,
+        "delta_lower": -6,
+        "delta_upper": -5,
+        "first_trial": 35,
+        "calibration": "fixture",
+        "unit": "gain",
+        "minimum_effect": 2,
+        "tolerances": {"rebound": 1, "d_power": 1, "margin_percent": 2},
+    }
+
+    def inspect(cache, s, cancelled, objective):
+        readings = {
+            k: {
+                "value": x,
+                "count": 2,
+                "eligible": 2,
+                "basis": "test",
+                "method": "fixture",
+                "unit": "%",
+                "reference": json.dumps(
+                    {"anchors": [[0, 0], [1, 1]], "signals": ["motorMargin"]}
+                ),
+            }
+            for k, x in zip(
+                v.gains.GUARDS,
+                (10, 2, 2, 10) if s["file"] == "1.bbl" else (7, 2, 2, 7),
+            )
+        }
+        return {
+            "context": {"roll": {"gains": {"readings": readings}}},
+            "plan": {"synthesis": {"proposals": {"rollPID.P": p}}},
+            "excluded_events": 0,
+        }, {}
+
+    monkeypatch.setattr(v, "inspect_session", inspect)
+    frozen = v.freeze(tmp_path, a, "gain.P", "roll", "rollPID.P", -1)
+    p.update(lower=33)
+    data = v.evaluate(tmp_path, json.loads(json.dumps(frozen)), a, b)
+    summary = data["summary"]
+    assert summary["trial"] == {
+        "state": state,
+        "delta": value - 40 if value is not None else None,
+    }
+    assert summary["tradeoff"] and summary["rows"][1]["state"] == "défavorable"
+    assert "proposal" not in data["b"]
+    p.clear()
+    with pytest.raises(ValueError, match="plage"):
+        v.freeze(tmp_path, a, "gain.P", "roll", "rollPID.P", -1)
+
+    pytest.importorskip("PySide6")
+    from pid_tune.desktop.checks import describe
+
+    assert "34 à 35" in describe(data)

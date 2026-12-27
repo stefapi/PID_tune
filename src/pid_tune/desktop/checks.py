@@ -24,14 +24,19 @@ from ..storage.profiles import live_flights
 from .advisor import METRICS, RULE_NAMES, reason
 from .configuration import ConfigurationDialog, signed, title
 from .events import NAMES
+from .gains import METRIC_NAMES
 from .maneuvers import table
 from .response import label
 from .stop_response import fill
 
-METRIC = METRICS | {
-    "tracking": "Suivi RMS · classes communes",
-    "gyro": "Gyro RMS · bande commune",
-}
+METRIC = (
+    METRIC_NAMES
+    | METRICS
+    | {
+        "tracking": "Suivi RMS · classes communes",
+        "gyro": "Gyro RMS · bande commune",
+    }
+)
 ERRORS = (ValueError, KeyError, OSError, sqlite3.Error)
 
 
@@ -87,6 +92,28 @@ def describe(data):
         else "Acro libre · sessions entières",
         f"Réglage examiné · {c['parameter']} · {NAMES[c['axis']]} · {c['rule']} · v{data['a']['card']['rule_version']}",
     ]
+    if p := data["a"].get("proposal"):
+        lines.append(
+            f"A · {p['current']} → {p['lower']} à {p['upper']} {p['unit']} · Δ {p['delta_lower']:+} à {p['delta_upper']:+} · premier essai {p['first_trial']} · calibration {p['calibration']} · baisse minimale {p['minimum_effect']:g}"
+        )
+        lines.append(
+            "Tolérances de A · "
+            + ", ".join(
+                f"{METRIC.get(k, k)} {limit:g}" for k, limit in p["tolerances"].items()
+            )
+        )
+        if trial := data.get("summary", {}).get("trial"):
+            status = {
+                "unverified": "non vérifié",
+                "inside": "dans la plage",
+                "outside": "hors plage",
+                "unchanged": "inchangé",
+            }[trial["state"]]
+            lines.append(
+                "B · "
+                + status
+                + (f" · Δ {trial['delta']:+}" if trial["delta"] is not None else "")
+            )
     for k in ("a", "b"):
         if k not in data:
             continue
@@ -184,6 +211,8 @@ class ChecksDialog(QDialog):
         self.rule = combo(top, "Contrôle")
         for rid, name in RULE_NAMES.items():
             self.rule.addItem(name, rid)
+        for rid in v.GAIN_RULES:
+            self.rule.addItem("Plage qualifiée · " + rid[5:], rid)
         self.rule.setCurrentIndex(self.rule.findData(rule))
         self.axis = combo(top, "Axe")
         for name in AXES:
@@ -261,6 +290,7 @@ class ChecksDialog(QDialog):
         self.parameter.clear()
         for key in r.parameters:
             self.parameter.addItem(key.format(axis=self.axis.currentData()))
+        self.direction.setEnabled(r.rule_id not in v.GAIN_RULES)
         self.direction.clear()
         for sign, text in ((-1, "Baisse"), (1, "Hausse")):
             self.direction.addItem(text + " · " + METRIC[r.target_metric], sign)

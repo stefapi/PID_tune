@@ -185,7 +185,7 @@ Le [lot 0.2-D](../qualification.md#intégrité-des-exports-et-des-sélections) p
 
 **Objectif.** Livrer une application reproductible dont les limites sont vérifiables.
 
-**Avancement 1.0.0rc1 · étape 1 en cours.** La [recette automatisée](../qualification.md#recette-linux-de-la-100rc1) passe sur Linux x64 isolé, à froid et après redémarrage, avec et sans migration depuis la 0.9-E. Il reste à répéter le parcours sur un poste graphique vierge. Le démarrage sous Wine ne qualifie pas Windows. La décision de publication reste ouverte.
+**Avancement 1.0.0rc2 · étape 1 en cours.** La [recette automatisée](../qualification.md#recette-linux-de-la-100rc2) passe sur Linux x64 isolé, à froid et après redémarrage, avec et sans migration depuis la 0.9-E. Il reste à répéter le parcours sur un poste graphique vierge. Le démarrage sous Wine ne qualifie pas Windows. La décision de publication reste ouverte.
 
 #### Lots à réaliser avant la prochaine candidate
 
@@ -203,6 +203,8 @@ La RC1 reste la référence des contrôles exploratoires. Son moteur ne produit 
 **1.0-B en cours · `1.0.0rc2.dev2`.** Le calcul de plages théoriques, l’ouverture d’une variante F20 et la confrontation des pistes aux réglages RPM et Dynamic Notch sont intégrés. [Recette sur les neuf journaux](../qualification.md#filtres-et-rpm-10-b). Les journaux récents sont décimés. La validation sur entrées à pleine cadence et la qualification indépendante restent ouvertes.
 
 **1.0-C en cours · `1.0.0rc2.dev3`.** [Recette sur neuf journaux](../qualification.md#gaz-i-et-radio-10-c). Les contrôles des gaz, de I, des régimes moteurs et de la radio sont intégrés dans Qt et dans le rapport JSON. La simulation TPA chiffre un objectif saisi. Aucune modification n’est qualifiée sur des vols indépendants.
+
+**1.0-D · `1.0.0rc2` reconstruite pour les essais.** La synthèse, la résolution des conflits et la comparaison des plages de gain figées sont intégrées. [Recette T21–T26](../qualification.md#synthèse-et-validation-10-d). Restent à qualifier les plages sur des changements isolés indépendants et les installations natives. Les curseurs sans portée connue restent indisponibles.
 
 #### Recette de publication
 

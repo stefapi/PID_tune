@@ -415,6 +415,12 @@ Le plan `acro-inspections-v4` contient `advanced` au format `acro-advanced-v1`. 
 
 Les durées de 100 et 50 ms ainsi que le seuil de 5 % sont des conventions d’analyse versionnées. Leur qualification comme critères de décision reste ouverte.
 
+#### Synthèse et suivi des gains · RC2
+
+Après les mesures et avant tout filtrage de l’affichage, `advisor.synthesis` produit `plan.synthesis` au format `acro-synthesis-v1`. Une proposition doit couvrir tous les axes du paramètre et chaque cran doit être documenté en développement et en validation. Pour des propositions compatibles, le moteur intersecte les bornes, recalcule les écarts signés et choisit le cran retenu le plus proche de la valeur actuelle. Il écarte les actions qui se recouvrent et retire aussi leurs plages des vues détaillées. La portée d’un curseur doit être fournie explicitement. Les simulations LPF et TPA ne participent pas aux décisions.
+
+Le suivi `acro-check-v2` ajoute cinq règles de gain à F21. La fiche de A conserve une copie de la proposition, des preuves et des tolérances. Seule la configuration enregistrée sur B sert à vérifier la variation réalisée. Les mesures de B sont comparées à méthode, unité et base identiques. Une baisse suffisante de la cible peut coexister avec une contrepartie défavorable. Les agrégats de session ne permettent pas une attribution causale. Le profil de synthèse et les révisions de calibration entrent dans la version des fiches.
+
 #### Fourchettes de réglage · cible V1 après RC1
 
 Conserver le contrat des observations de la RC1. Ajouter au plan de décision versionné un champ nullable `proposal`, produit par le noyau commun à Qt et au JSON. Une proposition contient `parameter`, `axes`, `unit`, `current`, `direction`, `lower`, `upper`, `delta_lower`, `delta_upper`, `first_trial`, les preuves des bornes et la révision de calibration. Figer ces éléments dans A avec les critères de vérification. Lire les anciennes fiches sans reconstruire de proposition a posteriori.

@@ -2157,7 +2157,10 @@ def test_dashboard_proofs_and_return(tmp_path, app, monkeypatch):
 
     dialog = AdvisorDialog(w.diagnostics, d.results["advisor"])
     dialog.show()
-    assert dialog.pages.currentWidget() is dialog.gains
+    assert dialog.pages.currentWidget() is dialog.overview
+    assert dialog.priorities.rowCount() == 22
+    assert "Aucune plage" in dialog.verdict.text()
+    assert not dialog.gains.verify.isEnabled()
     tuning = dialog.advanced
     dialog.pages.setCurrentWidget(tuning)
     assert len(tuning.rows) == 15 and tuning.proofs.count() == 2

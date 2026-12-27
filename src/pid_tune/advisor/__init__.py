@@ -11,7 +11,7 @@ from ..analysis.tracking import tracking
 from ..blackbox.settings import AXES, DICTIONARY_VERSION
 from ..storage.annotations import Identity, history
 from ..storage.profiles import rpm_view
-from . import advanced, filters, gains, plan
+from . import advanced, filters, gains, plan, synthesis
 from . import observations as obs
 from .controls import STOP_RULES, passages
 from .rules import FIRMWARE, PROFILE, RULES, Observation, evaluate
@@ -246,6 +246,7 @@ def inspect_session(
         "rows": advanced_rows,
     }
     decisions["gains"] = gains.decisions(session, context, decisions["checks"])
+    decisions["synthesis"] = synthesis.build(decisions)
     return {
         "profile": PROFILE,
         "firmware_scope": FIRMWARE,

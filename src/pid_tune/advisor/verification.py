@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+from copy import deepcopy
 from dataclasses import asdict
 
 from ..analysis import configuration, multiflight, witness_ranking, witnesses
@@ -9,12 +10,28 @@ from ..blackbox.settings import AXES, DICTIONARY_VERSION
 from ..storage.annotations import excluded_endpoints, history, pair_exclusions
 from ..storage.cache import CACHE_VERSION
 from ..storage.profiles import Flight, Hardware
-from . import inspect_session
+from . import gains, inspect_session, synthesis
 from .controls import STOP_RULES, passage_id
-from .rules import PROFILE, RULES
+from .rules import PROFILE, RULES, Rule
 
-METHOD = "acro-check-v1"
+METHOD = "acro-check-v2"
 RULE = {r.rule_id: r for r in RULES}
+GAIN_RULES = {
+    "gain." + name: Rule(
+        "gain." + name,
+        "mixed",
+        (template,),
+        gains.TARGET[name],
+        "margin_percent",
+        "Comparer des gestes Acro similaires sur le même appareil.",
+        "Vérifier la baisse de la cible et la plage de gain figée sur A.",
+        "Un changement de régime peut modifier le résultat.",
+        "Mesurer la variation réellement enregistrée.",
+        "Surveiller rebond, suivi, puissance D et marge moteur.",
+    )
+    for name, template in gains.KEYS.items()
+}
+RULE.update(GAIN_RULES)
 HIGHER = {"coherence", "margin_percent", "attenuation_db"}
 NEUTRAL = {"width_hz", "frequency"}
 # No measurement tolerance has been qualified on the project corpus.
@@ -24,6 +41,9 @@ TOLERANCES: dict[str, float] = {}
 def version(rule):
     return [
         METHOD,
+        synthesis.PROFILE,
+        gains.PROFILE,
+        [r.revision for r in gains.QUALIFIED],
         PROFILE,
         asdict(rule) | {"parameters": list(rule.parameters)},
         dict(TOLERANCES),
@@ -75,11 +95,32 @@ def snapshot(cache, f, criteria, cancelled):
     report, stops = inspect_session(
         cache, f.log, cancelled, objective=criteria["objective"]
     )
-    card = next(
-        c
-        for c in report["cards"]
-        if c["rule_id"] == rule.rule_id and c["scope"]["axis"] == axis
-    )
+    proposal = None
+    if rule.rule_id in GAIN_RULES:
+        readings = report["context"].get(axis, {}).get("gains", {}).get("readings", {})
+        target = readings.get(rule.target_metric, {})
+        proofs = [
+            dict(readings[k], key=k)
+            for k in dict.fromkeys((rule.target_metric, *gains.GUARDS))
+            if k in readings
+        ]
+        card = {
+            "rule_id": rule.rule_id,
+            "rule_version": rule.version,
+            "passage_ids": [],
+            "status": "review" if target else "insufficient",
+            "reason": "inspect_evidence" if target else "missing_tracking",
+            "count": target.get("count", 0),
+            "eligible": target.get("eligible", 0),
+        }
+        proposal = report["plan"]["synthesis"]["proposals"].get(criteria["parameter"])
+    else:
+        card = next(
+            c
+            for c in report["cards"]
+            if c["rule_id"] == rule.rule_id and c["scope"]["axis"] == axis
+        )
+        proofs = [report["evidence"][k] for k in card["evidence_ids"]]
     log = {
         k: f.log.get(k)
         for k in (
@@ -107,7 +148,9 @@ def snapshot(cache, f, criteria, cancelled):
         "revision": f.revision,
         "signature": initial,
         "card": card,
-        "proofs": [report["evidence"][k] for k in card["evidence_ids"]],
+        "proofs": proofs,
+        "proposal": deepcopy(proposal),
+        "synthesis_profile": synthesis.PROFILE,
         "excluded": report["excluded_events"],
         "passages": {k: report["passages"][k] for k in card["passage_ids"]},
     }
@@ -147,6 +190,8 @@ def freeze(
         "tradeoff": rule.tradeoff,
     }
     a, _ = snapshot(cache, f, criteria, cancelled)
+    if rule_id in GAIN_RULES and (not a["proposal"] or direction != -1):
+        raise ValueError("Aucune plage qualifiée pour ce gain et cette cible.")
     if a["card"]["status"] not in ("review", "no_deviation"):
         raise ValueError(
             "A ne fournit pas de contrôle évaluable · " + a["card"]["reason"]
@@ -196,6 +241,24 @@ def summarize(data):
         else None
     )
     blocks = []
+    planned = a.get("proposal")
+    trial = None
+    if planned:
+        x, y = observed or (None, None)
+        state = "unverified"
+        delta = None
+        if x == planned["current"] and type(y) is int:
+            delta = y - x
+            state = (
+                "unchanged"
+                if not delta
+                else "inside"
+                if planned["lower"] <= y <= planned["upper"]
+                else "outside"
+            )
+        trial = {"state": state, "delta": delta}
+        if state != "inside":
+            blocks.append("Essai hors plage ou non vérifié")
     if not a["uid"] or a["uid"] != b["uid"]:
         blocks.append("Machine différente ou non confirmée")
     if not a["log"]["firmware"] or a["log"]["firmware"] != b["log"]["firmware"]:
@@ -237,6 +300,33 @@ def summarize(data):
                 compatible,
             )
         )
+        if planned:
+            row = rows[-1]
+            change = row["delta"]
+            if (
+                change is None
+                or any(
+                    not p.get("count") or p["count"] != p["eligible"] for p in (x, y)
+                )
+                or x.get("basis") != y.get("basis")
+            ):
+                row.update(state="indéterminé", delta=None)
+                blocks.append("Mesures incomplètes ou non comparables")
+            elif key == c["target"]:
+                minimum = planned["minimum_effect"]
+                row["state"] = (
+                    "cible atteinte" if -change >= minimum else "cible non atteinte"
+                )
+            elif key in planned["tolerances"]:
+                tol = planned["tolerances"][key]
+                row.update(
+                    tolerance=tol,
+                    state="défavorable"
+                    if change * direction < -tol
+                    else "dans la tolérance"
+                    if abs(change) <= tol
+                    else "favorable",
+                )
     rows.extend(data.get("secondary", []))
     if any(r["tolerance"] is None for r in rows if r["direction"]):
         blocks.append("Tolérance non qualifiée")
@@ -247,8 +337,10 @@ def summarize(data):
             return 0
         return delta * r["direction"]
 
-    tradeoff = trend(rows[0]) > 0 and any(trend(r) < 0 for r in rows[1:])
+    improved = rows[0]["state"] == "cible atteinte" if planned else trend(rows[0]) > 0
+    tradeoff = improved and any(trend(r) < 0 for r in rows[1:])
     return {
+        "trial": trial,
         "observed": observed,
         "changed": changed,
         "blocks": list(dict.fromkeys(blocks)),
@@ -308,6 +400,7 @@ def evaluate(cache, original, fa, fb, cancelled=lambda: False):
     if original["version"] != version(rule) or a["signature"] != signature(cache, fa):
         raise ValueError("A est obsolète. Réévaluer A avant de choisir B.")
     b, stops = snapshot(cache, fb, c, cancelled)
+    b.pop("proposal", None)
     data = {"a": a, "b": b, "criteria": c, "version": version(rule)}
     if c["rule"] in STOP_RULES:
         match_stop(cache, data, fa, fb, stops, cancelled)

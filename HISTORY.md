@@ -1,5 +1,11 @@
 # Notes de version
 
+## 1.0.0rc2 · Lot 1.0-D
+
+- **Synthèse** ouvre le Tuning Advisor sur les contrôles prioritaires et leurs dépendances. Les propositions incompatibles sont écartées avant affichage et export.
+- Les fiches avant/après peuvent conserver une plage de gain validée et la comparer au réglage enregistré sur B, avec les effets secondaires. Les anciennes fiches restent lisibles.
+- [Candidate de test](doc/RC2.md). Les essais positifs de calibration sont synthétiques. Le corpus ne qualifie aucun changement réel.
+
 ## 1.0.0rc2.dev3 · Lot 1.0-C
 
 - Nouvel onglet **Gaz, I et radio** du Tuning Advisor. Mesures conditionnées par régime, liens vers les trames et simulation du TPA classique.

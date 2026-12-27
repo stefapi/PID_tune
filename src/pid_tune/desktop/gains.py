@@ -17,6 +17,7 @@ from .response import label
 from .stop_response import fill
 
 REASONS = {
+    "conflict": "Conflit de réglages",
     "unsupported_firmware": "Firmware hors périmètre",
     "invalid_clock": "Horloge invalide",
     "no_free_flight": "Acro libre absent",
@@ -100,9 +101,17 @@ class GainsPanel(QWidget):
         self.check = QPushButton("Voir le contrôle")
         self.check.clicked.connect(lambda: advisor.follow(self.control))
         row.addWidget(self.check)
+        self.verify = QPushButton("Figer la plage A/B…")
+        self.verify.clicked.connect(self.freeze)
+        row.addWidget(self.verify)
         self.clear()
 
+    def freeze(self):
+        row = self.rows[self.grid.currentRow()]
+        self.advisor.verify_rule(row["axis"], "gain." + row["gain"])
+
     def clear(self):
+        self.verify.setEnabled(False)
         self.grid.setRowCount(0)
         self.title.clear()
         self.detail.clear()
@@ -144,6 +153,9 @@ class GainsPanel(QWidget):
         if index < 0:
             return
         row = self.rows[index]
+        self.verify.setEnabled(
+            bool(row["proposal"]) and self.advisor.selection.currentData() is None
+        )
         gain, axis = row["gain"], row["axis"]
         data = self.context.get(axis, {}).get("gains", {}).get("readings", {})
         self.proofs.clear()

@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def lock_path(version):
-    if "rc" in version and ".dev" in version:
+    if "rc" in version and version != "1.0.0rc1":
         return ROOT / "doc" / f"{version}-candidates.json"
     return (
         ROOT
@@ -84,6 +84,7 @@ def manifest():
         ).hexdigest(),
         "advanced_profile": advisor.advanced.PROFILE,
         "filter_profile": advisor.filters.PROFILE,
+        "synthesis_profile": advisor.synthesis.PROFILE,
         "gain_profile": advisor.gains.PROFILE,
         "gain_calibrations": [rule.revision for rule in advisor.gains.QUALIFIED],
     }
@@ -131,7 +132,9 @@ def coverage(cache):
                 report = advisor.analyze_session(cache, s, "preserve")
                 if report["excluded_events"]:
                     raise ValueError("Cache avec exclusions personnelles")
-                if any(row["proposal"] for row in report["plan"]["gains"]["rows"]):
+                if report["plan"]["synthesis"]["proposals"] or any(
+                    row["proposal"] for row in report["plan"]["gains"]["rows"]
+                ):
                     raise ValueError(
                         "Proposition non attendue sur le corpus de développement"
                     )

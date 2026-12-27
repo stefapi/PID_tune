@@ -2,15 +2,17 @@
 
 PID Tune importe des journaux Blackbox Betaflight dans une application de bureau Qt sous Linux et Windows ou en ligne de commande. Orangebox décode les vols localement. Le rapport JSON détaille les sessions, les champs disponibles, la cadence, les lacunes temporelles et les balayages CHIRP détectés. Le Tuning Advisor hiérarchise les vérifications dans le bureau et dans le rapport CLI. Les directions de réglage restent désactivées.
 
-**1.0.0rc2.dev3 · Gaz, I et radio (1.0-C)** — [Notes de version](HISTORY.md) · [Recette Linux hors ligne](doc/qualification.md#recette-linux-de-la-100rc1)
+**1.0.0rc2 · Synthèse et validation (1.0-D)** — [Notes de version](HISTORY.md) · [Recette Linux hors ligne](doc/qualification.md#recette-linux-de-la-100rc2)
 
-## Essayer la version de développement
+## Essayer la RC2
+
+**Alt+7 → Synthèse** présente les contrôles par priorité et leurs prérequis. Double-cliquer sur une ligne pour examiner les preuves. Le rapport JSON expose les plages et les conflits dans `advisor.plan.synthesis`. [Guide de la RC2](doc/RC2.md) · [Qualification](doc/qualification.md#synthèse-et-validation-10-d).
 
 Dans **Alt+7 → Gaz, I et radio**, examiner le TPA et le Low TPA, l’Anti-Gravity, l’I-Term Relax, le Dynamic Idle et le lissage RC. Sélectionner une ligne TPA pour simuler l’effet d’un taux à une position de gaz donnée. Les contrôles et les facteurs théoriques figurent dans `advisor.plan.advanced` avec `--advisor`. [Résultats et limites du lot 1.0-C](doc/qualification.md#gaz-i-et-radio-10-c).
 
 Dans **Alt+7 → Filtres et RPM**, sélectionner un LPF gyro ou D et une piste mesurée. Choisir un objectif de retard ou d’atténuation pour obtenir une plage théorique en Hz, puis **Simuler la variante…**. Le rapport `--advisor` contient le calcul initial sous `advisor.plan.filters`. Les valeurs personnalisées restent locales au simulateur. [Résultats et limites](doc/qualification.md#filtres-et-rpm-10-b).
 
-Dans **Alt+7 → PID et feedforward**, sélectionner un gain puis **Voir les trames** ou **Voir le contrôle**. Le [guide de test](doc/DEV.md) explique les colonnes. Aucune plage n’est encore qualifiée sur les vols réels. Consulter les [135 décisions du corpus](doc/gains-10a.csv). Pour reproduire la RC1 historique, utiliser la révision `9813749`.
+Dans **Alt+7 → PID et feedforward**, sélectionner un gain puis **Voir les trames** ou **Voir le contrôle**. Le [guide de test](doc/RC2.md) explique les colonnes. Aucune plage n’est encore qualifiée sur les vols réels. Consulter les [135 décisions du corpus](doc/gains-10a.csv). Pour reproduire la RC1 historique, utiliser la révision `9813749`.
 
 ## Essayer la RC et migrer depuis la bêta
 

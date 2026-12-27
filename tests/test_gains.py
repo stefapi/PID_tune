@@ -137,3 +137,76 @@ def test_reject_confounders_noise_and_motor_cost(monkeypatch):
     ):
         monkeypatch.setattr(gains, "QUALIFIED", (replace(cal, trials=trials),))
         assert gains.decisions(s, c, checks)["rows"][2]["proposal"] is None
+
+
+def candidate(monkeypatch, key, axis, ticks):
+    cal, s, c, checks = example("P", ticks)
+    monkeypatch.setattr(gains, "QUALIFIED", (cal,))
+    row = gains.decisions(s, c, checks)["rows"][0]
+    row.update(axis=axis, parameter=key)
+    row["proposal"].update(parameter=key, axes=[axis])
+    return row
+
+
+def test_common_ticks_and_refusals(monkeypatch):
+    from pid_tune.advisor.synthesis import resolve
+
+    key = "shared"
+
+    def rows():
+        return [
+            candidate(monkeypatch, key, a, values)
+            for a, values in zip(AXES, [(30, 31), (29, 30), (30,)])
+        ]
+
+    p = resolve(rows())["proposals"][key]
+    assert p["first_trial"] == p["lower"] == p["upper"] == 30
+    assert p["delta_lower"] == p["delta_upper"] == -2 and len(p["evidence"]) == 2
+    assert resolve(rows()[:2])["conflicts"][key] == "incomplete_axes"
+    for ticks, reason in [((28,), "disjoint"), ((33,), "incompatible")]:
+        group = rows()
+        group[2] = candidate(monkeypatch, key, "yaw", ticks)
+        assert resolve(group)["conflicts"][key] == reason
+        assert all(not r["proposal"] for r in group)
+    group = rows()
+    group[0]["proposal"]["evidence"].pop()
+    assert resolve(group)["conflicts"][key] == "unconfirmed"
+
+
+def test_slider_conflicts(monkeypatch):
+    from pid_tune.advisor.synthesis import resolve
+
+    targets = ["rollPID.P", "pitchPID.P"]
+
+    def slider():
+        return [
+            candidate(monkeypatch, "slider", axis, (34,))
+            | {"slider": True, "targets": targets}
+            for axis in AXES[:2]
+        ]
+
+    assert resolve(slider())["proposals"]["slider"]["first_trial"] == 34
+    rows = [
+        *slider(),
+        candidate(monkeypatch, targets[0], "roll", (34,)),
+        candidate(monkeypatch, "yawPID.P", "yaw", (34,)),
+    ]
+    result = resolve(rows)
+    assert set(result["proposals"]) == {"yawPID.P"}
+    assert set(result["conflicts"]) == {"slider", targets[0]}
+    rows = slider()
+    rows[0]["targets"] = []
+    assert resolve(rows)["conflicts"]["slider"] == "unknown_scope"
+    assert (
+        resolve(
+            [
+                *slider(),
+                {
+                    "parameter": targets[0],
+                    "proposal": None,
+                    "blocked_by": ["mechanical/roll"],
+                },
+            ]
+        )["conflicts"]["slider"]
+        == "blocked"
+    )

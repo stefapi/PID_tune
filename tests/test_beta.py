@@ -134,7 +134,8 @@ def test_prespecified_scoring(beta, tmp_path, monkeypatch, capsys):
 
 @pytest.mark.parametrize("platform", ["linux", "win32"])
 @pytest.mark.parametrize(
-    "kind", ["beta", "rc", "1.0.0rc2.dev1", "1.0.0rc2.dev2", "1.0.0rc2.dev3"]
+    "kind",
+    ["beta", "rc", "1.0.0rc2.dev1", "1.0.0rc2.dev2", "1.0.0rc2.dev3", "1.0.0rc2"],
 )
 def test_checked_package_only(beta, platform, kind, tmp_path):
     import package_beta
@@ -165,10 +166,16 @@ def test_checked_package_only(beta, platform, kind, tmp_path):
         "manifest.json",
         f"{kind}-candidates.json",
         "beta-coverage.csv",
-        *({"filters-10b.csv"} if kind.endswith(("dev2", "dev3")) else set()),
-        *({"advanced-10c.csv"} if kind.endswith("dev3") else set()),
+        *({"filters-10b.csv"} if kind.endswith(("dev2", "dev3", "rc2")) else set()),
+        *({"advanced-10c.csv"} if kind.endswith(("dev3", "rc2")) else set()),
         "LICENSE",
-        *({"DEV.md", "gains-10a.csv"} if ".dev" in kind else {f"{kind.upper()}.md"}),
+        *(
+            {"RC2.md", "gains-10a.csv"}
+            if kind.endswith("rc2")
+            else {"DEV.md", "gains-10a.csv"}
+            if ".dev" in kind
+            else {f"{kind.upper()}.md"}
+        ),
     }
     binary.write_bytes(b"unexpected")
     with pytest.raises(ValueError):

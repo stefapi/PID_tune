@@ -2,6 +2,19 @@
 
 La [préversion 1.0.0a2](../HISTORY.md) couvre les jalons 0.1 et 0.2 du [plan](v1/plan-developpement.md). Le noyau importe les journaux en lecture seule, l’interface Qt permet de vérifier les résultats et d’exporter des sélections natives.
 
+## Synthèse et validation 1.0-D
+
+La [RC2](1.0.0rc2-candidates.json) est une candidate de test. Le rejeu des neuf journaux avec `scripts/qualify_beta.py coverage` reproduit le fichier [de référence](beta-coverage.csv) octet pour octet. Aucune plage validée ne sort de la synthèse. Le registre de calibration reste vide.
+
+| Recette | Vérifications |
+|---|---|
+| T21 et T22 | Présentation Qt et JSON des écarts signés, essais isolés synthétiques sur les cinq gains, refus des entrées hors domaine ou incomplètes. |
+| T23 | Intersection réduite à un cran, refus des axes manquants, plages disjointes, directions opposées, cran non confirmé et recouvrement d’un curseur avec un gain direct. Les masques restent locaux à l’affichage. |
+| T24 | Rejeu des variantes statiques et des refus du modèle. La synthèse ignore les plages simulées. |
+| T25 et T26 | Réglage B dans la plage, hors plage ou inchangé. Baisse de la cible et perte de marge moteur sur données contrôlées. Conservation des versions, refus après changement de contexte ou de règle. |
+
+Les exécutables Linux x64 et Windows x64 sous Wine ont réussi le test intégré sur 256 trames. Les archives ont été vérifiées par SHA-256. Les essais sous Windows natif et la validation indépendante des modifications restent ouverts.
+
 ## Gaz, I et radio 1.0-C
 
 Reproduire le [relevé du lot](advanced-10c.csv) avec `python scripts/audit_advanced.py > build/advanced.csv` puis le comparer au fichier de référence. Le [gel de développement](1.0.0rc2.dev3-candidates.json) identifie le code, le dictionnaire via les sources et les résultats de l’audit. Les sept sessions récentes fournissent chacune quinze contrôles. Les deux sessions historiques sont hors périmètre.
@@ -72,9 +85,9 @@ Pour chaque contexte, définir avant l’analyse le critère utile, son effet mi
 
 La revue doit confirmer chaque cran retenu sur des paires indépendantes, vérifier les limites du firmware et la couverture, puis versionner les données de calibration et leurs références. Pour D Max, documenter son activation effective. Le registre de production reste vide dans l’intervalle. Les scénarios de `tests/test_gains.py` vérifient le calcul sur données fictives et ne qualifient aucun réglage.
 
-## Recette Linux de la 1.0.0rc1
+## Recette Linux de la 1.0.0rc2
 
-Les [quatre essais](recette-linux-rc1.json) utilisent le journal complet `20250907_aosmini_00.bbl` monté sous le nom `Vol été.bbl`. Le binaire extrait retrouve 507 783 trames, 64 événements, trois rebonds candidats en roulis et 22 cartes sans direction de réglage. La première vérification concerne le filtrage RPM en roulis. Le fichier original conserve son empreinte.
+Les [quatre essais de la RC2](recette-linux-rc2.json) reprennent la [recette RC1](recette-linux-rc1.json) et utilisent le journal complet `20250907_aosmini_00.bbl` monté sous le nom `Vol été.bbl`. Le binaire extrait retrouve 507 783 trames, 64 événements, trois rebonds candidats en roulis et 22 cartes sans direction de réglage. La première vérification concerne le filtrage RPM en roulis. Le fichier original conserve son empreinte.
 
 | Bibliothèque | Première ouverture | Après fermeture et relance |
 |---|---|---|
@@ -85,12 +98,12 @@ Chaque passage vérifie la version, le statut et l’empreinte du journal dans l
 
 ### Reproduire la recette
 
-Utiliser un hôte Linux x86-64 de type Debian avec Git, Bubblewrap autorisé à isoler les espaces de noms, `ldd`, la locale C.utf8, Fontconfig, DejaVu et l’environnement de bureau du projet. Conserver l’historique Git incluant `8d02870`. Placer dans `dist/` les archives Linux de `1.0.0b1.dev5` et de `1.0.0rc1` avec leurs fichiers `.sha256`. Au besoin, reconstruire la bêta dans un répertoire de travail distinct à cette révision. Pour chaque version, exécuter successivement `python scripts/build_desktop.py`, `python scripts/check_desktop.py` et `python scripts/package_beta.py linux` dans son environnement, puis rassembler les archives et leurs empreintes côté RC.
+Utiliser un hôte Linux x86-64 de type Debian avec Git, Bubblewrap autorisé à isoler les espaces de noms, `ldd`, la locale C.utf8, Fontconfig, DejaVu et l’environnement de bureau du projet. Conserver l’historique Git incluant `8d02870`. Placer dans `dist/` les archives Linux de `1.0.0b1.dev5` et de `1.0.0rc2` avec leurs fichiers `.sha256`. Au besoin, reconstruire la bêta dans un répertoire de travail distinct à cette révision. Pour chaque version, exécuter successivement `python scripts/build_desktop.py`, `python scripts/check_desktop.py` et `python scripts/package_beta.py linux` dans son environnement, puis rassembler les archives et leurs empreintes côté RC.
 
 ```bash
 mkdir -p build
 python scripts/qualify_beta.py check
-python scripts/check_release.py > build/acceptance-rc1.json
+python scripts/check_release.py > build/acceptance-rc2.json
 ```
 
 Le pilote utilise Python sur l’hôte pour préparer une bibliothèque temporaire et vérifier les résultats. Les exécutables tournent sans réseau, sans interpréteur Python ou Node installé dans leur racine et sans accès à la bibliothèque personnelle. Qt fonctionne hors écran avec le noyau et des bibliothèques système de l’hôte. Un essai manuel sur poste graphique vierge reste nécessaire. Le paquet Windows a décodé 256 trames sous Wine. Windows natif et la validation indépendante des règles restent à qualifier.

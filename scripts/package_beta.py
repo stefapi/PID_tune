@@ -13,7 +13,13 @@ from qualify_beta import ROOT, digest, lock_path, verify
 def package(dist: Path, platform: str, locked: dict):
     version = locked["version"]
     guide = (
-        "BETA.md" if "rc" not in version else "DEV.md" if ".dev" in version else "RC.md"
+        "BETA.md"
+        if "rc" not in version
+        else "DEV.md"
+        if ".dev" in version
+        else "RC.md"
+        if version == "1.0.0rc1"
+        else "RC2.md"
     )
     windows = platform == "win32"
     binary = dist / ("PIDTune.exe" if windows else "PIDTune")
@@ -37,7 +43,7 @@ def package(dist: Path, platform: str, locked: dict):
             ROOT / "doc" / guide,
             lock_path(version),
             ROOT / "doc/beta-coverage.csv",
-            *([ROOT / "doc/gains-10a.csv"] if guide == "DEV.md" else []),
+            *([ROOT / "doc/gains-10a.csv"] if guide in ("DEV.md", "RC2.md") else []),
             *([ROOT / "doc/filters-10b.csv"] if "filter_audit" in locked else []),
             *([ROOT / "doc/advanced-10c.csv"] if "advanced_audit" in locked else []),
         ]

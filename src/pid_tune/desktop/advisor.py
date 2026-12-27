@@ -197,6 +197,23 @@ class AdvisorDialog(QDialog):
         self.pages.addTab(self.filter_panel, "Filtres et RPM")
         self.advanced = AdvancedPanel(self)
         self.pages.addTab(self.advanced, "Gaz, I et radio")
+        self.overview = QWidget()
+        self.pages.addTab(self.overview, "Synthèse")
+        overview = QVBoxLayout(self.overview)
+        self.verdict = label()
+        self.verdict.setWordWrap(True)
+        overview.addWidget(self.verdict)
+        self.priorities = table(["Contrôle", "Décision", "Prérequis"])
+        overview.addWidget(self.priorities, 1)
+        self.priorities.cellDoubleClicked.connect(
+            lambda i, _: self.follow(self.plan["order"][i])
+        )
+        self.inspect_button = QPushButton("Examiner le contrôle sélectionné")
+        self.inspect_button.clicked.connect(
+            lambda: self.follow(self.plan["order"][self.priorities.currentRow()])
+        )
+        overview.addWidget(self.inspect_button)
+        self.pages.setCurrentWidget(self.overview)
         if focus:
             self.pages.setCurrentIndex(1)
         layout = QVBoxLayout(controls)
@@ -332,6 +349,35 @@ class AdvisorDialog(QDialog):
         self.by_id = {identity(c): c for c in self.report["cards"]}
         self.refresh()
         self.show_tables()
+        result = self.plan["synthesis"]
+        lines = [
+            f"{key} · {p['current']} → {p['lower']} à {p['upper']} {p['unit']} · Δ {p['delta_lower']:+} à {p['delta_upper']:+} · premier essai {p['first_trial']}"
+            for key, p in result["proposals"].items()
+        ]
+        if not lines:
+            lines.append(
+                "Aucune plage qualifiée pour ce vol. Les simulations de filtres et de TPA restent théoriques."
+            )
+        if result["conflicts"]:
+            lines.append("Conflits · " + ", ".join(result["conflicts"]))
+        lines.append(
+            "Tous les axes et contrôles, y compris les contrôles masqués. Une inspection recommandée ne prescrit aucun changement."
+        )
+        self.verdict.setText("\n".join(lines))
+        fill(
+            self.priorities,
+            [
+                [
+                    self.describe(k),
+                    STATES[item["status"]],
+                    ", ".join(self.describe(b) for b in item["blocked_by"]) or "—",
+                ]
+                for k in self.plan["order"]
+                for item in [self.plan["checks"][k]]
+            ],
+        )
+        self.inspect_button.setEnabled(bool(self.plan["order"]))
+        self.priorities.selectRow(0)
 
     def show_tables(self):
         if self.report:
@@ -345,6 +391,9 @@ class AdvisorDialog(QDialog):
         self.selection.setEnabled(False)
         self.objective.setEnabled(False)
         self.report = None
+        self.priorities.setRowCount(0)
+        self.inspect_button.setEnabled(False)
+        self.verdict.setText("Calcul des preuves de la session…")
         self.gains.clear()
         self.advanced.clear("Calcul des preuves de la session…")
         self.filter_panel.clear("Calcul des preuves de la session…")
@@ -375,6 +424,7 @@ class AdvisorDialog(QDialog):
         else:
             self.advanced.clear(job.error or "Analyse indisponible")
             self.filter_panel.clear(job.error or "Analyse indisponible")
+            self.verdict.setText(job.error or "Analyse indisponible")
             self.gains.title.setText(job.error or "Analyse indisponible")
             self.status.setText(job.error or "Analyse indisponible")
 
@@ -513,16 +563,19 @@ class AdvisorDialog(QDialog):
         dialog.deleteLater()
 
     def open_check(self):
+        card = self.rows[self.grid.currentRow()]
+        self.verify_rule(card["scope"]["axis"], card["rule_id"])
+
+    def verify_rule(self, axis, rule):
         from .checks import open_checks
 
-        card = self.rows[self.grid.currentRow()]
         target = open_checks(
             self,
             self.explorer.cache,
             self.panel.sessions or [self.session],
             (self.session["sha256"], self.session["offset"]),
-            AXES.index(card["scope"]["axis"]),
-            card["rule_id"],
+            AXES.index(axis),
+            rule,
         )
 
         if target:
