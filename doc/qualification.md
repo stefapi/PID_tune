@@ -704,6 +704,8 @@ Les deux anciens journaux restent exclus du suivi faute de consigne. Les sept mo
 
 ## Identification causale FIR et Wiener
 
+Pour la simulation de nouveaux gains, voir l’[étude de boucle fermée sans CHIRP](identification-boucle-fermee.md) et ses résultats sur les sept journaux modernes.
+
 **Décision T28, lot 0.5-D.** Le FIR reste au banc. Sur 15 couples session–axe évaluables en vol, il prédit mieux le gyro qu’une consigne retardée dans 12 cas. Il crée pourtant un faux dépassement sur les 15 essais de retard pur sans bruit. Aucun chiffre de réponse indicielle de ce banc ne rejoint l’interface ou le conseiller.
 
 ### Reproduire les mesures
