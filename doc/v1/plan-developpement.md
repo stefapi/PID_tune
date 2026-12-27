@@ -198,6 +198,8 @@ La RC1 reste la référence des contrôles exploratoires. Son moteur ne produit 
 | 1.0-C · Autres réglages | Examiner TPA, Anti-Gravity, I-Term Relax, Dynamic Idle et radio. Vérifier les régimes requis, les unités du firmware et les limites de qualification par paramètre. |
 | 1.0-D · Synthèse et validation | Résoudre les conflits entre axes, gains et curseurs. Figer plages et écarts dans F21, comparer le réglage réel de B et les effets secondaires. Rejouer T21–T26 avec cas positifs et refus, puis reconstruire la candidate. |
 
+**1.0-A en cours · `1.0.0rc2.dev1`.** Le contrat des fourchettes et les vues Qt et JSON sont intégrés. La [recette des neuf journaux](../qualification.md#pid-et-feedforward-10-a) ne trouve aucun changement de gain isolé. Le critère de qualification indépendante reste ouvert. Aucune recommandation numérique réelle n’est activée.
+
 #### Recette de publication
 
 1. Installer la RC sur poste Linux vierge sans environnement Python ou Node préinstallé. Tester hors ligne l’import, le calcul, l’export, la fermeture et la migration depuis la bêta.

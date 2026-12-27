@@ -2147,6 +2147,14 @@ def test_dashboard_proofs_and_return(tmp_path, app, monkeypatch):
 
     dialog = AdvisorDialog(w.diagnostics, d.results["advisor"])
     dialog.show()
+    assert dialog.pages.currentWidget() is dialog.gains
+    assert dialog.gains.grid.rowCount() == 15
+    assert dialog.gains.grid.item(0, 2).text() == "33"
+    assert dialog.gains.grid.item(4, 2).text() == "0"
+    assert dialog.gains.proofs.count() > 0
+    assert dialog.gains.check.isEnabled()
+    dialog.gains.check.click()
+    assert dialog.pages.currentIndex() == 1
     assert dialog.primary == identity(seen[0]) == "notches.rpm/roll"
     dialog.toggle.click()
     dialog.follow("pid.stop/roll")
@@ -2183,6 +2191,7 @@ def test_dashboard_proofs_and_return(tmp_path, app, monkeypatch):
         app.processEvents()
         assert dialog.report["frames"] == (405000, 487000)
         assert len(dialog.rows) == 7
+        assert dialog.gains.grid.rowCount() == 5
         assert all(
             405000 <= p["anchor"] < 487000 for p in dialog.report["passages"].values()
         )

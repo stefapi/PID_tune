@@ -12,7 +12,9 @@ from PySide6.QtWidgets import (
     QMenu,
     QPlainTextEdit,
     QPushButton,
+    QTabWidget,
     QVBoxLayout,
+    QWidget,
 )
 
 from ..advisor import inspect_session
@@ -21,6 +23,7 @@ from ..analysis.chain import chain
 from ..blackbox.settings import AXES
 from ..storage.annotations import exclude_pair
 from .events import NAMES, EventWorker
+from .gains import GainsPanel
 from .maneuvers import table
 from .paired_stops import PairDialog
 from .response import label
@@ -180,6 +183,17 @@ class AdvisorDialog(QDialog):
         self.summary = label()
         self.summary.setObjectName("eyebrow")
         layout.addWidget(self.summary)
+        shared = QHBoxLayout()
+        layout.addLayout(shared)
+        self.pages = QTabWidget()
+        layout.addWidget(self.pages, 1)
+        self.gains = GainsPanel(self)
+        self.pages.addTab(self.gains, "PID et feedforward")
+        controls = QWidget()
+        self.pages.addTab(controls, "Contrôles et filtres")
+        if focus:
+            self.pages.setCurrentIndex(1)
+        layout = QVBoxLayout(controls)
         filters = QHBoxLayout()
         layout.addLayout(filters)
         self.filters = []
@@ -195,7 +209,7 @@ class AdvisorDialog(QDialog):
             box.addItem(title, None)
             for value, name in items.items():
                 box.addItem(name, value)
-            filters.addWidget(box)
+            (shared if title == "Tous axes" else filters).addWidget(box)
             self.filters.append(box)
         self.objective = QComboBox()
         self.objective.addItem("Lacet · sans objectif", None)
@@ -217,7 +231,7 @@ class AdvisorDialog(QDialog):
                 self.selection.setCurrentIndex(1)
         if selected:
             self.filters[1].setCurrentIndex(1 + self.explorer.axis.currentIndex())
-        scope.addWidget(self.selection)
+        shared.addWidget(self.selection, 1)
         self.blockers = QPushButton("Prérequis et liens")
         self.dependencies = QMenu(self.blockers)
         self.blockers.setMenu(self.dependencies)
@@ -230,6 +244,7 @@ class AdvisorDialog(QDialog):
         scope.addWidget(self.first)
         for box in self.filters:
             box.currentIndexChanged.connect(self.refresh)
+        self.filters[1].currentIndexChanged.connect(self.show_gains)
         self.objective.currentIndexChanged.connect(self.start)
         self.selection.currentIndexChanged.connect(self.start)
         top = QHBoxLayout()
@@ -294,7 +309,7 @@ class AdvisorDialog(QDialog):
             setattr(self, key, button)
         note = label()
         note.setText(
-            "¹ Liens vers un geste comparable sans le phénomène observé. Un geste peut servir plusieurs fois. Vérifications exploratoires en Acro libre, sans direction de réglage."
+            "¹ Liens vers un geste comparable sans le phénomène observé. Un geste peut servir plusieurs fois. Contrôles exploratoires en Acro libre. Voir les propositions dans PID et feedforward."
         )
         layout.addWidget(note)
         if prepared:
@@ -310,6 +325,11 @@ class AdvisorDialog(QDialog):
         self.plan = self.report["plan"]
         self.by_id = {identity(c): c for c in self.report["cards"]}
         self.refresh()
+        self.show_gains()
+
+    def show_gains(self):
+        if self.report:
+            self.gains.present(self.report, self.filters[1].currentData())
 
     def start(self):
         if self.worker:
@@ -317,6 +337,8 @@ class AdvisorDialog(QDialog):
         self.selection.setEnabled(False)
         self.objective.setEnabled(False)
         self.report = None
+        self.gains.clear()
+        self.gains.title.setText("Calcul des preuves de la session…")
         self.refresh()
         self.status.setText("Calcul des preuves de la session…")
         self.worker = EventWorker(
@@ -341,6 +363,7 @@ class AdvisorDialog(QDialog):
         elif job.result:
             self.present(job.result)
         else:
+            self.gains.title.setText(job.error or "Analyse indisponible")
             self.status.setText(job.error or "Analyse indisponible")
 
     def done(self, result):
@@ -458,6 +481,7 @@ class AdvisorDialog(QDialog):
         self.follow(self.primary)
 
     def follow(self, key):
+        self.pages.setCurrentIndex(1)
         for box in self.filters:
             box.setCurrentIndex(0)
         card = self.by_id[key]

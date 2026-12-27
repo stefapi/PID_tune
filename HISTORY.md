@@ -1,5 +1,11 @@
 # Notes de version
 
+## 1.0.0rc2.dev1 · Lot 1.0-A en cours
+
+- Tableau par axe pour P, I, D, D Max et feedforward, avec valeurs enregistrées, mesures, accès aux trames et contrôles prioritaires.
+- Contrat JSON des propositions, des écarts signés et du premier essai. Tests sur essais synthétiques isolés.
+- [Qualification sur le corpus](doc/qualification.md#pid-et-feedforward-10-a) en attente de vols indépendants à changement unique. Aucune plage réelle activée.
+
 ## 1.0.0rc1 · Première candidate de test
 
 - Archives Linux et Windows avec manifeste et [guide de sauvegarde et de retour à la bêta](doc/RC.md).

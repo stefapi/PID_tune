@@ -11,8 +11,8 @@ from ..analysis.tracking import tracking
 from ..blackbox.settings import AXES, DICTIONARY_VERSION
 from ..storage.annotations import Identity, history
 from ..storage.profiles import rpm_view
+from . import gains, plan
 from . import observations as obs
-from . import plan
 from .controls import STOP_RULES, passages
 from .rules import FIRMWARE, PROFILE, RULES, Observation, evaluate
 
@@ -54,7 +54,7 @@ def snapshot(cache, s, cancelled, publish=None, context=None):
         axis = result.axis
         spec = report.spectra.get(axis)
         if context is not None:
-            extra = {}
+            extra = {"gains": gains.measurements(data, result, items)}
             contribution = result.contributions
             if (
                 contribution
@@ -215,6 +215,8 @@ def inspect_session(
             entry["revision"] = hashlib.sha256(
                 json.dumps(payload, sort_keys=True, allow_nan=False).encode()
             ).hexdigest()
+    decisions = plan.build(cards, sources, context)
+    decisions["gains"] = gains.decisions(session, context, decisions["checks"])
     return {
         "profile": PROFILE,
         "firmware_scope": FIRMWARE,
@@ -226,7 +228,7 @@ def inspect_session(
         "cards": cards,
         "frames": frames,
         "context": context,
-        "plan": plan.build(cards, sources, context),
+        "plan": decisions,
         "evidence": evidence,
         "passages": sources,
         "witness_profile": witness_ranking.PROFILE,

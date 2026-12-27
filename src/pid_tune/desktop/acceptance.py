@@ -44,7 +44,9 @@ def exercise(window, directory: Path):
             rebounds=stops["roll"].rebounds,
             first=advisor["plan"]["first"],
             cards=len(advisor["cards"]),
-            directions=sum(c["direction"] is not None for c in advisor["cards"]),
+            directions=sum(
+                row["proposal"] is not None for row in advisor["plan"]["gains"]["rows"]
+            ),
             profile=flight.uid,
             annotations=len(annotations.history(window.cache, session)),
             checks=[(r.uid, r.revision) for r in checks.records(window.cache)],

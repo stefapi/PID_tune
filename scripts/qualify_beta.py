@@ -18,11 +18,19 @@ from pid_tune.blackbox.settings import AXES
 from pid_tune.importer import Library
 
 ROOT = Path(__file__).resolve().parents[1]
-LOCK = (
-    ROOT
-    / "doc"
-    / ("rc-candidates.json" if "rc" in __version__ else "beta-candidates.json")
-)
+
+
+def lock_path(version):
+    if "rc" in version and ".dev" in version:
+        return ROOT / "doc" / f"{version}-candidates.json"
+    return (
+        ROOT
+        / "doc"
+        / ("rc-candidates.json" if "rc" in version else "beta-candidates.json")
+    )
+
+
+LOCK = lock_path(__version__)
 CACHE = ROOT / "build/beta09d"
 
 
@@ -65,6 +73,11 @@ def manifest():
             for r in RULES
         ],
         "qualified_directions": [],
+        "gain_audit": hashlib.sha256(
+            (ROOT / "doc/gains-10a.csv").read_bytes().replace(b"\r\n", b"\n")
+        ).hexdigest(),
+        "gain_profile": advisor.gains.PROFILE,
+        "gain_calibrations": [rule.revision for rule in advisor.gains.QUALIFIED],
     }
 
 
@@ -110,6 +123,10 @@ def coverage(cache):
                 report = advisor.analyze_session(cache, s, "preserve")
                 if report["excluded_events"]:
                     raise ValueError("Cache avec exclusions personnelles")
+                if any(row["proposal"] for row in report["plan"]["gains"]["rows"]):
+                    raise ValueError(
+                        "Proposition non attendue sur le corpus de développement"
+                    )
                 for c in report["cards"]:
                     if c["direction"] is not None:
                         raise ValueError("Direction non qualifiée")

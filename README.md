@@ -2,11 +2,15 @@
 
 PID Tune importe des journaux Blackbox Betaflight dans une application de bureau Qt sous Linux et Windows ou en ligne de commande. Orangebox décode les vols localement. Le rapport JSON détaille les sessions, les champs disponibles, la cadence, les lacunes temporelles et les balayages CHIRP détectés. Le Tuning Advisor hiérarchise les vérifications dans le bureau et dans le rapport CLI. Les directions de réglage restent désactivées.
 
-**1.0.0rc1 · Première candidate de test** — [Notes de version](HISTORY.md) · [Recette Linux hors ligne](doc/qualification.md#recette-linux-de-la-100rc1)
+**1.0.0rc2.dev1 · PID et feedforward (1.0-A)** — [Notes de version](HISTORY.md) · [Recette Linux hors ligne](doc/qualification.md#recette-linux-de-la-100rc1)
+
+## Essayer la version de développement
+
+Dans **Alt+7 → PID et feedforward**, sélectionner un gain puis **Voir les trames** ou **Voir le contrôle**. Le [guide de test](doc/DEV.md) explique les colonnes. Aucune plage n’est encore qualifiée sur les vols réels. Consulter les [135 décisions du corpus](doc/gains-10a.csv). Pour reproduire la RC1 historique, utiliser la révision `9813749`.
 
 ## Essayer la RC et migrer depuis la bêta
 
-Les archives autonomes de la RC1 sont produites dans `dist/`. Chaque archive contient l’exécutable, la licence, le [guide de démarrage](doc/RC.md), le gel des candidats, les effectifs et un manifeste. Les journaux d’exemple restent dans le dépôt. La [qualification](doc/qualification.md#bêta-de-test) distingue les effectifs du développement et les scores indépendants encore indisponibles.
+Les archives autonomes de la version courante sont produites dans `dist/`. Chaque archive contient l’exécutable, la licence, le guide de démarrage de la version, le gel des candidats, les effectifs et un manifeste. Les journaux d’exemple restent dans le dépôt. La [qualification](doc/qualification.md#bêta-de-test) distingue les effectifs du développement et les scores indépendants encore indisponibles.
 
 Avant de migrer, fermer la bêta et sauvegarder le dossier de cache entier. Essayer la RC sur une copie avec `--cache`. Les essais automatisés couvrent Linux isolé et un démarrage sous Wine. La validation sur poste graphique vierge et sous Windows natif reste ouverte.
 
@@ -86,7 +90,9 @@ Dans **Diagnostics**, analyser la session et sélectionner un passage associé �
 
 Ouvrir **Alt+7**. Depuis Courbes, l’Advisor reprend l’axe et le cadrage actif. Depuis le tableau de bord, sélectionner la cellule Advisor de l’axe voulu pour retrouver les mesures de la session entière. Le calcul porte sur les intersections avec les segments Acro libres. L’objectif de lacet est facultatif.
 
-**Premier contrôle** enlève les filtres de la liste et sélectionne la première vérification visible. Une vérification recommandée consiste à examiner les preuves. Une hypothèse à confirmer demande un contrôle supplémentaire. Une préférence est optionnelle. Les données insuffisantes sont séparées des mesures exploitables sans écart.
+L’onglet **PID et feedforward** indique les valeurs enregistrées et les conditions qui empêchent une proposition. Le JSON de `--advisor` contient les mêmes lignes sous `advisor.plan.gains.rows`. Les preuves se trouvent sous `advisor.context.<axe>.gains.readings`.
+
+Dans **Contrôles et filtres**, **Premier contrôle** enlève les filtres de la liste et sélectionne la première vérification visible. Une vérification recommandée consiste à examiner les preuves. Une hypothèse à confirmer demande un contrôle supplémentaire. Une préférence est optionnelle. Les données insuffisantes sont séparées des mesures exploitables sans écart.
 
 Sur une ligne bloquée, ouvrir **Prérequis et liens**. On peut retrouver un contrôle masqué, examiner la puissance du D ou une piste mécanique et confronter les mesures d’un réglage commun. Le masquage change uniquement la liste affichée.
 

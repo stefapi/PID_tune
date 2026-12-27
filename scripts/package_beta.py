@@ -7,10 +7,14 @@ import tempfile
 import zipfile
 from pathlib import Path
 
-from qualify_beta import ROOT, digest, verify
+from qualify_beta import ROOT, digest, lock_path, verify
 
 
 def package(dist: Path, platform: str, locked: dict):
+    version = locked["version"]
+    guide = (
+        "BETA.md" if "rc" not in version else "DEV.md" if ".dev" in version else "RC.md"
+    )
     windows = platform == "win32"
     binary = dist / ("PIDTune.exe" if windows else "PIDTune")
     receipt = json.loads(
@@ -30,14 +34,10 @@ def package(dist: Path, platform: str, locked: dict):
         files = [
             binary,
             ROOT / "LICENSE",
-            ROOT / ("doc/RC.md" if "rc" in locked["version"] else "doc/BETA.md"),
-            ROOT
-            / (
-                "doc/rc-candidates.json"
-                if "rc" in locked["version"]
-                else "doc/beta-candidates.json"
-            ),
+            ROOT / "doc" / guide,
+            lock_path(version),
             ROOT / "doc/beta-coverage.csv",
+            *([ROOT / "doc/gains-10a.csv"] if guide == "DEV.md" else []),
         ]
         manifest = work / "manifest.json"
         manifest.write_text(

@@ -384,6 +384,14 @@ Chaque règle déclare son identifiant et sa révision, famille, versions de fir
 5. Ordonner le graphe par dépendances, puis priorité de famille F19, sévérité observée, confiance et identifiant stable. Rejeter les cycles de règles en test. Si un cycle apparaît avec les données, bloquer son groupe et exposer le motif sans direction. Masquer une carte est une préférence d’affichage, distincte de l’exclusion d’une preuve et du traitement d’un blocage.
 6. Valider le résultat avant publication. Une direction exige une règle qualifiée, le statut recommandé ou optionnel, une portée connue, des preuves vérifiables et zéro blocage. Sans couverture, ne jamais conclure « conserver ». Les cas non couverts sont listés même quand les autres familles sont satisfaisantes.
 
+#### Lot 1.0-A · contrat intégré
+
+`advisor.gains` rattache les mesures de suivi F18 et la marge minimale des arrêts complets à chaque axe. Les effectifs et une plage représentative sont disponibles dans `context[axis].gains.readings`. Le plan `acro-inspections-v2` conserve les contrôles de la RC1 et ajoute `gains.rows` au format `acro-gains-v1`. Chaque gain porte une valeur actuelle, la cible, les prérequis, les limites, la révision de calibration éventuelle et une proposition nullable. Le tableau Qt consomme directement ce résultat.
+
+La clé de configuration inclut le profil de calcul, le dictionnaire, le firmware, la carte, le nom du drone et les paramètres décodés. Les essais revus fournissent des écarts B moins A par cran. Le moteur contrôle le domaine, la couverture, les identifiants distincts des sources, l’unicité du gain déclaré modifié et les tolérances. Les mesures à réduire sont l’erreur RMS pour P, l’écart résiduel de I, le rebond pour D et D Max, et l’erreur en attaque pour F. Une baisse de marge moteur constitue une dégradation. Un cran exige à la fois calibration et validation. Les trous dans la plage interdisent toute interpolation.
+
+Le registre est interne et vide à ce stade. Le rapprochement des vols, la comparabilité des gestes, les limites firmware et l’activation de D Max restent à documenter lors de la revue de chaque calibration. Le script d’audit ne qualifie pas les paires automatiquement.
+
 #### Fourchettes de réglage · cible V1 après RC1
 
 Conserver le contrat des observations de la RC1. Ajouter au plan de décision versionné un champ nullable `proposal`, produit par le noyau commun à Qt et au JSON. Une proposition contient `parameter`, `axes`, `unit`, `current`, `direction`, `lower`, `upper`, `delta_lower`, `delta_upper`, `first_trial`, les preuves des bornes et la révision de calibration. Figer ces éléments dans A avec les critères de vérification. Lire les anciennes fiches sans reconstruire de proposition a posteriori.

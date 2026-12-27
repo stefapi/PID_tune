@@ -5,7 +5,7 @@ from graphlib import TopologicalSorter
 
 from ..blackbox.settings import AXES
 
-PROFILE = "acro-inspections-v1"
+PROFILE = "acro-inspections-v2"
 ORDER = (
     "notches.rpm",
     "motors.low",

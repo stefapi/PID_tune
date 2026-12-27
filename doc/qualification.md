@@ -2,6 +2,25 @@
 
 La [préversion 1.0.0a2](../HISTORY.md) couvre les jalons 0.1 et 0.2 du [plan](v1/plan-developpement.md). Le noyau importe les journaux en lecture seule, l’interface Qt permet de vérifier les résultats et d’exporter des sélections natives.
 
+## PID et feedforward 1.0-A
+
+La version `1.0.0rc2.dev1` expose quinze lignes par session. Le [relevé complet](gains-10a.csv) a été obtenu avec `python scripts/audit_gains.py > build/gains.csv`. Le script utilise un cache dédié, traite les neuf journaux, vérifie la sérialisation JSON stricte et affiche les différences de gains entre enregistrements de même nom, carte et firmware. Cette présélection ne certifie pas l’identité physique du matériel.
+
+| Motif principal | Décisions |
+|---|---:|
+| Contrôle préalable sur l’axe | 67 |
+| Gain enregistré à zéro | 38 |
+| Firmware historique hors périmètre | 30 |
+| Proposition numérique | 0 |
+
+La comparaison des quinze gains sur les quatre paires candidates donne zéro différence sur une paire AOS Mini, six sur chacune des deux autres paires AOS Mini et six sur FlipMini. Aucun effet ne peut être attribué à un changement isolé. Le seul journal récent avec feedforward actif est `8.bbl`. Le [gel de développement](1.0.0rc2.dev1-candidates.json) ne contient aucune calibration validée. Lever un contrôle préalable ne suffit donc pas à faire apparaître une fourchette.
+
+### Qualification à poursuivre
+
+Pour chaque contexte, définir avant l’analyse le critère utile, son effet minimal, les tolérances des indicateurs secondaires et le domaine de mesure. Mesurer la dispersion à réglages constants. Documenter la configuration complète, le matériel et les conditions de vol. Séparer les vols de calibration et de validation, comparer des gestes de même régime et vérifier que seul le réglage examiné a changé. Contrôler aussi les paramètres absents des en-têtes et les effets des curseurs. Les mesures d’une sélection ne prouvent pas à elles seules la causalité du gain.
+
+La revue doit confirmer chaque cran retenu sur des paires indépendantes, vérifier les limites du firmware et la couverture, puis versionner les données de calibration et leurs références. Pour D Max, documenter son activation effective. Le registre de production reste vide dans l’intervalle. Les scénarios de `tests/test_gains.py` vérifient le calcul sur données fictives et ne qualifient aucun réglage.
+
 ## Recette Linux de la 1.0.0rc1
 
 Les [quatre essais](recette-linux-rc1.json) utilisent le journal complet `20250907_aosmini_00.bbl` monté sous le nom `Vol été.bbl`. Le binaire extrait retrouve 507 783 trames, 64 événements, trois rebonds candidats en roulis et 22 cartes sans direction de réglage. La première vérification concerne le filtrage RPM en roulis. Le fichier original conserve son empreinte.
