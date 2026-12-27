@@ -1,6 +1,6 @@
 # V35 expérimentale — innovations moteur, filtres temporels et risque
 
-[Innovations](../scripts/innovations.py) · [Filtres](../scripts/temporal_notches.py) · [Risque](../scripts/pid_risk.py) · [Tests](../tests/test_innovations.py) · [V34](vibration.md)
+[Innovations](../scripts/innovations.py) · [Filtres](../scripts/temporal_notches.py) · [Risque](../scripts/pid_risk.py) · [Tests](../tests/test_innovations.py) · [V34](vibration.md) · [V36](transfer36.md)
 
 **Décision.** La simulation temporelle améliore la reconstruction du gyro entre 60 et 300 Hz sur les 21 couples vol–axe. Les innovations moteur ajoutent peu de pouvoir prédictif à l’historique disponible. Aucun des 111 profils du front V34 ne satisfait le contrôle conjoint sur les gestes réservés. Le Tuning Advisor reste inchangé.
 

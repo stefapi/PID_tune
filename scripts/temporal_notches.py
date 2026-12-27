@@ -37,17 +37,17 @@ def smooth(x, cutoff, rate):
     return out
 
 
-def rpm(f, b):
+def rpm(f, b, interpolate=upsample):
     h = f.h
     rate = 1 / f.ctrl.dt
     if abs(rate / f.rate - 2) > 0.03:
         raise ValueError("expected two PID updates per logged sample")
     speed = smooth(
-        upsample(b[10:14]) * 100 / (60 * f.ctrl.pairs),
+        interpolate(b[10:14]) * 100 / (60 * f.ctrl.pairs),
         float(h["rpm_filter_lpf_hz"]),
         rate,
     )
-    x = upsample(b[-3:])
+    x = interpolate(b[-3:])
     low = float(h["rpm_filter_min_hz"])
     fade = float(h["rpm_filter_fade_range_hz"])
     weights = np.array(h["rpm_filter_weights"].split(","), float) / 100
@@ -93,8 +93,8 @@ def tracks(x, h, rate):
     return smooth(centers, 15, rate), smooth(weights, 15, rate)
 
 
-def replay(f, b):
-    filtered = rpm(f, b)
+def replay(f, b, interpolate=upsample):
+    filtered = rpm(f, b, interpolate)
     rate = 1 / f.ctrl.dt
     centers, weights = tracks(filtered, f.h, rate)
     y = filtered
