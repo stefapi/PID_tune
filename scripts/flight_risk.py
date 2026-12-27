@@ -40,15 +40,19 @@ class Regimes:
 def identify_regimes(t):
     r = t.record
     b = r.blocks[:, r.groups % 5 < 3]
+    return local_models(b, r.fit, t.models[1], r.axis)
+
+
+def local_models(b, fit, model, axis):
     x = collective(b)
     split = np.median(x)
-    w = adaptive_weights(r.fit.predict(b), r.fit.center)
+    w = adaptive_weights(fit.predict(b), fit.center)
     bodies = []
     for high in (False, True):
         # Soft pooling prevents poorly excited regimes from losing identifiability.
         weights = w * np.where((x > split) == high, 1.0, 0.25)
-        bodies.append(refit(t.models[1], b, r.axis, weights))
-    return Regimes(split, tuple(bodies), r.fit.weighted)
+        bodies.append(refit(model, b, axis, weights))
+    return Regimes(split, tuple(bodies), fit.weighted)
 
 
 def bootstrap(groups, draws, seed):

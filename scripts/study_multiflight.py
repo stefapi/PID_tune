@@ -28,18 +28,20 @@ from pid_tune.blackbox.settings import AXES
 from pid_tune.importer import Library
 
 
-def load():
+def load(*, channels=()):
     cache = ROOT / "build/closed-loop"
     flights = []
     sessions = {}
     with closing(Library(cache)) as library:
         for path in sorted((ROOT / "data/blackbox/chirp").glob("*.bbl")):
             s = library.import_file(path)["sessions"][0]
+            if not all(k in s["fields"] for k in channels):
+                continue
             sessions[path.name] = s
             names = [f"{k}[{i}]" for i in range(3) for k in FIELDS] + [
                 f"{k}[{i}]" for i in range(4) for k in ("motorPercent", "eRPM")
             ]
-            data = Traces(cache / s["arrow"], s, [*names, "motorMargin"])
+            data = Traces(cache / s["arrow"], s, [*names, "motorMargin", *channels])
             for j, axis in enumerate(AXES):
                 if not all(f"{k}[{j}]" in data.values for k in FIELDS):
                     continue
@@ -62,7 +64,7 @@ def load():
                     pid,
                     filters,
                 )
-                b, g = get_windows(data, j)
+                b, g = get_windows(data, j, channels=channels)
                 flights.append(Flight(profile, b, g))
     return flights, sessions
 
