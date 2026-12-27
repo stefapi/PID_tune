@@ -1,6 +1,6 @@
 # V34 expérimentale — perturbations naturelles, filtres adaptatifs et front de Pareto
 
-[Modèles](../scripts/vibration.py) · [Banc](../scripts/study_vibration.py) · [Tests](../tests/test_vibration.py) · [V33](wideband.md)
+[Modèles](../scripts/vibration.py) · [Banc](../scripts/study_vibration.py) · [Tests](../tests/test_vibration.py) · [V33](wideband.md) · [Innovations et risque V35](innovations.md)
 
 **Décision.** Les eRPM apportent de l’information sur les mouvements résiduels du gyro jusqu’à environ 100 Hz sur ce corpus. La reconstruction des encoches réduit l’erreur spectrale, mais reste imprécise au-dessus de 300 Hz. Aucun des 22 changements de réglage examinés sur les gestes réservés ne satisfait tous les contrôles V33. Le Tuning Advisor reste inchangé.
 
