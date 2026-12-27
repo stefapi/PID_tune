@@ -2,7 +2,7 @@
 
 **Résultat.** La V11 identifie un compromis reproductible dans le rejeu du roulis du 7 septembre. Le dépassement simulé diminue de 0,80 point et l'effort D de 0,47 %, au prix d'une hausse de 0,72 % de l'erreur de suivi temporel. Aucun essai en vol ne valide les nouveaux PID. Le Tuning Advisor reste inchangé.
 
-[Optimiseur](../scripts/pareto.py) · [Banc](../scripts/study_pareto.py) · [Résultats détaillés](pareto.csv) · [Visualiseur Qt](../scripts/view_pareto.py) · [Tests](../tests/test_pareto.py) · [Référence V10](identification-multivol.md)
+[Optimiseur](../scripts/pareto.py) · [Banc](../scripts/study_pareto.py) · [Résultats détaillés](pareto.csv) · [Visualiseur Qt](../scripts/view_pareto.py) · [Tests](../tests/test_pareto.py) · [Référence V10](identification-multivol.md) · [Généralisation V12](transfer.md)
 
 ## 1. Examiner les compromis
 

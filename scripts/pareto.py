@@ -28,22 +28,25 @@ def grouped(values):
     return np.column_stack([x[:, :3].min(1), x[:, 3:6].min(1), x[:, 6:].min(1)])
 
 
+def utilities(values):
+    x = values / BUDGET
+    # A bounded utility keeps a single large gain from hiding losses elsewhere.
+    return {
+        "balanced": np.clip(x, -1, 1).mean(1),
+        "tracking": x[:, :2].min(1),
+        "quiet": x[:, 6:].min(1),
+    }
+
+
 def representatives(values, mask):
     """Predeclare preferences before seeing any test gestures. Index 0 is unchanged."""
-    x = values / BUDGET
-    allowed = mask & (x >= -1).all(1)
-    # A bounded utility keeps a single large gain from hiding losses elsewhere.
-    utility = np.clip(x, -1, 1).mean(1)
+    allowed = mask & (values >= -BUDGET).all(1)
 
     def pick(metric):
         best = int(np.argmax(np.where(allowed, metric, -np.inf)))
         return best if allowed[best] and metric[best] > 0 else 0
 
-    return {
-        "balanced": pick(utility),
-        "tracking": pick(x[:, :2].min(1)),
-        "quiet": pick(x[:, 6:].min(1)),
-    }
+    return {name: pick(metric) for name, metric in utilities(values).items()}
 
 
 def step_metrics(response, rate):

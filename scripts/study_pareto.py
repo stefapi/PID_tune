@@ -41,7 +41,7 @@ def plans(flights, sessions):
         yield Plan(dst, cases, scales, search(cases, scales), old)
 
 
-def heldout(plan, session, ref):
+def heldout(plan, session, ref, *, indices=None):
     """Test only frozen alternatives. No sorting or optimisation on the target."""
     dst = plan.dst
     p = dst.profile
@@ -50,7 +50,8 @@ def heldout(plan, session, ref):
     expected = np.fft.rfftfreq(b.shape[-1], 1 / p.rate)
     if not np.allclose(hz, expected[(expected >= 5) & (expected <= 60)]):
         raise ValueError("grid")
-    indices = np.flatnonzero(plan.result.pareto)
+    if indices is None:
+        indices = np.flatnonzero(plan.result.pareto)
     if not len(indices):
         return
     fit = learn(dst.blocks, dst.groups, session, p.axis)
