@@ -4,6 +4,8 @@
 
 [Identification et simulation](../scripts/propulsion.py) · [Évaluation du corpus](../scripts/study_propulsion.py) · [93 comparaisons](propulsion.csv) · [Tests](../tests/test_propulsion.py) · [Générations précédentes](identification-boucle-fermee.md)
 
+Suite de l’expérience · [Relation entre eRPM et accélération angulaire, par axe et par moteur](airframe.md).
+
 ## 1. Protocole
 
 Les sept journaux modernes du dépôt contiennent des périodes Acro libres et des balayages CHIRP. Le modèle utilise les premières pour ajuster ses paramètres et simuler le vol. Les secondes servent uniquement à mesurer l’erreur fréquentielle après ajustement. Les deux journaux historiques sans consigne directe restent hors périmètre. Sur 21 couples vol–axe, le lacet de `8.bbl` est exclu car D est nul et sa trace est absente.

@@ -26,6 +26,7 @@ class Model:
     mixer_fit: float
     rotor_fit: float
     body_fit: float
+    damping: float = 0.0
 
     def transfer(self, hz, scale=(1, 1, 1)):
         q = np.exp(-2j * np.pi * hz / self.rate)
@@ -39,7 +40,7 @@ class Model:
             * q**self.delay
             * (1 - pole)
             / (1 - pole * q)
-            / derivative
+            / (derivative + self.damping)
         )
         p, i, d = np.multiply(self.pid, scale)
         c = p + i / derivative
@@ -65,9 +66,9 @@ class Model:
             d * float(np.prod(self.alphas))
         )
         gain = float(self.mix * self.rotor * self.acceleration * (1 - pole))
-        char = (1 - pole * q) * derivative**2 * den + q**self.delay * (
-            1 + derivative * float(self.lead)
-        ) * gain * feedback
+        char = (1 - pole * q) * derivative * (
+            derivative + self.damping
+        ) * den + q**self.delay * (1 + derivative * float(self.lead)) * gain * feedback
         return float(np.max(abs(np.roots(char.coef))))
 
 
@@ -260,7 +261,7 @@ def replay(model, blocks, scales):
     effort = np.zeros_like(out)
     for k in range(r.shape[-1]):
         slot = k % model.delay
-        acc = history[slot]
+        acc = (history[slot] - model.damping * speed) / (1 + model.damping / model.rate)
         speed += acc / model.rate
         out[:, :, k] = speed
         filtered = acc
