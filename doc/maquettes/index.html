@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="fr"><meta charset="UTF-8"><title>PID Tune • Parcours guidé</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0b1019;color:#f1f5ff;font:14px/1.5 Inter,"Segoe UI",sans-serif;--line:#263142;--blue:#77afff;--muted:#a1afc5;--green:#4cdeba;--amber:#ffc174;--purple:#ba9aff}
+button,a{font:inherit;color:inherit;cursor:pointer;background:none;text-decoration:none;border:0;padding:0;display:inline-flex;align-items:center;gap:10px;font-weight:550;border-radius:9px}a:hover,button:hover{filter:brightness(1.2);background-color:#25344b}
+svg{display:block;flex-shrink:0}aside{width:232px;position:fixed;inset:0 auto 0 0;background:#101722;border-right:1px solid var(--line);padding:0 17px 24px;display:flex;flex-direction:column;overflow:auto}
+main{margin-left:232px;min-width:1050px}header,.logo,.row,.between,.tag,.box,.tabbar{display:flex;align-items:center;gap:12px}
+header,.between{justify-content:space-between}header,.logo{height:78px;flex-shrink:0}.logo{font-size:23px;letter-spacing:-.9px;padding-left:9px;font-weight:750}.logo span span{color:var(--blue)}
+header{border-bottom:1px solid var(--line);padding:0 38px}aside a,aside button{width:100%;height:46px;color:#b1bed2;padding:0 14px;gap:13px;flex-shrink:0;margin:2px 0}
+.active{color:#8fbeff;background:#1a3051}.kicker{font-size:11px;font-weight:700;letter-spacing:1.55px;color:#8f9eb6;text-transform:uppercase}
+aside .kicker{margin:33px 14px 11px}.outline,.primary{border:1px solid #35455c;background:#192334;color:#e3edff;padding:0 16px;height:42px;justify-content:center;gap:9px}
+.primary{background:#306fee;border:1px solid #548eff;color:white;box-shadow:0 4px 12px #08173055;font-weight:620}.primary:hover{background:#397efa}
+aside .outline{margin-top:14px}small,.muted,p{color:var(--muted)}small{font-size:12px}p{margin:4px 0 0;font-size:14px;line-height:1.65}b,strong{font-weight:620}
+section{padding:30px 38px 14px;max-width:1380px;margin:auto}h1,h2,h3{margin:0;font-weight:660;letter-spacing:-.5px}h1{font-size:32px;letter-spacing:-1.1px}h2{font-size:20px}h3{font-size:16px;letter-spacing:-.25px}
+.title{margin-bottom:24px}.title p{margin:1px 0;font-size:15px}.card,dialog{background:#131c29;border:1px solid var(--line);border-radius:16px;padding:24px;color:inherit;min-width:0}
+.grid{display:grid;grid-template-columns:1.35fr 1fr;gap:20px;margin-top:20px}
+.hero{background:radial-gradient(ellipse at 82% 55%,#1d4478aa,transparent 48%),linear-gradient(112deg,#16263e,#111c2c);border-color:#2b4668;position:relative;overflow:hidden;padding:28px 30px}
+.hero h2{font-size:26px;letter-spacing:-.8px;margin:9px 0 3px}.hero p{max-width:550px;color:#becde3;margin-bottom:20px;font-size:15px}
+.box{width:38px;height:38px;border-radius:10px;justify-content:center;flex-shrink:0;background:#21314b;color:var(--blue)}
+.blue,.link{color:var(--blue)}.good{color:var(--green)}.warn{color:var(--amber)}.violet{color:var(--purple)}
+.tag{width:fit-content;font-size:12px;line-height:20px;gap:6px;border-radius:7px;background:#21314b;padding:4px 10px;font-weight:580;white-space:nowrap}
+.tag.good,.box.good{background:#153633}.tag.warn,.box.warn{background:#392e25}.tag.muted{background:#222e40}.tag.violet{background:#302945}
+.line{border-top:1px solid var(--line);margin:19px 0}.item{padding:15px 0;border-bottom:1px solid var(--line);display:flex;gap:13px;align-items:center}
+.item:last-child{border:0;padding-bottom:0}.item b{display:block;margin-bottom:2px}.item small{font-size:13px}.grow{flex:1}
+.note{padding:16px 18px;border:1px solid #304464;border-radius:11px;background:#192941;display:flex;gap:12px;color:#c3d6f1;line-height:1.6}.note svg{color:var(--blue);margin-top:2px}.note b{color:#eef5ff}
+.tabbar{gap:26px;border-bottom:1px solid var(--line);margin:0 0 20px}.tabbar button{color:var(--muted);padding:0 2px 14px;border-radius:0;border-bottom:2px solid transparent}.tabbar .on{color:var(--blue);border-color:#6aa7ff}
+table{width:100%;text-align:left;border-collapse:collapse;font-size:14px}td,th{height:61px;border-bottom:1px solid var(--line);padding:0 9px}th{font-size:12px;font-weight:520;color:var(--muted);height:39px}tr:last-child td{border:0}tbody tr{cursor:pointer}tbody tr:hover,.chosen{background:#1b2c45}.chosen td:first-child{box-shadow:inset 3px 0 #689fff;color:#8cbeff}td:first-child{font-weight:600;padding-left:13px}
+.num{font-size:29px;font-weight:640;letter-spacing:-1px;margin:6px 0}.metric{padding:18px 22px}.metric small{font-size:13px}
+dialog{max-width:480px;box-shadow:0 24px 80px #0009;padding:30px}dialog::backdrop{background:#050a14bc;backdrop-filter:blur(4px)}dialog p{margin:15px 0 23px;font-size:15px}dialog button{margin-right:12px}
+.legend{display:flex;gap:20px;color:#c4cfe0;font-size:12px}.legend span{display:flex;align-items:center;gap:7px}.legend i{width:18px;height:3px;border-radius:3px}
+@media(max-height:780px){aside .kicker{margin-top:18px}aside a,aside button{height:39px}}
+</style>
+<body><aside></aside><main><header></header><section></section></main>
+<dialog><h2></h2><p></p><button class="primary" onclick="this.parentNode.close()">Compris</button></dialog>
+<script>
+const paths={
+home:'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',
+pulse:'M2 12h5l3-9 4 18 3-9h5',tune:'M3 6h4m4 0h10M3 12h11m4 0h3M3 18h5m4 0h9 M7 4h4v4H7z M14 10h4v4h-4z M8 16h4v4H8z',
+swap:'M3 7h17l-4-4M21 17H4l4 4',plus:'M12 4v16M4 12h16',file:'M3 5h7l2 3h9v12H3z',
+book:'M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14',down:'M6 9l6 6 6-6',right:'M9 6l6 6-6 6',go:'M3 12h18m-7-7 7 7-7 7',
+clock:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l3 2',ok:'M5 12l5 5L20 6',
+info:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 11v5m0-9v.4',
+target:'M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0M12 1v6m0 10v6M1 12h6m10 0h6M12 12h.1',
+wave:'M2 12h2m2-4v8m3-12v16m3-14v12m3-9v6m3-9v12m3-6h1',bar:'M4 20v-4m5 4v-9m5 9V7m5 13V3',
+drone:'M5 5l14 14M19 5 5 19M9 5a4 4 0 1 1-8 0 4 4 0 1 1 8 0M23 5a4 4 0 1 1-8 0 4 4 0 1 1 8 0M9 19a4 4 0 1 1-8 0 4 4 0 1 1 8 0M23 19a4 4 0 1 1-8 0 4 4 0 1 1 8 0',
+undo:'M3 11a9 9 0 1 1 2 7M3 5v6h6',sound:'M3 10v4h4l5 5V5l-5 5zM16 8q4 4 0 8m3-11q7 7 0 14',
+shield:'M12 2l9 4v6q0 6-9 10-9-4-9-10V6zM8 12l3 3 5-6',help:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M9 9a3 3 0 1 1 4 3l-1 1v1m0 3v.1'}
+const icon=(k,s=19)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[k]}"/></svg>`
+const tag=(s,c='blue',k)=>`<span class="tag ${c}">${k?icon(k,15):''}${s}</span>`
+const box=(k,c='')=>`<span class="box ${c}">${icon(k,21)}</span>`
+const link=(i,s,c='primary')=>`<a class="${c}" href="#${ids[i]}">${s} ${icon('go',17)}</a>`
+const note=s=>`<div class="note">${icon('info')}<div>${s}</div></div>`
+const ids=['vue','diagnostic','reglages','comparaison'],names=['Vue générale','Diagnostic','Réglages','Avant / Après']
+const pop=(k,s,c='')=>`<button class="${c}" onclick="show('${k}')">${s}</button>`
+function item(k,title,sub,after='',c=''){return `<div class="item">${box(k,c)}<div class="grow"><b>${title}</b><small>${sub}</small></div>${after}</div>`}
+function title(i,sub,right=''){return `<div class="between title"><div><h1>${names[i]}</h1><p>${sub}</p></div>${right}</div>`}
+const pages={
+import:['Importer un vol','Dans l’application, déposez un fichier BBL ou BFL pour lancer l’analyse. Cette maquette utilise uniquement deux vols fictifs, sans accès à vos fichiers.'],
+drone:['AOS Mini 3,5″','Betaflight 4.5.2 · 4 moteurs · Mode Acro. Les deux vols de démonstration sont associés au même drone.'],
+flights:['Mes vols','A · 18 septembre à 14 h 32 · 3 min 48 s — Référence des trois premiers écrans. B · 18 septembre à 15 h 10 · 3 min 51 s — Vol disponible dans Avant / Après.'],
+help:['Parcours guidé','Commencez par la vue générale. Le diagnostic explique le rebond, puis Réglages indique quoi vérifier. Avant / Après illustre la comparaison avec un second vol. Les valeurs sont fictives.'],
+expert:['Mode expert','Dans l’application, ce mode donnerait accès aux courbes, spectres et événements. Cette maquette couvre les quatre écrans du mode guidé.'],
+next:['Préparer le prochain vol','Conservez les paramètres actuels. Pour faciliter la comparaison, utilisez le même drone et des conditions similaires. Enregistrez plusieurs arrêts de roulis habituels, dans les limites de votre niveau. Importez ensuite le nouveau fichier Blackbox.'],
+quality:['Qualité des données','Les signaux de commande, de vitesse de rotation et de régime moteur sont disponibles. Dix arrêts sont comparables sur le vol A. Ces données permettent de décrire le rebond, sans déterminer une valeur cible.'],
+save:['Référence de comparaison','Dans l’application, ce choix conserverait le vol B pour les futures comparaisons. La maquette ne modifie aucun fichier ni réglage.']}
+function show(k){const d=document.querySelector('dialog');d.querySelector('h2').textContent=pages[k][0];d.querySelector('p').textContent=pages[k][1];d.showModal()}
+
+function drone(){
+return `<svg style="position:absolute;right:0;top:0;height:100%;width:46%" viewBox="0 0 480 252" aria-label="Illustration du quadricoptère">
+<defs>
+<pattern id="grid" width="26" height="26" patternUnits="userSpaceOnUse"><path d="M26 0H0V26" fill="none" stroke="#90c6ff" stroke-opacity=".14"/></pattern>
+<linearGradient id="carbon" x2=".8" y2="1"><stop stop-color="#7592b4"/><stop offset=".35" stop-color="#293e57"/><stop offset="1" stop-color="#0b172b"/></linearGradient>
+<linearGradient id="blade"><stop stop-color="#2775d9" stop-opacity=".85"/><stop offset="1" stop-color="#9adfff" stop-opacity=".3"/></linearGradient>
+<g id="motor"><circle r="82" fill="#469bff" fill-opacity=".06" stroke="#79beff" stroke-opacity=".47" stroke-dasharray="4 5"/>
+<circle r="23" cy="12" fill="#08111f" stroke="#577799" stroke-width="2"/><circle r="21" cy="6" fill="#17375f" stroke="#499bef" stroke-width="5"/><circle r="20" fill="url(#carbon)" stroke="#94b7df" stroke-width="2"/>
+${[0,120,240].map(a=>`<path transform="rotate(${a})" d="M-4 -5 Q10 -25 44 -26 Q80 -27 78 -12 Q74 1 43 -2 Q25 -4 3 6Z" fill="url(#blade)" stroke="#86cdff" stroke-width="1.5"/>`).join('')}
+<circle r="10" fill="#15243a" stroke="#96caff" stroke-width="2"/><circle r="4" fill="#b3d4ff"/></g></defs>
+<g transform="translate(243 129) scale(1 .60) rotate(-30)">
+<rect x="-200" y="-330" width="550" height="660" fill="url(#grid)"/>
+<circle r="166" fill="none" stroke="#78b8ff" stroke-opacity=".3"/>
+<path d="M-108 -103L108 103M108 -103L-108 103" stroke="#070f1c" stroke-width="36"/>
+<path d="M-108 -111L108 95M108 -111L-108 95" stroke="#6b88a8" stroke-width="29"/>
+<path d="M-108 -111L108 95M108 -111L-108 95" stroke="#18283e" stroke-width="25"/>
+${[-1,1].map(x=>[-1,1].map(y=>`<use href="#motor" transform="translate(${x*108} ${y*103-14}) rotate(${x*32+y*15})"/>`).join('')).join('')}
+<rect x="-35" y="-99" width="70" height="190" rx="14" fill="#080f1c" stroke="#507eac" stroke-width="3"/>
+<rect x="-32" y="-117" width="64" height="186" rx="10" fill="url(#carbon)" stroke="#8eb7de" stroke-width="2"/>
+<rect x="-29" y="-102" width="58" height="143" rx="9" fill="#070e1b" stroke="#50678d" stroke-width="3"/>
+<rect x="-28" y="-124" width="56" height="141" rx="9" fill="url(#carbon)" stroke="#7eaad8" stroke-width="2"/>
+${[-101,-23].map(y=>`<rect x="-32" y="${y}" width="64" height="19" rx="3" fill="#2874dc" stroke="#73b9ff" stroke-width="2"/>`).join('')}
+<path d="M-10 -58L0 -71L10 -58M-10 -48L0 -61L10 -48" stroke="#a9dbff" fill="none" stroke-width="4"/>
+<rect x="-26" y="34" width="52" height="50" rx="11" fill="#13243c" stroke="#5daaff" stroke-width="5"/>
+<circle cy="66" r="20" fill="#050c16" stroke="#6d8aac" stroke-width="3"/><circle cy="66" r="12" fill="#18385d"/><circle cx="-4" cy="62" r="5" fill="#a0dfff"/></g></svg>`}
+function overview(){return title(0,'Vol A  ·  18 septembre à 14 h 32  ·  3 min 48 s',pop('quality',icon('bar')+' Données exploitables '+icon('info',16),'good'))+`
+<div class="card hero">${drone()}<div class="kicker warn">1 point à examiner</div>
+<h2>Un rebond après les rotations</h2><p>Quand vous relâchez le manche, le drone repart légèrement en sens inverse sur l’axe de roulis. Gardez vos réglages pour le moment.</p>
+${link(1,'Comprendre le rebond')}</div>
+<div class="grid"><div class="card"><div class="between"><h2>Bilan du vol</h2><small>5 contrôles</small></div>
+${[['undo','Arrêts en roulis','8 arrêts sur 10 avec rebond','À examiner','warn'],['target','Suivi des commandes','Le drone suit bien les mouvements du manche.','Bon','good'],['wave','Vibrations','Aucun pic inhabituel détecté.','Faibles','good'],['bar','Marge moteur','Les moteurs gardent de la réserve.','Bonne','good'],['tune','Filtrage','Aucune anomalie détectée sur ce vol.','Correct','good']].map(([k,t,s,l,c])=>item(k,t,s,tag(l,c,c==='good'?'ok':'info'),c)).join('')}</div>
+<div class="card"><h2>Votre parcours</h2><p>Suivez ces étapes à votre rythme.</p>
+${names.map((n,i)=>`<a href="#${ids[i]}" class="item" style="width:100%;padding:17px 0;border-radius:0"><span class="box ${i===0?'good':''}" style="border-radius:50%;${i===1?'background:#306fee;color:white':''}">${i===0?icon('ok'):i+1}</span><div class="grow">${['Vol analysé','Comprendre le diagnostic','Examiner les réglages','Comparer deux vols'][i]}<br><small style="font-weight:400">${['10 arrêts de roulis détectés','Voir pourquoi le drone rebondit','Identifier les paramètres concernés','Mesurer ce qui a changé'][i]}</small></div>${icon('right',16)}</a>`).join('')}
+<div style="margin-top:14px">${pop('help',icon('book')+' Comment lire ce bilan ?','link')}</div></div></div>`}
+function graph(compare=false){
+const paths=[0,1,2].map(n=>Array.from({length:301},(_,i)=>{
+ const t=i-60,a=n===1?12.4:7.1, tau=n===1?33:24, omega=Math.atan(tau/20)/20
+ const value=n===0?Math.max(0,Math.min(50,-t*2.5)):t<0?Math.max(0,Math.min(50,5-t*2.45)):5*Math.max(0,1-t/6)-a*.5*Math.exp((20-t)/tau)*Math.sin(t*omega)/Math.sin(20*omega)
+ return (i?'L':'M')+(52+2.1*i)+' '+(179-value*2.8)
+}).join(' '))
+return `<svg width="100%" viewBox="0 0 708 268"><g fill="#93a6bf" font-size="12">
+<text x="8" y="14">Vitesse de rotation (°/s)</text>
+${[50,40,30,20,10,0,-10,-20].map(v=>`<text x="37" y="${183-v*2.8}" text-anchor="end">${v}</text><path d="M52 ${179-v*2.8}h630" stroke="${v===0?'#7086a1':'#2a384b'}"/>`).join('')}
+${[-60,0,60,120,180,240].map(v=>`<text x="${178+v*2.1}" y="256" text-anchor="middle">${v}</text><path d="M${178+v*2.1} 30v206" stroke="#2a384b"/>`).join('')}
+<text x="701" y="256"> </text><rect x="178" y="30" width="133" height="205" fill="#ffb059" opacity=".065"/><path d="M178 30v205" stroke="#9faec2" stroke-dasharray="4 4"/><text x="188" y="52" fill="#d2dbe9">Manche relâché</text>
+<path d="${paths[1]}" stroke="#ffb567" fill="none" stroke-width="3"/>
+<path d="${paths[compare?2:0]}" stroke="${compare?'#50debb':'#6aaaff'}" stroke-dasharray="${compare?'none':'6 4'}" fill="none" stroke-width="3"/>
+<circle cx="220" cy="196.36" r="5" stroke="#ffb567" stroke-width="3" fill="#131c29"/><path d="M227 196l75 -74h36" fill="none" stroke="#ffb567"/><text x="348" y="126" font-size="14" fill="#ffc174" font-weight="600">${compare?'Rebond réduit sur le vol B':'Le drone repart en sens inverse'}</text></g></svg>`}
+function plot(c=false){return `<div class="between"><h2>${c?'Réponse des deux vols':'Que se passe-t-il à l’arrêt ?'}</h2>${tag('Roulis · Roll')}</div>
+<div class="legend" style="margin:15px 0 21px"><span><i style="background:#ffb567"></i>${c?'A · Avant':'Mouvement du drone'}</span><span><i style="background:${c?'#50debb':'#6aaaff'}"></i>${c?'B · Après':'Commande du pilote'}</span></div>
+${graph(c)}<center class="muted" style="font-size:12px">Temps depuis le relâchement du manche (ms)</center>`}
+function diagnostic(){return title(1,'Vol A  ·  Arrêts en roulis',link(2,'Voir les réglages concernés'))+`
+<div class="grid" style="grid-template-columns:1.75fr 1fr"><div class="card">${plot()}<div class="line"></div><p>La courbe orange passe sous zéro. Le drone tourne alors brièvement dans l’autre sens. C’est ce qu’on appelle un <b style="color:white">rebond</b>.</p></div>
+<div class="card">${tag('À examiner','warn','info')}<h2 style="margin-top:16px">Un rebond fréquent</h2><div class="num warn" style="font-size:42px">8 <span style="font-size:22px;color:#becbe0">arrêts sur 10</span></div>
+<div class="row" style="gap:6px;margin:12px 0 18px">${Array.from({length:10},(_,i)=>`<div style="background:${[3,7].includes(i)?'#465571':'#ffb567'};height:29px;flex:1;border-radius:5px"></div>`).join('')}</div><p>Chaque barre représente un arrêt. En orange, les arrêts avec rebond.</p>
+<div class="line"></div><div class="between"><b>Rebond médian</b><h2>12,4 %</h2></div><p>La vitesse en sens inverse atteint environ un huitième de la vitesse avant l’arrêt.</p><div class="line"></div>${pop('quality','Comment lire ces mesures ? '+icon('help',17),'link')}</div></div>
+<div class="card" style="margin-top:20px"><h2>Que vérifier en premier ?</h2><div class="grid" style="grid-template-columns:1fr 1fr 1fr">
+${[['drone','Hélices et châssis','Drone hors tension, vérifiez l’état des hélices et la fixation des bras.'],['tune','Amortissement du roulis','Le gain D agit sur le freinage des rotations. Le rebond seul ne suffit pas à le régler.'],['swap','Répétition du phénomène','Comparez des arrêts similaires sur un autre vol avant de conclure.']].map(([k,t,s])=>`<div><div class="row">${box(k)}<h3>${t}</h3></div><p style="margin-top:10px">${s}</p></div>`).join('')}</div></div>`}
+
+const sets=[
+[['P','45','Correction de l’erreur','Le gain P corrige l’écart entre la vitesse demandée et celle du drone.'],['I','80','Maintien de la trajectoire','Le gain I corrige les écarts qui persistent.'],['D','35','Amortissement','Le gain D freine les changements rapides de rotation. Il peut aussi amplifier le bruit moteur.'],['D Max','45','Limite du gain D','Ce plafond limite le gain D dynamique. Vérifiez quand il intervient.'],['Feedforward','120','Réaction au manche','Ce paramètre anticipe la réaction aux mouvements du manche.']],
+[['Filtre RPM','Activé','Vibrations moteur','Ce filtre suit le régime des moteurs pour réduire les vibrations.'],['Gyro LPF 2','500 Hz','Filtre du gyroscope','Ce filtre atténue les hautes fréquences du gyroscope.'],['D LPF 2','150 Hz','Filtre du terme D','Ce filtre réduit le bruit transmis au terme D.']],
+[['TPA','65 %','Effet des gaz','Le TPA atténue certains gains selon la position des gaz.'],['Anti-Gravity','8','Variations de gaz','Ce réglage aide à maintenir l’attitude lors des changements rapides de gaz.'],['Dynamic Idle','30','Ralenti moteur','Ce réglage définit un régime moteur minimum dynamique.']]]
+let group=0,choice=2
+function settings(){let [key,val,t,s]=sets[group][choice],focus=group===0&&choice===2
+return title(2,'Vol A  ·  Valeurs lues dans Betaflight 4.5.2',pop('next',icon('file')+' Préparer le prochain vol','outline'))+`
+<div class="note">${icon('shield',22)}<div><b>Gardez vos réglages pour le moment.</b> Le rebond est mesurable, mais sa cause reste incertaine. Aucune valeur cible n’est validée.</div></div>
+<div class="grid" style="grid-template-columns:1.55fr 1fr"><div class="card">
+<div class="tabbar">${['PID et Feedforward','Filtres et RPM','Gaz et moteurs'].map((l,i)=>`<button class="${i===group?'on':''}" onclick="group=${i};choice=group?0:2;render()">${l}</button>`).join('')}</div>
+<div class="between"><h2>${group?'Paramètres communs':'Roulis (Roll)'}</h2><small>Vol A · Référence</small></div>
+<table style="margin-top:13px"><thead><tr><th>Réglage</th><th>Actuel</th><th>Cible</th><th>Décision</th><th></th></tr></thead><tbody>
+${sets[group].map(([name,value],i)=>`<tr class="${choice===i?'chosen':''}" onclick="choice=${i};render()"><td><button>${name}</button></td><td>${value}</td><td class="muted">—</td><td>${name==='D'?tag('À vérifier','warn','info'):tag('Inchangé','muted')}</td><td>${icon('right',16)}</td></tr>`).join('')}</tbody></table>
+<p style="margin-top:22px;font-size:13px">Un tiret indique qu’aucune cible chiffrée n’est proposée.<br>Sélectionnez une ligne pour comprendre son rôle.</p></div>
+<div class="card" style="border-color:#375279"><div class="between"><div class="kicker blue">${group?'Betaflight':'Axe de roulis'}</div>${focus?tag('À vérifier','warn'):tag('Inchangé','muted')}</div><h2 style="margin:15px 0 7px">${key} · ${t}</h2><p>${s}</p>
+<div class="grid" style="grid-template-columns:1fr 1fr;background:#0e1622;border-radius:10px;padding:15px 18px;gap:8px"><div><small>Valeur actuelle</small><div class="num" style="font-size:23px;margin:2px 0">${val}</div></div><div style="border-left:1px solid var(--line);padding-left:18px"><small>Valeur cible</small><div style="margin-top:5px" class="warn">Non déterminée</div></div></div>
+<h3 style="margin-top:22px">Pourquoi attendre ?</h3><p>${focus?'Le rebond peut aussi venir des hélices ou du châssis. Le vol A ne permet pas de départager ces causes.':'Les mesures disponibles ne justifient pas de modifier ce paramètre.'}</p>
+<div class="line"></div><h3>Prochaine étape</h3><p>Vérifiez les hélices et les fixations, puis comparez deux vols similaires.</p><div style="margin-top:18px">${link(3,'Comparer les vols A et B')}</div></div></div>`}
+function compare(){return title(3,'AOS Mini 3,5″  ·  Roulis  ·  10 arrêts comparables par vol',pop('save','Prendre B comme référence '+icon('ok'),'outline'))+`
+<div class="card between" style="padding:17px 24px"><div class="row"><span class="box warn"><b>A</b></span><div><b>Avant · 18 sept. à 14 h 32</b><br><small>3 min 48 s · D Roll à 35</small></div></div>${icon('go')}<div class="row"><span class="box good"><b>B</b></span><div><b>Après · 18 sept. à 15 h 10</b><br><small>3 min 51 s · D Roll à 37</small></div></div><div style="border-left:1px solid var(--line);padding-left:24px"><small>1 changement détecté dans les journaux</small><h3>Gain D du roulis &nbsp; 35 → 37</h3></div></div>
+<div class="grid" style="grid-template-columns:repeat(4,1fr);gap:15px">
+${[['Rebond médian','7,1 %','12,4 %','−43 %'],['Stabilisation','61 ms','82 ms','−26 %'],['Erreur de suivi','7,9 °/s','8,2 °/s','−4 %'],['Bruit du terme D (indice)','15,1','14,2','+6 %']].map(([k,b,a,d],i)=>`<div class="card metric"><small>${k}</small><div class="between"><div class="num">${b}</div>${tag(d,i===3?'warn':'good')}</div><small>Avant &nbsp; ${a}</small></div>`).join('')}</div>
+<div class="grid" style="grid-template-columns:1.7fr 1fr"><div class="card">${plot(true)}</div><div class="card">${tag('Comparaison · Vol B','blue','swap')}<h2 style="margin:16px 0 7px">Le rebond a diminué</h2><p>Le drone s’arrête plus vite sur le vol B. L’écart entre deux vols ne suffit pas à prouver que le gain D en est la cause.</p><div class="line"></div><h3 class="warn">Le bruit du terme D augmente</h3><p>Cette mesure ne donne pas la température des moteurs. Vérifiez si la tendance se répète avant tout autre changement.</p><div style="margin-top:21px">${pop('next','Préparer un vol de contrôle '+icon('go'),'primary')}</div></div></div>`}
+function render(){
+let i=Math.max(0,ids.indexOf(location.hash.slice(1)))
+document.querySelector('aside').innerHTML=`<div class="logo"><svg width="37" height="37" viewBox="0 0 40 40"><rect width="40" height="40" rx="11" fill="#3279ff"/><path d="M5 22h7l5-13 6 22 5-13h7" fill="none" stroke="white" stroke-width="3.1" stroke-linejoin="round"/></svg><span>PID <span>Tune</span></span></div>
+${pop('import',icon('plus')+' Importer un vol','outline')}<div class="kicker">Mon parcours</div>
+${names.map((n,j)=>`<a href="#${ids[j]}" class="${j===i?'active':''}">${icon(['home','pulse','tune','swap'][j])}${n}</a>`).join('')}
+<div class="kicker">Bibliothèque</div>${pop('drone',icon('drone')+' Mes drones')}${pop('flights',icon('file')+' Mes vols')}
+<div class="grow"></div>${pop('help',icon('book')+' Guide du pilote')}${pop('expert',icon('wave')+' Mode expert')}<div class="line"></div><small style="margin-left:14px">Maquette · Données fictives</small>`
+document.querySelector('header').innerHTML=`<div class="row">${pop('drone',box('drone')+' AOS Mini 3,5″ '+icon('down',15))}<span style="height:20px;border-left:1px solid #334053;margin:0 6px"></span><span class="muted">Betaflight 4.5.2</span></div><div class="row">${pop('help',icon('book',17)+' Mode guidé','tag blue')}${pop('help',icon('help',22),'muted')}</div>`
+document.querySelector('section').innerHTML=[overview,diagnostic,settings,compare][i]()
+}
+window.onhashchange=()=>{render();scrollTo(0,0)}
+render()
+</script></body></html>
