@@ -1,0 +1,41 @@
+flight,mode,sources,method,candidate,required,qualified,accepted,forecast_test
+20250907_aosmini_00.bbl,local,20250907_aosmini_00.bbl,direct,0 18 8,8,0,0,0
+20250907_aosmini_00.bbl,local,20250907_aosmini_00.bbl,iv,0 18 8,8,0,0,0
+20250907_aosmini_00.bbl,local,20250907_aosmini_00.bbl,mimo,0 18 8,8,0,0,0
+20250907_aosmini_00.bbl,local,20250907_aosmini_00.bbl,mimo_iv,0 18 8,8,0,0,0
+20250907_aosmini_00.bbl,transfer,20250918_aosmini_00.bbl 20250918_aosmini_01.bbl,direct,0 0 8,4,0,0,0
+20250907_aosmini_00.bbl,transfer,20250918_aosmini_00.bbl 20250918_aosmini_01.bbl,iv,0 0 8,4,0,0,0
+20250907_aosmini_00.bbl,transfer,20250918_aosmini_00.bbl 20250918_aosmini_01.bbl,mimo,0 0 8,4,0,0,0
+20250907_aosmini_00.bbl,transfer,20250918_aosmini_00.bbl 20250918_aosmini_01.bbl,mimo_iv,0 0 8,4,0,0,0
+20250907_apex5_00.bbl,local,20250907_apex5_00.bbl,direct,24 0 8,8,0,0,0
+20250907_apex5_00.bbl,local,20250907_apex5_00.bbl,iv,24 0 8,8,0,0,0
+20250907_apex5_00.bbl,local,20250907_apex5_00.bbl,mimo,24 0 8,8,0,0,0
+20250907_apex5_00.bbl,local,20250907_apex5_00.bbl,mimo_iv,24 0 8,8,0,0,0
+20250907_flipmini_00.bbl,local,20250907_flipmini_00.bbl,direct,18 18 8,12,1,0,0
+20250907_flipmini_00.bbl,local,20250907_flipmini_00.bbl,iv,18 18 8,12,1,0,0
+20250907_flipmini_00.bbl,local,20250907_flipmini_00.bbl,mimo,18 18 8,12,1,0,0
+20250907_flipmini_00.bbl,local,20250907_flipmini_00.bbl,mimo_iv,18 18 8,12,1,0,0
+20250908_flipmini_00.bbl,local,20250908_flipmini_00.bbl,direct,18 18 8,12,0,0,0
+20250908_flipmini_00.bbl,local,20250908_flipmini_00.bbl,iv,18 18 8,12,0,0,0
+20250908_flipmini_00.bbl,local,20250908_flipmini_00.bbl,mimo,18 18 8,12,0,0,0
+20250908_flipmini_00.bbl,local,20250908_flipmini_00.bbl,mimo_iv,18 18 8,12,0,0,0
+20250918_aosmini_00.bbl,local,20250918_aosmini_00.bbl,direct,0 0 8,4,0,0,0
+20250918_aosmini_00.bbl,local,20250918_aosmini_00.bbl,iv,0 0 8,4,0,0,0
+20250918_aosmini_00.bbl,local,20250918_aosmini_00.bbl,mimo,0 0 8,4,0,0,0
+20250918_aosmini_00.bbl,local,20250918_aosmini_00.bbl,mimo_iv,0 0 8,4,0,0,0
+20250918_aosmini_00.bbl,transfer,20250907_aosmini_00.bbl 20250918_aosmini_01.bbl,direct,0 18 8,8,0,0,0
+20250918_aosmini_00.bbl,transfer,20250907_aosmini_00.bbl 20250918_aosmini_01.bbl,iv,0 18 8,8,0,0,0
+20250918_aosmini_00.bbl,transfer,20250907_aosmini_00.bbl 20250918_aosmini_01.bbl,mimo,0 18 8,8,0,0,0
+20250918_aosmini_00.bbl,transfer,20250907_aosmini_00.bbl 20250918_aosmini_01.bbl,mimo_iv,0 18 8,8,0,0,0
+20250918_aosmini_01.bbl,local,20250918_aosmini_01.bbl,direct,7 18 8,12,5,0,0
+20250918_aosmini_01.bbl,local,20250918_aosmini_01.bbl,iv,7 18 8,12,5,0,0
+20250918_aosmini_01.bbl,local,20250918_aosmini_01.bbl,mimo,7 18 8,12,5,0,0
+20250918_aosmini_01.bbl,local,20250918_aosmini_01.bbl,mimo_iv,7 18 8,12,5,0,0
+20250918_aosmini_01.bbl,transfer,20250907_aosmini_00.bbl 20250918_aosmini_00.bbl,direct,0 0 8,4,0,0,0
+20250918_aosmini_01.bbl,transfer,20250907_aosmini_00.bbl 20250918_aosmini_00.bbl,iv,0 0 8,4,0,0,0
+20250918_aosmini_01.bbl,transfer,20250907_aosmini_00.bbl 20250918_aosmini_00.bbl,mimo,0 0 8,4,0,0,0
+20250918_aosmini_01.bbl,transfer,20250907_aosmini_00.bbl 20250918_aosmini_00.bbl,mimo_iv,0 0 8,4,0,0,0
+8.bbl,local,8.bbl,direct,3 0 0,4,1,0,0
+8.bbl,local,8.bbl,iv,3 0 0,4,1,0,0
+8.bbl,local,8.bbl,mimo,3 0 0,4,1,0,0
+8.bbl,local,8.bbl,mimo_iv,3 0 0,4,1,0,0

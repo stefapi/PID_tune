@@ -104,6 +104,7 @@ class Plant:
     decay: float
     K: np.ndarray
     rate: float
+    coupling: np.ndarray | None = None
 
     @classmethod
     def fit(cls, b, rate):
@@ -112,7 +113,16 @@ class Plant:
         gyro = b[21:24]
         hz, obs, coh, power = spectrum(u, gyro, rate)
         fits = [fit_axis(hz, obs[j], coh[j], power[j], rate, j == 2) for j in range(3)]
-        pole, delay, gain, lead, response = map(np.array, zip(*fits, strict=True))
+        return cls.from_fit(signs, gyro, rate, fits), (
+            hz,
+            obs,
+            coh,
+            np.array([a[4] for a in fits]),
+        )
+
+    @classmethod
+    def from_fit(cls, signs, gyro, rate, fits, coupling=None):
+        pole, delay, gain, lead, _ = map(np.array, zip(*fits, strict=True))
         decay = np.exp(-1 / (0.02 * rate))
         # State [angular speed, filtered motor acceleration, external acceleration].
         A = np.zeros((3, 3, 3))
@@ -131,12 +141,14 @@ class Plant:
         Q[:, 0, 0] = R * 0.02
         Q[:, 1, 1] = (scale * 0.03) ** 2
         Q[:, 2, 2] = (scale * 0.06) ** 2
-        return cls(signs, pole, delay, gain, lead, decay, kalman(A, Q, R), rate), (
-            hz,
-            obs,
-            coh,
-            response,
+        return cls(
+            signs, pole, delay, gain, lead, decay, kalman(A, Q, R), rate, coupling
         )
+
+    def commands(self, commands):
+        # Keep mixer geometry separate from the fitted dynamic coupling.
+        mapping = self.signs if self.coupling is None else self.coupling @ self.signs
+        return project(mapping, commands)
 
     def advance(self, z, d, u):
         motor = (
@@ -147,7 +159,7 @@ class Plant:
 
     def observe(self, b, k):
         gyro = b[21:24]
-        u = project(self.signs, b[6:10])
+        u = self.commands(b[6:10])
         speed = gyro[:, :, 0].copy()
         z = np.zeros_like(speed)
         d = np.zeros_like(speed)
@@ -177,7 +189,7 @@ class Plant:
         if not observed:
             y, z, d = y0, raw, np.zeros_like(raw)
         control = Feedback(f, self.signs, b, at)
-        u = project(self.signs, b[6:10])
+        u = self.commands(b[6:10])
         depth = max(self.delay) + 1
         ring = np.empty((depth, 3, n))
         for t in range(1 - depth, 1):
@@ -189,7 +201,7 @@ class Plant:
                 z, d, ring[(t - 1 - self.delay) % depth, np.arange(3)]
             )
             y = y + delta
-            ring[t % depth] = project(self.signs, control.command(y, delta * f.rate))
+            ring[t % depth] = self.commands(control.command(y, delta * f.rate))
             if t in horizons:
                 out.append(y - y0)
         return np.stack(out)
@@ -241,13 +253,17 @@ class Hybrid:
     def fit(cls, f):
         b = f.b[:, f.groups % 5 < 3]
         p, fr = Plant.fit(b, f.rate)
+        return cls.calibrate(f, b, p), fr
+
+    @classmethod
+    def calibrate(cls, f, b, p):
         k = origins(b, f.rate)
         state = p.observe(b, k)
         nominal = p.predict(f, b, k, state)
         x = inputs(b, k, f.rate, state, nominal)
         residual = labels(b, k, f.rate) - nominal
         weights = np.stack([ridge(x[:, j], residual[:, j], 0.05) for j in range(3)])
-        return cls(p, weights), fr
+        return cls(p, weights)
 
     def forecast(self, f, b, k):
         state = self.plant.observe(b, k)

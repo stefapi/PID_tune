@@ -1,6 +1,6 @@
 # V25 expérimentale — identification fréquentielle, Kalman et résidus
 
-[Modèles](../scripts/observer.py) · [Banc](../scripts/study_observer.py) · [Tests](../tests/test_observer.py) · [V24](forecast.md)
+[Modèles](../scripts/observer.py) · [Banc](../scripts/study_observer.py) · [Tests](../tests/test_observer.py) · [V24](forecast.md) · [Identification MIMO V26](instrumental.md)
 
 **Décision.** Kalman améliore les prévisions physiques à court terme. Le modèle hybride progresse en transfert et régresse légèrement en local selon le nombre de contrôles réussis. Aucun des dix candidats PID ne satisfait le double contrôle V24. Le banc reste expérimental et le Tuning Advisor est inchangé.
 
