@@ -2,7 +2,7 @@
 
 **Décision.** Retenir le consensus entre vols pour étudier une variation de profil. Sur l'AOS Mini, son erreur médiane passe de 53,56 % à 44,44 %. Il améliore quatre comparaisons et en dégrade quatre. La recherche robuste s'abstient sur les neuf couples vol–axe quand elle exige l'accord des deux vols sources. Le banc reste séparé du Tuning Advisor.
 
-[Identification](../scripts/multiflight.py) · [Optimisation](../scripts/multiflight_search.py) · [Banc](../scripts/study_multiflight.py) · [Contrôle des répétitions](../scripts/audit_multiflight.py) · [Tests](../tests/test_multiflight_study.py) · [V9](hybride.md)
+[Identification](../scripts/multiflight.py) · [Optimisation](../scripts/multiflight_search.py) · [Banc](../scripts/study_multiflight.py) · [Contrôle des répétitions](../scripts/audit_multiflight.py) · [Tests](../tests/test_multiflight_study.py) · [V9](hybride.md) · [Fronts de Pareto V11](pareto.md)
 
 ## 1. Séparer complètement les vols
 

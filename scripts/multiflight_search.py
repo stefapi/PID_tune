@@ -6,7 +6,7 @@ import numpy as np
 from differential import Loop, spectra
 from hybrid import acro_forecast, forecast
 from multiflight import compatible, controller, reclose
-from robust import assess, ensemble, grid
+from robust import Scores, assess, ensemble, grid
 from study_uncertainty import Record, prepare_record
 
 from pid_tune.blackbox.settings import AXES
@@ -21,6 +21,7 @@ class Trial:
     spectral: np.ndarray
     injection: np.ndarray
     admissible: np.ndarray
+    scores: Scores
 
 
 def trial(source, evidence, target, session):
@@ -55,6 +56,7 @@ def trial(source, evidence, target, session):
         spectral,
         injection,
         scores.admissible().all(0),
+        scores,
     )
 
 
