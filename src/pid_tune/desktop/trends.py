@@ -3,7 +3,6 @@
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
-    QHBoxLayout,
     QHeaderView,
     QPushButton,
     QStyledItemDelegate,
@@ -14,6 +13,7 @@ from PySide6.QtWidgets import (
 from ..analysis.trends import trends
 from .analysis_dialog import AnalysisDialog, Worker
 from .before_after import HELP, METRICS, number
+from .context_advice import AdviceBar, trend_evidence
 from .maneuvers import table
 from .navigation import caption
 from .stop_response import fill
@@ -108,12 +108,15 @@ class Trends(AnalysisDialog):
                 "Médianes par vol · Chaque barre va de zéro au maximum de sa colonne. Un tiret indique une mesure incomplète. Les écarts ne prouvent pas l’effet du réglage."
             )
         )
-        buttons = QHBoxLayout()
-        layout.addLayout(buttons)
-        buttons.addStretch()
+        self.axis = view.axis.currentData()
+        self.setting = (
+            view.groups.currentIndex(),
+            view.rows[view.grid.currentRow()].key,
+        )
         self.close_button = QPushButton("Annuler")
         self.close_button.clicked.connect(self.reject)
-        buttons.addWidget(self.close_button)
+        self.advice = AdviceBar(self, view.host, view.session)
+        layout.addLayout(self.advice)
         self.mode.currentChanged.connect(self.draw)
 
     def draw(self):
@@ -133,6 +136,11 @@ class Trends(AnalysisDialog):
             text = "Les gestes et les gaz peuvent varier selon le vol. Utilisez les gestes communs pour comparer des arrêts similaires."
             if not all(s.count for s in totals.values()):
                 text += " Survolez les lignes sans arrêt pour connaître la raison."
+        self.advice.update_evidence(
+            trend_evidence(self.axis, self.setting, paired, self.active)
+            if self.mode.currentIndex()
+            else None
+        )
         self.message.setText(text)
         rows = []
         for key, (date, name, value) in self.rows:

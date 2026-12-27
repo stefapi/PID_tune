@@ -13,7 +13,6 @@ from ..storage.exports import atomic_text
 from .advisor import RULE_NAMES
 from .before_after import METRICS
 from .events import NAMES
-from .flight_plan import setting_plan
 from .guided_advisor import STATUS, name
 from .setting_rows import advanced, filters, gains
 
@@ -206,9 +205,7 @@ def settings(w, s):
         sections.append(f"<h3>{title}</h3>{rows}")
     selected = view.grid.currentRow()
     if selected >= 0 and view.session is s:
-        prep = setting_plan(
-            s, axis, view.groups.currentIndex(), view.rows[selected], view.check
-        )
+        prep = view.current_plan()
         steps = "".join(
             f"<h3>{title}</h3><p>{escape(body)}</p>" for title, body in prep.steps
         )

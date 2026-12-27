@@ -29,7 +29,8 @@ class AnalysisDialog(QDialog):
     def run_analysis(self):
         self.worker.start()
         try:
-            self.exec()
+            if self.exec() == QDialog.DialogCode.Accepted:
+                return self.advice.selection()
         finally:
             self.worker.requestInterruption()
             self.worker.wait()

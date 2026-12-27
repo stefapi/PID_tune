@@ -1,7 +1,7 @@
 """Guided throttle-event evidence without inferring aerodynamic causality."""
 
 import numpy as np
-from PySide6.QtCore import QSignalBlocker, Qt
+from PySide6.QtCore import QSignalBlocker
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import QComboBox, QHBoxLayout, QPushButton, QTabBar, QVBoxLayout
 
@@ -9,6 +9,7 @@ from ..analysis.propwash import analyze
 from ..blackbox.settings import AXES
 from .analysis_dialog import AnalysisDialog, Worker
 from .before_after import number
+from .context_advice import AdviceBar, throttle_evidence
 from .health import card
 from .navigation import caption
 from .series import COLORS, Curves, Series
@@ -139,7 +140,8 @@ class Propwash(AnalysisDialog):
         layout.addWidget(self.note)
         self.close_button = QPushButton("Annuler")
         self.close_button.clicked.connect(self.reject)
-        layout.addWidget(self.close_button, 0, Qt.AlignmentFlag.AlignRight)
+        self.advice = AdviceBar(self, getattr(parent, "host", parent), session)
+        layout.addLayout(self.advice)
         self.mode.currentChanged.connect(self.draw)
         self.direction.currentIndexChanged.connect(self.draw)
         self.picker.currentIndexChanged.connect(self.trace)
@@ -169,6 +171,7 @@ class Propwash(AnalysisDialog):
 
     def trace(self, index):
         if index < 0:
+            self.advice.update_evidence(None)
             self.message.setText(
                 "Aucune variation exploitable pour cet axe et ce sens. Vérifiez les données, les exclusions et la durée des passages."
             )
@@ -181,6 +184,9 @@ class Propwash(AnalysisDialog):
             return
         r = self.rows[index]
         self.message.setText(LABELS[r.status][1])
+        self.advice.update_evidence(
+            throttle_evidence(AXES[self.mode.currentIndex()], r, LABELS[r.status][0])
+        )
         for (field, detail), n, text in zip(
             self.fields,
             (*r.gyro, r.late, r.background),

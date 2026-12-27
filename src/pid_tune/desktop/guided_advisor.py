@@ -483,21 +483,21 @@ class GuidedAdvisor(QScrollArea):
     def open_propwash(self):
         from .propwash import Propwash
 
-        session = self.host.explorer.session
-        if session:
-            check = self.panel.by_id.get(self.picker.currentData(), {})
-            Propwash(
-                self, self.host.cache, session, check.get("scope", {}).get("axis")
-            ).run_analysis()
+        self.examine(Propwash)
 
     def open_asymmetry(self):
         from .asymmetry import Asymmetry
 
+        self.examine(Asymmetry)
+
+    def examine(self, dialog):
         session = self.host.explorer.session
         if session:
             check = self.panel.by_id.get(self.picker.currentData(), {})
             axis = check.get("scope", {}).get("axis")
-            Asymmetry(self, self.host.cache, session, axis).run_analysis()
+            selection = dialog(self, self.host.cache, session, axis).run_analysis()
+            if selection:
+                self.host.guided_settings.from_evidence(*selection)
 
     def open_proofs(self):
         key = self.picker.currentData()

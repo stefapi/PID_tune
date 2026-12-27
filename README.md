@@ -4,7 +4,7 @@ PID Tune importe des journaux Blackbox Betaflight dans une application de bureau
 
 **1.0.0rc2 · Synthèse et validation (1.0-D)** — [Notes de version](HISTORY.md) · [Recette Linux hors ligne](doc/qualification.md#recette-linux-de-la-100rc2)
 
-## 1.1 en développement · Parcours guidé (1.1-A à 1.1-N)
+## 1.1 en développement · Parcours guidé (1.1-A à 1.1-O)
 
 Lancez `./run.sh` ou `./run.sh --gui data/blackbox/chirp/8.bbl`. Le **mode guidé** démarre par défaut. Importez un fichier avec **Ctrl+O** ou par glisser-déposer. **Mes vols** permet de choisir une autre session du dernier import, y compris un fichier en erreur. La barre latérale se réduit aux icônes sous 1 050 pixels de largeur.
 
@@ -149,6 +149,16 @@ Dans **Diagnostic → Propwash**, examinez les baisses et les reprises de gaz du
 - **Comparer au fond** — la référence est le 75ᵉ percentile d’au moins huit fenêtres de 250 ms sans chevauchement, hors variations détectées. Les gaz y varient de moins de 10 points, leur moyenne est à ±10 points de la moyenne après le changement et la consigne de l’axe reste dans ±40 °/s. Les passages exclus manuellement restent hors des témoins.
 - **Interpréter** — le repérage expérimental exige une puissance après variation d’au moins 25 (°/s)² et au moins quatre fois la puissance initiale et le fond. Une autre variation proche, une consigne dépassant ±40 °/s sur cet axe ou une puissance de consigne avant ou après supérieure au quart de la puissance gyro après empêchent de retenir un candidat. Une baisse de puissance d’au moins 50 % dans la dernière fenêtre signale un épisode transitoire. Sinon, le signal reste classé comme prolongé.
 - **Limites** — des gaz similaires ne garantissent pas le même régime moteur, la même trajectoire ou le même écoulement d’air. Le journal seul ne permet pas de confirmer le propwash, une cause mécanique ou une erreur de réglage. Ce diagnostic ne modifie aucune recommandation PID ou filtre.
+
+### Conseils liés aux mesures (1.1-O)
+
+Dans le bandeau **Tuning Advisor** au bas du diagnostic, choisissez le paramètre à examiner puis **Voir le réglage**. La liste affiche la valeur enregistrée sur le vol actif et la décision de l’Advisor. Survolez une ligne du menu pour lire sa justification.
+
+- **Propwash** — une oscillation transitoire donne accès au gain D, au premier filtre passe-bas du terme D et à Anti-Gravity. Une oscillation prolongée ou un fond élevé oriente vers les filtres RPM, Gyro LPF 2 et Dynamic Notch. Une commande simultanée, des variations rapprochées ou des données insuffisantes ne déclenchent aucun raccourci.
+- **Comparer les deux sens** — dès qu’une paire est disponible, examinez les gains D et P ou la limite moteur. L’écart porte sur les paires de l’axe choisi. Répétez les gestes avant de conclure.
+- **Tendances multivols** — dans **Gestes communs au vol actif**, retrouvez le réglage étudié et comparez le rebond médian du vol actif aux autres vols. Sans geste commun, le bandeau reste masqué.
+
+La fiche **Réglages** conserve la mesure et la vérification proposée dans le plan du prochain vol et dans le rapport HTML. Le contexte disparaît en changeant de ligne, d’axe, de famille, de session ou en relançant l’analyse. Ces mesures exploratoires ne valident aucune nouvelle cible. Les prérequis, blocages et fourchettes de l’Advisor restent applicables.
 
 ## Essayer la RC2
 

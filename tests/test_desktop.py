@@ -2958,7 +2958,9 @@ def test_guided_comparison_real_stops(tmp_path, app):
     assert dialog.worker.wait(30000)
     app.processEvents()
     assert dialog.mode.isEnabled() and dialog.grid.rowCount() == 2
+    assert dialog.advice.selection() is None
     dialog.mode.setCurrentIndex(1)
+    assert "4 gestes communs" in dialog.advice.selection()[0].summary
     assert [dialog.grid.item(i, 2).text() for i in range(2)] == ["4", "4"]
     assert [dialog.grid.item(i, 3).text() for i in range(2)] == ["0,59 %", "0,45 %"]
     dialog.close()
@@ -2976,8 +2978,10 @@ def test_guided_comparison_real_stops(tmp_path, app):
     directions.mode.setCurrentIndex(2)
     assert not directions.result and not directions.plot.lines
     assert not directions.pair.isEnabled()
+    assert directions.advice.selection() is None
     directions.mode.setCurrentIndex(1)
     assert directions.result.count == 2 and directions.pair.currentIndex() == 0
+    assert directions.advice.selection()[0].axis == "pitch"
     directions.close()
     from pid_tune.desktop.propwash import Propwash
 
@@ -2992,9 +2996,27 @@ def test_guided_comparison_real_stops(tmp_path, app):
     assert len(wash.plot.lines) == 3
     wash.mode.setCurrentIndex(1)
     assert wash.picker.currentData() == pytest.approx(210.825884)
+    assert wash.advice.picker.count() == 3
+    wash.advice.picker.setCurrentIndex(1)
+    evidence, setting = wash.advice.selection()
+    assert setting == (1, "dterm_lpf1") and evidence.axis == "pitch"
+    assert "210,83 s" in evidence.summary
     wash.direction.setCurrentIndex(2)
     assert wash.rows and all(r.change < 0 for r in wash.rows)
     wash.close()
+    view = w.guided_settings
+    view.from_evidence(evidence, setting)
+    assert (
+        view.axis.currentData() == "pitch"
+        and view.rows[view.grid.currentRow()].key == "dterm_lpf1"
+    )
+    assert (
+        evidence.summary in view.banner.text()
+        and evidence.summary in view.current_plan().text()
+    )
+    assert view.target.text() == "Non déterminée"
+    view.axis.setCurrentIndex(0)
+    assert evidence.summary not in view.banner.text() and not view.context
     w.close()
 
 
@@ -3293,3 +3315,43 @@ def test_setting_history_profile_and_comparison(two_flights, monkeypatch):
     for group in (1, 2):
         v.groups.setCurrentIndex(group)
         choose(SettingHistory(v, history))
+
+
+def test_context_advice_routes_and_resets(two_flights, monkeypatch):
+    from types import SimpleNamespace
+
+    from pid_tune.desktop.context_advice import throttle_evidence
+    from pid_tune.desktop.pilot_report import settings
+    from pid_tune.desktop.propwash import Propwash
+
+    w, files = two_flights
+    wait_import(w, files)
+    w.set_guided(True)
+    w.sessions.setCurrentRow(0)
+    w.guided_check()
+    v = w.guided_settings
+    s = w.explorer.session
+    dialog = Propwash(w.guided_advisor, w.cache, s, "roll")
+    bar = dialog.advice
+    episode = SimpleNamespace(status="pilot", seconds=5.5, gyro=(1, 42))
+    assert throttle_evidence("pitch", episode, "Commande simultanée") is None
+    episode.status = "persistent"
+    bar.update_evidence(throttle_evidence("pitch", episode, "Oscillation prolongée"))
+    assert bar.selection()[1] == (1, "rpm")
+    episode.status = "transient"
+    bar.update_evidence(throttle_evidence("pitch", episode, "Oscillation transitoire"))
+    bar.picker.setCurrentIndex(2)
+    assert bar.selection()[1] == (2, "gravity")
+    monkeypatch.setattr(Propwash, "run_analysis", lambda self: bar.selection())
+    w.guided_advisor.propwash.click()
+    assert w.tabs.currentWidget() is w.settings and v.axis.currentData() == "pitch"
+    assert v.rows[v.grid.currentRow()].key == "gravity"
+    assert "5,5 s" in v.banner.text() and "5,5 s" in settings(w, s)
+    assert "Conservez" in v.current_plan().decision
+    v.grid.setCurrentCell(0, 0)
+    assert not v.context and "5,5 s" not in v.banner.text()
+    v.from_evidence(*bar.selection())
+    w.sessions.setCurrentRow(1)
+    assert bar.selection() is None
+    assert not v.context and "5,5 s" not in v.current_plan().text()
+    dialog.close()

@@ -1,6 +1,6 @@
 """Guided comparison of positive and negative stops within a single session."""
 
-from PySide6.QtCore import QSignalBlocker, Qt
+from PySide6.QtCore import QSignalBlocker
 from PySide6.QtWidgets import QComboBox, QHBoxLayout, QPushButton, QTabBar, QVBoxLayout
 
 from ..analysis.asymmetry import analyze
@@ -8,6 +8,7 @@ from ..analysis.before_after import GRID
 from ..blackbox.settings import AXES
 from .analysis_dialog import AnalysisDialog, Worker
 from .before_after import HELP, METRICS, number
+from .context_advice import AdviceBar, direction_evidence
 from .health import card
 from .navigation import caption
 from .series import COLORS, Series
@@ -93,7 +94,8 @@ class Asymmetry(AnalysisDialog):
         )
         self.close_button = QPushButton("Annuler")
         self.close_button.clicked.connect(self.reject)
-        layout.addWidget(self.close_button, 0, Qt.AlignmentFlag.AlignRight)
+        self.advice = AdviceBar(self, getattr(parent, "host", parent), session)
+        layout.addLayout(self.advice)
         self.mode.currentChanged.connect(self.draw)
         self.pair.currentIndexChanged.connect(self.trace)
         self.pair.setEnabled(False)
@@ -108,6 +110,7 @@ class Asymmetry(AnalysisDialog):
         axis = AXES[self.mode.currentIndex()]
         data = self.worker.result[axis]
         self.result = data.result
+        self.advice.update_evidence(direction_evidence(axis, data))
         count = self.result.count if self.result else 0
         text = (
             f"Arrêts exploitables · {data.positive} positifs et {data.negative} négatifs   ·   "

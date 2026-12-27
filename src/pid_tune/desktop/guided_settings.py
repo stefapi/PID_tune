@@ -1,5 +1,7 @@
 """Guided Betaflight settings with context for the selected axis."""
 
+from dataclasses import replace
+
 from PySide6.QtCore import QSignalBlocker, Qt
 from PySide6.QtWidgets import (
     QBoxLayout,
@@ -32,6 +34,7 @@ class GuidedSettings(QScrollArea):
         self.session = None
         self.origin = None
         self.rows = []
+        self.context = None
         self.setWidgetResizable(True)
         self.setFrameShape(QFrame.Shape.NoFrame)
         body = QWidget()
@@ -150,29 +153,49 @@ class GuidedSettings(QScrollArea):
         if self.session and self.grid.currentRow() >= 0:
             show_history(self)
 
-    def prepare(self):
-        index = self.grid.currentRow()
-        if self.session and index >= 0:
-            axis = self.axis.currentData()
-            plan = setting_plan(
-                self.session,
-                axis,
-                self.groups.currentIndex(),
-                self.rows[index],
-                self.check,
+    def current_plan(self):
+        plan = setting_plan(
+            self.session,
+            self.axis.currentData(),
+            self.groups.currentIndex(),
+            self.rows[self.grid.currentRow()],
+            self.check,
+        )
+        if self.context:
+            evidence = self.context[0]
+            plan = replace(
+                plan,
+                source=plan.source + "\n" + evidence.summary,
+                after=evidence.follow_up + " " + plan.after,
             )
-            show_plan(self.host, self.session, axis, plan)
+        return plan
+
+    def prepare(self):
+        if self.session and self.grid.currentRow() >= 0:
+            show_plan(
+                self.host, self.session, self.axis.currentData(), self.current_plan()
+            )
 
     def focus(self, key):
         rule, _, axis = key.partition("/")
         if rule not in ROUTES or axis not in AXES:
             return
-        group, selected = ROUTES[rule]
+        self.context = None
+        self.origin = key
+        self.select_setting(axis, *ROUTES[rule])
+
+    def from_evidence(self, evidence, setting):
+        self.host.tabs.setCurrentWidget(self.host.settings)
+        self.origin = None
+        self.context = (evidence, setting, self.host.dashboard.generation)
+        self.select_setting(evidence.axis, *setting)
+
+    def select_setting(self, axis, group, selected):
         with QSignalBlocker(self.groups), QSignalBlocker(self.axis):
             self.groups.setCurrentIndex(group)
             self.axis.setCurrentIndex(self.axis.findData(axis))
-        self.origin = key
         self.refresh(selected=selected)
+        self.grid.scrollToItem(self.grid.currentItem())
         self.verticalScrollBar().setValue(0)
 
     def refresh(self, *_, selected=None):
@@ -180,6 +203,7 @@ class GuidedSettings(QScrollArea):
         session = self.host.explorer.session
         if session is not self.session:
             self.session = session
+            self.context = None
             self.origin = None
             with QSignalBlocker(self.groups), QSignalBlocker(self.axis):
                 self.groups.setCurrentIndex(0)
@@ -202,7 +226,7 @@ class GuidedSettings(QScrollArea):
             message = "Analyse en cours. Gardez vos réglages pendant la vérification des mesures."
         else:
             message = "Gardez vos réglages pour le moment. Aucune cible chiffrée n’est validée pour ce tableau."
-        self.banner.setText(message)
+        self.default_message = message
         with QSignalBlocker(self.grid):
             for i in range(len(self.rows), self.grid.rowCount()):
                 self.grid.cellWidget(i, 3).hide()
@@ -244,6 +268,23 @@ class GuidedSettings(QScrollArea):
         row = self.rows[index]
         group = self.groups.currentIndex()
         axis = self.axis.currentData()
+        if self.context:
+            evidence, setting, generation = self.context
+            if (
+                generation != self.host.dashboard.generation
+                or axis != evidence.axis
+                or setting != (group, row.key)
+            ):
+                self.context = None
+        self.banner.setText(
+            self.default_message
+            if not self.context
+            else self.default_message
+            + "\n"
+            + evidence.summary
+            + " "
+            + evidence.follow_up
+        )
         self.scope.setText("AXE DE " + AXES[axis].split()[0].upper())
         self.title.setText(
             f"{row.label} · {GAINS[row.key][0]}" if group == 0 else row.label
