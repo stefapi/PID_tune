@@ -81,6 +81,8 @@ La comparaison des quinze gains sur les quatre paires candidates donne zéro dif
 
 ### Qualification à poursuivre
 
+Voir le [diagnostic des blocages de la RC2 et le protocole proposé](activation-conseils-v1.md) pour les trois premières règles numériques.
+
 Pour chaque contexte, définir avant l’analyse le critère utile, son effet minimal, les tolérances des indicateurs secondaires et le domaine de mesure. Mesurer la dispersion à réglages constants. Documenter la configuration complète, le matériel et les conditions de vol. Séparer les vols de calibration et de validation, comparer des gestes de même régime et vérifier que seul le réglage examiné a changé. Contrôler aussi les paramètres absents des en-têtes et les effets des curseurs. Les mesures d’une sélection ne prouvent pas à elles seules la causalité du gain.
 
 La revue doit confirmer chaque cran retenu sur des paires indépendantes, vérifier les limites du firmware et la couverture, puis versionner les données de calibration et leurs références. Pour D Max, documenter son activation effective. Le registre de production reste vide dans l’intervalle. Les scénarios de `tests/test_gains.py` vérifient le calcul sur données fictives et ne qualifient aucun réglage.

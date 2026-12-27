@@ -1,0 +1,548 @@
+{
+  "version": "1.0.0rc2",
+  "firmware_family": "2025.12.x",
+  "configurations": 6,
+  "active": 67,
+  "blocked": 67,
+  "blockers": {
+    "notches.rpm": 67,
+    "motors.low": 33,
+    "mechanical": 67,
+    "filters.attenuation": 9
+  },
+  "complete_axes": 15,
+  "pairs": [
+    {
+      "files": [
+        "20250907_aosmini_00.bbl",
+        "20250918_aosmini_00.bbl"
+      ],
+      "changed": [],
+      "same_configuration": true
+    },
+    {
+      "files": [
+        "20250907_aosmini_00.bbl",
+        "20250918_aosmini_01.bbl"
+      ],
+      "changed": [
+        "rollPID.P",
+        "rollPID.I",
+        "rollPID.D",
+        "pitchPID.P",
+        "pitchPID.I",
+        "pitchPID.D"
+      ],
+      "same_configuration": false
+    },
+    {
+      "files": [
+        "20250907_flipmini_00.bbl",
+        "20250908_flipmini_00.bbl"
+      ],
+      "changed": [
+        "rollPID.I",
+        "rollPID.D",
+        "pitchPID.I",
+        "pitchPID.D",
+        "yawPID.P",
+        "yawPID.I",
+        "dterm_lpf2_static_hz"
+      ],
+      "same_configuration": false
+    },
+    {
+      "files": [
+        "20250918_aosmini_00.bbl",
+        "20250918_aosmini_01.bbl"
+      ],
+      "changed": [
+        "rollPID.P",
+        "rollPID.I",
+        "rollPID.D",
+        "pitchPID.P",
+        "pitchPID.I",
+        "pitchPID.D"
+      ],
+      "same_configuration": false
+    }
+  ],
+  "sessions": [
+    {
+      "file": "20250907_aosmini_00.bbl",
+      "session": 1,
+      "configuration": "6b93660284197268410104022d53d5817658ac68ec88a092e50eefd568431f62",
+      "proposals": 0,
+      "axes": {
+        "roll": {
+          "active": 3,
+          "blocked": 3,
+          "blockers": {
+            "notches.rpm": 3,
+            "motors.low": 3,
+            "mechanical": 3
+          },
+          "peaks": [
+            "h0",
+            "h1",
+            "h3"
+          ],
+          "missing_guards": [],
+          "measures": {
+            "error_rms": 16.439962360827405,
+            "rebound": 7.2,
+            "d_power": 6.337918459635975,
+            "margin_percent": 0.0
+          }
+        },
+        "pitch": {
+          "active": 3,
+          "blocked": 3,
+          "blockers": {
+            "notches.rpm": 3,
+            "motors.low": 3,
+            "mechanical": 3
+          },
+          "peaks": [
+            "h0",
+            "h1"
+          ],
+          "missing_guards": [],
+          "measures": {
+            "error_rms": 19.254961685002325,
+            "rebound": 8.8,
+            "d_power": 11.695084551129828,
+            "margin_percent": 0.0
+          }
+        },
+        "yaw": {
+          "active": 3,
+          "blocked": 3,
+          "blockers": {
+            "notches.rpm": 3,
+            "mechanical": 3
+          },
+          "peaks": [
+            "h1"
+          ],
+          "missing_guards": [],
+          "measures": {
+            "error_rms": 7.97670693650852,
+            "rebound": 43.800000000000004,
+            "d_power": 0.07317239071048819,
+            "margin_percent": 2.6013006503251623
+          }
+        }
+      }
+    },
+    {
+      "file": "20250907_apex5_00.bbl",
+      "session": 1,
+      "configuration": "c11674b4e2d961e9c27a89d3dc87a53899a6493bd5ca428eedf1a45b360efde2",
+      "proposals": 0,
+      "axes": {
+        "roll": {
+          "active": 3,
+          "blocked": 3,
+          "blockers": {
+            "notches.rpm": 3,
+            "mechanical": 3
+          },
+          "peaks": [
+            "h0",
+            "h1",
+            "h2",
+            "h3"
+          ],
+          "missing_guards": [],
+          "measures": {
+            "error_rms": 17.726504219097684,
+            "rebound": 0.0,
+            "d_power": 3.7966046474148887,
+            "margin_percent": 0.15007503751875936
+          }
+        },
+        "pitch": {
+          "active": 3,
+          "blocked": 3,
+          "blockers": {
+            "notches.rpm": 3,
+            "motors.low": 3,
+            "mechanical": 3
+          },
+          "peaks": [
+            "h0",
+            "h1"
+          ],
+          "missing_guards": [],
+          "measures": {
+            "error_rms": 20.179867915030968,
+            "rebound": 0.0,
+            "d_power": 12.994402817027195,
+            "margin_percent": 0.0
+          }
+        },
+        "yaw": {
+          "active": 3,
+          "blocked": 3,
+          "blockers": {
+            "notches.rpm": 3,
+            "filters.attenuation": 3,
+            "mechanical": 3
+          },
+          "peaks": [
+            "h1"
+          ],
+          "missing_guards": [
+            "rebound",
+            "margin_percent"
+          ],
+          "measures": {
+            "error_rms": 1.7576785591907833,
+            "d_power": 0.06557580940084026
+          }
+        }
+      }
+    },
+    {
+      "file": "20250907_flipmini_00.bbl",
+      "session": 1,
+      "configuration": "ff97927f2be84710312486282ea60ca253a6871771cb8bcc90a9a47060e529e1",
+      "proposals": 0,
+      "axes": {
+        "roll": {
+          "active": 3,
+          "blocked": 3,
+          "blockers": {
+            "notches.rpm": 3,
+            "motors.low": 3,
+            "mechanical": 3
+          },
+          "peaks": [
+            "h0",
+            "h1"
+          ],
+          "missing_guards": [],
+          "measures": {
+            "error_rms": 13.60371584284313,
+            "rebound": 0.5,
+            "d_power": 2.5316813621738263,
+            "margin_percent": 0.0
+          }
+        },
+        "pitch": {
+          "active": 3,
+          "blocked": 3,
+          "blockers": {
+            "notches.rpm": 3,
+            "motors.low": 3,
+            "mechanical": 3
+          },
+          "peaks": [
+            "h0",
+            "h1",
+            "h3"
+          ],
+          "missing_guards": [],
+          "measures": {
+            "error_rms": 18.78867280470044,
+            "rebound": 4.4,
+            "d_power": 7.66273659776051,
+            "margin_percent": 0.0
+          }
+        },
+        "yaw": {
+          "active": 3,
+          "blocked": 3,
+          "blockers": {
+            "notches.rpm": 3,
+            "mechanical": 3
+          },
+          "peaks": [
+            "h1"
+          ],
+          "missing_guards": [],
+          "measures": {
+            "error_rms": 8.961556426916493,
+            "rebound": 37.6,
+            "d_power": 0.04090490757204127,
+            "margin_percent": 1.7008504252126062
+          }
+        }
+      }
+    },
+    {
+      "file": "20250908_flipmini_00.bbl",
+      "session": 1,
+      "configuration": "b93984bba5c79c52e19607d0b3b6dc56649fc0d8e7c79f58f9a87fa964be1af3",
+      "proposals": 0,
+      "axes": {
+        "roll": {
+          "active": 3,
+          "blocked": 3,
+          "blockers": {
+            "notches.rpm": 3,
+            "motors.low": 3,
+            "mechanical": 3
+          },
+          "peaks": [
+            "h0",
+            "h1",
+            "h3"
+          ],
+          "missing_guards": [],
+          "measures": {
+            "error_rms": 13.092709718550259,
+            "rebound": 3.25,
+            "d_power": 2.7815165666127237,
+            "margin_percent": 0.0
+          }
+        },
+        "pitch": {
+          "active": 3,
+          "blocked": 3,
+          "blockers": {
+            "notches.rpm": 3,
+            "motors.low": 3,
+            "mechanical": 3
+          },
+          "peaks": [
+            "h0",
+            "h1",
+            "h3"
+          ],
+          "missing_guards": [],
+          "measures": {
+            "error_rms": 11.15795678437711,
+            "rebound": 7.6000000000000005,
+            "d_power": 10.084082901633414,
+            "margin_percent": 0.0
+          }
+        },
+        "yaw": {
+          "active": 3,
+          "blocked": 3,
+          "blockers": {
+            "notches.rpm": 3,
+            "mechanical": 3
+          },
+          "peaks": [
+            "h1"
+          ],
+          "missing_guards": [],
+          "measures": {
+            "error_rms": 7.909775665303008,
+            "rebound": 39.400000000000006,
+            "d_power": 0.0496097224092306,
+            "margin_percent": 0.0
+          }
+        }
+      }
+    },
+    {
+      "file": "20250918_aosmini_00.bbl",
+      "session": 1,
+      "configuration": "6b93660284197268410104022d53d5817658ac68ec88a092e50eefd568431f62",
+      "proposals": 0,
+      "axes": {
+        "roll": {
+          "active": 3,
+          "blocked": 3,
+          "blockers": {
+            "notches.rpm": 3,
+            "motors.low": 3,
+            "mechanical": 3
+          },
+          "peaks": [
+            "h1",
+            "h3"
+          ],
+          "missing_guards": [],
+          "measures": {
+            "error_rms": 13.043892631142588,
+            "rebound": 0.9500000000000001,
+            "d_power": 3.267511028012498,
+            "margin_percent": 0.0
+          }
+        },
+        "pitch": {
+          "active": 3,
+          "blocked": 3,
+          "blockers": {
+            "notches.rpm": 3,
+            "motors.low": 3,
+            "mechanical": 3
+          },
+          "peaks": [
+            "h1",
+            "h3"
+          ],
+          "missing_guards": [],
+          "measures": {
+            "error_rms": 14.898368133284063,
+            "rebound": 7.95,
+            "d_power": 5.1246698703857705,
+            "margin_percent": 0.0
+          }
+        },
+        "yaw": {
+          "active": 3,
+          "blocked": 3,
+          "blockers": {
+            "notches.rpm": 3,
+            "filters.attenuation": 3,
+            "mechanical": 3
+          },
+          "peaks": [
+            "h1",
+            "h3"
+          ],
+          "missing_guards": [
+            "rebound",
+            "margin_percent"
+          ],
+          "measures": {
+            "error_rms": 2.122293120892899,
+            "d_power": 0.037707673658876624
+          }
+        }
+      }
+    },
+    {
+      "file": "20250918_aosmini_01.bbl",
+      "session": 1,
+      "configuration": "c557927f427679aaeb41d6f6e6e8fb6be8317fd7031f3fc0eb46d987a1d45adf",
+      "proposals": 0,
+      "axes": {
+        "roll": {
+          "active": 3,
+          "blocked": 3,
+          "blockers": {
+            "notches.rpm": 3,
+            "motors.low": 3,
+            "mechanical": 3
+          },
+          "peaks": [
+            "h0",
+            "h1",
+            "h3"
+          ],
+          "missing_guards": [],
+          "measures": {
+            "error_rms": 21.707116804973538,
+            "rebound": 77.30000000000001,
+            "d_power": 0.46503817906161804,
+            "margin_percent": 0.0
+          }
+        },
+        "pitch": {
+          "active": 3,
+          "blocked": 3,
+          "blockers": {
+            "notches.rpm": 3,
+            "motors.low": 3,
+            "mechanical": 3
+          },
+          "peaks": [
+            "h0",
+            "h1"
+          ],
+          "missing_guards": [],
+          "measures": {
+            "error_rms": 20.962938963587398,
+            "rebound": 14.0,
+            "d_power": 0.6753042193482103,
+            "margin_percent": 0.0
+          }
+        },
+        "yaw": {
+          "active": 3,
+          "blocked": 3,
+          "blockers": {
+            "notches.rpm": 3,
+            "filters.attenuation": 3,
+            "mechanical": 3
+          },
+          "peaks": [
+            "h1",
+            "h3"
+          ],
+          "missing_guards": [
+            "rebound"
+          ],
+          "measures": {
+            "error_rms": 2.401954931849618,
+            "d_power": 0.04928334460851519,
+            "margin_percent": 3.601800900450225
+          }
+        }
+      }
+    },
+    {
+      "file": "8.bbl",
+      "session": 1,
+      "configuration": "d671ba39b7913654096c7177159f5a8a5c84b65de1a13e170182a06cefbeba27",
+      "proposals": 0,
+      "axes": {
+        "roll": {
+          "active": 5,
+          "blocked": 5,
+          "blockers": {
+            "notches.rpm": 5,
+            "mechanical": 5
+          },
+          "peaks": [
+            "h1"
+          ],
+          "missing_guards": [
+            "rebound",
+            "margin_percent"
+          ],
+          "measures": {
+            "error_rms": 1.8785834526356804,
+            "d_power": 2.4023839349579927
+          }
+        },
+        "pitch": {
+          "active": 5,
+          "blocked": 5,
+          "blockers": {
+            "notches.rpm": 5,
+            "mechanical": 5
+          },
+          "peaks": [
+            "h1",
+            "h2"
+          ],
+          "missing_guards": [
+            "rebound",
+            "margin_percent"
+          ],
+          "measures": {
+            "error_rms": 2.079857316029787,
+            "d_power": 2.8558596251538106
+          }
+        },
+        "yaw": {
+          "active": 3,
+          "blocked": 3,
+          "blockers": {
+            "notches.rpm": 3,
+            "mechanical": 3
+          },
+          "peaks": [
+            "h1"
+          ],
+          "missing_guards": [
+            "rebound",
+            "d_power",
+            "margin_percent"
+          ],
+          "measures": {
+            "error_rms": 1.2852724332112275
+          }
+        }
+      }
+    }
+  ]
+}

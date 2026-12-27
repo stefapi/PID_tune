@@ -1,0 +1,70 @@
+# Activer les recommandations numériques en V1
+
+## Décision proposée
+
+Conserver la RC2 comme référence. Pour la prochaine candidate, séparer visuellement **simulation sur objectif choisi** et **réglage recommandé à partir du vol**. Les simulations LPF et TPA peuvent déjà servir sur un journal réel. Elles répondent à une question conditionnelle. Seule une règle validée peut conclure que le changement est utile pour ce drone.
+
+Commencer par corriger la qualification du risque mécanique. Ajouter ensuite une première règle par lot, avec une seule valeur si un seul cran est confirmé. La [recette de publication](v1/plan-developpement.md#recette-de-publication) exige un cas indépendant chiffré dans chacun des lots A, B et C. Les essais suivants sont des propositions de travail et restent à réaliser.
+
+## Pourquoi la RC2 ne propose rien
+
+[Audit détaillé](readiness-rc2.json), reproductible sur la révision 1a952ea avec le script d’audit ajouté après le gel. Depuis la racine du dépôt avec l’environnement du projet actif, exécuter `python scripts/audit_readiness.py > build/readiness.json`. Le script examine les sessions décodables de la famille prise en charge, sans modifier la décision. Les deux journaux 3.1.x sont hors périmètre.
+
+Les sept sessions 2025.12.x représentent six empreintes de configuration et 105 lignes de gains. Parmi elles, 38 sont à zéro et les **67 actives sont toutes bloquées avant la calibration**. Les motifs se cumulent.
+
+| Prérequis | Gains concernés | Ce que le code mesure |
+|---|---:|---|
+| Harmonique moteur H1 | 67 | Présence d’une piste persistante liée au régime |
+| Pic mécanique | 67 | Au moins une carte mécanique sur cet axe, H1 comprise |
+| Moteurs à bas gaz | 33 | Contrôle d’autorité sur l’axe |
+| Atténuation gyro | 9 | Contrôle de filtrage |
+
+Dans `advisor/__init__.py`, une même carte H1 peut alimenter `notches.rpm` et `context[axis].peaks`. Dans `advisor/gains.py`, chacun suffit à bloquer les cinq gains de l’axe. Les [33 pistes RPM](filters-10b.csv) ont un rang configuré. Cette information ne mesure ni le niveau résiduel ni l’efficacité du filtre.
+
+Sur 21 couples session–axe, 15 ont les quatre mesures de garde complètes selon leurs dénominateurs. Parmi eux, seuls trois n’ont que H1 comme pic et aucun autre blocage hors RPM et mécanique. Ce sont les lacets de l’AOS Mini du 7 septembre et des deux FlipMini. Cela représente neuf gains à réexaminer. **Aucun n’est qualifié.** Les termes PID, les limites, la représentativité des gestes et le domaine de calibration restent à contrôler. Les autres axes n’ont pas tous les mêmes prérequis.
+
+## Ce que permettent les paires réelles
+
+Le rapprochement par nom, carte et firmware suggère quatre paires. Il ne certifie pas l’identité physique. Deux paires AOS Mini changent six gains ensemble. FlipMini change six gains et le LPF2 du D. Aucun effet individuel ne peut en être déduit. La dernière paire AOS Mini possède la même empreinte de configuration. Elle illustre la variabilité de deux sessions entières.
+
+| Roulis AOS Mini, réglages enregistrés identiques | 7 septembre, session 00 | 18 septembre, session 00 |
+|---|---:|---:|
+| Erreur RMS en °/s | 16,44 | 13,04 |
+| Rebond médian en °/s | 7,20 | 0,95 |
+| Puissance D de 100 à 400 Hz en unités brutes² | 6,34 | 3,27 |
+| Marge minimale aux arrêts en % | 0 | 0 |
+
+Un classement naïf avant/après attribuerait un bénéfice à un réglage inchangé. Les gestes ne sont pas appariés ici. Cette paire seule ne permet pas de fixer un seuil de détection. Utiliser les témoins F07, les classes de gaz et les bandes communes. Conserver les arrêts saturés pour l’étude de l’autorité et les séparer des arrêts utilisés pour estimer l’amortissement.
+
+## Travaux proposés avant activation
+
+### 1. Distinguer une piste détectée d’un risque mesuré
+
+- Regrouper les preuves de même piste, axe et fenêtre. Maintenir l’inspection RPM, y compris si elle est masquée.
+- Comparer la puissance autour de la piste au fond local sur les signaux disponibles avant et après filtrage, aux mêmes fenêtres et classes de régime. Distinguer le pic fixe, la piste moteur et les rangs ambigus. Vérifier la puissance résiduelle dans D et la couverture fréquentielle. Ne pas déduire une atténuation d’un simple rang configuré.
+- Prévoir trois états. Une mesure préoccupante bloque les changements dépendants. Une mesure insuffisante maintient l’abstention pour ces changements. Un résidu dans un domaine validé permet d’examiner les autres critères. Fixer les seuils sur données de calibration, puis mesurer les erreurs sur données réservées. Conserver les blocages d’autorité en présence de saturation pertinente.
+- Tester le même pic avec trois jeux de preuves, résidu faible confirmé, résidu élevé et signal aval absent. Vérifier que le dernier cas ne bénéficie jamais du premier.
+
+### 2. Qualifier trois premières règles restreintes
+
+| Lot et cas proposé | Calcul possible | Preuve requise avant de proposer |
+|---|---|---|
+| A · P en roulis | Comparer l’erreur RMS à gestes appariés | Amélioration répétée au-delà de la variabilité à réglage constant, sans dégradation hors tolérance du rebond, de la puissance D et de la marge moteur |
+| B · LPF2 du D statique | Chercher les crans compatibles avec les contraintes de retard et d’atténuation de F20 | Entrée de l’étage disponible à pleine cadence pour le rejeu, validation en vol du résidu et du suivi sur tous les axes concernés |
+| C · TPA classique, branche haute | Inverser le facteur théorique à gaz donnés | Entrée de gaz et branche identifiées, problème reproductible à haut régime, contrôle du suivi et de l’autorité à gestes comparables sur chaque axe affecté |
+
+Exemple de présentation immédiate sur AOS Mini du 7 septembre, dans la zone de simulation uniquement. Le modèle PT3 à 120 Hz donne 115–117 Hz pour une demande de 0,50 dB supplémentaire à 560,686 Hz avec le budget de retard initial. Le TPA enregistré à 50 % donne 58–62 % si l’utilisateur demande 30 ± 1 points d’atténuation à 70 % de gaz. Le vol ne justifie à lui seul aucun de ces deux objectifs. Ne pas les présélectionner comme essais.
+
+### 3. Construire un jeu indépendant sans CHIRP
+
+1. Confirmer le matériel, les hélices, la batterie, le profil actif, le firmware et la configuration complète, y compris les curseurs. Conserver les empreintes des fichiers et les réglages non journalisés. Vérifier que la cadence et les voies enregistrées permettent le calcul visé.
+2. Constituer plusieurs répétitions à réglage constant A/A. Apparier par axe, sens, amplitude, gaz, état de saturation et type de geste. Mesurer la dispersion entre vols. Fixer avant validation l’effet minimal utile, les tolérances, la couverture et les critères de rejet. Les fenêtres d’un même fichier ne sont pas des vols indépendants.
+3. Constituer des paires A/B à modification unique vérifiée. Alterner l’ordre pour limiter les effets de dérive. Revenir à la référence entre familles. Réserver les fichiers de validation avant d’ajuster les seuils. Estimer les incertitudes par vol ou paire et publier les cas défavorables. Réserver aussi une machine pour tester toute prétention de généralisation.
+4. Le contrat actuel des gains exige au moins une paire de calibration et une paire de validation distinctes par valeur entière, sans réemploi de fichier ni du vol analysé. Pour un cran cela représente quatre fichiers d’essai, pour trois crans douze, hors A/A et vol cible. Ce minimum logiciel ne prouve pas une puissance statistique suffisante. Prévoir des répétitions selon la dispersion observée. Ne jamais combler un cran absent par interpolation.
+
+### 4. Brancher les résultats et contrôler la candidate
+
+- **Gains.** Le registre `gains.QUALIFIED` est vide. Sa clé inclut nom du drone, carte, firmware et configuration enregistrée. Une calibration ne se transfère donc pas automatiquement à un autre appareil. Vérifier aussi l’identité du matériel et les paramètres absents avant toute extension du domaine. Les objets `Trial` contiennent des delta déjà calculés. Ajouter un import reproductible depuis les preuves A/B qui vérifie les fichiers, l’unicité du changement, les unités et les rôles des vols avant revue.
+- **Filtres et autres paramètres.** Les modules `filters.py` et `advanced.py` fixent actuellement `proposal` à `None`. Ajouter des producteurs de propositions qualifiées avec clé canonique, unité, valeur actuelle, axes et preuves par cran. Le TPA possède plusieurs paramètres dans une ligne. Désigner explicitement celui qui peut varier. Étendre F21 au-delà des cinq gains et conserver les résultats distincts par axe. La synthèse actuelle exige des cibles et tolérances identiques pour fusionner les lignes.
+- **Qualification.** Le script `qualify_beta.py` fige une liste de directions vide et refuse les propositions sur le corpus de développement. Garder la RC2 intacte. Pour la candidate suivante, figer le registre et ses empreintes, les refus attendus et un jeu indépendant de cas positifs. Vérifier les bornes, le premier essai, le retour arrière, les conflits et la comparaison de B dans Qt et JSON.
+- **Sortie.** Rejouer T21–T26 avec un cas réel positif et des refus par famille, publier les effectifs et limites, puis reconstruire la candidate. La qualification native de Windows et les autres critères de publication restent indépendants.
