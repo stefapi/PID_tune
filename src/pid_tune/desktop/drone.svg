@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 480 252" aria-label="Illustration du quadricoptère">
+<defs>
+<pattern id="grid" width="26" height="26" patternUnits="userSpaceOnUse">
+<path d="M26 0H0V26" fill="none" stroke="#90c6ff" stroke-opacity=".14"/>
+</pattern>
+<linearGradient id="carbon" x2=".8" y2="1">
+<stop stop-color="#7592b4"/>
+<stop offset=".35" stop-color="#293e57"/>
+<stop offset="1" stop-color="#0b172b"/>
+</linearGradient>
+<linearGradient id="blade">
+<stop stop-color="#2775d9" stop-opacity=".85"/>
+<stop offset="1" stop-color="#9adfff" stop-opacity=".3"/>
+</linearGradient>
+<g id="motor">
+<circle r="82" fill="#469bff" fill-opacity=".06" stroke="#79beff" stroke-opacity=".47" stroke-dasharray="4 5"/>
+<circle r="23" cy="12" fill="#08111f" stroke="#577799" stroke-width="2"/>
+<circle r="21" cy="6" fill="#17375f" stroke="#499bef" stroke-width="5"/>
+<circle r="20" fill="url(#carbon)" stroke="#94b7df" stroke-width="2"/>
+<path transform="rotate(0)" d="M-4 -5 Q10 -25 44 -26 Q80 -27 78 -12 Q74 1 43 -2 Q25 -4 3 6Z" fill="url(#blade)" stroke="#86cdff" stroke-width="1.5"/>
+<path transform="rotate(120)" d="M-4 -5 Q10 -25 44 -26 Q80 -27 78 -12 Q74 1 43 -2 Q25 -4 3 6Z" fill="url(#blade)" stroke="#86cdff" stroke-width="1.5"/>
+<path transform="rotate(240)" d="M-4 -5 Q10 -25 44 -26 Q80 -27 78 -12 Q74 1 43 -2 Q25 -4 3 6Z" fill="url(#blade)" stroke="#86cdff" stroke-width="1.5"/>
+<circle r="10" fill="#15243a" stroke="#96caff" stroke-width="2"/>
+<circle r="4" fill="#b3d4ff"/>
+</g>
+</defs>
+<g transform="translate(243 129) scale(1 .60) rotate(-30)">
+<rect x="-200" y="-330" width="550" height="660" fill="url(#grid)"/>
+<circle r="166" fill="none" stroke="#78b8ff" stroke-opacity=".3"/>
+<path d="M-108 -103L108 103M108 -103L-108 103" stroke="#070f1c" stroke-width="36"/>
+<path d="M-108 -111L108 95M108 -111L-108 95" stroke="#6b88a8" stroke-width="29"/>
+<path d="M-108 -111L108 95M108 -111L-108 95" stroke="#18283e" stroke-width="25"/>
+<use xlink:href="#motor" transform="translate(-108 -117) rotate(-47)"/>
+<use xlink:href="#motor" transform="translate(-108 89) rotate(-17)"/>
+<use xlink:href="#motor" transform="translate(108 -117) rotate(17)"/>
+<use xlink:href="#motor" transform="translate(108 89) rotate(47)"/>
+<rect x="-35" y="-99" width="70" height="190" rx="14" fill="#080f1c" stroke="#507eac" stroke-width="3"/>
+<rect x="-32" y="-117" width="64" height="186" rx="10" fill="url(#carbon)" stroke="#8eb7de" stroke-width="2"/>
+<rect x="-29" y="-102" width="58" height="143" rx="9" fill="#070e1b" stroke="#50678d" stroke-width="3"/>
+<rect x="-28" y="-124" width="56" height="141" rx="9" fill="url(#carbon)" stroke="#7eaad8" stroke-width="2"/>
+<rect x="-32" y="-101" width="64" height="19" rx="3" fill="#2874dc" stroke="#73b9ff" stroke-width="2"/>
+<rect x="-32" y="-23" width="64" height="19" rx="3" fill="#2874dc" stroke="#73b9ff" stroke-width="2"/>
+<path d="M-10 -58L0 -71L10 -58M-10 -48L0 -61L10 -48" stroke="#a9dbff" fill="none" stroke-width="4"/>
+<rect x="-26" y="34" width="52" height="50" rx="11" fill="#13243c" stroke="#5daaff" stroke-width="5"/>
+<circle cy="66" r="20" fill="#050c16" stroke="#6d8aac" stroke-width="3"/>
+<circle cy="66" r="12" fill="#18385d"/>
+<circle cx="-4" cy="62" r="5" fill="#a0dfff"/>
+</g>
+</svg>

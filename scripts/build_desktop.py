@@ -15,6 +15,7 @@ def fingerprint(root: Path) -> str:
         root / "scripts/desktop_entry.py",
         *sorted((root / "src/pid_tune").rglob("*.py")),
         root / "src/pid_tune/desktop/pidtune.ico",
+        *sorted((root / "src/pid_tune/desktop").glob("*.svg")),
     ]
     digest = hashlib.sha256()
     for path in files:
@@ -44,6 +45,8 @@ if __name__ == "__main__":
             "--noupx",
             "--add-data",
             f"{icon}:pid_tune/desktop",
+            "--add-data",
+            f"{icon.with_name('drone.svg')}:pid_tune/desktop",
             *(["--icon", str(icon)] if sys.platform == "win32" else []),
             "--name",
             "PIDTune",

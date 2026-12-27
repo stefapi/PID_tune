@@ -45,6 +45,7 @@ from .profiles import ProfilesDialog
 from .theme import STYLE
 from .timeline import Overview
 from .tracking import TrackingPanel
+from .welcome import Welcome
 
 STATES = {
     "pending": "En attente",
@@ -92,6 +93,14 @@ PARAMETERS = {
     "unsupported": "Non pris en charge",
     "zero": "Zéro",
 }
+
+
+def analysis_priority(session):
+    if not session.get("frames"):
+        return 0
+    if not session["free_flight_ranges"] or not session["capabilities"]["clock_valid"]:
+        return 1
+    return 2 if session["status"] == "partial" else 3
 
 
 class ImportThread(QThread):
@@ -231,28 +240,8 @@ class Window(QMainWindow):
         self.busy.setRange(0, 0)
         self.busy.hide()
         layout.addWidget(self.busy)
-        self.welcome = QFrame()
-        self.welcome.setObjectName("welcome")
-        start = QVBoxLayout(self.welcome)
-        start.setSpacing(16)
-        start.addStretch()
-        logo = QLabel()
-        logo.setPixmap(self.windowIcon().pixmap(86, 86))
-        center = Qt.AlignmentFlag.AlignHCenter
-        start.addWidget(logo, 0, center)
-        start.addWidget(label("Importer des vols Betaflight", "title"), 0, center)
-        start.addWidget(
-            label("Déposez vos journaux Blackbox ici ou ouvrez-les avec Ctrl+O."),
-            0,
-            center,
-        )
-        self.browse = QPushButton("Choisir des fichiers BBL ou BFL")
-        self.browse.clicked.connect(self.choose)
-        start.addWidget(self.browse, 0, center)
-        self.guide_button = QPushButton("Guide et exemples · F2")
-        self.guide_button.clicked.connect(self.open_guide)
-        start.addWidget(self.guide_button, 0, center)
-        start.addStretch()
+        self.welcome = Welcome(self)
+        self.browse = self.welcome.browse
         layout.addWidget(self.welcome, 1)
         self.split = split = QSplitter()
         split.hide()
@@ -276,6 +265,10 @@ class Window(QMainWindow):
         right.addWidget(self.heading)
         right.addWidget(self.title)
         right.addWidget(self.subtitle)
+        self.retry = QPushButton("Choisir un autre journal")
+        self.retry.setObjectName("primary")
+        self.retry.clicked.connect(self.open_button.click)
+        right.addWidget(self.retry, 0, Qt.AlignmentFlag.AlignLeft)
         self.tabs = QTabWidget()
         self.tabs.tabBar().setStyleSheet("QTabBar::tab {padding: 10px 10px;}")
         summary = self.summary = QWidget()
@@ -353,9 +346,11 @@ class Window(QMainWindow):
         self.before_after = ComparisonStart(self)
         self.tabs.addTab(self.before_after, "Avant / Après")
         self.sidebar = Sidebar(self)
+        self.guide_button = self.sidebar.guide
         shell.insertWidget(0, self.sidebar)
         self.dashboard = Dashboard(self)
         self.dashboard.finished.connect(self.task_finished)
+        self.dashboard.updated.connect(self.heading.refresh)
         section.addWidget(self.dashboard, 1)
         self.history: list[tuple[int, str]] = []
         self.current_tab = self.tabs.currentIndex()
@@ -443,6 +438,8 @@ class Window(QMainWindow):
 
     def set_guided(self, guided):
         self.guided = guided
+        if guided:
+            self.dashboard.schedule()
         self.sidebar.setVisible(guided)
         self.flight_header.setVisible(guided)
         self.sessions.setVisible(not guided)
@@ -477,6 +474,8 @@ class Window(QMainWindow):
         self.heading.refresh()
         self.title.setVisible(not self.guided or not active)
         self.subtitle.setVisible(not self.guided or not active)
+        self.retry.setVisible(not active)
+        self.retry.setEnabled(self.open_button.isEnabled())
         self.context.setVisible(active and not self.guided)
         self.before_after.checks.setEnabled(self.checks.isEnabled())
         self.before_after.compare.setEnabled(self.compare.isEnabled())
@@ -652,10 +651,16 @@ class Window(QMainWindow):
 
     def dragEnterEvent(self, event):
         if self._dropped_files(event):
+            self.welcome.highlight(True)
             event.setDropAction(Qt.DropAction.CopyAction)
             event.accept()
 
+    def dragLeaveEvent(self, event):
+        self.welcome.highlight(False)
+        event.accept()
+
     def dropEvent(self, event):
+        self.welcome.highlight(False)
         if paths := self._dropped_files(event):
             # Never signal a move to the file manager, even with Shift held.
             event.setDropAction(Qt.DropAction.CopyAction)
@@ -669,7 +674,7 @@ class Window(QMainWindow):
         self.checks.setEnabled(False)
         self.drones.setEnabled(False)
         self.compare.setEnabled(False)
-        self.browse.setEnabled(False)
+        self.welcome.importing(paths)
         self.save.setEnabled(False)
         self.stop.setEnabled(True)
         self.stop.show()
@@ -682,20 +687,26 @@ class Window(QMainWindow):
 
     def progress(self, event: dict):
         if self.worker and not self.worker.isInterruptionRequested():
-            if event.get("header") and self.preview.isHidden():
+            if event.get("header"):
                 self.preview.setText(
                     f"{event['file']} · Session {event['session']} · {event['header']}"
                 )
                 self.preview.show()
+            elif event["status"] == "snapshot":
+                self.preview.hide()
             self.status.setText(
                 f"{event['index']} / {len(self.worker.paths)}    ·    {event['file']}    ·    {STATES[event['status']]}"
             )
+
+            if self.welcome.isVisible():
+                self.welcome.hint.setText(self.status.text())
 
     def cancel(self):
         if self.worker:
             self.worker.requestInterruption()
             self.stop.setEnabled(False)
             self.status.setText("Annulation en cours…")
+            self.welcome.headline.setText("Annulation en cours…")
 
     def export_finished(self):
         if not self.explorer.isVisible():
@@ -792,7 +803,7 @@ class Window(QMainWindow):
         self.open_button.setEnabled(True)
         self.checks.setEnabled(True)
         self.drones.setEnabled(True)
-        self.browse.setEnabled(True)
+        self.welcome.ready(worker.error)
         if self.closing:
             self.close()
             return
@@ -815,17 +826,37 @@ class Window(QMainWindow):
                         name += f"   ·   {s['index']}"
                     suffix = "   ·   Cache" if s.get("cached") else ""
                     self.sessions.addItem(f"{name}\n{STATES[s['status']]}{suffix}")
-            selected = next(
-                (i for i, s in enumerate(self.entries) if s.get("frames")), 0
+            # Keep import order within each quality level.
+            selected = max(
+                range(len(self.entries)),
+                key=lambda i: (
+                    analysis_priority(self.entries[i])
+                    if self.guided
+                    else bool(self.entries[i].get("frames"))
+                ),
             )
             self.sessions.setCurrentRow(selected)
             if self.guided:
                 self.tabs.setCurrentWidget(self.summary)
                 self.history.clear()
             count = len(self.report["files"])
-            self.status.setText(
-                f"{STATES[self.report['status']]}   ·   {count} fichier{'s' if count > 1 else ''}"
+            usable = sum(bool(entry.get("frames")) for entry in self.entries)
+            discarded = len(self.entries) - usable
+            summary = (
+                "Import partiel"
+                if usable and self.report["status"] == "error"
+                else STATES[self.report["status"]]
             )
+            message = f"{summary}   ·   {count} fichier{'s' if count > 1 else ''}   ·   {usable} session{'s' if usable > 1 else ''} avec données"
+            if discarded:
+                message += f"   ·   {discarded} sans données"
+            if len(self.entries) > 1:
+                message += (
+                    "   ·   Détails dans Mes vols"
+                    if self.guided
+                    else "   ·   Voir la liste des sessions"
+                )
+            self.status.setText(message)
             try:
                 register(self.cache, self.entries)
             except (ValueError, OSError, sqlite3.Error) as exc:
@@ -869,7 +900,11 @@ class Window(QMainWindow):
         if not valid:
             self.title.setText(STATES[s["status"]])
             self.subtitle.setText(
-                s.get("error", "")
+                (
+                    "Choisissez un fichier Blackbox au format BBL ou BFL."
+                    if s.get("error") == "expected .BBL or .BFL"
+                    else s.get("error", "")
+                )
                 or (
                     f"Identique au fichier {s['duplicate_of']}"
                     if "duplicate_of" in s

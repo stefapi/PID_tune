@@ -2,7 +2,6 @@
 
 STYLE = """
 QWidget { background: #0b1019; color: #e8eef8; font-size: 14px; }
-QFrame#welcome { border: 2px dashed #354964; background: #141f31; border-radius: 16px; }
 QLabel { background: transparent; }
 QLabel#brand { font-size: 23px; font-weight: 700; }
 QLabel#title { font-size: 24px; font-weight: 600; }
@@ -50,4 +49,17 @@ QPushButton#mode {background:#1a3051; color:#8fbeff; font-weight:600;}
 QMenu {background:#131c29; border:1px solid #35455c;}
 QMenu::item {padding:8px 26px;}
 QMenu::item:selected {background:#1a3051;}
+"""
+
+STYLE += """
+QFrame#dropZone {background:qlineargradient(x1:0,y1:0,x2:1,y2:0,
+    stop:0 #16263e, stop:0.72 #183356, stop:1 #112036);
+    border:2px dashed #436797; border-radius:16px;}
+QFrame#dropZone[dragging="true"] {background:#214479; border:2px solid #8fc0ff;}
+QFrame#stepCard {background:#131c29; border:1px solid #263142; border-radius:16px;}
+QLabel#step {color:#8fbeff; font-size:12px; font-weight:700; letter-spacing:1px;}
+QLabel#welcomeText {color:#bfcee2; font-size:15px;}
+QPushButton#learn {color:#8fbeff; background:transparent; border-color:transparent;}
+QPushButton#learn:hover {background:#1a3051;}
+QPushButton#learn:focus {border-color:#77afff;}
 """

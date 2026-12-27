@@ -2528,3 +2528,87 @@ def test_guided_navigation_and_expert_return(app, tmp_path, monkeypatch):
     actions[1].trigger()
     assert w.heading.isVisible() and w.sidebar.links[w.summary].isEnabled()
     w.close()
+
+
+def test_welcome_and_retry(app, tmp_path, monkeypatch):
+    from pid_tune.desktop import welcome
+
+    w = Window(tmp_path / "cache")
+    w.show()
+    home = w.welcome
+    assert home.drone.renderer().isValid()
+    home.highlight(True)
+    assert home.drop.property("dragging")
+    home.highlight(False)
+    monkeypatch.setattr(welcome, "example_folder", lambda: tmp_path)
+    home.example.click()
+    assert "introuvable" in home.headline.text()
+    assert w.worker is None and home.browse.isEnabled()
+    wait_import(w, [tmp_path / "wrong.txt"])
+    assert w.retry.isVisible() and "BBL ou BFL" in w.subtitle.text()
+    path = tmp_path / "journal.bfl"
+    with (Path(__file__).resolve().parents[1] / "data/blackbox/chirp/8.bbl").open(
+        "rb"
+    ) as stream:
+        path.write_bytes(stream.read(15063) + b"E\xffEnd of log\x00")
+    monkeypatch.setattr(
+        widgets.QFileDialog,
+        "getOpenFileNames",
+        lambda *a, **kw: ([str(path), str(path), str(tmp_path / "missing.bbl")], ""),
+    )
+    w.retry.click()
+    assert not w.retry.isEnabled() and not home.example.isEnabled()
+    assert w.worker.wait(10000)
+    app.processEvents()
+    assert "Import partiel" in w.status.text() and "2 sans données" in w.status.text()
+    assert w.sessions.currentRow() == 0 and not w.retry.isVisible()
+    assert w.dashboard.pending
+    w.explorer.session["free_flight_ranges"] = []
+    w.dashboard.invalidate()
+    assert "Acro libre" in w.heading.hint.text()
+    w.close()
+
+
+@pytest.mark.skipif(not os.getenv("PIDCORE_CORPUS"), reason="requires local logs")
+def test_welcome_automatic_example_analysis(app, tmp_path):
+    from pid_tune.desktop.guide import EXAMPLES
+
+    w = Window(tmp_path / "cache")
+    w.show()
+    loop = QEventLoop()
+    timer = QTimer()
+    timer.setSingleShot(True)
+    timer.timeout.connect(loop.quit)
+    w.dashboard.finished.connect(loop.quit)
+    w.loaded.connect(w.sidebar.links[w.settings].click)
+    timer.start(60000)
+    w.welcome.example.click()
+    loop.exec()
+    assert w.tabs.currentWidget() is w.settings
+    assert w.explorer.session["file"] == EXAMPLES[0]
+    assert list(w.dashboard.results) == ["events", "diagnostics", "tracking", "advisor"]
+    w.sidebar.links[w.summary].click()
+    assert "Analyse terminée" in w.heading.hint.text()
+    w.close()
+
+
+def test_guided_import_priorities():
+    from pid_tune.desktop.window import analysis_priority
+
+    session = {
+        "frames": 256,
+        "free_flight_ranges": [[0, 256]],
+        "capabilities": {"clock_valid": True},
+        "status": "decoded",
+    }
+    partial = dict(session, status="partial")
+    invalid = dict(session, capabilities={"clock_valid": False})
+    assert (
+        analysis_priority(session)
+        > analysis_priority(partial)
+        > analysis_priority(invalid)
+    )
+    assert analysis_priority(invalid) == analysis_priority(
+        dict(session, free_flight_ranges=[])
+    )
+    assert analysis_priority(invalid) > analysis_priority({"status": "error"})

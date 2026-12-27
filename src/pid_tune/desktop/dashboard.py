@@ -69,6 +69,7 @@ class SummaryThread(QThread):
 
 class Dashboard(QWidget):
     finished = Signal()
+    updated = Signal()
 
     def __init__(self, window):
         super().__init__()
@@ -125,7 +126,13 @@ class Dashboard(QWidget):
             self.draw()
 
     def hideEvent(self, event):
-        self.timer.stop()
+        if not self.host.guided:
+            self.timer.stop()
+
+    def schedule(self, delay=250):
+        # Guided imports continue even if the pilot opens another page first.
+        if self.pending and (self.host.guided or self.isVisible()):
+            self.timer.start(delay)
 
     def cancel(self):
         self.generation += 1
@@ -133,6 +140,24 @@ class Dashboard(QWidget):
         self.timer.stop()
         if self.worker:
             self.worker.requestInterruption()
+
+    def guidance(self):
+        session = self.host.explorer.session
+        if not session:
+            return ""
+        if not session["capabilities"]["clock_valid"]:
+            return "La cadence du journal est invalide. Choisissez un autre vol pour évaluer le suivi."
+        if not session["free_flight_ranges"]:
+            return "Aucun passage en mode Acro libre hors CHIRP. Choisissez un autre vol pour analyser les mouvements."
+        if self.pending:
+            return "Le journal est prêt. L’analyse va démarrer automatiquement."
+        if self.worker and self.worker.generation == self.generation:
+            return f"Analyse en cours · Étapes terminées {len(self.results)} / 4. Vous pouvez changer de page."
+        if "advisor" not in self.results:
+            return "Analyse incomplète. Relancez le calcul avec le bouton situé au-dessus du tableau."
+        if session["status"] == "partial":
+            return "Analyse terminée avec réserves. Consultez les avertissements sous le tableau avant d’interpréter les mesures."
+        return "Analyse terminée. Consultez le diagnostic avant d’envisager une modification."
 
     def invalidate(self):
         self.cancel()
@@ -161,8 +186,7 @@ class Dashboard(QWidget):
         if not self.pending:
             self.run.setText("Indisponible")
         self.draw()
-        if self.pending and self.isVisible():
-            self.timer.start(250)
+        self.schedule()
 
     def profile(self):
         s = self.host.explorer.session
@@ -230,8 +254,8 @@ class Dashboard(QWidget):
                 self.message = "Analyse interrompue · " + job.error
             self.run.setText("Actualiser")
             self.draw()
-        elif self.pending and self.isVisible():
-            self.timer.start(50)
+        else:
+            self.schedule(50)
         self.finished.emit()
 
     def cell(self, row, col, text, tip="", action=None, warning=False):
@@ -389,6 +413,7 @@ class Dashboard(QWidget):
             timeline, _, excluded = stages["events"]
             note = f"{len(timeline.events)} gestes · {excluded} exclus · " + note
         self.info.setText(note)
+        self.updated.emit()
 
     def open(self, row, col):
         action = self.actions.get((row, col))

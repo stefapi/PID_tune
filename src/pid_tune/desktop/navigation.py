@@ -101,7 +101,7 @@ class Sidebar(QFrame):
         self.flights.setMenu(menu)
         menu.aboutToShow.connect(self.flight_menu)
         layout.addStretch()
-        add("book", "Guide du pilote", host.open_guide)
+        self.guide = add("book", "Guide du pilote", host.open_guide)
         self.expert = add("wave", "Mode expert", lambda: host.set_guided(False))
 
         self.adapt(host.width())
@@ -177,7 +177,7 @@ class GuidedHeading(QWidget):
             return
         hint, action = {
             w.summary: (
-                "Retrouvez les mesures du vol puis examinez les anomalies détectées.",
+                w.dashboard.guidance(),
                 "Voir le diagnostic →",
             ),
             w.diagnostics: (

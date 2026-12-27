@@ -84,6 +84,15 @@ EXERCISES = (
 )
 
 
+def example_folder() -> Path:
+    base = (
+        Path(sys.executable).parent
+        if getattr(sys, "frozen", False)
+        else Path(__file__).resolve().parents[3]
+    )
+    return base / "data/blackbox/chirp"
+
+
 def example_paths(folder: Path) -> list[Path]:
     paths = [folder / name for name in EXAMPLES]
     return paths if all(p.is_file() for p in paths) else []
@@ -208,12 +217,7 @@ class Guide(QDialog):
         if self.host.worker:
             self.info.setText("Attendez la fin de l’import en cours.")
             return
-        base = (
-            Path(sys.executable).parent
-            if getattr(sys, "frozen", False)
-            else Path(__file__).resolve().parents[3]
-        )
-        folder = base / "data/blackbox/chirp"
+        folder = example_folder()
         paths = example_paths(folder)
         if not paths:
             chosen = QFileDialog.getExistingDirectory(
