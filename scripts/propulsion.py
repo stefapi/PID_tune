@@ -72,18 +72,19 @@ class Model:
         return float(np.max(abs(np.roots(char.coef))))
 
 
-def windows(data, j):
+def windows(data, j, *, extra=()):
     """Clock-checked, disjoint Acro windows with all motor channels."""
     s = data.session
     vals = data.values
     names = [f"{k}[{j}]" for k in FIELDS] + [
         f"{k}[{i}]" for k in ("motorPercent", "eRPM") for i in range(4)
     ]
+    names.extend(extra)
     if not all(name in vals for name in names):
         raise ValueError("channels")
     raw = np.stack([vals[name] for name in names]).astype(float)
     eligible = (
-        np.isfinite(raw).all(0) & (vals["motorMargin"] > 0) & (raw[10:] > 0).all(0)
+        np.isfinite(raw).all(0) & (vals["motorMargin"] > 0) & (raw[10:14] > 0).all(0)
     )
     pairs = np.zeros(len(eligible) - 1, bool)
     for a, b in s["free_flight_ranges"]:

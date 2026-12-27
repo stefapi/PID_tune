@@ -4,7 +4,7 @@
 
 L’amélioration la plus reproductible concerne le **lacet**. Pour représenter le couple de réaction, la variation du régime donne de meilleurs résultats que la variation de son carré. En **tangage**, l’estimation d’un coefficient par moteur apporte un gain plus faible. En **roulis**, conserver la projection symétrique de la troisième génération. Ces choix sont des hypothèses pour le prochain essai sur d’autres vols. Ils restent hors du Tuning Advisor.
 
-[Modèle](../scripts/airframe.py) · [Banc de test](../scripts/study_airframe.py) · [Résultats par session et en boucle fermée](airframe.csv) · [Transfert sans CHIRP](airframe-transfer.csv) · [Tests](../tests/test_airframe.py) · [Référence de troisième génération](propulsion.md)
+[Modèle](../scripts/airframe.py) · [Banc de test](../scripts/study_airframe.py) · [Résultats par session et en boucle fermée](airframe.csv) · [Transfert sans CHIRP](airframe-transfer.csv) · [Tests](../tests/test_airframe.py) · [Référence de troisième génération](propulsion.md) · [Couplages et perturbations en V5](couplages.md)
 
 ## 1. Pourquoi isoler la cellule
 
