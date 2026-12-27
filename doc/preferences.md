@@ -2,7 +2,7 @@
 
 **Décision.** Les préférences modifient utilement la sélection locale. La confiance estimée sur des portions du même vol se généralise mal à un vol entier. Garder les probabilités et les réglages dans le banc de recherche. Aucun changement dans le Tuning Advisor.
 
-[Modèles et calibration](../scripts/preferences.py) · [Banc](../scripts/study_preferences.py) · [Audit](../scripts/audit_preferences.py) · [145 décisions](preferences.csv) · [Tests](../tests/test_preferences.py) · [V17](fusion.md)
+[Modèles et calibration](../scripts/preferences.py) · [Banc](../scripts/study_preferences.py) · [Audit](../scripts/audit_preferences.py) · [145 décisions](preferences.csv) · [Tests](../tests/test_preferences.py) · [V17](fusion.md) · [Mixer et réserve V19](reserve.md)
 
 ## 1. Optimisation selon le style et les préférences
 

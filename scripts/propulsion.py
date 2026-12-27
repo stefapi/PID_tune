@@ -239,17 +239,18 @@ def identify(blocks, session, axis, *, instrumental=False, endpoint=None):
     )
 
 
-def replay(model, blocks, scales, *, disturbance=None):
+def replay(model, blocks, scales, *, disturbance=None, allocator=None):
     """Simulate all windows and candidates in parallel, holding other axes fixed."""
     p, i, d = np.array(model.pid)[:, None, None] * np.asarray(scales).T[:, :, None]
     r, y, _, initial, _, ff = blocks[:6]
-    signs = np.array(model.signs)[:, None, None]
-    residual = blocks[6:10] - model.mix * signs * blocks[2:6].sum(0)
-    # Simultaneous min/max allowed by all four motors with this mix.
-    lo = np.where(signs > 0, -residual, residual - 100).max(0) / model.mix
-    hi = np.where(signs > 0, 100 - residual, residual).min(0) / model.mix
-    if np.any(lo > hi):
-        raise ValueError("inconsistent mixer")
+    if allocator is None:
+        signs = np.array(model.signs)[:, None, None]
+        residual = blocks[6:10] - model.mix * signs * blocks[2:6].sum(0)
+        # Simultaneous min/max allowed by all four motors with this mix.
+        lo = np.where(signs > 0, -residual, residual - 100).max(0) / model.mix
+        hi = np.where(signs > 0, 100 - residual, residual).min(0) / model.mix
+        if np.any(lo > hi):
+            raise ValueError("inconsistent mixer")
     pole = np.exp(-1 / (model.rate * model.tau))
     size = (len(scales), len(r))
     integrator = np.broadcast_to(initial[:, 0], size).copy()
@@ -275,7 +276,10 @@ def replay(model, blocks, scales, *, disturbance=None):
         integrator += i * e / model.rate
         effort[:, :, k] = d * filtered
         requested = p * e + integrator - d * filtered + ff[:, k]
-        applied = np.clip(requested, lo[:, k], hi[:, k])
+        if allocator is None:
+            applied = np.clip(requested, lo[:, k], hi[:, k])
+        else:
+            applied = allocator(k, requested)
         clipped[:, :, k] = requested != applied
         change = (1 - pole) * (model.rotor * model.mix * applied - rotor)
         rotor += change
