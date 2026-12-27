@@ -1,10 +1,11 @@
-"""Static PT sensitivity and observed notch coverage, independent of flight advice."""
+"""Static PT sensitivity, notch coverage and independently reviewed cutoff trials."""
 
 from math import ceil, isfinite, log10, pi, sin
 
 from ..analysis.chain import MODERN, PT_CORRECTION, chain
 from ..analysis.trial import inlet
 from ..blackbox.settings import AXES
+from . import gains, synthesis
 
 PROFILE = "acro-filters-v1"
 DEFAULT_DELAY_MS = 0.1
@@ -235,3 +236,77 @@ def analyze(session, context):
                 }
             )
     return result
+
+
+# Reviewed per-axis trials only. Theoretical cutoffs never populate this registry.
+QUALIFIED: dict[tuple[str, str, str], gains.Calibration] = {}
+
+
+def qualify(session, context, plan):
+    """Require independent confirmation and guard coverage on all three axes."""
+    if not QUALIFIED or not session.get("sha256") or not session.get("firmware"):
+        return
+    config = gains.configuration(session)
+    for row in plan["filters"]["stages"]:
+        key = row["parameter"]
+        sim = row["simulation"]
+        if not sim or row["reason"] != "simulation_only":
+            continue
+        candidates = []
+        roles = {}
+        for axis in AXES:
+            rule = QUALIFIED.get((config, key, axis))
+            extra = context.get(axis, {})
+            if (
+                not rule
+                or rule.configuration != config
+                or rule.parameter != key
+                or not row["replay"][axis]["field"]
+                or extra.get("peaks")
+                or any(
+                    plan["checks"].get(f"{name}/{axis}", {}).get("status") != "clear"
+                    for name in (
+                        "notches.rpm",
+                        "motors.low",
+                        "filters.attenuation",
+                        "filters.gyro",
+                    )
+                )
+            ):
+                break
+            # Reuse the same pair across axes only for the same step and role.
+            if not consistent_roles(roles, rule.trials):
+                break
+            candidate = row | {"axis": axis}
+            proposal = gains.validated_steps(
+                rule,
+                candidate,
+                extra.get("gains", {}).get("readings", {}),
+                session["sha256"],
+                "d_power",
+                "Hz",
+            )
+            if (
+                not proposal
+                or not sim["lower"]
+                <= proposal["lower"]
+                <= proposal["upper"]
+                <= sim["upper"]
+            ):
+                break
+            for trial in proposal["evidence"]:
+                trial["axis"] = axis
+            candidates.append(candidate | {"proposal": proposal, "reason": "qualified"})
+        else:
+            proposal, error = synthesis.merge(key, candidates, set(AXES))
+            if not error:
+                row.update(reason="qualified", proposal=proposal)
+
+
+def consistent_roles(roles, trials):
+    for trial in trials:
+        role = (trial.before, trial.after, trial.value, trial.validation)
+        for sha in (trial.before, trial.after):
+            if roles.setdefault(sha, role) != role:
+                return False
+    return True

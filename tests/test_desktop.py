@@ -2963,6 +2963,12 @@ def test_guided_comparison_real_stops(tmp_path, app):
     assert "4 gestes communs" in dialog.advice.selection()[0].summary
     assert [dialog.grid.item(i, 2).text() for i in range(2)] == ["4", "4"]
     assert [dialog.grid.item(i, 3).text() for i in range(2)] == ["0,59 %", "0,45 %"]
+    dialog.mode.setCurrentIndex(2)
+    assert dialog.ranges.grid.rowCount() == 2
+    assert "Aucune cible validée" in dialog.message.text()
+    assert dialog.ranges.steps[dialog.active].status == "active"
+    dialog.mode.setCurrentIndex(0)
+    assert dialog.ranges.isHidden() and not dialog.grid.isHidden()
     dialog.close()
     from pid_tune.desktop.asymmetry import Asymmetry
 

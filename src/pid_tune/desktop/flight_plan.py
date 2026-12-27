@@ -77,8 +77,9 @@ def setting_plan(session, axis, group, row, check):
     rule = check.partition("/")[0] if check else None
     if row.target != "—":
         decision = f"Essai proposé pour {row.label} · {row.target}"
-        before = row.why + " Notez la valeur initiale. Ne changez que ce gain."
-        rule = "gain." + row.key
+        before = row.why + " Notez la valeur initiale. Ne changez que ce réglage."
+        if group == 0:
+            rule = "gain." + row.key
     else:
         decision = "Conservez les réglages actuels."
         before = row.why + " Aucune cible chiffrée validée pour ce réglage."

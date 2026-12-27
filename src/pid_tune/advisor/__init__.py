@@ -246,6 +246,7 @@ def inspect_session(
         "rows": advanced_rows,
     }
     decisions["gains"] = gains.decisions(session, context, decisions["checks"])
+    filters.qualify(session, context, decisions)
     decisions["synthesis"] = synthesis.build(decisions)
     return {
         "profile": PROFILE,

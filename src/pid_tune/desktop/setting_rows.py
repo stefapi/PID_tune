@@ -6,6 +6,7 @@ from ..advisor.advanced import KEYS as ADVANCED
 from ..advisor.gains import KEYS
 from ..advisor.rules import parameter
 from ..analysis.chain import chain
+from ..blackbox.settings import AXES
 from .advanced import FAMILY, NOTES, STATUS
 from .filter_advisor import LABELS, TEXT
 from .gains import GUIDE, REASONS
@@ -80,7 +81,7 @@ def value(p):
     return str(p.value) if p.state in ("present", "disabled", "zero") else "—"
 
 
-def qualified(p, axis, row):
+def qualified(p, axis, row, *, shared=False):
     proposal = row.get("proposal") or {}
     if (
         p.state != "present"
@@ -89,7 +90,7 @@ def qualified(p, axis, row):
         or row.get("parameter") != p.key
         or row.get("current") != p.value
         or proposal.get("confidence") != "validated_in_domain"
-        or proposal.get("axes") != [axis]
+        or proposal.get("axes") != (list(AXES) if shared else [axis])
         or proposal.get("parameter") != p.key
         or proposal.get("current") != p.value
     ):
@@ -169,6 +170,7 @@ def filters(session, plan, axis):
         )
         tip = "Comparez le bruit et le retard sur deux vols similaires avant de changer le filtrage."
         current = stage.setting if stage else "—"
+        target = "—"
         decision = "Sans cible"
         why = TEXT.get(reason, "Analyse indisponible") + "."
         if not stage or stage.enabled is None:
@@ -182,10 +184,28 @@ def filters(session, plan, axis):
             decision = "À vérifier"
             why = "Une piste de vibration a été détectée. Elle ne permet pas de choisir une nouvelle fréquence."
             tip = "Comparez les pics de vibration aux régimes des moteurs sur plusieurs plages de gaz."
+        elif reason == "qualified" and stage.modeled:
+            report = reports[key]
+            param = parameter(session["parameters"], stage.sources[0])
+            proposal = qualified(param, axis, report, shared=True)
+            accepted = plan.get("synthesis", {}).get("proposals", {}).get(param.key)
+            if (
+                proposal
+                and proposal == accepted
+                and proposal.get("unit") == "Hz"
+                and proposal["current"] == stage.cutoff
+            ):
+                low, high, trial = (
+                    proposal[k] for k in ("lower", "upper", "first_trial")
+                )
+                target = (str(low) if low == high else f"{low} à {high}") + " Hz"
+                decision = "À tester"
+                why = f"Plage commune aux trois axes. Premier essai à {trial} Hz ({trial - stage.cutoff:+d} Hz)."
+                tip = "Comparez le bruit D, le suivi et la marge moteur sur les trois axes."
         elif reason == "simulation_only":
             decision = "Simulation"
             why = "La simulation estime l’effet d’une coupure. Elle ne valide aucune fréquence à essayer."
-        yield Row(key, label, current, role, why, tip, decision)
+        yield Row(key, label, current, role, why, tip, decision, target)
 
 
 def advanced(session, plan, axis):

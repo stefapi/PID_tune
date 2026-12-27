@@ -4,7 +4,7 @@ PID Tune importe des journaux Blackbox Betaflight dans une application de bureau
 
 **1.0.0rc2 · Synthèse et validation (1.0-D)** — [Notes de version](HISTORY.md) · [Recette Linux hors ligne](doc/qualification.md#recette-linux-de-la-100rc2)
 
-## 1.1 en développement · Parcours guidé (1.1-A à 1.1-O)
+## 1.1 en développement · Parcours guidé (1.1-A à 1.1-P)
 
 Lancez `./run.sh` ou `./run.sh --gui data/blackbox/chirp/8.bbl`. Le **mode guidé** démarre par défaut. Importez un fichier avec **Ctrl+O** ou par glisser-déposer. **Mes vols** permet de choisir une autre session du dernier import, y compris un fichier en erreur. La barre latérale se réduit aux icônes sous 1 050 pixels de largeur.
 
@@ -159,6 +159,15 @@ Dans le bandeau **Tuning Advisor** au bas du diagnostic, choisissez le paramètr
 - **Tendances multivols** — dans **Gestes communs au vol actif**, retrouvez le réglage étudié et comparez le rebond médian du vol actif aux autres vols. Sans geste commun, le bandeau reste masqué.
 
 La fiche **Réglages** conserve la mesure et la vérification proposée dans le plan du prochain vol et dans le rapport HTML. Le contexte disparaît en changeant de ligne, d’axe, de famille, de session ou en relançant l’analyse. Ces mesures exploratoires ne valident aucune nouvelle cible. Les prérequis, blocages et fourchettes de l’Advisor restent applicables.
+
+### Fourchettes multivols (1.1-P)
+
+Dans **Réglages → Historique du réglage → Tendances multivols → Fourchettes**, sélectionnez un gain ou un filtre passe-bas. Importez ensemble au moins deux journaux associés au même profil. Le tableau affiche la valeur, l’écart au vol actif, le nombre de gestes communs et les éventuels changements simultanés. Survolez la dernière colonne pour identifier les paramètres modifiés.
+
+- Les répétitions à réglages enregistrés identiques permettent de lire le minimum et le maximum des rebonds médians par fichier sur les gestes communs. Cette étendue décrit les vols examinés. Les sessions du même fichier ne fournissent pas de répétitions indépendantes.
+- Une valeur isolée signifie que seul ce paramètre diffère parmi les réglages enregistrés et comparables. Le matériel non renseigné et les options absentes du journal restent à vérifier. Le vol actif sert de référence visuelle et ne participe pas aux essais de validation.
+- Pour les filtres PT statiques, la plage de simulation limite le retard supplémentaire à 0,1 ms et la perte d’atténuation à 0,5 dB. Seule une calibration contrôlée et confirmée sur les trois axes peut fournir une cible en Hz.
+- Les registres de calibration livrés sont vides. Les imports locaux ne les alimentent pas. Une valeur observée, même répétée, ne suffit pas à autoriser un essai.
 
 ## Essayer la RC2
 

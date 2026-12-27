@@ -121,9 +121,12 @@ def configuration(session):
 
 
 def propose(rule: Calibration, row: dict, readings: dict, source: str) -> dict | None:
+    return validated_steps(rule, row, readings, source, TARGET[row["gain"]], "gain")
+
+
+def validated_steps(rule, row, readings, source, target, unit):
     """Require independent confirmation at every integer step, without interpolation."""
     current, key = row["current"], row["parameter"]
-    target = TARGET[row["gain"]]
     guards = set(GUARDS) - {target}
     if (
         row.get("blocked_by")
@@ -190,7 +193,7 @@ def propose(rule: Calibration, row: dict, readings: dict, source: str) -> dict |
     return {
         "parameter": key,
         "axes": [row["axis"]],
-        "unit": "gain",
+        "unit": unit,
         "current": current,
         "direction": "increase" if up else "decrease",
         "lower": low,

@@ -24,6 +24,8 @@ class Sample:
     error: float
     noise: float | None
     relative_s: float = 0.0
+    inverse_dps: float | None = None
+    margin: float | None = None
 
 
 @dataclass(frozen=True)
@@ -59,11 +61,14 @@ def aggregate(pairs):
     return Result(len(pairs), curves, tuple(metrics), tuple(pairs))
 
 
-def samples(cache, pool, axis, cancelled):
+def samples(cache, pool, axis, cancelled, *, margins=False):
     s = pool.session
     i = AXES.index(axis)
     target, gyro, d = f"setpoint[{i}]", f"gyroADC[{i}]", f"axisD[{i}]"
-    data = Traces(cache / s["arrow"], s, [target, gyro, d])
+    names = [target, gyro, d]
+    if margins:
+        names.append("motorMargin")
+    data = Traces(cache / s["arrow"], s, names)
     if any(
         k not in data.channels or data.channels[k].unit != "deg/s"
         for k in (target, gyro)
@@ -108,6 +113,9 @@ def samples(cache, pool, axis, cancelled):
             )
             if power is not None:
                 noise = float(np.sqrt(power))
+        margin = None
+        if margins and "motorMargin" in data.channels:
+            margin = float(np.min(data.values["motorMargin"][a + first : a + last]))
         result[key] = Sample(
             curve,
             100 * response.inverse_dps / stop.peak,
@@ -115,11 +123,15 @@ def samples(cache, pool, axis, cancelled):
             response.rms,
             noise,
             (key.at_us - s["first_us"]) / 1e6,
+            response.inverse_dps,
+            margin,
         )
     return result
 
 
-def compare(cache, sessions, axis, confirmed=False, cancelled=lambda: False):
+def compare(
+    cache, sessions, axis, confirmed=False, cancelled=lambda: False, *, margins=False
+):
     a, b = live_flights(cache, sessions)
     if a.key == b.key:
         raise ValueError("Sélectionnez deux sessions distinctes.")
@@ -138,7 +150,9 @@ def compare(cache, sessions, axis, confirmed=False, cancelled=lambda: False):
     edges = ranked_edges(cache, left, right, axis, cancelled)
     if not edges:
         return aggregate([])
-    x, y = (samples(cache, pool, axis, cancelled) for pool in (left, right))
+    x, y = (
+        samples(cache, pool, axis, cancelled, margins=margins) for pool in (left, right)
+    )
     return aggregate([(x[i], y[j]) for i, j in matched(edges, x, y).items()])
 
 

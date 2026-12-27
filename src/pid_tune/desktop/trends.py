@@ -10,12 +10,15 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
 )
 
+from ..advisor.filters import STAGES
+from ..advisor.gains import KEYS
 from ..analysis.trends import trends
 from .analysis_dialog import AnalysisDialog, Worker
 from .before_after import HELP, METRICS, number
 from .context_advice import AdviceBar, trend_evidence
 from .maneuvers import table
 from .navigation import caption
+from .ranges import RangePanel
 from .stop_response import fill
 from .welcome import paragraph
 
@@ -103,11 +106,16 @@ class Trends(AnalysisDialog):
         for i, help_text in enumerate(HELP, 3):
             self.grid.horizontalHeaderItem(i).setToolTip(help_text)
         layout.addWidget(self.grid, 1)
-        layout.addWidget(
-            paragraph(
-                "Médianes par vol · Chaque barre va de zéro au maximum de sa colonne. Un tiret indique une mesure incomplète. Les écarts ne prouvent pas l’effet du réglage."
-            )
+        self.legend = paragraph(
+            "Médianes par vol · Chaque barre va de zéro au maximum de sa colonne. Un tiret indique une mesure incomplète. Les écarts ne prouvent pas l’effet du réglage."
         )
+        layout.addWidget(self.legend)
+        self.ranges = None
+        if view.rows[view.grid.currentRow()].key in (*KEYS, *STAGES):
+            self.mode.addTab("Fourchettes")
+            self.ranges = RangePanel(history, view)
+            self.ranges.hide()
+            layout.addWidget(self.ranges, 1)
         self.axis = view.axis.currentData()
         self.setting = (
             view.groups.currentIndex(),
@@ -121,6 +129,17 @@ class Trends(AnalysisDialog):
 
     def draw(self):
         totals, paired = self.worker.result
+        if self.ranges:
+            audit = self.mode.currentIndex() == 2
+            self.grid.setVisible(not audit)
+            self.legend.setVisible(not audit)
+            self.ranges.setVisible(audit)
+            if audit:
+                self.message.setText(self.ranges.draw(paired))
+                self.advice.update_evidence(
+                    trend_evidence(self.axis, self.setting, paired, self.active)
+                )
+                return
         common = paired[self.active].count
         if self.mode.currentIndex():
             data = paired
