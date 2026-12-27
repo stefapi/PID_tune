@@ -2,7 +2,7 @@
 
 **Décision.** Retenir la correction du retour PID pour étudier les accélérations déjà enregistrées. Sur vol entier réservé, elle porte l'énergie expliquée de 54,96 à 88,31 %. Cette reconstruction utilise les commandes moteur et les eRPM de la cible. Elle ne permet pas de déduire ce que ces moteurs auraient fait avec un autre réglage. Le contrôle indépendant par CHIRP reste insuffisant pour proposer des PID au Tuning Advisor.
 
-[Modèles](../scripts/separation.py) · [Banc](../scripts/study_separation.py) · [Audit](../scripts/audit_separation.py) · [Tests](../tests/test_separation.py) · [V15](timing.md)
+[Modèles](../scripts/separation.py) · [Banc](../scripts/study_separation.py) · [Audit](../scripts/audit_separation.py) · [Tests](../tests/test_separation.py) · [V15](timing.md) · [Fusion et optimisation V17](fusion.md)
 
 ## 1. Origine des écarts de gain
 
