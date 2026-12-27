@@ -28,7 +28,7 @@ from pid_tune.blackbox.settings import AXES
 from pid_tune.importer import Library
 
 
-def load(*, channels=()):
+def load(*, channels=(), contacts=False):
     cache = ROOT / "build/closed-loop"
     flights = []
     sessions = {}
@@ -64,7 +64,7 @@ def load(*, channels=()):
                     pid,
                     filters,
                 )
-                b, g = get_windows(data, j, channels=channels)
+                b, g = get_windows(data, j, channels=channels, contacts=contacts)
                 flights.append(Flight(profile, b, g))
     return flights, sessions
 

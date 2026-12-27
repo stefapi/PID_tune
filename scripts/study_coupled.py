@@ -39,7 +39,7 @@ def mixer(b):
     return signs
 
 
-def get_windows(data, j, *, channels=()):
+def get_windows(data, j, *, channels=(), contacts=False):
     extra = [f"setpoint[{k}]" for k in range(3)]
     groups = []
     for k in range(3):
@@ -52,7 +52,7 @@ def get_windows(data, j, *, channels=()):
             names.pop(2)
         groups.append(slice(14 + len(extra), 14 + len(extra) + len(names)))
         extra.extend(names)
-    b, g = windows(data, j, extra=[*extra, *channels])
+    b, g = windows(data, j, extra=[*extra, *channels], contacts=contacts)
     return np.concatenate(
         [b[:17], np.stack([b[s].sum(0) for s in groups]), b[groups[-1].stop :]]
     ), g

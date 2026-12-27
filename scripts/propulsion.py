@@ -72,7 +72,7 @@ class Model:
         return float(np.max(abs(np.roots(char.coef))))
 
 
-def windows(data, j, *, extra=()):
+def windows(data, j, *, extra=(), contacts=False):
     """Clock-checked, disjoint Acro windows with all motor channels."""
     s = data.session
     vals = data.values
@@ -84,7 +84,9 @@ def windows(data, j, *, extra=()):
         raise ValueError("channels")
     raw = np.stack([vals[name] for name in names]).astype(float)
     eligible = (
-        np.isfinite(raw).all(0) & (vals["motorMargin"] > 0) & (raw[10:14] > 0).all(0)
+        np.isfinite(raw).all(0)
+        & ((vals["motorMargin"] >= 0) if contacts else (vals["motorMargin"] > 0))
+        & (raw[10:14] > 0).all(0)
     )
     pairs = np.zeros(len(eligible) - 1, bool)
     for a, b in s["free_flight_ranges"]:
@@ -239,7 +241,7 @@ def identify(blocks, session, axis, *, instrumental=False, endpoint=None):
     )
 
 
-def replay(model, blocks, scales, *, disturbance=None, allocator=None):
+def replay(model, blocks, scales, *, disturbance=None, allocator=None, integral=None):
     """Simulate all windows and candidates in parallel, holding other axes fixed."""
     p, i, d = np.array(model.pid)[:, None, None] * np.asarray(scales).T[:, :, None]
     r, y, _, initial, _, ff = blocks[:6]
@@ -273,7 +275,11 @@ def replay(model, blocks, scales, *, disturbance=None, allocator=None):
             state += a * (filtered - state)
             filtered = state
         e = r[:, k] - speed
-        integrator += i * e / model.rate
+        change_i = i * e / model.rate
+        if integral is None:
+            integrator += change_i
+        else:
+            integrator = integral(k, integrator, change_i)
         effort[:, :, k] = d * filtered
         requested = p * e + integrator - d * filtered + ff[:, k]
         if allocator is None:

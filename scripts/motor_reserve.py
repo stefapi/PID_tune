@@ -57,14 +57,18 @@ def allocate(low, high, collective, airmode=True):
 class Mixer:
     """Replace one axis of the logged quad mix. Cache extrema per motor direction."""
 
-    def __init__(self, model, b, count, stress=1.0, config=None):
+    def __init__(
+        self, model, b, count, stress=1.0, config=None, *, raw=None, drive=None
+    ):
         self.mix = 0.1 if config else model.mix
         self.limit = config.limit if config else np.inf
         self.thrust = config.thrust if config else 0.0
         signs = np.array(model.signs)
         if (signs == 1).sum() != 2 or (signs == -1).sum() != 2 or self.mix <= 0:
             raise ValueError("unsupported mixer")
-        raw = inverse_thrust(b[6:10], self.thrust)
+        self.drive = drive
+        if raw is None:
+            raw = inverse_thrust(b[6:10], self.thrust)
         self.collective = raw.mean(0)
         diff = (raw - self.collective) * stress
         self.original = np.clip(b[2:6].sum(0), -self.limit, self.limit)
@@ -96,7 +100,8 @@ class Mixer:
             if np.isfinite(self.limit)
             else 100 * (1 - scale)
         )
-        return bounded + (scale - 1) * (bounded + self.offset[:, k])
+        applied = bounded + (scale - 1) * (bounded + self.offset[:, k])
+        return applied if self.drive is None else self.drive(k, applied)
 
 
 def longest(events):
@@ -129,7 +134,17 @@ class Report:
 
 
 def assess_mixer(
-    models, b, groups, scales, rms, seed, *, stress=1.0, reserve=5.0, config=None
+    models,
+    b,
+    groups,
+    scales,
+    rms,
+    seed,
+    *,
+    stress=1.0,
+    reserve=5.0,
+    config=None,
+    controller=None,
 ):
     if (
         not np.all(scales[0] == 1)
@@ -154,9 +169,19 @@ def assess_mixer(
     def mean(v):
         return by_window(v).mean(2)
 
+    integral = None
+    drive = None
+    raw = None
+    if controller is not None:
+        controller.expand(len(noise))
+        integral = controller.integrate
+        drive = controller.drive
+        raw = controller.output
     for m in models:
-        mixer = Mixer(m, blocks, len(scales), stress, config)
-        out, _, d = replay(m, blocks, scales, disturbance=noise, allocator=mixer)
+        mixer = Mixer(m, blocks, len(scales), stress, config, raw=raw, drive=drive)
+        out, _, d = replay(
+            m, blocks, scales, disturbance=noise, allocator=mixer, integral=integral
+        )
         span, rail, shift, loss = mixer.data[..., tail]
         limited = loss > 0
         err = out[..., tail] - blocks[0, :, tail]
@@ -171,13 +196,31 @@ def assess_mixer(
         )
         deficits.append(by_window(np.maximum(0, reserve - rail)))
         impact = np.zeros(len(scales))
+        cost = np.zeros(len(scales))
         if (mixer.data[3] > 0).any():
             ideal, _, _ = replay(
-                m, blocks, scales, disturbance=noise, allocator=lambda k, u: u
+                m,
+                blocks,
+                scales,
+                disturbance=noise,
+                allocator=drive or (lambda k, u: u),
+                integral=integral,
             )
             impact = np.sqrt(mean((out[..., tail] - ideal[..., tail]) ** 2)).max(0)
+            if integral is not None:
+                # Paired error per gesture. Do not offset damage with improvements elsewhere.
+                actual = np.sqrt(by_window(err**2))
+                unlimited = np.sqrt(
+                    by_window((ideal[..., tail] - blocks[0, :, tail]) ** 2)
+                )
+                damage = np.maximum(0, actual - unlimited)
+                relative = (damage - damage[:, :1]).mean(2)
+                cost = 100 * np.maximum(
+                    0, relative / np.maximum(tracking[:, :1], 1e-9)
+                ).max(0)
         stats.append(
             {
+                **({"cost": cost} if integral is not None else {}),
                 "shift_pct": 100 * mean(shift > 1e-6).max(0),
                 "shift_peak": shift.max((1, 2)),
                 "loss_peak": loss.max((1, 2)),

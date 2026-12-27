@@ -2,7 +2,7 @@
 
 **Décision.** Conserver le modèle du mixer standard dans le banc de recherche. Les trois hausses d'écrêtage signalées en transfert par la V18 sont absorbées par le déplacement des gaz dans ce modèle. La contrainte probabiliste améliore la proportion de choix conservant la réserve mais réduit fortement leur nombre. Les données restent insuffisantes pour une recommandation de vol.
 
-[Mixer](../scripts/motor_reserve.py) · [Banc](../scripts/study_reserve.py) · [Contrôle des sorties](../scripts/check_mixer.py) · [Audit](../scripts/audit_reserve.py) · [Tests](../tests/test_motor_reserve.py) · [V18](preferences.md)
+[Mixer](../scripts/motor_reserve.py) · [Banc](../scripts/study_reserve.py) · [Contrôle des sorties](../scripts/check_mixer.py) · [Audit](../scripts/audit_reserve.py) · [Tests](../tests/test_motor_reserve.py) · [V18](preferences.md) · [Ralenti et terme I V20](windup.md)
 
 ## 1. Modèle et confrontation aux moteurs enregistrés
 
