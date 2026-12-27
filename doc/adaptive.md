@@ -1,6 +1,6 @@
 # V27 expérimentale — sélection des instruments, couplages retardés et fusion fréquentielle
 
-[Modèle](../scripts/adaptive.py) · [Banc](../scripts/study_adaptive.py) · [Tests](../tests/test_adaptive.py) · [V26](instrumental.md)
+[Modèle](../scripts/adaptive.py) · [Banc](../scripts/study_adaptive.py) · [Tests](../tests/test_adaptive.py) · [V26](instrumental.md) · [Identification conjointe V28](joint_loop.md)
 
 **Décision.** La fusion des modèles physiques réduit l’erreur de reconstruction de l’accélération sur 19 des 21 couples vol–axe face au modèle direct. Pour prédire l’effet d’un changement de PID, la MIMO directe V26 garde la meilleure erreur médiane. Aucune nouvelle recommandation numérique n’est activée.
 
