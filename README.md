@@ -4,7 +4,7 @@ PID Tune importe des journaux Blackbox Betaflight dans une application de bureau
 
 **1.0.0rc2 · Synthèse et validation (1.0-D)** — [Notes de version](HISTORY.md) · [Recette Linux hors ligne](doc/qualification.md#recette-linux-de-la-100rc2)
 
-## 1.1 en développement · Parcours guidé (1.1-A à 1.1-I)
+## 1.1 en développement · Parcours guidé (1.1-A à 1.1-J)
 
 Lancez `./run.sh` ou `./run.sh --gui data/blackbox/chirp/8.bbl`. Le **mode guidé** démarre par défaut. Importez un fichier avec **Ctrl+O** ou par glisser-déposer. **Mes vols** permet de choisir une autre session du dernier import, y compris un fichier en erreur. La barre latérale se réduit aux icônes sous 1 050 pixels de largeur.
 
@@ -101,6 +101,17 @@ Dans **Réglages**, sélectionnez une ligne et un axe, puis **Préparer le proch
 - **Ouvrir les fiches** présélectionne le contrôle indiqué et l’axe quand une vérification est disponible. Un prérequis peut être prioritaire sur le gain choisi. L’enregistrement de la fiche reste manuel.
 - **Utiliser ce vol comme A** ouvre **Avant / Après** avec le vol actif en A pour cette comparaison. La référence mémorisée reste inchangée. Le bouton **Comparer les vols A et B** conserve les sélections existantes. Les deux parcours affichent sous les sélecteurs la valeur du réglage choisi pour chaque journal. La sélection du réglage revient au gain D lors d’un nouvel import ou d’un changement de session active.
 - Dans **Avant / Après**, **Préparer un vol de contrôle** aide à répéter la comparaison. Le plan signale les changements multiples et une éventuelle hausse de l’indice de bruit du terme D. La fiche de contrôle des arrêts prend A comme référence.
+
+### Exporter le bilan du vol en HTML (1.1-J)
+
+Une fois l’analyse terminée, ouvrez **Accès · F1 → Exporter le bilan du vol en HTML**. Le rapport est un fichier autonome avec graphiques intégrés. Il se consulte hors ligne sur ordinateur ou téléphone. Utilisez la commande d’impression du navigateur pour l’imprimer ou l’enregistrer en PDF.
+
+- **Vue générale** reprend les caractéristiques de la session active, ses réserves et les priorités du bilan. Si le journal est inexploitable pour le suivi, le rapport l’indique.
+- **Diagnostic** reprend le contrôle et le passage sélectionnés, avec le graphique complet sans curseur, ainsi que l’état des contrôles visibles par axe.
+- **Réglages** reprend les trois familles de paramètres de l’axe sélectionné dans cette page et le plan de la ligne choisie. Les règles de validation des cibles sont identiques à celles du bureau.
+- **Avant / Après** contient la dernière comparaison terminée si la session active est A ou B. Le tracé respecte le choix entre médianes et paire individuelle. Les indicateurs restent ceux de toutes les paires.
+
+Le rapport inclut les noms des journaux, le nom du drone inscrit dans le fichier, le firmware et les valeurs de réglage. Vérifiez ces informations avant de le partager. L’export JSON de l’import reste disponible sous **Accès · F1 → Exporter le rapport**.
 
 ## Essayer la RC2
 

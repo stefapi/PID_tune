@@ -2629,6 +2629,17 @@ def test_welcome_automatic_example_analysis(app, tmp_path, monkeypatch):
     assert speed < 0 and series.x[-1] == 250
     guided.plot.zoom.click()
     assert series.x[guided.plot.first] == 0
+    target = tmp_path / "vol réel.html"
+    monkeypatch.setattr(
+        widgets.QFileDialog, "getSaveFileName", lambda *a: (str(target), "")
+    )
+    assert w.html_action.isEnabled()
+    w.html_action.trigger()
+    report = target.read_text(encoding="utf-8")
+    assert "11,3 %" in report and "3 sur 8" in report
+    assert "data:image/png;base64," in report
+    assert "Aucune comparaison terminée" in report
+    assert guided.plot.zoom.isChecked() and series.x[guided.plot.first] == 0
     assert guided.value.text() == "Actuel · 33" and "Aucune cible" in guided.goal.text()
     assert guided.parent_check.isVisible()
     guided.stops.setCurrentIndex(guided.strip.hits.index(False))
@@ -2905,6 +2916,13 @@ def test_guided_comparison_real_stops(tmp_path, app):
     assert p.result.metrics[0] == pytest.approx((0.59, 0.45), abs=0.01)
     assert p.result.metrics[3][1] > p.result.metrics[3][0]
     assert p.pair.count() == 5
+    from pid_tune.desktop.pilot_report import comparison
+
+    section = comparison(w, w.explorer.session)
+    assert "4 arrêts comparables" in section and "0,45 %" in section
+    assert "data:image/png;base64," in section
+    unrelated = {"sha256": "other", "offset": 0}
+    assert "Aucune comparaison" in comparison(w, unrelated)
     cards = [tile.value.text() for tile in p.tiles]
     for i, pair in enumerate(p.result.pairs, 1):
         p.pair.setCurrentIndex(i)
@@ -3109,3 +3127,46 @@ def test_flight_plan_from_comparison_reports_tradeoff(app):
     assert "4 paires" in plan.before and "Plusieurs réglages" in plan.before
     assert "B.bbl" in plan.source and "tangage" in plan.during
     assert "hausse du bruit" in plan.after
+
+
+def test_html_report_is_local_and_session_bound(app, tmp_path, monkeypatch):
+    from pid_tune.desktop.pilot_report import render, write_html
+
+    w = Window(tmp_path / "cache")
+    w.show()
+    assert not w.html_action.isEnabled()
+    with pytest.raises(ValueError):
+        render(w)
+    source = Path(__file__).resolve().parents[1] / "data/blackbox/chirp/8.bbl"
+    flight = tmp_path / "vol été & essai.bbl"
+    with source.open("rb") as stream:
+        flight.write_bytes(stream.read(15063) + b"E\xffEnd of log\x00")
+    wait_import(w, [flight, tmp_path / "missing.bbl"])
+    assert not w.html_action.isEnabled()
+    with pytest.raises(ValueError):
+        render(w)
+    w.explorer.session["free_flight_ranges"] = []
+    w.dashboard.invalidate()
+    assert w.html_action.isEnabled()
+    w.explorer.session["craft"] = '<script>alert("test")</script>'
+    report = render(w)
+    assert "&lt;script&gt;" in report and "<script" not in report
+    assert "vol été &amp; essai.bbl" in report and str(tmp_path) not in report
+    assert "default-src 'none'" in report
+    for anchor in ("vue", "diagnostic", "reglages", "comparaison"):
+        assert f'id="{anchor}"' in report
+    assert "Aucun contrôle visible" in report and "Prochain vol" in report
+    original = flight.read_bytes()
+    with pytest.raises(ValueError):
+        write_html(flight, report)
+    assert flight.read_bytes() == original
+    target = tmp_path / "test.htm"
+    write_html(target, report)
+    monkeypatch.setattr(widgets.QFileDialog, "getSaveFileName", lambda *a: ("", ""))
+    w.export_html()
+    assert target.read_text(encoding="utf-8") == report
+    w.sessions.setCurrentRow(1)
+    assert not w.html_action.isEnabled()
+    with pytest.raises(ValueError):
+        render(w)
+    w.close()

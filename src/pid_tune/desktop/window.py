@@ -378,6 +378,9 @@ class Window(QMainWindow):
         self.navigation.setMenu(menu)
         self.export_action = menu.addAction("Exporter le rapport…")
         self.export_action.triggered.connect(self.save.click)
+        self.html_action = menu.addAction("Exporter le bilan du vol en HTML…")
+        self.html_action.triggered.connect(self.export_html)
+        self.dashboard.updated.connect(self.update_html_action)
         self.help_key = QShortcut(QKeySequence("F1"), self)
         self.help_key.activated.connect(self.navigation.showMenu)
         self.guide: Guide | None = None
@@ -517,6 +520,7 @@ class Window(QMainWindow):
         self.flight_header.refresh()
         self.save.setVisible(not self.guided and bool(self.report))
         self.export_action.setEnabled(bool(self.report) and self.save.isEnabled())
+        self.update_html_action()
 
     def mode_action(self):
         if self.guided:
@@ -1012,6 +1016,31 @@ class Window(QMainWindow):
             ],
         )
         self.notes.setText("   ·   ".join(NOTES.get(w, w) for w in s["warnings"]))
+
+    def update_html_action(self):
+        self.html_action.setEnabled(
+            bool(self.explorer.session)
+            and self.open_button.isEnabled()
+            and not self.dashboard.pending
+            and not self.dashboard.worker
+        )
+
+    def export_html(self):
+        from .pilot_report import render, write_html
+
+        try:
+            document = render(self)
+            path, _ = QFileDialog.getSaveFileName(
+                self,
+                "Exporter le bilan du vol",
+                "bilan-vol.html",
+                "HTML (*.html *.htm)",
+            )
+            if path:
+                write_html(Path(path), document)
+                self.status.setText("Bilan HTML enregistré · " + Path(path).name)
+        except (OSError, ValueError) as exc:
+            QMessageBox.warning(self, "Export impossible", str(exc))
 
     def export(self):
         report = self.report
