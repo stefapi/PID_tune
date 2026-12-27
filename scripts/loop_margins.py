@@ -97,9 +97,15 @@ def refine(grid, objective, steps=14):
 
 
 class Continuous(Experiment):
-    def __init__(self, bank, original, reference):
+    def __init__(self, bank, original, reference, *, baseline=None):
         super().__init__(bank, original, reference, 10)
         self.fields = [a.reshape(10, 21, *a.shape[1:]) for a in self.ensemble]
+
+        # A filter change affects the plant and controller, even at fixed PID.
+        self.original_fields = self.fields
+        if baseline is not None:
+            self.base = baseline.base
+            self.original_fields = baseline.fields
 
     def evaluate(self, target, *, screen=True):
         new = ratios(self.original, target)
@@ -121,8 +127,15 @@ class Continuous(Experiment):
                 return (1 - t) * a[scenario, j] + t * a[scenario, j + 1]
 
             args = tuple(blend(a) for a in self.fields)
+            initial = (
+                args
+                if self.original_fields is self.fields
+                else tuple(blend(a) for a in self.original_fields)
+            )
             return losses(
-                measures(args, old, self.masks), measures(args, new, self.masks), active
+                measures(initial, old, self.masks),
+                measures(args, new, self.masks),
+                active,
             )
 
         return sign * refine(grid, objective)

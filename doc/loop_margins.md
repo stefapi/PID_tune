@@ -1,6 +1,6 @@
 # V32 expérimentale — marges de boucle, recherche continue et incertitude
 
-[Modèle](../scripts/loop_margins.py) · [Banc](../scripts/study_loop_margins.py) · [Contrôle de convergence](../scripts/check_loop_peak.py) · [Tests](../tests/test_loop_margins.py) · [V31](multiband.md)
+[Modèle](../scripts/loop_margins.py) · [Banc](../scripts/study_loop_margins.py) · [Contrôle de convergence](../scripts/check_loop_peak.py) · [Tests](../tests/test_loop_margins.py) · [V31](multiband.md) · [PID et filtres V33](wideband.md)
 
 **Décision.** Les trois candidats issus de la grille dense V31 restent les meilleurs selon les contraintes ponctuelles d’apprentissage. Aucun ne satisfait les critères sur les données réservées. Les incertitudes de réajustement empêchent aussi de conclure à une dégradation certaine. Le Tuning Advisor reste inchangé.
 
