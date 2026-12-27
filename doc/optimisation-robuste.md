@@ -1,6 +1,6 @@
 # V7 expérimentale — optimisation des PID sous incertitude
 
-[Optimiseur](../scripts/robust.py) · [Banc de validation](../scripts/study_robust.py) · [Résultats détaillés](robust.csv) · [Tests](../tests/test_robust.py) · [Incertitude V6](incertitude.md)
+[Optimiseur](../scripts/robust.py) · [Banc de validation](../scripts/study_robust.py) · [Résultats détaillés](robust.csv) · [Tests](../tests/test_robust.py) · [Incertitude V6](incertitude.md) · [Identification différentielle V8](differentielle.md)
 
 ## Ce que le banc mesure
 
