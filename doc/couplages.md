@@ -2,7 +2,7 @@
 
 **Décision.** Conserver la [V4](airframe.md) comme référence pour la dynamique. Les nouveaux termes dégradent la prédiction médiane sur un autre vol. En revanche, les variations du régime collectif aident à estimer l'amplitude de l'erreur sur une fenêtre. Cette information pourrait signaler les manœuvres où la simulation est peu fiable. Le Tuning Advisor reste inchangé.
 
-[Modèle](../scripts/coupled.py) · [Banc](../scripts/study_coupled.py) · [Résultats détaillés](coupled.csv) · [Tests](../tests/test_coupled.py)
+[Modèle](../scripts/coupled.py) · [Banc](../scripts/study_coupled.py) · [Résultats détaillés](coupled.csv) · [Tests](../tests/test_coupled.py) · [Incertitude et pondération en V6](incertitude.md)
 
 ## Comparaison sur les vols du dépôt
 

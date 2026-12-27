@@ -72,7 +72,16 @@ class Body:
         )
 
 
-def estimate(model, blocks, axis, *, asymmetric=False, linear=False, damping=True):
+def estimate(
+    model,
+    blocks,
+    axis,
+    *,
+    asymmetric=False,
+    linear=False,
+    damping=True,
+    window_weights=None,
+):
     """Fit real torques on complex spectra. Never regress on measured body rates."""
     if not np.all(np.isfinite(blocks[10:14]) & (blocks[10:14] > 0)):
         raise ValueError("invalid eRPM")
@@ -95,10 +104,18 @@ def estimate(model, blocks, axis, *, asymmetric=False, linear=False, damping=Tru
         x = np.concatenate((x, reaction[None]))
     if not np.any(x[0]) or not np.any(s.acceleration):
         raise ValueError("no excitation")
+    target = s.acceleration
+    if window_weights is not None:
+        w = np.asarray(window_weights)
+        if w.shape != (blocks.shape[1],) or not np.all(np.isfinite(w) & (w > 0)):
+            raise ValueError("invalid window weights")
+        scale = np.sqrt(w[:, None])
+        x = x * scale
+        target = target * scale
     # Reduce the search to frequency-wise normal equations, one per window pool.
     xx = np.einsum("iwf,jwf->ijf", x.conj(), x).real
-    xy = np.einsum("iwf,wf->if", x.conj(), s.acceleration)
-    energy = (abs(s.acceleration) ** 2).sum()
+    xy = np.einsum("iwf,wf->if", x.conj(), target)
+    energy = (abs(target) ** 2).sum()
     best = None
     drag_grid = (0, 5, 10, 20, 40, 80, 160) if damping else (0,)
     for drag in drag_grid:
