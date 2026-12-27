@@ -4,7 +4,7 @@ PID Tune importe des journaux Blackbox Betaflight dans une application de bureau
 
 **1.0.0rc2 · Synthèse et validation (1.0-D)** — [Notes de version](HISTORY.md) · [Recette Linux hors ligne](doc/qualification.md#recette-linux-de-la-100rc2)
 
-## 1.1 en développement · Parcours guidé (1.1-A à 1.1-J)
+## 1.1 en développement · Parcours guidé (1.1-A à 1.1-K)
 
 Lancez `./run.sh` ou `./run.sh --gui data/blackbox/chirp/8.bbl`. Le **mode guidé** démarre par défaut. Importez un fichier avec **Ctrl+O** ou par glisser-déposer. **Mes vols** permet de choisir une autre session du dernier import, y compris un fichier en erreur. La barre latérale se réduit aux icônes sous 1 050 pixels de largeur.
 
@@ -112,6 +112,14 @@ Une fois l’analyse terminée, ouvrez **Accès · F1 → Exporter le bilan du v
 - **Avant / Après** contient la dernière comparaison terminée si la session active est A ou B. Le tracé respecte le choix entre médianes et paire individuelle. Les indicateurs restent ceux de toutes les paires.
 
 Le rapport inclut les noms des journaux, le nom du drone inscrit dans le fichier, le firmware et les valeurs de réglage. Vérifiez ces informations avant de le partager. L’export JSON de l’import reste disponible sous **Accès · F1 → Exporter le rapport**.
+
+### Historique du réglage (1.1-K)
+
+Dans **Réglages**, choisissez un axe et une ligne, puis ouvrez **Historique du réglage**. Associez les journaux au même profil dans **Mes drones** pour retrouver les valeurs enregistrées lors des imports précédents. Deux profils de même nom restent séparés.
+
+- Les dates proviennent des journaux. Les horodatages avec fuseau sont convertis en UTC. Les vols sans date apparaissent en dernier. Vérifiez l’horloge du drone avant de déduire un ordre de vol.
+- Sélectionnez une autre session puis **Comparer les réglages** pour examiner les écarts avec le vol actif, même sans les fichiers d’origine.
+- Si les deux sessions figurent dans l’import actuel, **Avant / Après** place la ligne sélectionnée en A et le vol actif en B, en conservant l’axe et le réglage. La référence mémorisée reste inchangée. Un changement de valeur ne suffit pas à démontrer une amélioration.
 
 ## Essayer la RC2
 

@@ -121,6 +121,9 @@ class GuidedSettings(QScrollArea):
         self.tip = paragraph("")
         right.addWidget(self.tip)
         right.addStretch()
+        self.history = QPushButton("Historique du réglage")
+        self.history.clicked.connect(self.open_history)
+        right.addWidget(self.history)
         self.diagnostic = QPushButton("Voir le diagnostic associé")
         self.diagnostic.clicked.connect(lambda: host.guided_check(self.check))
         right.addWidget(self.diagnostic)
@@ -140,6 +143,12 @@ class GuidedSettings(QScrollArea):
             if self.viewport().width() < 900
             else QBoxLayout.Direction.LeftToRight
         )
+
+    def open_history(self):
+        from .setting_history import show_history
+
+        if self.session and self.grid.currentRow() >= 0:
+            show_history(self)
 
     def prepare(self):
         index = self.grid.currentRow()
@@ -176,6 +185,7 @@ class GuidedSettings(QScrollArea):
                 self.groups.setCurrentIndex(0)
                 self.axis.setCurrentIndex(0)
             selected = "D"
+        self.history.setEnabled(bool(session))
         session = session or {}
         self.source.setText(f"Session {session.get('index', '—')}")
         plan = d.results.get("advisor", ({},))[0].get("plan", {})

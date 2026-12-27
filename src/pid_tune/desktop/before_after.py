@@ -241,7 +241,7 @@ class BeforeAfter(QScrollArea):
         super().resizeEvent(event)
         self.arrange()
 
-    def from_settings(self, *, use_active=False):
+    def from_settings(self, *, use_active=False, reference=None):
         view = self.host.guided_settings
         if view.grid.currentRow() < 0:
             return
@@ -251,17 +251,21 @@ class BeforeAfter(QScrollArea):
         )
         with QSignalBlocker(self.axis):
             self.axis.setCurrentIndex(self.axis.findData(view.axis.currentData()))
-        if use_active:
+        if use_active or reference is not None:
             index = next(
                 i
                 for i, s in enumerate(self.flights)
                 if source(s) == source(view.session)
             )
             with QSignalBlocker(self.a), QSignalBlocker(self.b):
-                previous = self.a.currentIndex()
-                self.a.setCurrentIndex(index)
-                if self.b.currentIndex() == index:
-                    self.b.setCurrentIndex(previous if previous != index else -1)
+                if reference is not None:
+                    self.a.setCurrentIndex(reference)
+                    self.b.setCurrentIndex(index)
+                else:
+                    previous = self.a.currentIndex()
+                    self.a.setCurrentIndex(index)
+                    if self.b.currentIndex() == index:
+                        self.b.setCurrentIndex(previous if previous != index else -1)
             self.changed()
         else:
             self.reset()

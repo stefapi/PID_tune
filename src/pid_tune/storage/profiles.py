@@ -207,22 +207,38 @@ def library(cache):
                 "SELECT uid,revision,hardware,archived,photo FROM profiles"
             )
         ]
-        flights = [
-            Flight(
-                (sha, offset),
-                json.loads(log),
-                uid,
-                Hardware(**json.loads(h)) if h else None,
-                c,
-                r,
-            )
-            for sha, offset, log, uid, h, c, r in db.execute(
-                "SELECT sha,offset,log,uid,snapshot,correction,revision FROM flights ORDER BY rowid DESC"
-            )
-        ]
+        flights = _flights(db)
     return sorted(
         profiles, key=lambda p: (p.archived, p.hardware.name.casefold(), p.uid)
     ), flights
+
+
+def _flights(db, uid=None):
+    query = "SELECT sha,offset,log,uid,snapshot,correction,revision FROM flights"
+    if uid is not None:
+        query += " WHERE uid=?"
+    return [
+        Flight(
+            (sha, offset),
+            json.loads(log),
+            owner,
+            Hardware(**json.loads(h)) if h else None,
+            c,
+            r,
+        )
+        for sha, offset, log, owner, h, c, r in db.execute(
+            query + " ORDER BY rowid DESC", () if uid is None else (uid,)
+        )
+    ]
+
+
+def setting_history(cache, key):
+    """Only explicit associations count, including after a profile rename."""
+    with database(cache) as db:
+        row = db.execute(
+            "SELECT uid FROM flights WHERE sha=? AND offset=?", key
+        ).fetchone()
+        return _flights(db, row[0]) if row and row[0] else []
 
 
 def save(cache, hardware, photo=None, *, previous=None, archived=False):

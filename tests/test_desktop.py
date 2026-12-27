@@ -3170,3 +3170,70 @@ def test_html_report_is_local_and_session_bound(app, tmp_path, monkeypatch):
     with pytest.raises(ValueError):
         render(w)
     w.close()
+
+
+def test_setting_history_profile_and_comparison(two_flights, monkeypatch):
+    from pid_tune.analysis.witnesses import source
+    from pid_tune.desktop.configuration import ConfigurationDialog
+    from pid_tune.desktop.setting_history import SettingHistory, recorded
+    from pid_tune.storage import profiles
+
+    w, files = two_flights
+    wait_import(w, files)
+    w.set_guided(True)
+    w.sessions.setCurrentRow(0)
+    w.sidebar.links[w.settings].click()
+    v = w.guided_settings
+    v.focus("feedforward.attack/pitch")
+    active = source(v.session)
+    assert profiles.setting_history(w.cache, active) == []
+    empty = SettingHistory(v, [])
+    assert not empty.details.isEnabled() and not empty.compare.isEnabled()
+    drone = profiles.save(w.cache, profiles.Hardware("Même nom"))
+    other = profiles.save(w.cache, profiles.Hardware("Même nom"))
+    a, b = w.entries
+    archive = b | {"sha256": "c" * 64, "start_datetime": "2025-12-01T10:00:00+02:00"}
+    unrelated = b | {"sha256": "d" * 64}
+    profiles.register(w.cache, [archive, unrelated])
+    for f in profiles.live_flights(w.cache, [a, b, archive, unrelated]):
+        profiles.associate(w.cache, f, other if f.key == source(unrelated) else drone)
+    w.before_after.bind()
+    history = profiles.setting_history(w.cache, active)
+    assert {f.key for f in history} == {active, source(b), source(archive)}
+    assert recorded(archive) == "2025-12-01 08:00:00 UTC"
+    assert recorded({}) == ""
+
+    inspected = []
+    monkeypatch.setattr(
+        ConfigurationDialog,
+        "exec",
+        lambda d: inspected.append([f.key for f in d.flights]),
+    )
+
+    def choose(self):
+        for i, f in enumerate(self.flights):
+            if f.key == source(archive):
+                self.grid.setCurrentCell(i, 0)
+                self.details.click()
+                assert inspected[-1] == [source(archive), active]
+            else:
+                self.grid.setCurrentCell(i, 0)
+            assert self.details.isEnabled() == (f.key != active)
+            assert self.compare.isEnabled() == (f.key == source(b))
+            if f.key == active:
+                assert self.grid.item(i, 2).text() == v.current.text()
+        self.grid.setCurrentCell(
+            next(i for i, f in enumerate(self.flights) if f.key == source(b)), 0
+        )
+        return self.DialogCode.Accepted
+
+    monkeypatch.setattr(SettingHistory, "exec", choose)
+    v.history.click()
+    p = w.before_after
+    assert w.tabs.currentWidget() is p
+    assert list(map(source, p.selected())) == [source(b), active]
+    assert p.axis.currentData() == "pitch" and p.tracked == (0, "Feedforward")
+    assert not p.saved
+    for group in (1, 2):
+        v.groups.setCurrentIndex(group)
+        choose(SettingHistory(v, history))
