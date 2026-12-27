@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       beta:
-        description: Produire les archives du gel bêta courant
+        description: Produire les archives du gel courant (bêta ou RC)
         type: boolean
         default: false
   push:
@@ -45,7 +45,7 @@ jobs:
           uv run --locked --extra desktop --group bundle python scripts/build_desktop.py
           uv run --locked --extra desktop --group bundle python scripts/check_desktop.py
           tar -czf PIDTune-linux-x64.tar.gz -C dist PIDTune
-      - name: Paquet bêta contrôlé
+      - name: Paquet contrôlé
         if: inputs.beta
         run: uv run --locked --extra desktop --group bundle python scripts/package_beta.py ${{ runner.os == 'Windows' && 'win32' || 'linux' }}
       - uses: actions/upload-artifact@v4

@@ -590,10 +590,13 @@ class Explorer(QWidget):
             self, "Exporter la plage", "vol.csv", "CSV (*.csv)"
         )
         if path:
-            self.csv.setText("Annuler CSV")
-            self.writer = ExportThread(data, start, end, Path(path))
-            self.writer.finished.connect(self.finished)
-            self.writer.start()
+            self.start_export(data, start, end, Path(path))
+
+    def start_export(self, data: Traces, start: int, end: int, path: Path):
+        self.csv.setText("Annuler CSV")
+        self.writer = ExportThread(data, start, end, path)
+        self.writer.finished.connect(self.finished)
+        self.writer.start()
 
     def finished(self):
         assert self.writer

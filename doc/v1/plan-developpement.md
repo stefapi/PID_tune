@@ -4,7 +4,7 @@
 
 ## 1. Trajectoire proposée
 
-La première livraison permet de lire et de qualifier les données dans une fenêtre Qt ou en ligne de commande. La deuxième ajoute l’explorateur de courbes interactif. Les suivantes enrichissent les mesures avant de relier celles-ci aux gestes du pilote et aux configurations. La version publique 1.0 réunit les neuf espaces, dont le Tuning Advisor. Le pilote peut examiner une orientation qualitative dès la V1, retrouver ses preuves et vérifier une modification réalisée en dehors de l’application. Le développement commence par le risque le plus coûteux à découvrir tardivement, une mauvaise interprétation des données de vol.
+La première livraison permet de lire et de qualifier les données dans une fenêtre Qt ou en ligne de commande. La deuxième ajoute l’explorateur de courbes interactif. Les suivantes enrichissent les mesures avant de relier celles-ci aux gestes du pilote et aux configurations. La version publique 1.0 réunit les neuf espaces, dont le Tuning Advisor. Le pilote peut examiner une fourchette personnalisée et sa variation dès la V1, retrouver ses preuves et vérifier une modification réalisée en dehors de l’application. Le développement commence par le risque le plus coûteux à découvrir tardivement, une mauvaise interprétation des données de vol.
 
 **Numérotation.** Les libellés 0.1 à 0.9 ci-dessous désignent les jalons de la refonte. Le [paquet historique](../../research/gui/__init__.py) annonce déjà 0.6.0. Pour éviter une régression de version, utiliser les étiquettes Git refonte-0.1 à refonte-0.9 et les préversions Python 1.0.0a1 à 1.0.0a8 puis 1.0.0b1. Réserver 1.0.0rc1 et les RC suivantes aux essais de diffusion, puis publier 1.0.0. Aucune étiquette créée à ce stade.
 
@@ -23,7 +23,7 @@ La première livraison permet de lire et de qualifier les données dans une fen�
 
 **Estimation de cadrage** : 38 à 62 semaines-personnes jusqu’à la 1.0, pour une personne expérimentée à temps plein, incluant tests et documentation à chaque jalon, première distribution Linux et sans calendrier imposé. Ce n’est pas un engagement de date. Les délais de collecte de vols, de disponibilité des pilotes, une éventuelle réécriture du décodeur et un portage natif supplémentaire ne sont pas inclus. Réestimer après 0.1 puis 0.5. Le passage dépend des preuves de qualité ci-dessous.
 
-La 0.5 inclut une provision supplémentaire estimée à 3 à 5 semaines-personnes pour la sélection des gestes, le FIR et les essais hors apprentissage. L’intégration du conseiller ajoute une provision de **5 à 9 semaines-personnes** aux 30 à 48 initiales. Elle se répartit entre les essais de filtres en 0.4, le moteur de règles en 0.6, le suivi avant/après en 0.8, l’interface et les conflits en 0.9, puis la qualification en 1.0. Les preuves et témoins réutilisent les travaux déjà prévus en 0.3, 0.5 et 0.7. Cette provision suppose une première gamme limitée d’étages statiques vérifiés et des conseils qualitatifs.
+La 0.5 inclut une provision supplémentaire estimée à 3 à 5 semaines-personnes pour la sélection des gestes, le FIR et les essais hors apprentissage. L’intégration du conseiller ajoute une provision de **5 à 9 semaines-personnes** aux 30 à 48 initiales. Elle se répartit entre les essais de filtres en 0.4, le moteur de règles en 0.6, le suivi avant/après en 0.8, l’interface et les conflits en 0.9, puis la qualification en 1.0. Les preuves et témoins réutilisent les travaux déjà prévus en 0.3, 0.5 et 0.7. Cette estimation initiale exclut la calibration des fourchettes ajoutée au périmètre de la V1.
 
 ## 2. Règles communes
 
@@ -33,7 +33,7 @@ La 0.5 inclut une provision supplémentaire estimée à 3 à 5 semaines-personne
 - **Dès 0.1**, constituer les jeux manquants : autres firmwares, fichier multisession partiellement corrompu, machine supplémentaire avec feedforward actif, vols à réglage inchangé et à réglage modifié. Obtenir l’autorisation d’utiliser chaque enregistrement et éviter les coordonnées dans les données partagées. Réserver au moins une machine indépendante pour la validation finale, sans l’utiliser pour calibrer les seuils.
 - Les travaux scientifiques peuvent avancer en parallèle sur les fixtures après 0.1. La livraison reste cumulative. Les outils de [comparaison CHIRP](../vols_chirp.py) et [détection d’arrêts](../arrets_v1.py) restent des références indépendantes. Les utiliser en démonstration dès 0.2 avant leur intégration complète.
 
-- Pour chaque règle du Tuning Advisor, tenir une fiche de qualification indiquant firmware, données nécessaires, mesures, contre-indications, effet attendu, indicateurs secondaires et tests. Distinguer « contrôle disponible » et « direction qualifiée ». Aucun résultat simulé ne sert de preuve qu’un réglage a fonctionné sur le drone.
+- Pour chaque règle du Tuning Advisor, tenir une fiche de qualification indiquant firmware, données nécessaires, mesures, contre-indications, effet attendu, indicateurs secondaires et tests. Distinguer « contrôle disponible » et « direction qualifiée » et « plage qualifiée ». Aucun résultat simulé ne sert de preuve qu’un réglage a fonctionné sur le drone.
 
 ## 3. Contenu détaillé des jalons
 
@@ -185,13 +185,28 @@ Le [lot 0.2-D](../qualification.md#intégrité-des-exports-et-des-sélections) p
 
 **Objectif.** Livrer une application reproductible dont les limites sont vérifiables.
 
+**Avancement 1.0.0rc1 · étape 1 en cours.** La [recette automatisée](../qualification.md#recette-linux-de-la-100rc1) passe sur Linux x64 isolé, à froid et après redémarrage, avec et sans migration depuis la 0.9-E. Il reste à répéter le parcours sur un poste graphique vierge. Le démarrage sous Wine ne qualifie pas Windows. La décision de publication reste ouverte.
+
+#### Lots à réaliser avant la prochaine candidate
+
+La RC1 reste la référence des contrôles exploratoires. Son moteur ne produit aucune plage. Les lots suivants conditionnent la livraison de la V1.
+
+| Lot | Développement et critère de sortie |
+|---|---|
+| 1.0-A · PID et feedforward | Contrat de fourchette, tableau Qt et rapport JSON. Examiner P, I, D, D Max et feedforward par axe. Qualifier les bornes sur des changements isolés, en contrôlant suivi, rebonds, bruit D et marge moteur. |
+| 1.0-B · Filtrage | Calculer les plages en Hz des LPF gyro et D compatibles, ouvrir une variante dans F20. Examiner RPM et Dynamic Notch avec pics persistants et télémétrie. Tester les refus quand la cadence ou le modèle manque. |
+| 1.0-C · Autres réglages | Examiner TPA, Anti-Gravity, I-Term Relax, Dynamic Idle et radio. Vérifier les régimes requis, les unités du firmware et les limites de qualification par paramètre. |
+| 1.0-D · Synthèse et validation | Résoudre les conflits entre axes, gains et curseurs. Figer plages et écarts dans F21, comparer le réglage réel de B et les effets secondaires. Rejouer T21–T26 avec cas positifs et refus, puis reconstruire la candidate. |
+
+#### Recette de publication
+
 1. Installer la RC sur poste Linux vierge sans environnement Python ou Node préinstallé. Tester hors ligne l’import, le calcul, l’export, la fermeture et la migration depuis la bêta.
 2. Rejouer toute la recette, l’évaluation indépendante et la comparaison de décodeurs. Vérifier la matrice des firmwares et des champs pris en charge, les formats dégradés et les limites scientifiques.
 3. Vérifier licences et provenance des composants redistribués, absence de journaux personnels dans le paquet, intégrité des originaux et purge du cache. Documenter sauvegarde et restauration avant migration.
 4. Produire paquet, empreintes, notes de version, guide de démarrage et procédure de signalement reproductible sans partage automatique des logs.
-5. Rejouer les cas de référence par règle sur le paquet installé. Publier la matrice des contrôles et directions qualifiés par firmware. Vérifier que toutes les autres règles s’abstiennent, qu’aucune cible numérique n’est proposée et qu’aucune action ne peut écrire sur la carte.
+5. Rejouer les cas de référence par règle sur le paquet installé. Publier la matrice des contrôles, directions et plages qualifiés par firmware. Exiger au minimum un cas de modification chiffrée validé indépendamment dans chacun des lots A, B et C. Vérifier que les règles non qualifiées s’abstiennent et qu’aucune action ne peut écrire sur la carte.
 
-**Décision de publication.** Les neuf espaces et les quatre parcours sont disponibles, T01 à T28 ont un résultat consigné, les tests bloquants passent et les limites restantes sont visibles. Bloquer la publication pour corruption de données, mauvaise unité silencieuse, mélange CHIRP/vol libre, diagnostic sans preuve présenté comme certain, conseil contradictoire ou hors contexte, proposition de valeur cible, perte de l’état de référence A, ou échec d’un parcours principal sur cible annoncée. Qualifier Windows séparément avant d’en annoncer le support.
+**Décision de publication.** Les neuf espaces et les quatre parcours sont disponibles, T01 à T28 ont un résultat consigné, les tests bloquants passent et les limites restantes sont visibles. Bloquer la publication pour corruption de données, mauvaise unité silencieuse, mélange CHIRP/vol libre, diagnostic sans preuve présenté comme certain, conseil contradictoire ou hors contexte, fourchette non justifiée ou incohérente avec le firmware, perte de l’état de référence A, ou échec d’un parcours principal sur cible annoncée. Qualifier Windows séparément avant d’en annoncer le support.
 
 ## 4. Traçabilité et éléments à préparer
 
@@ -214,7 +229,7 @@ Le [lot 0.2-D](../qualification.md#intégrité-des-exports-et-des-sélections) p
 | F15 Multivol | 0.8 | 0.8 | T17 |
 | F16 Profils | 0.8 | 0.8 | T18 |
 | F17 Tableau de bord | 0.9 | 0.9 | T19 |
-| F18 Conseils qualitatifs | 0.6 | 0.9 | T21, T22, T26 |
+| F18 Conseils et fourchettes | 0.6 | 1.0 | T21, T22, T26 |
 | F19 Priorités et conflits | 0.6 | 0.9 | T22, T23 |
 | F20 Essai statique | 0.4 | 0.9 | T24 |
 | F21 Vérification avant/après | 0.8 | 0.9 | T25, T26 |
@@ -235,6 +250,6 @@ Le [lot 0.2-D](../qualification.md#intégrité-des-exports-et-des-sélections) p
 
 ## 5. Après la 1.0
 
-**1.1 · Comparaisons répétées et conseils quantitatifs conditionnels.** Envisager des valeurs personnalisées uniquement pour les familles validées sur des données indépendantes. Les autres restent qualitatives. Commencer par les gestes appariés sans réutilisation et les répétitions à configuration inchangée. Évaluer les intervalles par vol indépendant et les seuils d’effet utile avant tout classement par objectif. Ajouter historique des réglages, tendances, asymétries, propwash approfondi et rapport HTML. Prévoir DVR et vue 3D comme chantiers séparés. Une estimation de stabilité restera expérimentale jusqu’à validation de la voie feedforward et du point d’ouverture.
+**1.1 · Comparaisons répétées et extension des fourchettes.** Étendre la qualification à de nouveaux réglages et contextes de vol. Commencer par les gestes appariés sans réutilisation et les répétitions à configuration inchangée. Évaluer les intervalles par vol indépendant et les seuils d’effet utile avant tout classement par objectif. Ajouter historique des réglages, tendances, asymétries, propwash approfondi et rapport HTML. Prévoir DVR et vue 3D comme chantiers séparés. Une estimation de stabilité restera expérimentale jusqu’à validation de la voie feedforward et du point d’ouverture.
 
 **2.x · Prédiction et optimisation.** Modèles dynamiques, rejeu, transfert de comportement, diagnostic de dérive, figures complexes et cartographie. Condition préalable à l’optimisation prédictive des gains : mesurer les erreurs de prédiction sur des vols tenus à l’écart. Aucune écriture de paramètres dans la V1.

@@ -18,7 +18,11 @@ from pid_tune.blackbox.settings import AXES
 from pid_tune.importer import Library
 
 ROOT = Path(__file__).resolve().parents[1]
-LOCK = ROOT / "doc/beta-candidates.json"
+LOCK = (
+    ROOT
+    / "doc"
+    / ("rc-candidates.json" if "rc" in __version__ else "beta-candidates.json")
+)
 CACHE = ROOT / "build/beta09d"
 
 

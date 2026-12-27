@@ -2,11 +2,13 @@
 
 PID Tune importe des journaux Blackbox Betaflight dans une application de bureau Qt sous Linux et Windows ou en ligne de commande. Orangebox décode les vols localement. Le rapport JSON détaille les sessions, les champs disponibles, la cadence, les lacunes temporelles et les balayages CHIRP détectés. Le Tuning Advisor hiérarchise les vérifications dans le bureau et dans le rapport CLI. Les directions de réglage restent désactivées.
 
-**Développement 1.0.0b1.dev5 · Tuning Advisor intégré (0.9-E)** — [Notes de version](HISTORY.md) · [Recette de la 0.2 sur les neuf vols](doc/qualification.md#recette-de-la-préversion-100a2)
+**1.0.0rc1 · Première candidate de test** — [Notes de version](HISTORY.md) · [Recette Linux hors ligne](doc/qualification.md#recette-linux-de-la-100rc1)
 
-## Bêta de test
+## Essayer la RC et migrer depuis la bêta
 
-Les archives autonomes de la 0.9-E sont produites dans `dist/`. Chaque archive contient l’exécutable, la licence, le [guide de démarrage](doc/BETA.md), le gel des candidats, les effectifs et un manifeste. Les journaux d’exemple restent dans le dépôt. La [qualification](doc/qualification.md#bêta-de-test) distingue les effectifs du développement et les scores indépendants encore indisponibles.
+Les archives autonomes de la RC1 sont produites dans `dist/`. Chaque archive contient l’exécutable, la licence, le [guide de démarrage](doc/RC.md), le gel des candidats, les effectifs et un manifeste. Les journaux d’exemple restent dans le dépôt. La [qualification](doc/qualification.md#bêta-de-test) distingue les effectifs du développement et les scores indépendants encore indisponibles.
+
+Avant de migrer, fermer la bêta et sauvegarder le dossier de cache entier. Essayer la RC sur une copie avec `--cache`. Les essais automatisés couvrent Linux isolé et un démarrage sous Wine. La validation sur poste graphique vierge et sous Windows natif reste ouverte.
 
 Après compilation et vérification du binaire correspondant, lancer `python scripts/package_beta.py linux` ou `python scripts/package_beta.py win32` avec l’environnement du projet. Le workflow Bureau accepte aussi l’option manuelle `beta` sur la révision gelée. Le contrôle refuse de mélanger un ancien exécutable et de nouvelles sources.
 

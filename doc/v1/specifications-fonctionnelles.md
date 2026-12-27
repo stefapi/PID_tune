@@ -16,8 +16,8 @@ La V1 réunit dans neuf espaces les fonctions nécessaires pour explorer une Bla
 
 ### Périmètre de livraison
 
-- **V1.0** livre les neuf espaces ci-dessous, l’export CSV, les profils locaux et la comparaison descriptive de plusieurs vols. Le Tuning Advisor fournit des conseils qualitatifs hiérarchisés, un essai hors ligne des filtres statiques et une vérification avant/après. La recherche automatique part d’un arrêt choisi. Les autres événements se comparent manuellement. Les mesures dépendent des signaux disponibles et des conditions de validité.
-- **V1.1** envisage des valeurs de réglage personnalisées pour les seules règles validées indépendamment. Elle prévoit la comparaison statistique de groupes de gestes, le classement par objectif, l’historique des réglages et tendances, l’analyse approfondie des asymétries et du propwash, les rapports HTML, la vue 3D et la synchronisation DVR. L’étude des marges de stabilité reste conditionnée à la validation du modèle.
+- **V1.0** livre les neuf espaces ci-dessous, l’export CSV, les profils locaux et la comparaison descriptive de plusieurs vols. Le Tuning Advisor fournit des conseils hiérarchisés avec une fourchette de réglage personnalisée pour chaque modification recommandée, un essai hors ligne des filtres statiques et une vérification avant/après. La recherche automatique part d’un arrêt choisi. Les autres événements se comparent manuellement. Les mesures dépendent des signaux disponibles et des conditions de validité.
+- **V1.1** étend la couverture des règles chiffrées et prévoit la comparaison statistique de groupes de gestes, le classement par objectif, l’historique des réglages et tendances, l’analyse approfondie des asymétries et du propwash, les rapports HTML, la vue 3D et la synchronisation DVR. L’étude des marges de stabilité reste conditionnée à la validation du modèle.
 - **V2 et recherche** couvrent notamment cartes GPS, figures complexes, rejeu dynamique en boucle fermée, simulation de gains, transfert de comportement, maintenance prédictive et optimisation. La V1 ne pilote aucune carte, ne modifie aucun PID et ne déduit aucune marge de stabilité d’un vol libre.
 
 La cible initiale proposée est un ordinateur de bureau, interface française, noms de champs Betaflight conservés dans les détails. Les seuils marqués **à calibrer** sont des paramètres initiaux de développement. Ils doivent être versionnés et évalués avant toute qualification de fiabilité.
@@ -254,7 +254,13 @@ Le Tuning Advisor s’ouvre depuis la navigation, le tableau de bord, un diagnos
 
 Chaque carte contient le phénomène observé, son effectif sur les cas admissibles, les mesures et unités, les liens vers les événements et les témoins disponibles, les hypothèses concurrentes, la confiance dans le diagnostic et dans l’action, les réglages concernés et leur valeur enregistrée si connue. Elle explique le sens éventuel du changement, le bénéfice attendu, la contrepartie, les prérequis, le critère à revoir et les raisons de s’abstenir. Un clic sur une preuve restaure sa sélection. Afficher la version de règle et les limites de firmware dans le détail.
 
-En V1.0, les actions possibles sont **conserver, vérifier, envisager une hausse ou envisager une baisse**. Une direction exige une règle qualifiée pour ce contexte, des observations reproductibles, un paramètre identifié et l’absence de conflit. Aucune valeur cible calculée, aucun incrément chiffré, aucune commande CLI Betaflight et aucune écriture sur la carte. Les nombres affichés sont des mesures, des réglages lus ou des hypothèses saisies manuellement dans F20.
+En V1.0, les actions possibles sont **conserver, vérifier, envisager une hausse ou envisager une baisse**. Une direction exige une règle qualifiée pour ce contexte, des observations reproductibles, un paramètre identifié et l’absence de conflit. Toute hausse ou baisse recommandée donne une **fourchette de valeurs Betaflight** et la **variation signée** par rapport au réglage enregistré. Une valeur unique est admise si un seul cran est justifié. Aucune commande CLI Betaflight et aucune écriture sur la carte.
+
+Dès l’ouverture, afficher les modifications proposées dans un tableau distinct des contrôles. Chaque ligne indique le réglage, les axes concernés, la valeur actuelle, le sens, la plage proposée dans l’unité du configurateur, l’écart aux deux bornes et la confiance dans la proposition. Exemple fictif de présentation pour un gain D en roulis de 32 : **augmenter à 34–36 (+2 à +4)**. Pour une baisse de 150 à 135–140 Hz, afficher **−15 à −10 Hz**. Ces exemples servent uniquement aux tests d’affichage.
+
+- Expliquer ce qui justifie chaque borne, le compromis recherché, la première valeur à essayer au plus près de l’actuel et le critère de retour au réglage initial. Une plage d’essai ne représente ni un intervalle de confiance statistique ni une garantie de stabilité.
+- Si seul le sens est étayé, classer la piste « À confirmer », expliquer ce qui manque pour chiffrer et proposer le prochain relevé utile. En cas de blocage, masquer sens et plage. Si aucune modification n’est proposée, afficher les motifs par famille dès la première vue.
+- Pour un choix catégoriel, indiquer l’option à examiner sans fabriquer de plage numérique. Pour un réglage partagé, afficher une seule plage compatible avec tous les axes concernés. Transmettre sur demande une valeur de la plage à F20 pour un étage compatible ou figer la proposition dans F21.
 
 | Famille couverte | Réglages à examiner selon firmware | Éléments à confronter avant de conseiller |
 |---|---|---|
@@ -274,7 +280,7 @@ Cette liste définit le périmètre d’examen. Elle ne garantit pas une directi
 |---|---|
 | Recommandée | Action étayée sur la sélection. Préciser s’il s’agit d’un contrôle ou d’une orientation de réglage |
 | À confirmer | Hypothèses encore concurrentes ou règle exploratoire. Afficher le test discriminant sans direction |
-| Bloquée | Une autre vérification est prioritaire ou deux actions s’opposent. Montrer les dépendances et masquer la direction exécutable |
+| Bloquée | Une autre vérification est prioritaire ou deux actions s’opposent. Montrer les dépendances et masquer le sens et les bornes |
 | Optionnelle | Préférence du pilote ou compromis non nécessaire à la résolution du phénomène |
 | Données insuffisantes | Identifier le champ, les conditions ou la couverture qui manquent. Ne proposer aucun changement |
 
@@ -325,9 +331,9 @@ Depuis F12 ou un conseil, ouvrir une copie de travail de la configuration. Compa
 | T18 · Profils | F16 | Deux drones homonymes, un journal multisession et une correction de pôles. Vérifier la confirmation, le recalcul ciblé et la conservation des annotations après archivage |
 | T19 · Tableau de bord | F17 | Changer de session pendant le calcul, ouvrir une carte puis revenir. Aucun résultat périmé, aucune carte sans lien ni motif d’indisponibilité |
 | T20 · Parcours complet | F01–F21 | Sur poste hors réseau, exécuter les quatre parcours du §2, fermer puis rouvrir, retrouver profils, modèles et notes. Vérifier l’intégrité des originaux |
-| T21 · Conseil traçable | F18 | Tester chaque famille avec un cas évaluable et un refus. Vérifier les liens de preuve, les limites, la version, l’absence de cible chiffrée et de commande applicable |
+| T21 · Conseil traçable | F18 | Tester chaque famille avec un cas évaluable et un refus. Vérifier les liens de preuve, les limites, la version, les bornes, les écarts signés, les unités, le cas à un seul cran, la concordance Qt/JSON et l’absence de commande applicable |
 | T22 · Abstention | F18–F19 | Distinguer données suffisantes sans écart, champ absent, réglage désactivé, firmware inconnu et calcul en cours. Aucun avis rassurant par défaut |
-| T23 · Conflits | F19 | Rebond, bruit D élevé et pic mécanique. Vérifier la priorité, le blocage persistant après masquage et le traitement d’un curseur partagé entre axes |
+| T23 · Conflits | F19 | Rebond, bruit D élevé et pic mécanique. Vérifier la priorité, le blocage persistant après masquage et le traitement d’un curseur partagé entre axes et le refus de plages disjointes même de même sens |
 | T24 · Variante statique | F20 | Comparer un filtre connu à une référence numérique. Une variante identique donne un écart nul. Entrée inconnue ou décimée → théorie seule. Vérifier réinitialisation et intégrité de la configuration |
 | T25 · Vérification | F21 | Un changement vérifiable améliore la cible et dégrade un indicateur secondaire. Afficher le compromis. Plusieurs changements ou régimes disjoints empêchent l’attribution |
 | T26 · Réévaluation | F18–F21 | Rouvrir après redémarrage, corriger une métadonnée puis changer de règle. Préserver la fiche initiale, invalider les résultats dérivés et reproduire le classement à entrées identiques |

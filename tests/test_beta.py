@@ -133,10 +133,11 @@ def test_prespecified_scoring(beta, tmp_path, monkeypatch, capsys):
 
 
 @pytest.mark.parametrize("platform", ["linux", "win32"])
-def test_checked_package_only(beta, platform, tmp_path):
+@pytest.mark.parametrize("kind", ["beta", "rc"])
+def test_checked_package_only(beta, platform, kind, tmp_path):
     import package_beta
 
-    lock = json.loads(beta.LOCK.read_text())
+    lock = json.loads((ROOT / "doc" / f"{kind}-candidates.json").read_text())
     binary = tmp_path / ("PIDTune" if platform == "linux" else "PIDTune.exe")
     binary.write_bytes(b"test")
     receipt = {
@@ -160,10 +161,10 @@ def test_checked_package_only(beta, platform, tmp_path):
     assert {Path(p).name for p in names} == {
         binary.name,
         "manifest.json",
-        "beta-candidates.json",
+        f"{kind}-candidates.json",
         "beta-coverage.csv",
         "LICENSE",
-        "BETA.md",
+        f"{kind.upper()}.md",
     }
     binary.write_bytes(b"unexpected")
     with pytest.raises(ValueError):

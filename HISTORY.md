@@ -1,5 +1,11 @@
 # Notes de version
 
+## 1.0.0rc1 · Première candidate de test
+
+- Archives Linux et Windows avec manifeste et [guide de sauvegarde et de retour à la bêta](doc/RC.md).
+- [Recette Linux hors ligne](doc/qualification.md#recette-linux-de-la-100rc1) sur le vol complet AOS Mini, avec cache vierge et migration depuis la 0.9-E.
+- Aucune nouvelle direction de réglage. La qualification indépendante et la validation sur les postes cibles restent ouvertes.
+
 ## 1.0.0b1.dev5 · Jalon 0.9-E · Tuning Advisor intégré
 
 - Accès par Alt+7 depuis la sélection ou la session, filtres, objectif de lacet et première vérification du tableau de bord.

@@ -2,6 +2,29 @@
 
 La [préversion 1.0.0a2](../HISTORY.md) couvre les jalons 0.1 et 0.2 du [plan](v1/plan-developpement.md). Le noyau importe les journaux en lecture seule, l’interface Qt permet de vérifier les résultats et d’exporter des sélections natives.
 
+## Recette Linux de la 1.0.0rc1
+
+Les [quatre essais](recette-linux-rc1.json) utilisent le journal complet `20250907_aosmini_00.bbl` monté sous le nom `Vol été.bbl`. Le binaire extrait retrouve 507 783 trames, 64 événements, trois rebonds candidats en roulis et 22 cartes sans direction de réglage. La première vérification concerne le filtrage RPM en roulis. Le fichier original conserve son empreinte.
+
+| Bibliothèque | Première ouverture | Après fermeture et relance |
+|---|---|---|
+| Vide | Décodage complet | Cache RC réutilisé |
+| Copie de la bêta 0.9-E | Nouveau décodage, état utilisateur conservé | Cache RC et état utilisateur retrouvés |
+
+Chaque passage vérifie la version, le statut et l’empreinte du journal dans le rapport JSON, puis les horloges native et relative de 256 lignes CSV. Les contrôles de migration couvrent le profil associé, son historique, une annotation, la référence A en révision 1, le nom du modèle de courbes et les curseurs 2 et 20. Une relecture isolée des fiches a modifié les octets 27 et 95 de l’en-tête SQLite. La recette vérifie donc l’intégrité des bases, leur schéma et les données persistantes.
+
+### Reproduire la recette
+
+Utiliser un hôte Linux x86-64 de type Debian avec Git, Bubblewrap autorisé à isoler les espaces de noms, `ldd`, la locale C.utf8, Fontconfig, DejaVu et l’environnement de bureau du projet. Conserver l’historique Git incluant `8d02870`. Placer dans `dist/` les archives Linux de `1.0.0b1.dev5` et de `1.0.0rc1` avec leurs fichiers `.sha256`. Au besoin, reconstruire la bêta dans un répertoire de travail distinct à cette révision. Pour chaque version, exécuter successivement `python scripts/build_desktop.py`, `python scripts/check_desktop.py` et `python scripts/package_beta.py linux` dans son environnement, puis rassembler les archives et leurs empreintes côté RC.
+
+```bash
+mkdir -p build
+python scripts/qualify_beta.py check
+python scripts/check_release.py > build/acceptance-rc1.json
+```
+
+Le pilote utilise Python sur l’hôte pour préparer une bibliothèque temporaire et vérifier les résultats. Les exécutables tournent sans réseau, sans interpréteur Python ou Node installé dans leur racine et sans accès à la bibliothèque personnelle. Qt fonctionne hors écran avec le noyau et des bibliothèques système de l’hôte. Un essai manuel sur poste graphique vierge reste nécessaire. Le paquet Windows a décodé 256 trames sous Wine. Windows natif et la validation indépendante des règles restent à qualifier.
+
 ## Tuning Advisor intégré
 
 ### Recette T21–T26 · 0.9-E

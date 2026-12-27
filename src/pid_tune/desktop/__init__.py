@@ -15,13 +15,21 @@ def main() -> int:
         "--cache", type=Path, default=Path.home() / ".cache" / "pid-tune-core"
     )
     parser.add_argument("files", type=Path, nargs="*")
-    parser.add_argument("--smoke-test", action="store_true", help=argparse.SUPPRESS)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--smoke-test", action="store_true", help=argparse.SUPPRESS)
+    mode.add_argument("--acceptance-dir", type=Path, help=argparse.SUPPRESS)
     args = parser.parse_args()
     app = QApplication([sys.argv[0]])
     app.setApplicationName("PID Tune")
     app.setStyle("Fusion")
     window = Window(args.cache)
     window.show()
+    if args.acceptance_dir:
+        from .acceptance import exercise
+
+        if len(args.files) != 1:
+            parser.error("Un journal de recette requis")
+        exercise(window, args.acceptance_dir)
     if args.smoke_test:
         from PySide6.QtCore import QTimer
 

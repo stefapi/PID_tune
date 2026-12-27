@@ -140,6 +140,13 @@ def fill(widget: QTableWidget, rows: list[tuple]):
     widget.scrollToTop()
 
 
+def write_report(target: Path, report: dict):
+    if target.suffix.lower() != ".json":
+        raise ValueError("Choisissez un fichier .json")
+    with atomic_text(target) as out:
+        json.dump(report, out, ensure_ascii=False, indent=2, allow_nan=False)
+
+
 class Window(QMainWindow):
     loaded = Signal()
 
@@ -150,7 +157,7 @@ class Window(QMainWindow):
         self.report: dict = {}
         self.entries: list[dict] = []
         self.closing = False
-        self.setWindowTitle(f"PID Tune · Blackbox · Bêta · {__version__}")
+        self.setWindowTitle(f"PID Tune · Blackbox · {__version__}")
         self.setWindowIcon(QIcon(str(Path(__file__).with_name("pidtune.ico"))))
         self.setStyleSheet(STYLE)
         self.resize(1140, 740)
@@ -836,12 +843,6 @@ class Window(QMainWindow):
         )
         if path:
             try:
-                target = Path(path)
-                if target.suffix.lower() != ".json":
-                    raise ValueError("Choisissez un fichier .json")
-                with atomic_text(target) as out:
-                    json.dump(
-                        report, out, ensure_ascii=False, indent=2, allow_nan=False
-                    )
+                write_report(Path(path), report)
             except (OSError, ValueError) as exc:
                 QMessageBox.warning(self, "Export impossible", str(exc))

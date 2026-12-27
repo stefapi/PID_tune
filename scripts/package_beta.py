@@ -1,4 +1,4 @@
-"""Publish a local, self-contained desktop beta only after its smoke test."""
+"""Package a local desktop beta or RC after its smoke test."""
 
 import argparse
 import json
@@ -30,8 +30,13 @@ def package(dist: Path, platform: str, locked: dict):
         files = [
             binary,
             ROOT / "LICENSE",
-            ROOT / "doc/BETA.md",
-            ROOT / "doc/beta-candidates.json",
+            ROOT / ("doc/RC.md" if "rc" in locked["version"] else "doc/BETA.md"),
+            ROOT
+            / (
+                "doc/rc-candidates.json"
+                if "rc" in locked["version"]
+                else "doc/beta-candidates.json"
+            ),
             ROOT / "doc/beta-coverage.csv",
         ]
         manifest = work / "manifest.json"

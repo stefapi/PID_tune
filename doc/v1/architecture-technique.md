@@ -379,12 +379,21 @@ Chaque règle déclare son identifiant et sa révision, famille, versions de fir
 
 1. Construire un instantané de la sélection, du profil associé et des observations F08 à F14. Inclure les intervalles sources, les exclusions, la provenance, l’objectif facultatif et la disponibilité de chaque analyse. Une tâche non terminée garde l’état « calcul en cours ».
 2. Résoudre chaque paramètre avec le dictionnaire du firmware. Distinguer non pris en charge, absent du log, désactivé et valeur nulle. Développer les curseurs en ensembles de paramètres et axes affectés pour contrôler les recouvrements. Un alias ambigu interdit une direction.
-3. Évaluer les règles compatibles. Chaque résultat contient une action qualitative, des identifiants de preuves, d’éventuels témoins, une justification, des limites, une hypothèse alternative, le bénéfice attendu, la contrepartie et le contrôle à effectuer. Une règle sans observations qualifiées retourne un manque explicite. Le statut d’un diagnostic et la confiance dans une action sont indépendants.
+3. Évaluer les règles compatibles. Chaque résultat contient une action, des identifiants de preuves, d’éventuels témoins, une justification, des limites, une hypothèse alternative, le bénéfice attendu, la contrepartie et le contrôle à effectuer. Une règle sans observations qualifiées retourne un manque explicite. Le statut d’un diagnostic et la confiance dans une action sont indépendants.
 4. Regrouper les actions identiques sur périmètres compatibles et dédupliquer leurs preuves. Détecter les directions opposées ou les paramètres touchés deux fois par un curseur et un gain. Bloquer les orientations incompatibles. Un danger mécanique ou une autorité insuffisante ne bloque que les actions dépendantes. Une modification multiaxe est bloquée si un axe concerné ne satisfait pas ses prérequis.
 5. Ordonner le graphe par dépendances, puis priorité de famille F19, sévérité observée, confiance et identifiant stable. Rejeter les cycles de règles en test. Si un cycle apparaît avec les données, bloquer son groupe et exposer le motif sans direction. Masquer une carte est une préférence d’affichage, distincte de l’exclusion d’une preuve et du traitement d’un blocage.
 6. Valider le résultat avant publication. Une direction exige une règle qualifiée, le statut recommandé ou optionnel, une portée connue, des preuves vérifiables et zéro blocage. Sans couverture, ne jamais conclure « conserver ». Les cas non couverts sont listés même quand les autres familles sont satisfaisantes.
 
-Exemple de contrat de sortie fictif, volontairement limité à un contrôle bloqué. Le schéma fermé exclut valeur cible, multiplicateur proposé et commande d’écriture. Les mesures chiffrées restent accessibles par les références de preuve.
+#### Fourchettes de réglage · cible V1 après RC1
+
+Conserver le contrat des observations de la RC1. Ajouter au plan de décision versionné un champ nullable `proposal`, produit par le noyau commun à Qt et au JSON. Une proposition contient `parameter`, `axes`, `unit`, `current`, `direction`, `lower`, `upper`, `delta_lower`, `delta_upper`, `first_trial`, les preuves des bornes et la révision de calibration. Figer ces éléments dans A avec les critères de vérification. Lire les anciennes fiches sans reconstruire de proposition a posteriori.
+
+1. Identifier la valeur active, le pas et les limites dans l’unité Betaflight pour la version et le profil concernés. Distinguer une valeur désactivant la fonction. Rejeter une conversion ambiguë.
+2. Chaque règle chiffre séparément l’effet utile minimal et la limite imposée par ses indicateurs secondaires, dans son domaine de calibration. Pour les gains, utiliser des essais comparables avec variation isolée du paramètre. Pour un filtre, confronter les réponses simulées aux mesures de bruit et de retard, puis vérifier sur des vols indépendants. Une simple corrélation ou un pourcentage fixe du réglage actuel ne suffit pas.
+3. Intersecter les domaines admissibles des axes et des règles, puis arrondir les bornes vers l’intérieur sur la grille du firmware. Exiger une plage continue, finie, strictement du côté annoncé de l’actuel, avec tous ses crans justifiés. Refuser toute intersection vide ou ambiguë. Autoriser des bornes égales. Calculer les deux écarts par soustraction de la valeur actuelle après arrondi. Le premier essai correspond à la borne la plus proche.
+4. Si la calibration manque ou que le plan bloque la modification, retourner `proposal: null` et un motif. Inclure les versions de calibration et de dictionnaire dans la clé de révision. Aucune construction de commande d’écriture.
+
+Exemple de contrôle bloqué au format historique de la RC1. Les mesures restent accessibles par les références de preuve.
 
 ```json
 {
@@ -522,9 +531,15 @@ Le [protocole](../../scripts/qualify_beta.py) réutilise `analysis.review` pour 
 
 La construction produit un reçu par plateforme. Le test du binaire autonome vérifie son empreinte et enregistre le nombre de trames décodées. Le [conditionnement](../../scripts/package_beta.py) vérifie ce reçu et la concordance des sources avant d’assembler les fichiers dans un répertoire temporaire, puis de publier localement l’archive et sa somme de contrôle.
 
+### Recette de distribution 1.0
+
+Le [gel RC](../rc-candidates.json) conserve sa propre empreinte pour permettre la comparaison avec la bêta. Le [pilote de recette](../../scripts/check_release.py) vérifie et extrait les deux archives, puis monte chaque application et le journal en lecture seule dans une racine Bubblewrap hors ligne. Seul un dossier de travail temporaire est partagé en écriture. Le code de persistance de la révision bêta prépare sur l’hôte les données de test après import par le binaire bêta.
+
+Le [scénario Qt](../../src/pid_tune/desktop/acceptance.py) enchaîne les signaux de fin d’import, de calcul et d’export CSV et ferme la fenêtre avant de produire le résultat. Le pilote contrôle les exports hors processus, puis compare les bases SQLite en lecture seule. La version, le schéma et les enregistrements utilisateur doivent être conservés. Le champ dérivé `flights.log` est recalculable. Les compteurs de l’en-tête SQLite peuvent changer à la réouverture de la base.
+
 ### Qualification du conseiller
 
-Construire pour chaque famille une matrice de cas positifs, contradictoires, incomplets et sans changement justifié. Utiliser des signaux synthétiques contrôlés et des extraits de vols séparés de la calibration. Tester l’invariance à l’ordre des règles, la reproductibilité, les alias, les réglages partagés, les cycles, les masquages et l’impossibilité de publier une direction avec blocage. Les tests de contrat rejettent tout champ d’action chiffrée ou d’écriture. Une règle non qualifiée reste limitée au contrôle. Les sept journaux ne suffisent pas à valider toutes les directions. Suivre T21 à T26 du cahier fonctionnel.
+Construire pour chaque famille une matrice de cas positifs, contradictoires, incomplets et sans changement justifié. Utiliser des signaux synthétiques contrôlés et des extraits de vols séparés de la calibration. Tester l’invariance à l’ordre des règles, la reproductibilité, les alias, les réglages partagés, les cycles, les masquages et l’impossibilité de publier une direction avec blocage. Les tests rejettent les fourchettes sans calibration, incohérentes, hors grille ou bloquées, ainsi que toute commande d’écriture. Une règle non qualifiée reste limitée au contrôle. Les sept journaux ne suffisent pas à valider toutes les directions. Suivre T21 à T26 du cahier fonctionnel.
 
 ### Références de validation
 
