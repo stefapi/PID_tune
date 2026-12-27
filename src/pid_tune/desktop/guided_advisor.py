@@ -337,15 +337,23 @@ class GuidedAdvisor(QScrollArea):
         )
         self.picker.currentIndexChanged.connect(self.draw)
         toolbar.addWidget(self.picker, 1)
+        self.actions = QHBoxLayout()
+        toolbar.addLayout(self.actions)
         self.asymmetry = QPushButton("Comparer les deux sens")
         self.asymmetry.setToolTip(
             "Comparer les arrêts positifs et négatifs du vol actif en Acro libre"
         )
         self.asymmetry.clicked.connect(self.open_asymmetry)
-        toolbar.addWidget(self.asymmetry)
+        self.actions.addWidget(self.asymmetry)
+        self.propwash = QPushButton("Propwash")
+        self.propwash.setToolTip(
+            "Examiner les oscillations après une variation de gaz en Acro libre"
+        )
+        self.propwash.clicked.connect(self.open_propwash)
+        self.actions.addWidget(self.propwash)
         self.proofs = QPushButton("Voir les preuves…")
         self.proofs.clicked.connect(self.open_proofs)
-        toolbar.addWidget(self.proofs)
+        self.actions.addWidget(self.proofs)
         self.empty = paragraph("")
         layout.addWidget(self.empty)
         self.back = QPushButton("Revenir au bilan")
@@ -440,6 +448,11 @@ class GuidedAdvisor(QScrollArea):
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
+        self.actions.setDirection(
+            QHBoxLayout.Direction.TopToBottom
+            if event.size().width() < 780
+            else QHBoxLayout.Direction.LeftToRight
+        )
         for row in (self.top, self.bottom):
             row.setDirection(
                 QHBoxLayout.Direction.TopToBottom
@@ -466,6 +479,16 @@ class GuidedAdvisor(QScrollArea):
         if key in self.panel.checks:
             self.picker.setCurrentIndex(self.picker.findData(key))
             self.verticalScrollBar().setValue(0)
+
+    def open_propwash(self):
+        from .propwash import Propwash
+
+        session = self.host.explorer.session
+        if session:
+            check = self.panel.by_id.get(self.picker.currentData(), {})
+            Propwash(
+                self, self.host.cache, session, check.get("scope", {}).get("axis")
+            ).run_analysis()
 
     def open_asymmetry(self):
         from .asymmetry import Asymmetry
@@ -505,6 +528,7 @@ class GuidedAdvisor(QScrollArea):
         self.empty.setVisible(not ready)
         self.back.setVisible(not ready)
         self.picker.setVisible(ready)
+        self.propwash.setEnabled(bool(self.host.explorer.session))
         self.asymmetry.setEnabled(bool(self.host.explorer.session))
         self.proofs.setEnabled(
             not self.host.diagnostics.worker and "advisor" in d.results

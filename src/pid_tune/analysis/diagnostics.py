@@ -245,6 +245,12 @@ def throttle(items, axis, baseline):
 def background(time, gyro, command, gas, ranges, rate, items, cancelled):
     if gas is None or command is None or rate < 180:
         return None
+    _, powers = quiet_windows(time, gyro, command, gas, ranges, rate, items, cancelled)
+    return float(np.percentile(powers, 75)) if len(powers) >= 8 else None
+
+
+def quiet_windows(time, gyro, command, gas, ranges, rate, items, cancelled):
+    """Independent windows away from all throttle changes, including rejected ones."""
     n = noise.spectra(time, gyro, rate, ranges, cancelled=cancelled)
     excluded = np.zeros(len(time), bool)
     for e in items:
@@ -264,7 +270,8 @@ def background(time, gyro, command, gas, ranges, rate, items, cancelled):
         ):
             rows.append(i)
             last = a + n.size
-    return float(np.percentile(n.band(20, 90)[rows], 75)) if len(rows) >= 8 else None
+    levels = [gas[a : a + n.size].mean() for a in n.starts[rows]]
+    return np.asarray(levels), n.band(20, 90)[rows]
 
 
 def _window(spec, row, k, detail, value, motor="", group=0, width=None):

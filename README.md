@@ -4,7 +4,7 @@ PID Tune importe des journaux Blackbox Betaflight dans une application de bureau
 
 **1.0.0rc2 · Synthèse et validation (1.0-D)** — [Notes de version](HISTORY.md) · [Recette Linux hors ligne](doc/qualification.md#recette-linux-de-la-100rc2)
 
-## 1.1 en développement · Parcours guidé (1.1-A à 1.1-M)
+## 1.1 en développement · Parcours guidé (1.1-A à 1.1-N)
 
 Lancez `./run.sh` ou `./run.sh --gui data/blackbox/chirp/8.bbl`. Le **mode guidé** démarre par défaut. Importez un fichier avec **Ctrl+O** ou par glisser-déposer. **Mes vols** permet de choisir une autre session du dernier import, y compris un fichier en erreur. La barre latérale se réduit aux icônes sous 1 050 pixels de largeur.
 
@@ -140,6 +140,15 @@ Dans **Diagnostic → Comparer les deux sens**, choisissez **Roulis**, **Tangage
 - Les cartes donnent les médianes de chaque sens sur les paires retenues. Pour l’écart, le logiciel soustrait la mesure négative de la mesure positive dans chaque paire, puis prend la médiane des différences. L’écart de rebond est exprimé en points de pourcentage. Une mesure incomplète donne un tiret.
 - Les courbes sont orientées dans le sens du geste et alignées au retour au neutre. Sélectionnez une paire pour examiner les deux passages et leurs instants dans le journal. Les cartes conservent le bilan de toutes les paires.
 - Sous cinq paires, le logiciel invite à répéter les gestes. Ce repère ne valide aucune asymétrie. Les écarts ne permettent pas à eux seuls de diagnostiquer un défaut ou de modifier les PID.
+
+### Propwash et variations de gaz (1.1-N)
+
+Dans **Diagnostic → Propwash**, examinez les baisses et les reprises de gaz du vol actif en Acro libre. Le sélecteur présente les oscillations transitoires en premier, puis les oscillations prolongées. Changez d’axe pour retrouver le même instant lorsqu’il est disponible. Un passage peut apparaître sur plusieurs axes.
+
+- **Lire le graphique** — le zéro marque une variation d’au moins 20 points de gaz en 200 ms. La zone teintée correspond aux 250 ms suivantes. Les courbes montrent la consigne et le gyroscope en °/s ainsi que les gaz en pourcentage. Les cartes comparent la puissance gyro de 20 à 90 Hz avant, juste après et entre 250 et 500 ms. Une fenêtre manquante ou irrégulière empêche de conclure.
+- **Comparer au fond** — la référence est le 75ᵉ percentile d’au moins huit fenêtres de 250 ms sans chevauchement, hors variations détectées. Les gaz y varient de moins de 10 points, leur moyenne est à ±10 points de la moyenne après le changement et la consigne de l’axe reste dans ±40 °/s. Les passages exclus manuellement restent hors des témoins.
+- **Interpréter** — le repérage expérimental exige une puissance après variation d’au moins 25 (°/s)² et au moins quatre fois la puissance initiale et le fond. Une autre variation proche, une consigne dépassant ±40 °/s sur cet axe ou une puissance de consigne avant ou après supérieure au quart de la puissance gyro après empêchent de retenir un candidat. Une baisse de puissance d’au moins 50 % dans la dernière fenêtre signale un épisode transitoire. Sinon, le signal reste classé comme prolongé.
+- **Limites** — des gaz similaires ne garantissent pas le même régime moteur, la même trajectoire ou le même écoulement d’air. Le journal seul ne permet pas de confirmer le propwash, une cause mécanique ou une erreur de réglage. Ce diagnostic ne modifie aucune recommandation PID ou filtre.
 
 ## Essayer la RC2
 

@@ -54,6 +54,9 @@ class Curves(QWidget):
         left = 95
         return left, max(1, self.width() - left - 48)
 
+    def tick_count(self, start, end):
+        return 4 if start < 0 else 5
+
     def tick_label(self, value):
         return f"{value:.3g} {self.unit}"
 
@@ -66,7 +69,7 @@ class Curves(QWidget):
             start, end = self.bounds
         span = max(end - start, 1e-9)
         self.background_guides(p, left, w, start, end)
-        ticks = 4 if start < 0 else 5
+        ticks = self.tick_count(start, end)
         for j in range(ticks + 1):
             pos = int(left + j * w / ticks)
             p.setPen(QColor("#2a3952"))

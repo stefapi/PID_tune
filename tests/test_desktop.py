@@ -2979,6 +2979,22 @@ def test_guided_comparison_real_stops(tmp_path, app):
     directions.mode.setCurrentIndex(1)
     assert directions.result.count == 2 and directions.pair.currentIndex() == 0
     directions.close()
+    from pid_tune.desktop.propwash import Propwash
+
+    wash = Propwash(w, w.cache, w.entries[0], "roll")
+    wash.worker.start()
+    assert wash.worker.wait(30000)
+    app.processEvents()
+    assert wash.picker.count() == 48
+    assert sum(r.status == "transient" for r in wash.rows) == 2
+    assert wash.rows[0].seconds == pytest.approx(210.825884)
+    assert wash.rows[0].controls == 17
+    assert len(wash.plot.lines) == 3
+    wash.mode.setCurrentIndex(1)
+    assert wash.picker.currentData() == pytest.approx(210.825884)
+    wash.direction.setCurrentIndex(2)
+    assert wash.rows and all(r.change < 0 for r in wash.rows)
+    wash.close()
     w.close()
 
 
