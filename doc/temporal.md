@@ -2,7 +2,7 @@
 
 **Décision.** Conserver la V13 comme référence physique. Les corrections non linéaires par régime moteur méritent un contrôle sur d'autres appareils, surtout en tangage. Les corrections de tension, traînée et sillage n'apportent pas de gain moyen supplémentaire entre vols. Aucune nouvelle optimisation PID ni modification du Tuning Advisor.
 
-[Modèle](../scripts/temporal.py) · [Banc](../scripts/study_temporal.py) · [Audit](../scripts/audit_temporal.py) · [360 mesures agrégées](temporal.csv) · [Tests](../tests/test_temporal.py) · [V13](risk.md)
+[Modèle](../scripts/temporal.py) · [Banc](../scripts/study_temporal.py) · [Audit](../scripts/audit_temporal.py) · [360 mesures agrégées](temporal.csv) · [Tests](../tests/test_temporal.py) · [V13](risk.md) · [Délais et prédictibilité V15](timing.md)
 
 ## Protocole
 
