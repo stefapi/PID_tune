@@ -7,6 +7,7 @@ from PySide6.QtWidgets import (
     QComboBox,
     QFrame,
     QHBoxLayout,
+    QMessageBox,
     QPushButton,
     QScrollArea,
     QVBoxLayout,
@@ -19,7 +20,8 @@ from .advisor import METRICS, RULE_NAMES, reason
 from .events import NAMES
 from .health import badge, card
 from .navigation import caption
-from .series import Curves, Series
+from .series import Series
+from .stop_plot import StopPlot, number
 from .welcome import paragraph
 
 STATUS = {
@@ -174,19 +176,13 @@ class CaseStrip(QWidget):
                     )
 
 
-class EvidencePlot(Curves):
+class EvidencePlot(StopPlot):
     marker = None
 
     def tick_label(self, value):
         return f"{value:.0f} {self.unit}"
 
     def background_guides(self, p, left, width, start, end):
-        if self.labels == ("°/s",):
-            values = np.concatenate([line.rows[0] for line in self.lines])
-            lo, hi = np.nanmin(values), np.nanmax(values)
-            if lo < 0 < hi:
-                y = round(7 + (self.height() - 42) * hi / (hi - lo))
-                p.fillRect(left, y, width, 1, QColor("#718299"))
         if self.marker is not None and start <= self.marker <= end and end > start:
             x = int(left + width * (self.marker - start) / (end - start))
             p.fillRect(x - 2, 0, 4, self.height() - 26, QColor("#547ab0"))
@@ -227,20 +223,30 @@ class EvidencePlot(Curves):
                         "Commandes moteur",
                         "Orange · maximum     Bleu · minimum     0 ms · retour au neutre",
                     )
-                self.display(
-                    [
-                        Series(t.time_ms, (t.gyro,), orange),
-                        Series(t.time_ms, (t.target,), blue, dashed=True),
-                    ],
-                    ("°/s",),
-                    "ms",
-                    "",
-                )
-                self.marker = r.inverse_ms
-                return (
-                    "Que se passe-t-il à l’arrêt ?",
-                    "Orange · rotation réelle     Bleu · consigne     0 ms · retour au neutre",
-                )
+                # Keep the native samples up to the exact endpoint used by measure().
+                sl = (t.time_ms >= -100) & (t.time_ms < r.duration_ms)
+                times = np.r_[t.time_ms[sl], r.duration_ms]
+                gyro = event.direction * np.r_[t.gyro[sl], t.end_gyro]
+                command = event.direction * np.r_[t.target[sl], t.end_target]
+                peak = None
+                if passage["hit"] and rule == "pid.stop" and r.inverse_ms is not None:
+                    peak = (
+                        r.inverse_ms,
+                        -r.inverse_dps,
+                        f"Pic inverse · {number(r.inverse_dps)} °/s",
+                    )
+                if np.isfinite(gyro).all() and np.isfinite(command).all():
+                    self.stops(
+                        [
+                            Series(times, (gyro,), orange),
+                            Series(times, (command,), blue, dashed=True),
+                        ],
+                        ("Drone", "Consigne"),
+                        peak,
+                    )
+                    return ("Que se passe-t-il à l’arrêt ?", "")
+                self.display([], (), "", "")
+                return "", ""
         if "frequency" in proofs:
             report = results["diagnostics"][0]
             spec = report.spectra.get(axis)
@@ -355,7 +361,24 @@ class GuidedAdvisor(QScrollArea):
         self.requirement = paragraph("")
         left.addWidget(self.requirement)
         self.plot = EvidencePlot()
+        self.trace_bar = QWidget()
+        self.trace_bar.setObjectName("traceBar")
+        self.trace_bar.setStyleSheet("QWidget#traceBar {background:transparent;}")
+        bar = QHBoxLayout(self.trace_bar)
+        bar.setContentsMargins(0, 0, 0, 0)
+        for text, color in (("━  Drone", "#ffb567"), ("┄  Consigne", "#77afff")):
+            tag = caption(text, "entryTitle")
+            tag.setStyleSheet(f"color:{color}")
+            bar.addWidget(tag)
+        bar.addStretch()
+        bar.addWidget(self.plot.zoom)
+        left.addWidget(self.trace_bar)
         left.addWidget(self.plot, 1)
+        self.time_label = caption(
+            "Temps depuis le retour au neutre (ms) · Sens du geste positif", "muted"
+        )
+        self.time_label.setWordWrap(True)
+        left.addWidget(self.time_label)
         self.explanation = paragraph("")
         left.addWidget(self.explanation)
         right = card(self.top, "", 3)
@@ -374,6 +397,13 @@ class GuidedAdvisor(QScrollArea):
         right.addWidget(self.stops)
         self.metrics = paragraph("")
         right.addWidget(self.metrics)
+        self.median = caption("", "entryTitle")
+        self.median.setWordWrap(True)
+        right.addWidget(self.median)
+        self.reading = QPushButton("Comment lire ces mesures ?")
+        self.reading.setObjectName("learn")
+        self.reading.clicked.connect(self.explain_stops)
+        right.addWidget(self.reading, 0, Qt.AlignmentFlag.AlignLeft)
         right.addStretch()
         self.confidence = caption("", "muted")
         self.confidence.setWordWrap(True)
@@ -537,8 +567,39 @@ class GuidedAdvisor(QScrollArea):
             if old_passage in check["passage_ids"]:
                 self.stops.setCurrentIndex(self.stops.findData(old_passage))
         self.stops.setVisible(bool(self.stops.count()))
+        self.median.hide()
+        self.reading.setVisible(rule == "pid.stop" and bool(n))
+        if rule == "pid.stop" and n and "events" in d.results:
+            anchors = {
+                report["passages"][pid]["anchor"] for pid in check["passage_ids"]
+            }
+            ratios = [
+                100 * e.response.inverse_dps / e.amplitude
+                for e in d.results["events"][0].events
+                if e.kind == "stop"
+                and e.axis == check["scope"]["axis"]
+                and e.anchor in anchors
+                and e.response
+                and e.response.complete
+                and e.amplitude > 0
+            ]
+            if len(ratios) == n and np.isfinite(ratios).all():
+                self.median.setText(
+                    f"Pic inverse médian · {number(np.median(ratios))} % de la consigne"
+                )
+                self.median.show()
         self.strip.show_cases(check, report)
         self.trace()
+
+    def explain_stops(self):
+        QMessageBox.information(
+            self,
+            "Lire les arrêts",
+            "Chaque barre représente un arrêt complet. Les barres orange signalent un mouvement inverse détecté sans commande opposée au pic.\n\n"
+            "À 0 ms, la consigne revient au neutre. La zone teintée montre les 60 premières millisecondes. Sous zéro, le drone tourne dans le sens opposé au geste. Survolez la courbe ou utilisez les flèches pour lire les vitesses.\n\n"
+            "Le pic inverse et l’erreur RMS décrivent l’arrêt sélectionné. Pour chaque arrêt complet, on divise le pic inverse par le pic de consigne. Le pourcentage affiché est la médiane de ces rapports, y compris les arrêts sans rebond détecté.\n\n"
+            "Avant / Après utilise uniquement des arrêts appariés et une fenêtre plus courte. Ses chiffres peuvent donc différer.",
+        )
 
     def trace(self):
         d = self.panel
@@ -565,6 +626,9 @@ class GuidedAdvisor(QScrollArea):
         )
         self.title.setText(title)
         self.legend.setText(legend)
+        self.legend.setVisible(bool(legend))
+        self.trace_bar.setVisible(bool(self.plot.names))
+        self.time_label.setVisible(bool(self.plot.names))
         self.plot.setVisible(bool(self.plot.lines))
         self.requirement.setVisible(not self.plot.lines)
         if not self.plot.lines:

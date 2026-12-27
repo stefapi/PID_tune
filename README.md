@@ -4,7 +4,7 @@ PID Tune importe des journaux Blackbox Betaflight dans une application de bureau
 
 **1.0.0rc2 · Synthèse et validation (1.0-D)** — [Notes de version](HISTORY.md) · [Recette Linux hors ligne](doc/qualification.md#recette-linux-de-la-100rc2)
 
-## 1.1 en développement · Parcours guidé (1.1-A à 1.1-G)
+## 1.1 en développement · Parcours guidé (1.1-A à 1.1-H)
 
 Lancez `./run.sh` ou `./run.sh --gui data/blackbox/chirp/8.bbl`. Le **mode guidé** démarre par défaut. Importez un fichier avec **Ctrl+O** ou par glisser-déposer. **Mes vols** permet de choisir une autre session du dernier import, y compris un fichier en erreur. La barre latérale se réduit aux icônes sous 1 050 pixels de largeur.
 
@@ -82,6 +82,16 @@ Le sélecteur en haut à gauche indique le profil confirmé ou le nom du drone i
 - Pour un profil confirmé, le vol mémorisé reprend la place A quand il figure dans l’import avec le même profil.
 - Sans profil, la présélection utilise le nom du drone pour rapprocher les journaux. Vérifiez leur origine et confirmez le même drone à chaque nouvelle paire.
 - **Oublier la référence** retire cette préférence. Les journaux, les associations de profils et les fiches de contrôle restent intacts.
+
+### Lire les courbes d’arrêt (1.1-H)
+
+Dans **Diagnostic**, choisissez **Rebond candidat** et un axe. Le tracé commence jusqu’à 100 ms avant le retour au neutre et s’arrête à la fin de la mesure. La consigne est en pointillés bleus et la vitesse du drone en orange. Les deux courbes sont orientées dans le sens du geste, y compris pour une rotation initialement négative. Sous zéro, le drone tourne en sens inverse.
+
+- **0 ms** marque le retour au neutre. La zone teintée situe les 60 premières millisecondes. Elle sert de repère visuel et ne définit aucun seuil de diagnostic.
+- Le cercle orange marque le pic inverse de l’arrêt sélectionné si l’Advisor y a détecté un rebond possible. Le pourcentage médian rapporte les pics inverses aux pics de consigne sur tous les arrêts complets évalués pour cet axe.
+- **Après le neutre** agrandit la partie à droite de zéro. Survolez le graphique ou placez-y le focus avec **Tab** et utilisez **←** et **→** pour lire les deux vitesses au même instant. **Échap** efface le curseur.
+
+Dans **Avant / Après**, choisissez les courbes médianes ou une paire d’arrêts. Les deux temps du sélecteur sont relatifs au début de chaque journal. Les quatre indicateurs et le bilan restent ceux de toutes les paires. La comparaison porte sur les 150 ms suivant chaque retour au neutre, contre 250 ms pour les arrêts complets du diagnostic.
 
 ## Essayer la RC2
 

@@ -23,7 +23,8 @@ from ..storage.profiles import live_flights
 from .configuration import ConfigurationDialog
 from .health import badge, card
 from .navigation import caption
-from .series import COLORS, Curves, Series
+from .series import COLORS, Series
+from .stop_plot import StopPlot
 from .views import write_settings
 from .welcome import paragraph
 from .witnesses import AXIS_NAMES
@@ -193,7 +194,16 @@ class BeforeAfter(QScrollArea):
             legend.addWidget(tag)
         legend.addStretch()
         left.addLayout(legend)
-        self.plot = Curves()
+        self.plot = StopPlot()
+        legend.addWidget(self.plot.zoom)
+        self.pair = QComboBox()
+        self.pair.setAccessibleName("Courbes médianes ou paire d’arrêts")
+        self.pair.setSizeAdjustPolicy(
+            QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
+        )
+        self.pair.currentIndexChanged.connect(self.draw_pair)
+        self.pair.hide()
+        left.addWidget(self.pair)
         self.plot.setMinimumHeight(216)
         left.addWidget(self.plot, 1)
         left.addWidget(caption("Temps depuis le retour au neutre (ms)", "muted"))
@@ -351,6 +361,8 @@ class BeforeAfter(QScrollArea):
         self.result = None
         for tile in self.tiles:
             tile.display()
+        self.pair.clear()
+        self.pair.hide()
         self.plot.display([], (), "", "En attente de deux vols comparables")
         self.changes.setText("")
         self.changes.setToolTip("")
@@ -441,15 +453,16 @@ class BeforeAfter(QScrollArea):
         self.result = r = worker.result
         for tile, values in zip(self.tiles, r.metrics, strict=True):
             tile.display(*values)
-        self.plot.display(
-            [
-                Series(GRID, (curve,), color)
-                for curve, color in zip(r.curves, COLORS[1::-1], strict=True)
-            ],
-            ("°/s",),
-            "ms",
-            "",
-        )
+        with QSignalBlocker(self.pair):
+            self.pair.addItem("Courbes médianes · toutes les paires")
+            for i, (left, right) in enumerate(r.pairs, 1):
+                self.pair.addItem(
+                    f"Paire {i}    ·    A à {left.relative_s:.3f} s    ·    B à {right.relative_s:.3f} s".replace(
+                        ".", ","
+                    )
+                )
+        self.pair.setVisible(bool(r.pairs))
+        self.draw_pair(0)
         a, b = r.metrics[0]
         self.title.setText(
             "Le rebond a diminué"
@@ -457,9 +470,6 @@ class BeforeAfter(QScrollArea):
             else "Le rebond a augmenté"
             if b > a
             else "Rebond inchangé"
-        )
-        self.note.setText(
-            "Les courbes montrent la vitesse médiane, orientée dans le sens du geste. L’écart entre ces deux vols ne suffit pas à en établir la cause."
         )
         x, y = r.metrics[3]
         warnings = []
@@ -475,6 +485,30 @@ class BeforeAfter(QScrollArea):
             )
         self.warning.setText(" ".join(warnings))
         self.host.heading.refresh()
+
+    def draw_pair(self, index):
+        if not self.result or index < 0:
+            return
+        curves = (
+            self.result.curves
+            if index == 0
+            else [s.curve for s in self.result.pairs[index - 1]]
+        )
+        self.plot.stops(
+            [
+                Series(GRID, (curve,), color)
+                for curve, color in zip(curves, COLORS[1::-1], strict=True)
+            ],
+            ("A", "B"),
+        )
+        self.note.setText(
+            (
+                "Les courbes montrent la vitesse médiane, orientée dans le sens du geste."
+                if not index
+                else "Seules les courbes montrent cette paire. Les indicateurs et le bilan portent sur toutes les paires."
+            )
+            + " L’écart entre ces deux vols ne suffit pas à en établir la cause."
+        )
 
     def promote(self):
         if self.result:

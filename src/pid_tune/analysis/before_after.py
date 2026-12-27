@@ -23,6 +23,7 @@ class Sample:
     settled: float | None
     error: float
     noise: float | None
+    relative_s: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -30,6 +31,7 @@ class Result:
     count: int
     curves: tuple
     metrics: tuple
+    pairs: tuple[tuple[Sample, Sample], ...] = ()
 
 
 def aggregate(pairs):
@@ -54,7 +56,7 @@ def aggregate(pairs):
             else (None, None)
         )
         metrics.append(values)
-    return Result(len(pairs), curves, tuple(metrics))
+    return Result(len(pairs), curves, tuple(metrics), tuple(pairs))
 
 
 def samples(cache, pool, axis, cancelled):
@@ -112,6 +114,7 @@ def samples(cache, pool, axis, cancelled):
             response.settled_ms,
             response.rms,
             noise,
+            (key.at_us - s["first_us"]) / 1e6,
         )
     return result
 

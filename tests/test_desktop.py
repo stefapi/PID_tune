@@ -2621,10 +2621,19 @@ def test_welcome_automatic_example_analysis(app, tmp_path, monkeypatch):
     assert guided.picker.currentData() == "pid.stop/roll"
     assert guided.stops.count() == 8 and len(guided.plot.lines) == 2
     assert guided.total.text() == "3 sur 8"
+    assert guided.plot.peak is not None
+    assert "11,3 %" in guided.median.text() and guided.reading.isVisible()
+    ms, speed, _ = guided.plot.peak
+    series = guided.plot.lines[0]
+    assert series.rows[0][series.x.searchsorted(ms)] == pytest.approx(speed)
+    assert speed < 0 and series.x[-1] == 250
+    guided.plot.zoom.click()
+    assert series.x[guided.plot.first] == 0
     assert guided.value.text() == "Actuel · 33" and "Aucune cible" in guided.goal.text()
     assert guided.parent_check.isVisible()
     guided.stops.setCurrentIndex(guided.strip.hits.index(False))
     assert "ne présente pas" in guided.explanation.text()
+    assert guided.plot.peak is None and not guided.plot.zoom.isChecked()
     passage = guided.stops.currentData()
     guided.proofs.click()
     assert focus[-1][0] is w.dashboard.by_id["pid.stop/roll"]
@@ -2872,11 +2881,23 @@ def test_guided_comparison_real_stops(tmp_path, app):
     assert p.result.count == 4
     assert p.result.metrics[0] == pytest.approx((0.59, 0.45), abs=0.01)
     assert p.result.metrics[3][1] > p.result.metrics[3][0]
+    assert p.pair.count() == 5
+    cards = [tile.value.text() for tile in p.tiles]
+    for i, pair in enumerate(p.result.pairs, 1):
+        p.pair.setCurrentIndex(i)
+        assert "cette paire" in p.note.text()
+        for line, sample in zip(p.plot.lines, pair, strict=True):
+            assert line.rows[0] is sample.curve
+            assert sample.relative_s > 0
+    assert [tile.value.text() for tile in p.tiles] == cards
+    p.pair.setCurrentIndex(0)
+    assert p.plot.lines[0].rows[0] is p.result.curves[0]
     p.axis.setCurrentIndex(2)
     p.run.click()
     assert p.worker.wait(30000)
     app.processEvents()
     assert not p.result and "Aucun arrêt comparable" in p.note.text()
+    assert not p.plot.lines and not p.pair.count()
     w.close()
 
 
@@ -2954,3 +2975,37 @@ def test_reference_persistence_and_profile_isolation(two_flights, app, monkeypat
     p.result = object()
     p.promote()
     assert not p.saved and "impossible" in p.reference.text()
+
+
+def test_guided_stop_readout_and_zoom(app):
+    import numpy as np
+    from PySide6.QtCore import QPoint, Qt
+    from PySide6.QtTest import QTest
+
+    from pid_tune.desktop.series import Series
+    from pid_tune.desktop.stop_plot import StopPlot
+
+    plot = StopPlot()
+    plot.resize(540, 250)
+    t = np.array([-80.0, -1.0, 0.0, 8.0, 50.0, 150.0])
+    plot.stops([Series(t, (t,)), Series(t, (-t,))], ("A", "B"))
+    plot.show()
+    app.processEvents()
+    QTest.keyClick(plot, Qt.Key.Key_Right)
+    assert plot.cursor_index == 2
+    QTest.keyClick(plot, Qt.Key.Key_Right)
+    assert "8 ms" in plot.readout() and "B -8" in plot.readout()
+    plot.zoom.click()
+    assert plot.first == 2 and not plot.readout()
+    QTest.keyClick(plot, Qt.Key.Key_Left)
+    QTest.keyClick(plot, Qt.Key.Key_Left)
+    assert plot.cursor_index == 2
+    left, width = plot.x_geometry()
+    QTest.mouseMove(plot, QPoint(left + width - 1, 70))
+    assert "150 ms" in plot.readout()
+    assert not plot.grab().isNull()
+    QTest.keyClick(plot, Qt.Key.Key_Escape)
+    assert not plot.readout()
+    plot.display([], (), "", "")
+    assert plot.zoom.isHidden() and not plot.names
+    plot.close()
