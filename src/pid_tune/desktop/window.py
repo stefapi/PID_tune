@@ -592,12 +592,17 @@ class Window(QMainWindow):
             if ref and ref != self.explorer.reference():
                 self.explorer.restore(ref)
 
-    def open_checks(self, *, session=None, axis=0):
+    def open_checks(self, *, session=None, axis=0, rule="pid.stop"):
         from .checks import open_checks
 
         s = session or self.explorer.session
         target = open_checks(
-            self, self.cache, self.entries, (s.get("sha256"), s.get("offset")), axis
+            self,
+            self.cache,
+            self.entries,
+            (s.get("sha256"), s.get("offset")),
+            axis,
+            rule,
         )
         if target:
             self.open_check_proof(target)

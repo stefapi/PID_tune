@@ -2782,7 +2782,9 @@ def test_settings_targets_are_bound_to_plan_axis_and_value(app):
         assert damping(proposal=dict(proposal, **change)).target == "—"
 
 
-def test_settings_navigation_and_session_reset(two_flights, app):
+def test_settings_navigation_and_session_reset(two_flights, app, monkeypatch):
+    from pid_tune.desktop.flight_plan import FlightPlan
+
     w, flights = two_flights
     w.set_guided(True)
     w.sidebar.links[w.settings].click()
@@ -2809,7 +2811,19 @@ def test_settings_navigation_and_session_reset(two_flights, app):
     g.compare.click()
     assert w.tabs.currentWidget() is w.before_after
     w.sidebar.links[w.settings].click()
+    plans = []
+
+    def use_active(dialog):
+        plans.append(dialog.plan)
+        return dialog.DialogCode.Accepted
+
+    monkeypatch.setattr(FlightPlan, "exec", use_active)
     w.heading.next.click()
+    assert "Tangage" in plans[0].source and "Gyro LPF 2" in plans[0].source
+    assert "régimes moteur" in plans[0].during
+    assert "Conservez" in plans[0].decision
+    assert w.before_after.tracked == (1, "gyro_lpf2")
+    assert "Gyro LPF 2" in w.before_after.summaries[0].text()
     assert w.tabs.currentWidget() is w.before_after
     wait_import(w, [flights[1]])
     assert g.axis.currentData() == "roll" and g.title.text() == "D · Amortissement"
@@ -2857,8 +2871,17 @@ def test_guided_comparison_rejects_late_results(two_flights, app, monkeypatch):
     assert p.result is None and not p.confirm.isChecked()
     calls = []
     monkeypatch.setattr(w, "open_checks", lambda **kw: calls.append(kw))
+    from pid_tune.desktop.flight_plan import FlightPlan
+
+    def open_form(dialog):
+        assert p.flights[1]["file"] in dialog.plan.source
+        assert "tangage" in dialog.plan.during
+        dialog.checks.click()
+        return dialog.result()
+
+    monkeypatch.setattr(FlightPlan, "exec", open_form)
     p.checks.click()
-    assert calls == [{"session": p.flights[1], "axis": 1}]
+    assert calls == [{"session": p.flights[1], "axis": 1, "rule": "pid.stop"}]
 
 
 @pytest.mark.skipif(not os.getenv("PIDCORE_CORPUS"), reason="requires local logs")
@@ -3009,3 +3032,80 @@ def test_guided_stop_readout_and_zoom(app):
     plot.display([], (), "", "")
     assert plot.zoom.isHidden() and not plot.names
     plot.close()
+
+
+def test_next_flight_plan_preserves_advisor_decisions(app, tmp_path, monkeypatch):
+    from dataclasses import replace
+
+    from pid_tune.desktop.flight_plan import FlightPlan, setting_plan
+    from pid_tune.desktop.setting_rows import Row
+
+    session = {"file": "example.bbl", "index": 2}
+    row = Row(
+        "D", "D", "26", "", "Contrôle prioritaire.", "Comparer les arrêts.", "Bloqué"
+    )
+    plan = setting_plan(session, "roll", 0, row, "notches.rpm/roll")
+    assert plan.rule == "notches.rpm"
+    assert "Conservez" in plan.decision
+    assert "26" in plan.source and "Roulis" in plan.source
+    assert "Aucune cible" in plan.before
+    trial = replace(
+        row, decision="À tester", target="27 à 28", why="Premier essai à 27 (+1)."
+    )
+    plan = setting_plan(session, "roll", 0, trial, None)
+    assert plan.rule == "gain.D" and "27 à 28" in plan.decision
+    assert "Premier essai à 27" in plan.before
+    assert "Conservez" not in plan.text()
+    host = Window(tmp_path)
+    dialog = FlightPlan(host, plan)
+    clipboard = []
+
+    class Clipboard:
+        def setText(self, text):
+            clipboard.append(text)
+
+    monkeypatch.setattr(widgets.QApplication, "clipboard", lambda: Clipboard())
+    dialog.copy.click()
+    assert clipboard == [plan.text()]
+    dialog.close()
+    host.close()
+
+
+def test_preparation_uses_active_session_without_replacing_saved_reference(
+    two_flights, monkeypatch
+):
+    from pid_tune.desktop.flight_plan import FlightPlan
+
+    w, files = two_flights
+    wait_import(w, files)
+    w.set_guided(True)
+    w.sessions.setCurrentRow(0)
+    p = w.before_after
+    assert p.store_reference(1, p.identity(1))
+    p.a.setCurrentIndex(1)
+    p.b.setCurrentIndex(0)
+    w.sidebar.links[w.settings].click()
+    w.guided_settings.focus("feedforward.attack/pitch")
+    monkeypatch.setattr(FlightPlan, "exec", lambda self: self.DialogCode.Rejected)
+    w.heading.next.click()
+    assert w.tabs.currentWidget() is w.settings and p.a.currentIndex() == 1
+    monkeypatch.setattr(FlightPlan, "exec", lambda self: self.DialogCode.Accepted)
+    w.heading.next.click()
+    assert w.tabs.currentWidget() is p
+    assert p.a.currentIndex() == 0 and p.b.currentIndex() == 1
+    assert p.axis.currentData() == "pitch" and p.saved == {1}
+    assert all("Feedforward" in label.text() for label in p.summaries)
+    assert not p.confirm.isChecked()
+
+
+def test_flight_plan_from_comparison_reports_tradeoff(app):
+    from pid_tune.analysis.before_after import Result
+    from pid_tune.desktop.flight_plan import comparison_plan
+
+    r = Result(4, (), ((1, 2), (4, 5), (3, 2), (1, 3)))
+    plan = comparison_plan(
+        {"file": "A.bbl", "index": 1}, "pitch", r, {"file": "B.bbl", "index": 3}, 2
+    )
+    assert "4 paires" in plan.before and "Plusieurs réglages" in plan.before
+    assert "B.bbl" in plan.source and "tangage" in plan.during
+    assert "hausse du bruit" in plan.after

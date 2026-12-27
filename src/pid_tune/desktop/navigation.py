@@ -185,7 +185,7 @@ class GuidedHeading(QWidget):
         if page is w.before_after:
             w.before_after.promote()
         elif page is w.settings:
-            w.before_after.from_settings()
+            w.guided_settings.prepare()
         elif page is w.summary:
             w.tabs.setCurrentWidget(w.diagnostics)
         elif page is w.diagnostics:
@@ -236,4 +236,4 @@ class GuidedHeading(QWidget):
                 else "Données exploitables"
             )
         self.next.setText(action)
-        self.next.setEnabled(True)
+        self.next.setEnabled(w.open_button.isEnabled())

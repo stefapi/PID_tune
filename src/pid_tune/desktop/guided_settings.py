@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from .flight_plan import setting_plan, show_plan
 from .health import badge, card
 from .maneuvers import table
 from .navigation import caption
@@ -139,6 +140,19 @@ class GuidedSettings(QScrollArea):
             if self.viewport().width() < 900
             else QBoxLayout.Direction.LeftToRight
         )
+
+    def prepare(self):
+        index = self.grid.currentRow()
+        if self.session and index >= 0:
+            axis = self.axis.currentData()
+            plan = setting_plan(
+                self.session,
+                axis,
+                self.groups.currentIndex(),
+                self.rows[index],
+                self.check,
+            )
+            show_plan(self.host, self.session, axis, plan)
 
     def focus(self, key):
         rule, _, axis = key.partition("/")

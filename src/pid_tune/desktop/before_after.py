@@ -21,9 +21,11 @@ from ..analysis.configuration import settings
 from ..analysis.witnesses import source
 from ..storage.profiles import live_flights
 from .configuration import ConfigurationDialog
+from .flight_plan import comparison_plan, show_plan
 from .health import badge, card
 from .navigation import caption
 from .series import COLORS, Series
+from .setting_rows import advanced, filters, gains
 from .stop_plot import StopPlot
 from .views import write_settings
 from .welcome import paragraph
@@ -106,6 +108,7 @@ class BeforeAfter(QScrollArea):
         self.worker = None
         self.result = None
         self.flights = []
+        self.tracked = (0, "D")
         self.scopes = []
         self.saved = set()
         self.setFrameShape(QFrame.Shape.NoFrame)
@@ -238,11 +241,37 @@ class BeforeAfter(QScrollArea):
         super().resizeEvent(event)
         self.arrange()
 
-    def from_settings(self):
-        self.axis.setCurrentIndex(
-            self.axis.findData(self.host.guided_settings.axis.currentData())
+    def from_settings(self, *, use_active=False):
+        view = self.host.guided_settings
+        if view.grid.currentRow() < 0:
+            return
+        self.tracked = (
+            view.groups.currentIndex(),
+            view.rows[view.grid.currentRow()].key,
         )
+        with QSignalBlocker(self.axis):
+            self.axis.setCurrentIndex(self.axis.findData(view.axis.currentData()))
+        if use_active:
+            index = next(
+                i
+                for i, s in enumerate(self.flights)
+                if source(s) == source(view.session)
+            )
+            with QSignalBlocker(self.a), QSignalBlocker(self.b):
+                previous = self.a.currentIndex()
+                self.a.setCurrentIndex(index)
+                if self.b.currentIndex() == index:
+                    self.b.setCurrentIndex(previous if previous != index else -1)
+            self.changed()
+        else:
+            self.reset()
         self.host.tabs.setCurrentWidget(self)
+
+    def tracked_value(self, flight):
+        group, key = self.tracked
+        rows = (gains, filters, advanced)[group](flight, {}, self.axis.currentData())
+        row = next(r for r in rows if r.key == key)
+        return f"{row.label} · {row.current}"
 
     def identity(self, index):
         sha, offset = source(self.flights[index])
@@ -265,6 +294,7 @@ class BeforeAfter(QScrollArea):
                 self.saved.add(i)
 
     def bind(self):
+        self.tracked = (0, "D")
         s = self.host.explorer.session
         unique = {source(f): f for f in self.host.entries if f.get("frames")}
         self.flights = list(unique.values())
@@ -354,8 +384,11 @@ class BeforeAfter(QScrollArea):
                 flight = self.flights[picker.currentIndex()]
                 minutes, seconds = divmod(round(flight.get("duration_s") or 0), 60)
                 craft = flight.get("craft") or "Drone inconnu"
-                label.setText(f"{title} · {craft} · {minutes} min {seconds:02d} s")
+                label.setText(
+                    f"{title} · {craft} · {minutes} min {seconds:02d} s\n{self.tracked_value(flight)}"
+                )
         self.show_reference()
+        self.change_count = 0
         self.profiles = []
         self.changes.hide()
         self.result = None
@@ -525,7 +558,12 @@ class BeforeAfter(QScrollArea):
 
     def prepare(self):
         if self.a.currentIndex() >= 0:
-            self.host.open_checks(
-                session=self.flights[self.a.currentIndex()],
-                axis=self.axis.currentIndex(),
+            session = self.flights[self.a.currentIndex()]
+            other = (
+                self.flights[self.b.currentIndex()]
+                if self.b.currentIndex() >= 0
+                else None
             )
+            axis = self.axis.currentData()
+            plan = comparison_plan(session, axis, self.result, other, self.change_count)
+            show_plan(self.host, session, axis, plan, comparison=True)

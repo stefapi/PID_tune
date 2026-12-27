@@ -4,7 +4,7 @@ PID Tune importe des journaux Blackbox Betaflight dans une application de bureau
 
 **1.0.0rc2 · Synthèse et validation (1.0-D)** — [Notes de version](HISTORY.md) · [Recette Linux hors ligne](doc/qualification.md#recette-linux-de-la-100rc2)
 
-## 1.1 en développement · Parcours guidé (1.1-A à 1.1-H)
+## 1.1 en développement · Parcours guidé (1.1-A à 1.1-I)
 
 Lancez `./run.sh` ou `./run.sh --gui data/blackbox/chirp/8.bbl`. Le **mode guidé** démarre par défaut. Importez un fichier avec **Ctrl+O** ou par glisser-déposer. **Mes vols** permet de choisir une autre session du dernier import, y compris un fichier en erreur. La barre latérale se réduit aux icônes sous 1 050 pixels de largeur.
 
@@ -57,7 +57,7 @@ Choisissez **PID et Feedforward**, **Filtres et RPM** ou **Gaz et moteurs**, pui
 
 - **Actuel** reprend les paramètres du journal. Un tiret signale une valeur manquante ou inexploitable. Le ralenti dynamique est exprimé en tours par minute.
 - **Cible** reste vide (—) tant que l’Advisor ne valide aucun essai pour ce gain, cet axe et cette valeur actuelle. Une proposition qualifiée indique la plage et la variation du premier essai. Les simulations des filtres ne fournissent aucune cible.
-- **Bloqué** indique les contrôles à examiner en premier. **Voir le diagnostic associé** revient au contrôle lorsqu’il est disponible. **Préparer le prochain vol** ouvre Avant / Après pour enregistrer une référence ou comparer deux sessions.
+- **Bloqué** indique les contrôles à examiner en premier. **Voir le diagnostic associé** revient au contrôle lorsqu’il est disponible. **Préparer le prochain vol** crée un plan pour la ligne sélectionnée.
 
 ### Avant / Après (1.1-F)
 
@@ -69,7 +69,7 @@ Importez les deux journaux ensemble avec **Ctrl+O**. Choisissez A comme référe
 - Les cartes résument les médianes par vol. Le rebond est le pic de vitesse inverse rapporté au pic de consigne. L’erreur de suivi est la valeur RMS sur les 150 ms suivantes. La stabilisation exige au moins 40 ms dans une bande de ±20 °/s. L’indice D est la valeur RMS brute entre 100 et 400 Hz sur les 250 ms du tracé.
 - Une mesure manquante sur une paire rend la carte indisponible. Les variations sont relatives à A et restent indéfinies si A vaut zéro. Une différence observée ne prouve pas l’effet d’un réglage.
 
-**Prendre B comme référence** place B dans le sélecteur A et mémorise ce choix localement. **Préparer un vol de contrôle** ouvre les fiches avec A et l’axe sélectionné. **Mode avancé** conserve l’analyse multivol.
+**Prendre B comme référence** place B dans le sélecteur A et mémorise ce choix localement. **Préparer un vol de contrôle** reprend les observations de la comparaison et donne accès aux fiches avec A et l’axe sélectionné. **Mode avancé** conserve l’analyse multivol.
 
 ### Navigation, aide et références (1.1-G)
 
@@ -92,6 +92,15 @@ Dans **Diagnostic**, choisissez **Rebond candidat** et un axe. Le tracé commenc
 - **Après le neutre** agrandit la partie à droite de zéro. Survolez le graphique ou placez-y le focus avec **Tab** et utilisez **←** et **→** pour lire les deux vitesses au même instant. **Échap** efface le curseur.
 
 Dans **Avant / Après**, choisissez les courbes médianes ou une paire d’arrêts. Les deux temps du sélecteur sont relatifs au début de chaque journal. Les quatre indicateurs et le bilan restent ceux de toutes les paires. La comparaison porte sur les 150 ms suivant chaque retour au neutre, contre 250 ms pour les arrêts complets du diagnostic.
+
+### Préparer le prochain vol (1.1-I)
+
+Dans **Réglages**, sélectionnez une ligne et un axe, puis **Préparer le prochain vol**. Le plan résume la décision, les vérifications avant le départ, les gestes à enregistrer et les mesures à comparer au retour. En l’absence de cible validée, il propose de conserver les réglages. Pour un gain qualifié, il reprend la plage et le premier essai du Tuning Advisor.
+
+- **Copier le plan** place le texte dans le presse-papiers, avec le nom du fichier et le numéro de session. Le logiciel ne modifie aucun réglage du drone.
+- **Ouvrir les fiches** présélectionne le contrôle indiqué et l’axe quand une vérification est disponible. Un prérequis peut être prioritaire sur le gain choisi. L’enregistrement de la fiche reste manuel.
+- **Utiliser ce vol comme A** ouvre **Avant / Après** avec le vol actif en A pour cette comparaison. La référence mémorisée reste inchangée. Le bouton **Comparer les vols A et B** conserve les sélections existantes. Les deux parcours affichent sous les sélecteurs la valeur du réglage choisi pour chaque journal. La sélection du réglage revient au gain D lors d’un nouvel import ou d’un changement de session active.
+- Dans **Avant / Après**, **Préparer un vol de contrôle** aide à répéter la comparaison. Le plan signale les changements multiples et une éventuelle hausse de l’indice de bruit du terme D. La fiche de contrôle des arrêts prend A comme référence.
 
 ## Essayer la RC2
 
