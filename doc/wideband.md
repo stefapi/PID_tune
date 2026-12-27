@@ -1,6 +1,6 @@
 # V33 expérimentale — identification jusqu’à 300 Hz et recherche conjointe PID–filtres
 
-[Modèle](../scripts/wideband.py) · [Banc](../scripts/study_wideband.py) · [Tests](../tests/test_wideband.py) · [V32](loop_margins.md)
+[Modèle](../scripts/wideband.py) · [Banc](../scripts/study_wideband.py) · [Tests](../tests/test_wideband.py) · [V32](loop_margins.md) · [Vibrations et Pareto V34](vibration.md)
 
 **Décision.** Sur sept journaux, les hautes fréquences éclairent le comportement du filtre D et des commandes moteur. L’excitation pilote reste trop faible pour étendre de façon fiable les conclusions de stabilité jusqu’à 300 Hz. Aucun changement de filtre n’est retenu. Le seul candidat PID sélectionné régresse en basse fréquence sur les gestes réservés. Le Tuning Advisor reste inchangé.
 
