@@ -8,6 +8,7 @@ from statistics import median
 from ..analysis.before_after import NoMatchedStops, compare
 from ..analysis.chain import chain
 from ..analysis.configuration import settings
+from ..analysis.stop_audit import StopAudit, StopDetail
 from ..blackbox.settings import AXES
 from ..storage.profiles import live_flights
 from .filters import STAGES, envelope
@@ -165,6 +166,7 @@ class Coverage:
     axis: str
     count: int | None
     issue: str
+    details: tuple[StopDetail, ...] = ()
 
 
 def coverage(cache, sessions, axes, minimum, cancelled=lambda: False):
@@ -175,8 +177,11 @@ def coverage(cache, sessions, axes, minimum, cancelled=lambda: False):
             raise InterruptedError
         count = None
         issue = ""
+        audit = StopAudit()
         try:
-            result = compare(cache, sessions, axis, cancelled=cancelled, margins=True)
+            result = compare(
+                cache, sessions, axis, cancelled=cancelled, margins=True, audit=audit
+            )
             count = result.count
             checked_deltas(result, minimum)
         except NoMatchedStops as exc:
@@ -184,5 +189,5 @@ def coverage(cache, sessions, axes, minimum, cancelled=lambda: False):
             issue = str(exc)
         except ValueError as exc:
             issue = str(exc)
-        rows.append(Coverage(axis, count, issue))
+        rows.append(Coverage(axis, count, issue, audit.rows))
     return tuple(rows)

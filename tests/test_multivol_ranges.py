@@ -251,14 +251,28 @@ def test_personal_dialog_progress(tmp_path, monkeypatch):
     from pid_tune.desktop.repeatability import Balance
 
     sample = Sample(GRID, 5, 50, 6, 3, 1, 25, 10)
-    monkeypatch.setattr(
-        multivol, "compare", lambda *args, **kwargs: aggregate([(sample, sample)] * 4)
-    )
+    from pid_tune.analysis.stop_audit import StopDetail
+
+    def compare(*args, audit, **kwargs):
+        audit.rows = (
+            StopDetail(0, 1, 200, 150, 30, ("gas",), None),
+            StopDetail(1, 2, -300, 180, 40, (), 3.5),
+        )
+        return aggregate([(sample, sample)] * 4)
+
+    monkeypatch.setattr(multivol, "compare", compare)
     checked = []
 
     def inspect_gestures(preview):
         assert preview.worker.wait(5000)
         app.processEvents()
+        assert preview.details.rowCount() == 2
+        preview.filter.setCurrentIndex(1)
+        assert preview.details.rowCount() == 1
+        assert "Écart de gaz" in preview.details.item(0, 5).text()
+        preview.filter.setCurrentIndex(2)
+        assert "3,500 s" in preview.details.item(0, 5).text()
+        assert "deux fois" in preview.hint.text()
         checked.append((preview.grid.item(0, 1).text(), preview.grid.item(0, 2).text()))
         return 0
 
@@ -509,7 +523,7 @@ def test_coverage_reports_all_axes_and_preserves_guards(monkeypatch):
     x = Sample(GRID, 5, 50, 6, 3, 1, 25, 10)
     y = replace(x, noise=None, margin=0)
 
-    def compare(cache, sessions, axis, *, cancelled, margins):
+    def compare(cache, sessions, axis, *, cancelled, margins, audit=None):
         assert margins
         if axis == "pitch":
             return aggregate([])

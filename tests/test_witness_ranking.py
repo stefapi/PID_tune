@@ -247,3 +247,48 @@ def test_mirrored_rank_keeps_exclusions_and_gates(tmp_path):
     assert edges(True) == [(0, origin.identity, opposite.identity)]
     exclude_pair(tmp_path, opposite, origin, True)
     assert not edges(True)
+
+
+def test_stop_audit_preserves_pairing_and_accounts_for_refusals(tmp_path):
+    from pid_tune.analysis.before_after import matched, ranked_edges
+    from pid_tune.analysis.stop_audit import StopAudit
+
+    def pool(name, stops):
+        return Pool(
+            {"sha256": name, "offset": 0, "first_us": 500000},
+            tuple(replace(s, source=(name, 0)) for s in stops),
+        )
+
+    left = pool(
+        "A",
+        [
+            stop(1),
+            stop(2),
+            replace(stop(3), blocked=True),
+            replace(stop(4), peak=100),
+            stop(5),
+        ],
+    )
+    right = pool("B", [stop(6)])
+    audit = StopAudit()
+    edges = ranked_edges(tmp_path, left, right, "roll", lambda: False, audit=audit)
+    assert edges == ranked_edges(tmp_path, left, right, "roll", lambda: False)
+    x = {stop(1).identity, stop(2).identity}
+    y = {stop(6).identity}
+    audit.finish(left, right, "roll", edges, x, y, matched(edges, x, y))
+    assert [r.reasons for r in audit.rows] == [
+        (),
+        ("taken",),
+        ("excluded",),
+        ("peak",),
+        ("window",),
+        (),
+    ]
+    assert audit.rows[0].partner == 5.5 and audit.rows[-1].partner == 0.5
+    audit.finish(left, right, "roll", edges, x, set(), {})
+    assert audit.rows[0].reasons == ("other_window",)
+    right = pool("B", [replace(stop(6), peak=100), replace(stop(7), duration_ms=250)])
+    audit = StopAudit()
+    edges = ranked_edges(tmp_path, left, right, "roll", lambda: False, audit=audit)
+    audit.finish(left, right, "roll", edges, set(), set(), {})
+    assert audit.rows[0].reasons == ("mixed",)

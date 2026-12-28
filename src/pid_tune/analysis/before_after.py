@@ -134,7 +134,14 @@ def samples(cache, pool, axis, cancelled, *, margins=False):
 
 
 def compare(
-    cache, sessions, axis, confirmed=False, cancelled=lambda: False, *, margins=False
+    cache,
+    sessions,
+    axis,
+    confirmed=False,
+    cancelled=lambda: False,
+    *,
+    margins=False,
+    audit=None,
 ):
     a, b = live_flights(cache, sessions)
     if a.key == b.key:
@@ -151,32 +158,39 @@ def compare(
         raise ValueError(
             "Il faut deux vols avec une horloge valide et des arrêts en Acro libre."
         )
-    edges = ranked_edges(cache, left, right, axis, cancelled)
+    edges = ranked_edges(cache, left, right, axis, cancelled, audit=audit)
     if not edges:
+        if audit is not None:
+            audit.finish(left, right, axis, edges, {}, {}, {})
         return aggregate([])
     x, y = (
         samples(cache, pool, axis, cancelled, margins=margins) for pool in (left, right)
     )
-    return aggregate([(x[i], y[j]) for i, j in matched(edges, x, y).items()])
+    pairs = matched(edges, x, y)
+    if audit is not None:
+        audit.finish(left, right, axis, edges, x, y, pairs)
+    return aggregate([(x[i], y[j]) for i, j in pairs.items()])
 
 
-def ranked_edges(cache, left, right, axis, cancelled, *, opposite=False):
+def ranked_edges(cache, left, right, axis, cancelled, *, opposite=False, audit=None):
     # Rank by the inputs only, before reading any gyro or D response.
     edges = []
     for stop in left.stops:
         if cancelled():
             raise InterruptedError
         if stop.identity.axis == axis and not stop.blocked:
-            matches = rank(
+            ranking = rank(
                 stop,
                 [right],
                 confirmed={source(right.session)},
                 excluded=pair_exclusions(cache, stop),
                 opposite=opposite,
-            ).matches
+            )
+            if audit is not None:
+                audit.refused(stop, ranking.refused)
             edges.extend(
                 (m.distance, stop.identity, m.comparison.candidate.identity)
-                for m in matches
+                for m in ranking.matches
             )
     return sorted(edges, key=lambda edge: edge[0])
 

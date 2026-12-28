@@ -4,7 +4,7 @@ PID Tune importe des journaux Blackbox Betaflight dans une application de bureau
 
 **1.0.0rc2 · Synthèse et validation (1.0-D)** — [Notes de version](HISTORY.md) · [Recette Linux hors ligne](doc/qualification.md#recette-linux-de-la-100rc2)
 
-## 1.1 en développement · Parcours guidé (1.1-A à 1.1-V)
+## 1.1 en développement · Parcours guidé (1.1-A à 1.1-W)
 
 Lancez `./run.sh` ou `./run.sh --gui data/blackbox/chirp/8.bbl`. Le **mode guidé** démarre par défaut. Importez un fichier avec **Ctrl+O** ou par glisser-déposer. **Mes vols** permet de choisir une autre session du dernier import, y compris un fichier en erreur. La barre latérale se réduit aux icônes sous 1 050 pixels de largeur.
 
@@ -226,6 +226,14 @@ Dans **Réglages → Calibration personnelle**, sélectionnez deux vols compatib
 - **Contrôle des mesures** précise le vol concerné lorsque la marge moteur, l’erreur de suivi, le bruit D ou le rebond font défaut.
 
 Le contrôle ne réserve aucun fichier et ne fixe pas le seuil du dossier. Cliquez sur **Retour aux essais**, puis sur **Analyser et enregistrer la paire** pour recalculer et enregistrer les mesures.
+
+### Comprendre les arrêts non appariés (1.1-W)
+
+Dans **Réglages → Calibration personnelle → Vérifier les gestes**, cliquez sur un axe puis choisissez **Tous les arrêts**, **Non appariés** ou **Appariés**. Le détail donne le temps depuis le début de la session, le pic signé de consigne, la durée et les gaz moyens des 150 ms précédant l’arrêt. Les numéros 1 et 2 suivent l’ordre des journaux affichés en haut de la fenêtre.
+
+Chaque paire apparaît sur deux lignes, une par vol. La colonne de droite donne le temps de l’arrêt correspondant dans l’autre vol. Le compteur du haut compte chaque paire une seule fois.
+
+Sélectionnez un arrêt sans correspondance pour lire le conseil associé. Deux gestes peuvent être proches et rester inutilisables si la réponse est incomplète ou si un autre arrêt a déjà mobilisé la seule correspondance disponible. Les mesures de bruit et de marge moteur sont contrôlées séparément dans le tableau du haut.
 
 ## Essayer la RC2
 

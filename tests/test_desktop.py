@@ -2963,6 +2963,17 @@ def test_guided_comparison_real_stops(tmp_path, app):
 
     roll, yaw = coverage(w.cache, w.entries, ("roll", "yaw"), 5)
     assert roll.count == 4 and "4 gestes appariés sur 5" in roll.issue
+    for side in (0, 1):
+        chosen = [d for d in roll.details if d.side == side and not d.reasons]
+        assert len(chosen) == 4
+        assert all(
+            any(
+                o.side != side and o.seconds == d.partner and o.partner == d.seconds
+                for o in roll.details
+            )
+            for d in chosen
+        )
+    assert all(d.reasons for d in yaw.details)
     assert yaw.count == 0 and "Aucun arrêt comparable" in yaw.issue
     assert "Ctrl+O" in assistant.message.text()
     from pid_tune.desktop.repeatability import Balance

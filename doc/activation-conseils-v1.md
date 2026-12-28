@@ -116,3 +116,9 @@ L’ordre de l’import détermine la présélection, indépendamment des résul
 La vérification reprend le même appariement des arrêts, les exclusions locales et les mêmes contrôles numériques que le calcul des écarts. Le tableau indique le nombre de correspondances et les motifs de refus, sans présenter les gains ou dégradations de la paire avant enregistrement. Il distingue l’absence de correspondance, une analyse indisponible, les mesures non finies ou absentes et une marge moteur nulle ou négative.
 
 Chaque axe requis est examiné même si un autre axe échoue au contrôle des mesures. Un excédent sur un axe ne compense aucun déficit sur les autres. Le résultat est temporaire. L’enregistrement réexamine les données et le protocole, sans réutiliser le résultat de la vérification.
+
+### Détail des arrêts par axe (1.1-W)
+
+Le contrôle facultatif conserve les motifs produits par le classement existant et les associations finales. Il ne modifie ni les seuils ni l’ordre de sélection. Les motifs de refus affichés pour un arrêt sans candidat compatible sont ceux qui sont communs à toutes les comparaisons du même axe avec des arrêts non exclus. Si leur intersection est vide, le tableau signale que les critères varient selon le geste comparé.
+
+Les arrêts compatibles mais non retenus distinguent une fenêtre de réponse inutilisable, des fenêtres inutilisables dans l’autre journal et des correspondances déjà attribuées. Les heures sont relatives à chaque session. Le détail reste en mémoire pendant la vérification et n’ajoute aucune donnée au dossier de calibration.
