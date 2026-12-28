@@ -278,6 +278,22 @@ def test_personal_dialog_progress(tmp_path, monkeypatch):
     balance.choice.setCurrentIndex(1)
     assert "incomplet" in balance.verdict.text()
     assert "validation" in balance.next_step.text()
+    assert "B observée 28" in balance.plan.source
+    assert "Validation A/B" in balance.plan.decision
+    assert "8 fichiers" in balance.plan.before
+    assert "5 arrêts appariés en roulis" in balance.plan.during
+    from pid_tune.desktop.flight_plan import FlightPlan
+
+    opened = []
+
+    def inspect_plan(window):
+        assert not hasattr(window, "compare")
+        opened.append(window.plan.text())
+        return 0
+
+    monkeypatch.setattr(FlightPlan, "exec", inspect_plan)
+    balance.prepare.click()
+    assert opened == [balance.plan.text()]
     balance.close()
     entries = (
         observation("repeat", 26, margin_percent=2),
@@ -293,6 +309,10 @@ def test_personal_dialog_progress(tmp_path, monkeypatch):
     dialog.book = replace(dialog.book, entries=entries)
     balance = Balance(dialog)
     assert "Bilan fragile" in balance.verdict.text()
+    assert "Suspendez" in balance.plan.decision
+    assert "Marge moteur" in balance.plan.before
+    assert "Roulis" in balance.plan.before
+    assert "Voir les vérifications" == balance.prepare.text()
     assert "Marge moteur" in balance.sensitivity.detail.text()
     assert balance.sensitivity.grid.item(0, 3).text() == "Dégradation"
     balance.close()
@@ -396,3 +416,39 @@ def test_sensitivity_removes_whole_pairs_and_recomputes_spread(tmp_path):
     assert review(reduced, 119).status == "adverse"
     assert sensitivity(reduced, 119)[0].unsupported
     assert sensitivity(reduced, 119)[3].status == "repeated"
+
+
+def test_follow_up_priority_and_remaining_files(tmp_path):
+    from pid_tune.advisor.personal import read_book
+    from pid_tune.advisor.repeatability import follow_up, review, sensitivity
+
+    book = read_book(tmp_path, personal_sessions(tmp_path)[0], "D", "roll")
+    aa = observation("repeat", 26, rebound=1)
+    ab = observation("calibration", rebound=-3)
+    val = observation("validation", rebound=-2)
+
+    def next_step(*entries):
+        current = replace(book, entries=entries)
+        return follow_up(review(current, 27), sensitivity(current, 27))
+
+    assert next_step().missing == (2, 2, 2)
+    assert next_step(aa).action == "calibration"
+    assert next_step(aa, ab, observation("validation", 28)).action == "validation"
+    assert next_step(aa, ab, val).action == "repeat"
+    assert next_step(aa, aa, ab, val).action == "calibration"
+    assert next_step(aa, aa, ab, ab, val).action == "validation"
+    assert next_step(aa, aa, ab, ab, val, val).action == "complete"
+    assert (
+        next_step(aa, aa, ab, ab, val, observation("validation", rebound=0)).action
+        == "influence"
+    )
+    assert next_step(aa, observation("calibration", rebound=2)).action == "inspect"
+    assert (
+        next_step(
+            aa,
+            observation("repeat", 26, margin_percent=2),
+            ab,
+            observation("validation", margin_percent=-1),
+        ).action
+        == "fragile"
+    )

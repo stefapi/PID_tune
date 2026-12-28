@@ -4,7 +4,7 @@ PID Tune importe des journaux Blackbox Betaflight dans une application de bureau
 
 **1.0.0rc2 · Synthèse et validation (1.0-D)** — [Notes de version](HISTORY.md) · [Recette Linux hors ligne](doc/qualification.md#recette-linux-de-la-100rc2)
 
-## 1.1 en développement · Parcours guidé (1.1-A à 1.1-S)
+## 1.1 en développement · Parcours guidé (1.1-A à 1.1-T)
 
 Lancez `./run.sh` ou `./run.sh --gui data/blackbox/chirp/8.bbl`. Le **mode guidé** démarre par défaut. Importez un fichier avec **Ctrl+O** ou par glisser-déposer. **Mes vols** permet de choisir une autre session du dernier import, y compris un fichier en erreur. La barre latérale se réduit aux icônes sous 1 050 pixels de largeur.
 
@@ -200,6 +200,14 @@ Dans **Réglages → Calibration personnelle → Bilan de calibration**, choisis
 - **Étape manquante** indique que le retrait prive le bilan de sa seule paire pour cette étape. Pour rendre tous les retraits comparables, prévoyez deux paires par étape pour la valeur étudiée, soit douze fichiers distincts en plus de la référence.
 
 Aucun fichier n’est écarté par la simulation. Conservez les résultats défavorables et vérifiez les conditions des vols concernés. La stabilité du verdict ne suffit pas à autoriser un réglage.
+
+### Préparer le prochain vol depuis le bilan (1.1-T)
+
+Dans **Réglages → Calibration personnelle → Bilan de calibration**, sélectionnez la valeur observée puis **Préparer le prochain vol**. La fiche rappelle la référence, la prochaine paire à réunir, les axes concernés, le minimum de gestes appariés et le chemin pour reprendre la collecte. **Copier le plan** permet de conserver la fiche hors de l’application.
+
+La prochaine étape nécessite deux fichiers distincts. Le total indiqué dans la fiche correspond à l’ensemble des fichiers restant à réunir pour disposer de deux paires par étape. Par exemple, après une répétition et une calibration, recherchez d’abord deux journaux pour la validation. Il reste alors huit fichiers à réunir au total, dont ces deux journaux.
+
+La valeur B est celle des journaux étudiés. Le plan ne demande pas de la programmer. Si le bilan détecte une dégradation, même après retrait simulé, **Voir les vérifications** indique quelle mesure examiner. Ce bouton permet aussi de relire les conclusions une fois la collecte terminée.
 
 ## Essayer la RC2
 

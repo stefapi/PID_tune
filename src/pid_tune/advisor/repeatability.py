@@ -118,3 +118,29 @@ def sensitivity(book: Book, value: int | None) -> tuple[Omission, ...]:
         )
         trials.append(Omission(entry, result.status, changes, unsupported))
     return tuple(trials)
+
+
+@dataclass(frozen=True)
+class FollowUp:
+    action: str
+    missing: tuple[int, ...]
+    alert: Comparison | None = None
+
+
+def follow_up(result: Review, trials: tuple[Omission, ...]) -> FollowUp:
+    """Prioritize observed harm, then missing roles, then independent replication."""
+    missing = tuple(max(0, 2 - n) for n in result.counts)
+    for row in result.rows:
+        if row.status == "adverse":
+            return FollowUp("inspect", missing, row)
+    for trial in trials:
+        for row in trial.changes:
+            if row.status == "adverse":
+                return FollowUp("fragile", missing, row)
+    for required in (1, 2):
+        for role, count in zip(ROLES, result.counts, strict=True):
+            if count < required:
+                return FollowUp(role, missing)
+    if any(t.status != result.status for t in trials):
+        return FollowUp("influence", missing)
+    return FollowUp("complete", missing)

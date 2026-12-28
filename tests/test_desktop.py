@@ -2965,6 +2965,9 @@ def test_guided_comparison_real_stops(tmp_path, app):
     assert not balance.choice.isEnabled()
     assert "incomplet" in balance.verdict.text()
     assert "deux vols" in balance.next_step.text()
+    assert w.entries[0]["file"] in balance.plan.source
+    assert "12 fichiers" in balance.plan.before
+    assert "Répétition A/A" in balance.plan.decision
     balance.tabs.setCurrentIndex(1)
     assert "Complétez" in balance.sensitivity.summary.text()
     assert balance.sensitivity.grid.rowCount() == 0

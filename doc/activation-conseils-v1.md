@@ -96,3 +96,11 @@ Le maximum observé dépend de la taille de l’échantillon et des valeurs extr
 Dès qu’une répétition, une calibration et une validation sont disponibles, le bilan utilise toutes les répétitions A/A retenues et les seules paires A/B de la valeur sélectionnée. Il retire virtuellement chaque paire une fois, simultanément sur tous les axes, et recalcule les repères A/A, les conclusions par mesure et le verdict. Le retrait d’une paire unique dans son rôle compte comme dossier incomplet. Les changements de verdict sont comptés uniquement lorsque les trois rôles subsistent.
 
 Cette analyse décrit l’influence des paires observées. Elle ne permet pas de désigner un fichier fautif au sein d’une paire, de sélectionner les seuls vols favorables ou d’estimer une probabilité de réussite. Elle n’écrit ni exclusion ni règle de calibration.
+
+### Plan de collecte depuis le bilan (1.1-T)
+
+Le plan reprend la valeur B sélectionnée, les répétitions communes, les paires A/B retenues pour cette valeur et le seuil du dossier. Avant le premier enregistrement, il affiche le seuil choisi dans l’assistant. Une dégradation sur le dossier complet ou révélée par un retrait simulé donne priorité à la vérification des mesures. La fiche mentionne le premier axe et la première mesure concernés. Le détail reste disponible dans le bilan.
+
+En l’absence d’alerte, la première étape vide est prioritaire, dans l’ordre répétition, calibration, validation. Une fois les trois étapes représentées, la fiche recherche dans le même ordre la première étape avec une seule paire. Le nombre de fichiers manquants est le double de la somme des déficits par étape, chaque déficit étant borné à zéro si deux paires ou plus sont présentes. Les paires supplémentaires d’une étape ne compensent pas une autre étape.
+
+Quand chaque étape dispose de deux paires ou plus, un verdict changeant lors d’un retrait conduit à examiner les paires influentes. Sinon, le plan annonce la fin de la collecte. Aucun de ces états ne produit de cible ni de commande Betaflight.

@@ -11,7 +11,9 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from ..advisor.repeatability import review, sensitivity
+from ..advisor.multivol import recorded_step
+from ..advisor.repeatability import follow_up, review, sensitivity
+from .flight_plan import FlightPlan, calibration_plan
 from .maneuvers import table
 from .navigation import caption
 from .sensitivity import Sensitivity
@@ -52,6 +54,8 @@ class Balance(QDialog):
     def __init__(self, assistant):
         super().__init__(assistant)
         self.book = assistant.book
+        self.scope = assistant.scope.text()
+        self.minimum = self.book.minimum or assistant.minimum.value()
         self.setWindowTitle("Bilan de calibration")
         self.resize(1060, 740)
         layout = QVBoxLayout(self)
@@ -110,14 +114,22 @@ class Balance(QDialog):
         self.next_step = paragraph("")
         layout.addWidget(self.next_step)
         back = QPushButton("Retour aux essais")
-        back.setObjectName("primary")
+        self.prepare = QPushButton("Préparer le prochain vol")
+        self.prepare.setObjectName("primary")
+        self.prepare.clicked.connect(self.open_plan)
         back.clicked.connect(self.accept)
         line = QHBoxLayout()
         line.addStretch()
         line.addWidget(back)
+        line.addWidget(self.prepare)
         layout.addLayout(line)
         self.choice.currentIndexChanged.connect(self.draw)
         self.draw()
+
+    def open_plan(self):
+        dialog = FlightPlan(self, self.plan, comparison=True, title=self.prepare.text())
+        dialog.exec()
+        dialog.deleteLater()
 
     def draw(self):
         result = review(self.book, self.choice.currentData())
@@ -158,17 +170,31 @@ class Balance(QDialog):
                 self.grid.item(i, 1).setForeground(QColor("#70acff"))
             if r.status == "adverse":
                 self.grid.item(i, 5).setForeground(QColor("#ffc067"))
-        if not a:
-            text = "Commencez par deux vols aux réglages de référence."
-        elif not b:
+        step = follow_up(result, trials)
+        self.plan = calibration_plan(
+            self.book,
+            self.scope,
+            self.choice.currentData(),
+            self.minimum,
+            step,
+            METRICS[step.alert.metric].rsplit(" ", 1)[0] if step.alert else None,
+        )
+        self.prepare.setText(
+            "Voir les vérifications"
+            if step.action in ("inspect", "fragile", "influence", "complete")
+            else "Préparer le prochain vol"
+        )
+        if step.action == "repeat":
+            text = "Prévoyez deux vols aux réglages de référence."
+        elif step.action == "calibration":
             text = "Ajoutez une calibration A/B avec un seul réglage modifié."
-        elif not c:
-            text = (
-                "Reproduisez la même valeur B en validation sur deux autres fichiers."
-            )
+        elif step.action == "validation":
+            text = "Recherchez la même valeur B en validation sur deux autres fichiers."
         else:
-            text = "Ce bilan décrit les fichiers retenus. Il ne prouve pas la cause du changement."
-        if a == 1:
-            text += " Une seule paire A/A fournit un repère fragile. Ajoutez une répétition."
+            text = self.plan.decision
+        ref = self.book.reference
+        if recorded_step(ref, ref, self.book.key).status != "repeat":
+            self.prepare.setEnabled(False)
+            text = "Vérifiez la configuration de référence et le réglage avant de préparer un vol."
         self.next_step.setText(text)
         self.sensitivity.draw(trials, result, METRICS, LABELS)
