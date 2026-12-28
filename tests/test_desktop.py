@@ -2965,6 +2965,9 @@ def test_guided_comparison_real_stops(tmp_path, app):
     assert not balance.choice.isEnabled()
     assert "incomplet" in balance.verdict.text()
     assert "deux vols" in balance.next_step.text()
+    balance.tabs.setCurrentIndex(1)
+    assert "Complétez" in balance.sensitivity.summary.text()
+    assert balance.sensitivity.grid.rowCount() == 0
     balance.close()
     assistant.close()
     dialog = Trends(history, w.guided_settings)

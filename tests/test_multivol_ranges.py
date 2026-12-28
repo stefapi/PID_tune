@@ -266,9 +266,35 @@ def test_personal_dialog_progress(tmp_path, monkeypatch):
     assert balance.choice.currentData() == 27
     assert balance.grid.rowCount() == 4
     assert "non reproduit" in balance.verdict.text()
+    balance.tabs.setCurrentIndex(1)
+    panel = balance.sensitivity
+    assert panel.grid.rowCount() == 3
+    assert "seule paire" in panel.detail.text()
+    assert "1.bbl" in panel.grid.item(0, 1).text()
+    balance.choice.setCurrentIndex(1)
+    assert panel.grid.rowCount() == 0 and not panel.detail.text()
+    balance.choice.setCurrentIndex(0)
+    assert panel.grid.rowCount() == 3 and panel.detail.text()
     balance.choice.setCurrentIndex(1)
     assert "incomplet" in balance.verdict.text()
     assert "validation" in balance.next_step.text()
+    balance.close()
+    entries = (
+        observation("repeat", 26, margin_percent=2),
+        observation("repeat", 26, margin_percent=0.1),
+        observation("calibration", rebound=-3),
+        observation("validation", rebound=-2, margin_percent=-1),
+    )
+    for i, entry in enumerate(entries):
+        entry["files"] = [
+            {"name": f"{n}.bbl", "index": 1, "sha": str(n)}
+            for n in (2 * i + 1, 2 * i + 2)
+        ]
+    dialog.book = replace(dialog.book, entries=entries)
+    balance = Balance(dialog)
+    assert "Bilan fragile" in balance.verdict.text()
+    assert "Marge moteur" in balance.sensitivity.detail.text()
+    assert balance.sensitivity.grid.item(0, 3).text() == "Dégradation"
     balance.close()
     dialog.close()
     view.close()
@@ -333,3 +359,40 @@ def test_review_filter_checks_every_axis(tmp_path):
     check["results"]["yaw"]["deltas"]["error_rms"] = 1
     assert review(book, 119).status == "adverse"
     assert review(replace(book, entries=book.entries[1:]), 119).status == "missing"
+
+
+def test_sensitivity_removes_whole_pairs_and_recomputes_spread(tmp_path):
+    from pid_tune.advisor.personal import read_book
+    from pid_tune.advisor.repeatability import review, sensitivity
+
+    book = read_book(tmp_path, personal_sessions(tmp_path)[0], "dterm_lpf2", "roll")
+    wide = observation("repeat", 120, margin_percent=2)
+    bad = observation("validation", 119, d_power=-3)
+    bad["results"]["yaw"]["deltas"]["margin_percent"] = -1
+    book = replace(
+        book,
+        entries=(
+            wide,
+            observation("repeat", 120, margin_percent=-0.5),
+            observation("calibration", 119, d_power=-2),
+            observation("calibration", 119, d_power=-3),
+            bad,
+            observation("validation", 119, d_power=-2),
+            observation("validation", 118, d_power=1),
+        ),
+    )
+    baseline = review(book, 119)
+    assert baseline.status == "repeated"
+    trials = sensitivity(book, 119)
+    assert len(trials) == 6 and not any(t.unsupported for t in trials)
+    assert trials[0].entry is wide and trials[0].status == "adverse"
+    assert [(r.axis, r.metric) for r in trials[0].changes] == [
+        ("yaw", "margin_percent")
+    ]
+    assert all(t.status == "repeated" for t in trials[1:])
+    assert review(book, 119) == baseline
+    assert sensitivity(book, 118) == ()
+    reduced = replace(book, entries=book.entries[1:])
+    assert review(reduced, 119).status == "adverse"
+    assert sensitivity(reduced, 119)[0].unsupported
+    assert sensitivity(reduced, 119)[3].status == "repeated"

@@ -90,3 +90,9 @@ La validation désigne ici la collecte sur de nouveaux fichiers. Elle ne démont
 Pour chaque mesure et chaque axe, le repère est le maximum des valeurs absolues des écarts A/A retenus. Les essais A/B sont regroupés par valeur B exacte et par rôle. Chaque paire compte une fois, quel que soit le nombre de gestes appariés. Une égalité au repère reste dans la variation observée. Une amélioration doit le dépasser strictement dans tous les essais des deux rôles sur chaque axe requis. Un seul dépassement défavorable sur une mesure surveillée est prioritaire. Les paires écartées ne participent à aucun calcul.
 
 Le maximum observé dépend de la taille de l’échantillon et des valeurs extrêmes. Un repère nul ne garantit aucune précision instrumentale. Il ne s’agit ni d’un intervalle de confiance ni d’un seuil minimal d’intérêt pratique. Le bilan est recalculé à partir du dossier local et reste indépendant des règles qualifiées.
+
+### Sensibilité au retrait d’une paire (1.1-S)
+
+Dès qu’une répétition, une calibration et une validation sont disponibles, le bilan utilise toutes les répétitions A/A retenues et les seules paires A/B de la valeur sélectionnée. Il retire virtuellement chaque paire une fois, simultanément sur tous les axes, et recalcule les repères A/A, les conclusions par mesure et le verdict. Le retrait d’une paire unique dans son rôle compte comme dossier incomplet. Les changements de verdict sont comptés uniquement lorsque les trois rôles subsistent.
+
+Cette analyse décrit l’influence des paires observées. Elle ne permet pas de désigner un fichier fautif au sein d’une paire, de sélectionner les seuls vols favorables ou d’estimer une probabilité de réussite. Elle n’écrit ni exclusion ni règle de calibration.

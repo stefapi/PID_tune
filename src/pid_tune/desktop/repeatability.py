@@ -1,11 +1,20 @@
 """Read-only review of the active personal calibration notebook."""
 
 from PySide6.QtGui import QColor
-from PySide6.QtWidgets import QComboBox, QDialog, QHBoxLayout, QPushButton, QVBoxLayout
+from PySide6.QtWidgets import (
+    QComboBox,
+    QDialog,
+    QHBoxLayout,
+    QPushButton,
+    QTabWidget,
+    QVBoxLayout,
+    QWidget,
+)
 
-from ..advisor.repeatability import review
+from ..advisor.repeatability import review, sensitivity
 from .maneuvers import table
 from .navigation import caption
+from .sensitivity import Sensitivity
 from .stop_response import fill
 from .welcome import paragraph
 from .witnesses import AXIS_NAMES
@@ -44,7 +53,7 @@ class Balance(QDialog):
         super().__init__(assistant)
         self.book = assistant.book
         self.setWindowTitle("Bilan de calibration")
-        self.resize(1060, 690)
+        self.resize(1060, 740)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(22, 20, 22, 20)
         layout.setSpacing(12)
@@ -73,6 +82,13 @@ class Balance(QDialog):
         layout.addWidget(self.verdict)
         self.counts = paragraph("")
         layout.addWidget(self.counts)
+        self.tabs = QTabWidget()
+        layout.addWidget(self.tabs, 1)
+        measures = QWidget()
+        content = QVBoxLayout(measures)
+        self.tabs.addTab(measures, "Écarts par mesure")
+        self.sensitivity = Sensitivity()
+        self.tabs.addTab(self.sensitivity, "Influence des vols")
         self.grid = table(
             [
                 "Axe",
@@ -85,8 +101,8 @@ class Balance(QDialog):
         )
         self.grid.verticalHeader().setDefaultSectionSize(35)
         self.grid.setAccessibleName("Comparaison à la variabilité naturelle")
-        layout.addWidget(self.grid, 1)
-        layout.addWidget(
+        content.addWidget(self.grid, 1)
+        content.addWidget(
             paragraph(
                 "La première mesure de chaque axe est le critère principal. Les flèches indiquent le sens favorable. Les plages vont du minimum au maximum observé. Un gain doit dépasser le plus grand écart absolu A/A dans chaque essai. Une seule dégradation au-delà de cet écart déclenche une alerte."
             )
@@ -112,6 +128,11 @@ class Balance(QDialog):
         if alerts:
             first = alerts[0]
             advice = f"{AXIS_NAMES[first.axis]} · {METRICS[first.metric].rsplit(' ', 1)[0]} — {advice}"
+        trials = sensitivity(self.book, self.choice.currentData())
+        if not alerts and any(t.status == "adverse" for t in trials):
+            advice = "Bilan fragile · Une dégradation apparaît au retrait d’une paire. Consultez « Influence des vols » avant de conclure."
+        elif result.status == "repeated" and any(t.unsupported for t in trials):
+            advice = "Gain observé · Une étape repose sur une seule paire. Consultez « Influence des vols » avant de conclure."
         self.verdict.setText(advice)
         self.grid.scrollToTop()
         a, b, c = result.counts
@@ -150,3 +171,4 @@ class Balance(QDialog):
         if a == 1:
             text += " Une seule paire A/A fournit un repère fragile. Ajoutez une répétition."
         self.next_step.setText(text)
+        self.sensitivity.draw(trials, result, METRICS, LABELS)

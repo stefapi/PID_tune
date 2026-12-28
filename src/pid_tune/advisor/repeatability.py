@@ -1,6 +1,6 @@
 """Descriptive comparisons of file pairs. No inference or tuning authority."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from math import isfinite
 
 from .gains import GUARDS, KEYS, TARGET
@@ -88,3 +88,33 @@ def review(book: Book, value: int | None) -> Review:
     else:
         status = "uncertain"
     return Review(counts, tuple(rows), status)
+
+
+@dataclass(frozen=True)
+class Omission:
+    entry: dict
+    status: str
+    changes: tuple[Comparison, ...]
+    unsupported: bool
+
+
+def sensitivity(book: Book, value: int | None) -> tuple[Omission, ...]:
+    """Remove whole independent pairs across all axes, never individual gestures."""
+    entries = tuple(
+        e for e in book.entries if e["role"] == "repeat" or e["value"] == value
+    )
+    baseline = review(book, value)
+    if not all(baseline.counts):
+        return ()
+    trials = []
+    for i, entry in enumerate(entries):
+        subset = replace(book, entries=entries[:i] + entries[i + 1 :])
+        result = review(subset, value)
+        unsupported = not all(result.counts)
+        changes = tuple(
+            after
+            for before, after in zip(baseline.rows, result.rows, strict=True)
+            if before.status != after.status and after.status != "missing"
+        )
+        trials.append(Omission(entry, result.status, changes, unsupported))
+    return tuple(trials)

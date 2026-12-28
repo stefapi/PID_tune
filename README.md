@@ -4,7 +4,7 @@ PID Tune importe des journaux Blackbox Betaflight dans une application de bureau
 
 **1.0.0rc2 · Synthèse et validation (1.0-D)** — [Notes de version](HISTORY.md) · [Recette Linux hors ligne](doc/qualification.md#recette-linux-de-la-100rc2)
 
-## 1.1 en développement · Parcours guidé (1.1-A à 1.1-R)
+## 1.1 en développement · Parcours guidé (1.1-A à 1.1-S)
 
 Lancez `./run.sh` ou `./run.sh --gui data/blackbox/chirp/8.bbl`. Le **mode guidé** démarre par défaut. Importez un fichier avec **Ctrl+O** ou par glisser-déposer. **Mes vols** permet de choisir une autre session du dernier import, y compris un fichier en erreur. La barre latérale se réduit aux icônes sous 1 050 pixels de largeur.
 
@@ -190,6 +190,16 @@ Ouvrez **Réglages → Calibration personnelle → Bilan de calibration** et cho
 - **À compléter** indique qu’une étape manque. Ajoutez la paire demandée dans l’assistant. Une seule répétition A/A donne un repère fragile.
 
 Ce bilan descriptif ne détermine ni la meilleure valeur ni la signification statistique des écarts. Il ne modifie aucune cible de l’Advisor.
+
+### Influence des vols (1.1-S)
+
+Dans **Réglages → Calibration personnelle → Bilan de calibration**, choisissez la valeur B puis ouvrez **Influence des vols**. Chaque ligne simule le retrait d’une paire complète. Sélectionnez-la pour voir quels axes et quelles mesures changent de conclusion. Survolez les noms de fichiers pour distinguer deux journaux homonymes.
+
+- **Verdict modifié** indique que la conclusion globale dépend de cette paire. Une répétition A/A très variable peut par exemple masquer une perte de marge moteur. Le bandeau du bilan signale ce risque.
+- **Lecture modifiée** indique qu’une conclusion par mesure change même si le verdict global reste le même.
+- **Étape manquante** indique que le retrait prive le bilan de sa seule paire pour cette étape. Pour rendre tous les retraits comparables, prévoyez deux paires par étape pour la valeur étudiée, soit douze fichiers distincts en plus de la référence.
+
+Aucun fichier n’est écarté par la simulation. Conservez les résultats défavorables et vérifiez les conditions des vols concernés. La stabilité du verdict ne suffit pas à autoriser un réglage.
 
 ## Essayer la RC2
 
