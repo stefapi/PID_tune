@@ -142,7 +142,13 @@ class Personal(AnalysisDialog):
 
     def show_balance(self):
         dialog = Balance(self)
-        dialog.exec()
+        if dialog.exec() and dialog.selection:
+            role, keys = dialog.selection
+            indices = {f.key: i for i, f in enumerate(self.flights)}
+            self.mode.setCurrentIndex(personal.ROLES.index(role))
+            for picker, key in zip(self.pickers, keys, strict=True):
+                picker.setCurrentIndex(indices[key])
+            self.check()
         dialog.deleteLater()
 
     def reload(self):
@@ -162,6 +168,7 @@ class Personal(AnalysisDialog):
             )
             return
         self.balance.setEnabled(True)
+        self.imported = live
         book = self.book
         self.flights = [
             f for f in live if f.uid == book.reference.uid and f.key[0] not in book.used

@@ -12,10 +12,12 @@ from PySide6.QtWidgets import (
 )
 
 from ..advisor.multivol import recorded_step
+from ..advisor.personal import ROLES
 from ..advisor.repeatability import follow_up, review, sensitivity
 from .flight_plan import FlightPlan, calibration_plan
 from .maneuvers import table
 from .navigation import caption
+from .plan_flights import PlanFlights
 from .sensitivity import Sensitivity
 from .stop_response import fill
 from .welcome import paragraph
@@ -54,6 +56,8 @@ class Balance(QDialog):
     def __init__(self, assistant):
         super().__init__(assistant)
         self.book = assistant.book
+        self.imported = assistant.imported
+        self.selection = None
         self.scope = assistant.scope.text()
         self.minimum = self.book.minimum or assistant.minimum.value()
         self.setWindowTitle("Bilan de calibration")
@@ -93,6 +97,8 @@ class Balance(QDialog):
         self.tabs.addTab(measures, "Écarts par mesure")
         self.sensitivity = Sensitivity()
         self.tabs.addTab(self.sensitivity, "Influence des vols")
+        self.finder = PlanFlights(self)
+        self.tabs.addTab(self.finder, "Trouver les vols du plan")
         self.grid = table(
             [
                 "Axe",
@@ -196,5 +202,11 @@ class Balance(QDialog):
         if recorded_step(ref, ref, self.book.key).status != "repeat":
             self.prepare.setEnabled(False)
             text = "Vérifiez la configuration de référence et le réglage avant de préparer un vol."
+        available = step.action in ROLES and self.prepare.isEnabled()
+        self.tabs.setTabEnabled(2, available)
+        if available:
+            self.finder.draw(self.imported, step.action, self.choice.currentData())
+        elif self.tabs.currentIndex() == 2:
+            self.tabs.setCurrentIndex(0)
         self.next_step.setText(text)
         self.sensitivity.draw(trials, result, METRICS, LABELS)

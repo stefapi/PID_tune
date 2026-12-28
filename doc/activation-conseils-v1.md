@@ -104,3 +104,9 @@ Le plan reprend la valeur B sélectionnée, les répétitions communes, les pair
 En l’absence d’alerte, la première étape vide est prioritaire, dans l’ordre répétition, calibration, validation. Une fois les trois étapes représentées, la fiche recherche dans le même ordre la première étape avec une seule paire. Le nombre de fichiers manquants est le double de la somme des déficits par étape, chaque déficit étant borné à zéro si deux paires ou plus sont présentes. Les paires supplémentaires d’une étape ne compensent pas une autre étape.
 
 Quand chaque étape dispose de deux paires ou plus, un verdict changeant lors d’un retrait conduit à examiner les paires influentes. Sinon, le plan annonce la fin de la collecte. Aucun de ces états ne produit de cible ni de commande Betaflight.
+
+### Sélection des vols du plan (1.1-U)
+
+La recherche porte uniquement sur les sessions importées. Elle écarte le fichier de référence, les fichiers réservés et les vols non associés au même profil. Les contrôles portent sur le matériel, le firmware, la fréquence et les paramètres enregistrés. Pour une paire A/B, la valeur B sélectionnée dans le bilan limite la recherche à cette valeur exacte. En première calibration, sans valeur B connue, les changements isolés admissibles restent disponibles.
+
+L’ordre de l’import détermine la présélection, indépendamment des résultats mesurés. Le choix du premier vol exclut du second sélecteur toutes les sessions du même fichier. L’assistant vérifie la paire avant le transfert, puis à l’analyse. Le transfert seul n’écrit aucune mesure. Une alerte du bilan qui suspend les essais désactive la recherche guidée.

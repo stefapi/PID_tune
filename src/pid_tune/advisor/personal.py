@@ -206,3 +206,27 @@ def save(cache, book, entry):
             "INSERT INTO personal_trials VALUES(?,?,?)",
             (book.scope, pair, json.dumps(entry, allow_nan=False)),
         )
+
+
+def candidate(book, flight, role, value):
+    """Classify an imported session without looking at the measured outcomes."""
+    if flight.key[0] == book.reference.key[0]:
+        return "reference"
+    if flight.key[0] in book.reserved:
+        return "used"
+    if flight.uid != book.reference.uid:
+        return "profile"
+    step = recorded_step(book.reference, flight, book.key)
+    if step.status == "repeat":
+        return (
+            "A"
+            if configuration(flight.log) == configuration(book.reference.log)
+            else "incomplete"
+        )
+    if step.status != "isolated":
+        return step.status
+    if role == "repeat":
+        return "changed"
+    if value is not None and step.value != value:
+        return "other"
+    return "B"

@@ -4,7 +4,7 @@ PID Tune importe des journaux Blackbox Betaflight dans une application de bureau
 
 **1.0.0rc2 · Synthèse et validation (1.0-D)** — [Notes de version](HISTORY.md) · [Recette Linux hors ligne](doc/qualification.md#recette-linux-de-la-100rc2)
 
-## 1.1 en développement · Parcours guidé (1.1-A à 1.1-T)
+## 1.1 en développement · Parcours guidé (1.1-A à 1.1-U)
 
 Lancez `./run.sh` ou `./run.sh --gui data/blackbox/chirp/8.bbl`. Le **mode guidé** démarre par défaut. Importez un fichier avec **Ctrl+O** ou par glisser-déposer. **Mes vols** permet de choisir une autre session du dernier import, y compris un fichier en erreur. La barre latérale se réduit aux icônes sous 1 050 pixels de largeur.
 
@@ -208,6 +208,14 @@ Dans **Réglages → Calibration personnelle → Bilan de calibration**, sélect
 La prochaine étape nécessite deux fichiers distincts. Le total indiqué dans la fiche correspond à l’ensemble des fichiers restant à réunir pour disposer de deux paires par étape. Par exemple, après une répétition et une calibration, recherchez d’abord deux journaux pour la validation. Il reste alors huit fichiers à réunir au total, dont ces deux journaux.
 
 La valeur B est celle des journaux étudiés. Le plan ne demande pas de la programmer. Si le bilan détecte une dégradation, même après retrait simulé, **Voir les vérifications** indique quelle mesure examiner. Ce bouton permet aussi de relire les conclusions une fois la collecte terminée.
+
+### Trouver les vols du plan (1.1-U)
+
+Après un nouvel import, ouvrez la même session de référence et le même réglage. Dans **Calibration personnelle → Bilan de calibration**, sélectionnez la valeur B si elle existe, puis ouvrez **Trouver les vols du plan**. L’onglet est disponible quand le bilan prévoit une collecte.
+
+Le tableau explique le rôle possible de chaque journal importé et les motifs de refus. Vérifiez le profil dans **Mes drones** si nécessaire. Pour une répétition A/A, les deux vols doivent reprendre les réglages de référence. Pour une validation, B doit reprendre la valeur déjà observée. Deux sessions du même fichier ne peuvent pas former une paire.
+
+Vérifiez les sélecteurs puis cliquez sur **Utiliser cette paire**. L’assistant ouvre la bonne étape et reprend votre sélection. Contrôlez les conditions de vol avant de cliquer sur **Analyser et enregistrer la paire**. La compatibilité des réglages ne garantit pas que les journaux contiennent suffisamment de gestes comparables.
 
 ## Essayer la RC2
 

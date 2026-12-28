@@ -2967,6 +2967,10 @@ def test_guided_comparison_real_stops(tmp_path, app):
     assert "deux vols" in balance.next_step.text()
     assert w.entries[0]["file"] in balance.plan.source
     assert "12 fichiers" in balance.plan.before
+    balance.tabs.setCurrentIndex(2)
+    assert not balance.finder.use.isEnabled()
+    assert balance.finder.grid.rowCount() == 2
+    assert "Il manque" in balance.finder.message.text()
     assert "Répétition A/A" in balance.plan.decision
     balance.tabs.setCurrentIndex(1)
     assert "Complétez" in balance.sensitivity.summary.text()

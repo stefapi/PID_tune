@@ -247,7 +247,36 @@ def test_personal_dialog_progress(tmp_path, monkeypatch):
     )
     dialog = Personal(view)
     dialog.show()
+    from pid_tune.desktop.repeatability import Balance
+
+    def choose_pair(balance):
+        balance.tabs.setCurrentIndex(2)
+        finder = balance.finder
+        assert finder.use.isEnabled()
+        assert finder.role == ("repeat", "calibration", "validation")[i]
+        if i == 0:
+            finder.a.setCurrentIndex(1)
+            assert finder.b.currentData() == 1
+        if i == 2:
+            assert finder.b.count() == 1
+            assert finder.grid.item(7, 2).text() == "Autre valeur B"
+        finder.use.click()
+        return balance.result()
+
+    duplicate = replace(dialog.imported[1], key=("1", 42))
+    balance = Balance(dialog)
+    balance.finder.draw([dialog.imported[1], duplicate], "repeat", None)
+    assert not balance.finder.use.isEnabled()
+    assert balance.finder.b.count() == 0
+    assert "second fichier" in balance.finder.message.text()
+    balance.close()
+    monkeypatch.setattr(Balance, "exec", choose_pair)
     for i in range(3):
+        dialog.mode.setCurrentIndex((i + 1) % 3)
+        dialog.balance.click()
+        assert dialog.worker is None and len(dialog.book.entries) == i
+        if i == 0:
+            assert [box.currentIndex() for box in dialog.pickers] == [1, 0]
         assert dialog.mode.currentIndex() == i
         assert dialog.run.isEnabled(), dialog.message.text()
         dialog.run.click()
@@ -256,7 +285,6 @@ def test_personal_dialog_progress(tmp_path, monkeypatch):
         assert dialog.grid.rowCount() == i + 1
         assert not dialog.minimum.isEnabled()
     assert "collectées" in dialog.progress.text()
-    from pid_tune.desktop.repeatability import Balance
 
     assert dialog.balance.isEnabled()
     dialog.book = replace(
@@ -270,7 +298,8 @@ def test_personal_dialog_progress(tmp_path, monkeypatch):
     panel = balance.sensitivity
     assert panel.grid.rowCount() == 3
     assert "seule paire" in panel.detail.text()
-    assert "1.bbl" in panel.grid.item(0, 1).text()
+    assert "2.bbl" in panel.grid.item(0, 1).text()
+    assert "1.bbl" in panel.grid.item(0, 2).text()
     balance.choice.setCurrentIndex(1)
     assert panel.grid.rowCount() == 0 and not panel.detail.text()
     balance.choice.setCurrentIndex(0)
@@ -308,6 +337,7 @@ def test_personal_dialog_progress(tmp_path, monkeypatch):
         ]
     dialog.book = replace(dialog.book, entries=entries)
     balance = Balance(dialog)
+    assert not balance.tabs.isTabEnabled(2)
     assert "Bilan fragile" in balance.verdict.text()
     assert "Suspendez" in balance.plan.decision
     assert "Marge moteur" in balance.plan.before
