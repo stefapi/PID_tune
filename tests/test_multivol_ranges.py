@@ -247,7 +247,28 @@ def test_personal_dialog_progress(tmp_path, monkeypatch):
     )
     dialog = Personal(view)
     dialog.show()
+    from pid_tune.desktop.gesture_check import GestureCheck
     from pid_tune.desktop.repeatability import Balance
+
+    sample = Sample(GRID, 5, 50, 6, 3, 1, 25, 10)
+    monkeypatch.setattr(
+        multivol, "compare", lambda *args, **kwargs: aggregate([(sample, sample)] * 4)
+    )
+    checked = []
+
+    def inspect_gestures(preview):
+        assert preview.worker.wait(5000)
+        app.processEvents()
+        checked.append((preview.grid.item(0, 1).text(), preview.grid.item(0, 2).text()))
+        return 0
+
+    monkeypatch.setattr(GestureCheck, "exec", inspect_gestures)
+    dialog.preview.click()
+    dialog.minimum.setValue(4)
+    dialog.preview.click()
+    assert checked == [("4 / 5", "1"), ("4 / 4", "0")]
+    assert not dialog.book.entries and dialog.book.minimum is None
+    dialog.minimum.setValue(5)
 
     def choose_pair(balance):
         balance.tabs.setCurrentIndex(2)
@@ -482,3 +503,27 @@ def test_follow_up_priority_and_remaining_files(tmp_path):
         ).action
         == "fragile"
     )
+
+
+def test_coverage_reports_all_axes_and_preserves_guards(monkeypatch):
+    x = Sample(GRID, 5, 50, 6, 3, 1, 25, 10)
+    y = replace(x, noise=None, margin=0)
+
+    def compare(cache, sessions, axis, *, cancelled, margins):
+        assert margins
+        if axis == "pitch":
+            return aggregate([])
+        if axis == "yaw":
+            raise ValueError("Gyroscope absent")
+        return aggregate([(x, y)])
+
+    monkeypatch.setattr(multivol, "compare", compare)
+    roll, pitch, yaw = multivol.coverage(None, [], AXES, 2)
+    assert roll.count == 1 and "Second vol" in roll.issue
+    assert "bruit D" in roll.issue and "saturation" in roll.issue
+    with pytest.raises(ValueError) as err:
+        multivol.paired_measures(None, [], "roll", 2, lambda: False)
+    assert str(err.value) == roll.issue
+    assert pitch.count == 0 and yaw.count is None
+    with pytest.raises(InterruptedError):
+        multivol.coverage(None, [], AXES, 2, lambda: True)

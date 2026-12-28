@@ -2958,6 +2958,12 @@ def test_guided_comparison_real_stops(tmp_path, app):
     assistant = Personal(w.guided_settings)
     assert assistant.book.reference.key == source(w.entries[0])
     assert len(assistant.flights) == 1 and not assistant.run.isEnabled()
+    assert not assistant.preview.isEnabled()
+    from pid_tune.advisor.multivol import coverage
+
+    roll, yaw = coverage(w.cache, w.entries, ("roll", "yaw"), 5)
+    assert roll.count == 4 and "4 gestes appariés sur 5" in roll.issue
+    assert yaw.count == 0 and "Aucun arrêt comparable" in yaw.issue
     assert "Ctrl+O" in assistant.message.text()
     from pid_tune.desktop.repeatability import Balance
 

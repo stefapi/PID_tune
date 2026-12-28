@@ -36,9 +36,13 @@ class Result:
     pairs: tuple[tuple[Sample, Sample], ...] = ()
 
 
+class NoMatchedStops(ValueError):
+    """Both logs were read but no compatible stops remained."""
+
+
 def aggregate(pairs):
     if not pairs:
-        raise ValueError(
+        raise NoMatchedStops(
             "Aucun arrêt comparable sur cet axe. Essayez un autre axe ou deux vols avec des gestes et des gaz similaires."
         )
     curves = tuple(

@@ -4,7 +4,7 @@ PID Tune importe des journaux Blackbox Betaflight dans une application de bureau
 
 **1.0.0rc2 · Synthèse et validation (1.0-D)** — [Notes de version](HISTORY.md) · [Recette Linux hors ligne](doc/qualification.md#recette-linux-de-la-100rc2)
 
-## 1.1 en développement · Parcours guidé (1.1-A à 1.1-U)
+## 1.1 en développement · Parcours guidé (1.1-A à 1.1-V)
 
 Lancez `./run.sh` ou `./run.sh --gui data/blackbox/chirp/8.bbl`. Le **mode guidé** démarre par défaut. Importez un fichier avec **Ctrl+O** ou par glisser-déposer. **Mes vols** permet de choisir une autre session du dernier import, y compris un fichier en erreur. La barre latérale se réduit aux icônes sous 1 050 pixels de largeur.
 
@@ -216,6 +216,16 @@ Après un nouvel import, ouvrez la même session de référence et le même rég
 Le tableau explique le rôle possible de chaque journal importé et les motifs de refus. Vérifiez le profil dans **Mes drones** si nécessaire. Pour une répétition A/A, les deux vols doivent reprendre les réglages de référence. Pour une validation, B doit reprendre la valeur déjà observée. Deux sessions du même fichier ne peuvent pas former une paire.
 
 Vérifiez les sélecteurs puis cliquez sur **Utiliser cette paire**. L’assistant ouvre la bonne étape et reprend votre sélection. Contrôlez les conditions de vol avant de cliquer sur **Analyser et enregistrer la paire**. La compatibilité des réglages ne garantit pas que les journaux contiennent suffisamment de gestes comparables.
+
+### Vérifier les gestes avant enregistrement (1.1-V)
+
+Dans **Réglages → Calibration personnelle**, sélectionnez deux vols compatibles puis cliquez sur **Vérifier les gestes**. Le contrôle est facultatif et peut être annulé. Pour un gain, il porte sur l’axe choisi. Pour un filtre commun, il vérifie les trois axes séparément.
+
+- **Appariés / requis** compare le nombre d’arrêts indépendants retenus au seuil du dossier. Zéro indique une absence de correspondance. Un tiret indique que le calcul n’a pas pu aboutir.
+- **Manquants** compte uniquement le déficit de gestes. Même avec assez d’arrêts, une mesure absente ou une saturation moteur peut empêcher l’enregistrement.
+- **Contrôle des mesures** précise le vol concerné lorsque la marge moteur, l’erreur de suivi, le bruit D ou le rebond font défaut.
+
+Le contrôle ne réserve aucun fichier et ne fixe pas le seuil du dossier. Cliquez sur **Retour aux essais**, puis sur **Analyser et enregistrer la paire** pour recalculer et enregistrer les mesures.
 
 ## Essayer la RC2
 

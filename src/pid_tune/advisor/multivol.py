@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from math import isfinite
 from statistics import median
 
-from ..analysis.before_after import compare
+from ..analysis.before_after import NoMatchedStops, compare
 from ..analysis.chain import chain
 from ..analysis.configuration import settings
 from ..blackbox.settings import AXES
@@ -117,22 +117,35 @@ def reviewed_trial(
 def paired_measures(cache, sessions, axis, minimum_pairs, cancelled):
     """Same paired metrics for repeatability and single-change trials."""
     result = compare(cache, sessions, axis, cancelled=cancelled, margins=True)
+    return result.count, checked_deltas(result, minimum_pairs)
+
+
+def checked_deltas(result, minimum_pairs):
+    issues = []
     if result.count < minimum_pairs:
-        raise ValueError(f"{result.count} gestes appariés sur {minimum_pairs} requis.")
+        issues.append(f"{result.count} gestes appariés sur {minimum_pairs} requis.")
+    before, after = zip(*result.pairs, strict=True)
+    for name, side in (("Premier vol", before), ("Second vol", after)):
+        missing = [
+            label
+            for field, label in (
+                ("margin", "marge moteur"),
+                ("error", "erreur de suivi"),
+                ("noise", "bruit D"),
+                ("inverse_dps", "rebond"),
+            )
+            if any((v := getattr(s, field)) is None or not isfinite(v) for s in side)
+        ]
+        if missing:
+            issues.append(f"{name} · mesures indisponibles ({', '.join(missing)}).")
+        if any(
+            s.margin is not None and isfinite(s.margin) and s.margin <= 0 for s in side
+        ):
+            issues.append(f"{name} · saturation moteur.")
+    if issues:
+        raise ValueError(" ".join(issues))
 
     def metrics(side):
-        if any(
-            s.margin is None
-            or not isfinite(s.margin)
-            or s.margin <= 0
-            or not isfinite(s.error)
-            or s.noise is None
-            or not isfinite(s.noise)
-            or s.inverse_dps is None
-            or not isfinite(s.inverse_dps)
-            for s in side
-        ):
-            raise ValueError("Mesure manquante ou saturation moteur.")
         return {
             "error_rms": median(s.error for s in side),
             "rebound": median(s.inverse_dps for s in side),
@@ -140,8 +153,36 @@ def paired_measures(cache, sessions, axis, minimum_pairs, cancelled):
             "margin_percent": min(s.margin for s in side),
         }
 
-    before, after = (metrics(side) for side in zip(*result.pairs, strict=True))
+    before, after = metrics(before), metrics(after)
     deltas = {k: float(after[k] - v) for k, v in before.items()}
     if not all(isfinite(v) for v in deltas.values()):
         raise ValueError("Écart non fini.")
-    return result.count, deltas
+    return deltas
+
+
+@dataclass(frozen=True)
+class Coverage:
+    axis: str
+    count: int | None
+    issue: str
+
+
+def coverage(cache, sessions, axes, minimum, cancelled=lambda: False):
+    """Report all requested axes, without exposing effect sizes or saving trials."""
+    rows = []
+    for axis in axes:
+        if cancelled():
+            raise InterruptedError
+        count = None
+        issue = ""
+        try:
+            result = compare(cache, sessions, axis, cancelled=cancelled, margins=True)
+            count = result.count
+            checked_deltas(result, minimum)
+        except NoMatchedStops as exc:
+            count = 0
+            issue = str(exc)
+        except ValueError as exc:
+            issue = str(exc)
+        rows.append(Coverage(axis, count, issue))
+    return tuple(rows)

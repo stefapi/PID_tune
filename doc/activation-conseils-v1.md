@@ -110,3 +110,9 @@ Quand chaque étape dispose de deux paires ou plus, un verdict changeant lors d�
 La recherche porte uniquement sur les sessions importées. Elle écarte le fichier de référence, les fichiers réservés et les vols non associés au même profil. Les contrôles portent sur le matériel, le firmware, la fréquence et les paramètres enregistrés. Pour une paire A/B, la valeur B sélectionnée dans le bilan limite la recherche à cette valeur exacte. En première calibration, sans valeur B connue, les changements isolés admissibles restent disponibles.
 
 L’ordre de l’import détermine la présélection, indépendamment des résultats mesurés. Le choix du premier vol exclut du second sélecteur toutes les sessions du même fichier. L’assistant vérifie la paire avant le transfert, puis à l’analyse. Le transfert seul n’écrit aucune mesure. Une alerte du bilan qui suspend les essais désactive la recherche guidée.
+
+### Contrôle préalable des gestes (1.1-V)
+
+La vérification reprend le même appariement des arrêts, les exclusions locales et les mêmes contrôles numériques que le calcul des écarts. Le tableau indique le nombre de correspondances et les motifs de refus, sans présenter les gains ou dégradations de la paire avant enregistrement. Il distingue l’absence de correspondance, une analyse indisponible, les mesures non finies ou absentes et une marge moteur nulle ou négative.
+
+Chaque axe requis est examiné même si un autre axe échoue au contrôle des mesures. Un excédent sur un axe ne compense aucun déficit sur les autres. Le résultat est temporaire. L’enregistrement réexamine les données et le protocole, sans réutiliser le résultat de la vérification.

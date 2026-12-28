@@ -16,6 +16,7 @@ from ..advisor.multivol import recorded_step
 from ..storage.profiles import live_flights
 from .analysis_dialog import AnalysisDialog, Worker
 from .before_after import ERRORS, number
+from .gesture_check import GestureCheck
 from .maneuvers import table
 from .navigation import caption
 from .repeatability import Balance
@@ -126,6 +127,10 @@ class Personal(AnalysisDialog):
         self.balance.clicked.connect(self.show_balance)
         actions.addWidget(self.balance)
         actions.addStretch()
+        self.preview = QPushButton("Vérifier les gestes")
+        self.preview.setEnabled(False)
+        self.preview.clicked.connect(self.show_preview)
+        actions.addWidget(self.preview)
         self.run = QPushButton("Analyser et enregistrer la paire")
         self.run.setObjectName("primary")
         self.run.setStyleSheet(
@@ -140,6 +145,19 @@ class Personal(AnalysisDialog):
         self.mode.currentChanged.connect(self.check)
         self.reload()
 
+    def show_preview(self):
+        self.check()
+        if not self.preview.isEnabled():
+            return
+        dialog = GestureCheck(self)
+        dialog.worker.start()
+        try:
+            dialog.exec()
+        finally:
+            dialog.worker.requestInterruption()
+            dialog.worker.wait()
+            dialog.deleteLater()
+
     def show_balance(self):
         dialog = Balance(self)
         if dialog.exec() and dialog.selection:
@@ -152,6 +170,7 @@ class Personal(AnalysisDialog):
         dialog.deleteLater()
 
     def reload(self):
+        self.preview.setEnabled(False)
         self.balance.setEnabled(False)
         self.book = None
         try:
@@ -240,6 +259,7 @@ class Personal(AnalysisDialog):
         self.check()
 
     def check(self):
+        self.preview.setEnabled(False)
         self.run.setEnabled(False)
         if not self.book or self.worker:
             return
@@ -271,6 +291,7 @@ class Personal(AnalysisDialog):
         self.message.setText(
             "Paire compatible avec les réglages enregistrés. Vérifiez que le matériel, les hélices et la batterie sont comparables."
         )
+        self.preview.setEnabled(True)
         self.run.setEnabled(True)
 
     def start(self):
@@ -282,6 +303,7 @@ class Personal(AnalysisDialog):
             self.minimum,
             self.mode,
             self.run,
+            self.preview,
             self.manage,
             self.balance,
         ):
