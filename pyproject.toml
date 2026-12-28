@@ -1,6 +1,6 @@
 [project]
 name = "pid-tune"
-version = "1.1.0.dev23"
+version = "1.1.0.dev24"
 description = "Offline analysis of Betaflight Blackbox flight logs"
 requires-python = ">=3.14,<3.15"
 dependencies = ["numpy>=2.3,<3", "pyarrow>=22,<25"]

@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (
 from ..advisor.multivol import coverage
 from ..analysis.witnesses import LIMITS
 from .analysis_dialog import AnalysisDialog, Worker
+from .gesture_overlay import GestureOverlay
 from .maneuvers import table
 from .navigation import caption
 from .stop_response import fill
@@ -114,6 +115,12 @@ class GestureCheck(AnalysisDialog):
         )
         actions = QHBoxLayout()
         actions.addStretch()
+        self.overlay = QPushButton("Comparer les gestes")
+        self.overlay.setObjectName("primary")
+        self.overlay.setEnabled(False)
+        self.overlay.clicked.connect(self.show_overlay)
+        self.details.cellDoubleClicked.connect(self.show_overlay)
+        actions.addWidget(self.overlay)
         self.close_button = QPushButton("Annuler")
         self.close_button.clicked.connect(self.reject)
         actions.addWidget(self.close_button)
@@ -194,7 +201,18 @@ class GestureCheck(AnalysisDialog):
         else:
             self.hint.setText("Aucun arrêt à afficher pour cette sélection.")
 
+    def show_overlay(self, *_):
+        if not self.overlay.isEnabled():
+            return
+        row = self.worker.result[self.grid.currentRow()]
+        dialog = GestureOverlay(self, row, self.shown[self.details.currentRow()])
+        dialog.exec()
+        dialog.deleteLater()
+
     def explain(self, index, *_):
+        self.overlay.setEnabled(
+            0 <= index < len(self.shown) and self.shown[index].stop is not None
+        )
         if not 0 <= index < len(self.shown):
             return
         d = self.shown[index]

@@ -2966,6 +2966,7 @@ def test_guided_comparison_real_stops(tmp_path, app):
     for side in (0, 1):
         chosen = [d for d in roll.details if d.side == side and not d.reasons]
         assert len(chosen) == 4
+        assert all(len(d.stop.inputs.series[0]) == 151 for d in chosen)
         assert all(
             any(
                 o.side != side and o.seconds == d.partner and o.partner == d.seconds

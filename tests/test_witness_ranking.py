@@ -292,3 +292,58 @@ def test_stop_audit_preserves_pairing_and_accounts_for_refusals(tmp_path):
     edges = ranked_edges(tmp_path, left, right, "roll", lambda: False, audit=audit)
     audit.finish(left, right, "roll", edges, set(), set(), {})
     assert audit.rows[0].reasons == ("mixed",)
+
+
+def test_gesture_overlay_selection_and_signed_profiles(monkeypatch):
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    widgets = pytest.importorskip("PySide6.QtWidgets")
+    from pid_tune.advisor.multivol import Coverage
+    from pid_tune.analysis.stop_audit import StopAudit
+    from pid_tune.desktop.gesture_overlay import GestureOverlay
+
+    app = widgets.QApplication.instance() or widgets.QApplication([])
+
+    def second(i):
+        return replace(stop(i), source=("B", 0))
+
+    a, b = stop(1), second(2)
+    c = replace(
+        second(3), identity=replace(second(3).identity, direction=-1), gas_mean=55
+    )
+    d = replace(second(4), inputs=Inputs(missing=("missing_roll",)))
+    audit = StopAudit()
+    audit.finish(
+        Pool({"first_us": 0}, (a,)),
+        Pool({"first_us": 0}, (b, c, d)),
+        "roll",
+        [],
+        {},
+        {},
+        {a.identity: b.identity},
+    )
+    row = Coverage("roll", 1, "", audit.rows)
+    dialog = GestureOverlay(None, row, row.details[0])
+    dialog.show()
+    app.processEvents()
+    assert dialog.choice.currentIndex() == 1 and "Paire retenue" in dialog.status.text()
+    assert "0,0 °/s" in dialog.values[4].text()
+    assert len(dialog.plot.lines) == 2
+    assert list(dialog.plot.lines[0].x[[0, -1]]) == [-150, 0]
+    dialog.choice.setCurrentIndex(2)
+    assert "manuelle" in dialog.status.text()
+    assert (
+        "Sens opposé" in dialog.reason.text() and "Écart de gaz" in dialog.reason.text()
+    )
+    assert dialog.plot.lines[1].rows[0][0] == -500
+    assert dialog.plot.lines[1].rows[1][0] == 25
+    dialog.choice.setCurrentIndex(3)
+    assert len(dialog.plot.lines) == 1 and "incomplètes" in dialog.reason.text()
+    dialog.choice.setCurrentIndex(0)
+    assert all(v.text() == "—" for v in dialog.values)
+    dialog.close()
+    reverse = GestureOverlay(None, row, row.details[1])
+    assert "Paire retenue" in reverse.status.text()
+    reverse.close()
+    solo = GestureOverlay(None, replace(row, details=(row.details[0],)), row.details[0])
+    assert not solo.choice.isEnabled() and len(solo.plot.lines) == 1
+    solo.close()

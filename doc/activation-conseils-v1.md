@@ -122,3 +122,9 @@ Chaque axe requis est examiné même si un autre axe échoue au contrôle des me
 Le contrôle facultatif conserve les motifs produits par le classement existant et les associations finales. Il ne modifie ni les seuils ni l’ordre de sélection. Les motifs de refus affichés pour un arrêt sans candidat compatible sont ceux qui sont communs à toutes les comparaisons du même axe avec des arrêts non exclus. Si leur intersection est vide, le tableau signale que les critères varient selon le geste comparé.
 
 Les arrêts compatibles mais non retenus distinguent une fenêtre de réponse inutilisable, des fenêtres inutilisables dans l’autre journal et des correspondances déjà attribuées. Les heures sont relatives à chaque session. Le détail reste en mémoire pendant la vérification et n’ajoute aucune donnée au dossier de calibration.
+
+### Superposition des gestes (1.1-X)
+
+Le détail temporaire conserve les entrées de commande de chaque arrêt pendant la vérification. La vue réutilise la grille de classement de −150 à 0 ms inclus, au pas de 1 ms. Elle restitue le signe de la consigne principale, sans étirer la durée du geste. L’écart RMS affiché est la racine de la moyenne des carrés des différences entre les 151 consignes signées. Si un profil manque, sa courbe et l’écart RMS restent indisponibles.
+
+La comparaison libre utilise les critères d’entrée existants. Seule la correspondance issue de l’appariement réel porte la mention « Paire retenue ». La comparaison libre ne refait pas l’attribution des gestes, ne lève aucune exclusion et n’intervient pas dans la qualification des réglages.

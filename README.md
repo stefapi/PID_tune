@@ -4,7 +4,7 @@ PID Tune importe des journaux Blackbox Betaflight dans une application de bureau
 
 **1.0.0rc2 · Synthèse et validation (1.0-D)** — [Notes de version](HISTORY.md) · [Recette Linux hors ligne](doc/qualification.md#recette-linux-de-la-100rc2)
 
-## 1.1 en développement · Parcours guidé (1.1-A à 1.1-W)
+## 1.1 en développement · Parcours guidé (1.1-A à 1.1-X)
 
 Lancez `./run.sh` ou `./run.sh --gui data/blackbox/chirp/8.bbl`. Le **mode guidé** démarre par défaut. Importez un fichier avec **Ctrl+O** ou par glisser-déposer. **Mes vols** permet de choisir une autre session du dernier import, y compris un fichier en erreur. La barre latérale se réduit aux icônes sous 1 050 pixels de largeur.
 
@@ -234,6 +234,14 @@ Dans **Réglages → Calibration personnelle → Vérifier les gestes**, cliquez
 Chaque paire apparaît sur deux lignes, une par vol. La colonne de droite donne le temps de l’arrêt correspondant dans l’autre vol. Le compteur du haut compte chaque paire une seule fois.
 
 Sélectionnez un arrêt sans correspondance pour lire le conseil associé. Deux gestes peuvent être proches et rester inutilisables si la réponse est incomplète ou si un autre arrêt a déjà mobilisé la seule correspondance disponible. Les mesures de bruit et de marge moteur sont contrôlées séparément dans le tableau du haut.
+
+### Comparer les commandes avant l’arrêt (1.1-X)
+
+Dans **Réglages → Calibration personnelle → Vérifier les gestes**, double-cliquez sur un arrêt ou sélectionnez **Comparer les gestes**. La courbe orange continue correspond au premier vol et la courbe verte en pointillés au second. Les deux commandes sont alignées sur l’arrêt à 0 ms. Le signe indique le sens du mouvement.
+
+Pour un arrêt apparié, la fenêtre ouvre directement la correspondance retenue. Vous pouvez choisir un autre arrêt du même axe dans la liste. Le bandeau indique alors **Comparaison manuelle**. Ce choix temporaire ne remplace aucune paire.
+
+Le panneau de droite compare le pic, la durée, les gaz moyens et leur régime. Deux gestes de même pic et de même durée peuvent avoir des relâchements différents. L’écart RMS mesure la différence entre les deux courbes de consigne sur les 150 ms affichées. Il ne mesure pas l’erreur de suivi du drone et ne définit aucun seuil de réglage.
 
 ## Essayer la RC2
 

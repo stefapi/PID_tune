@@ -1,6 +1,8 @@
-"""Explain the existing one-to-one pairing without retaining signals or scores."""
+"""Explain the existing one-to-one pairing using only pre-stop inputs."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+
+from .witnesses import Stop
 
 
 @dataclass(frozen=True)
@@ -12,6 +14,7 @@ class StopDetail:
     gas: float | None
     reasons: tuple[str, ...]
     partner: float | None
+    stop: Stop | None = field(default=None, repr=False, compare=False)
 
 
 class StopAudit:
@@ -73,6 +76,7 @@ class StopAudit:
                         stop.gas_mean,
                         reasons,
                         partner,
+                        stop,
                     )
                 )
         self.rows = tuple(rows)
