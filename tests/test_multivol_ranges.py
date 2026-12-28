@@ -256,5 +256,80 @@ def test_personal_dialog_progress(tmp_path, monkeypatch):
         assert dialog.grid.rowCount() == i + 1
         assert not dialog.minimum.isEnabled()
     assert "collectées" in dialog.progress.text()
+    from pid_tune.desktop.repeatability import Balance
+
+    assert dialog.balance.isEnabled()
+    dialog.book = replace(
+        dialog.book, entries=(*dialog.book.entries, observation("calibration", 28))
+    )
+    balance = Balance(dialog)
+    assert balance.choice.currentData() == 27
+    assert balance.grid.rowCount() == 4
+    assert "non reproduit" in balance.verdict.text()
+    balance.choice.setCurrentIndex(1)
+    assert "incomplet" in balance.verdict.text()
+    assert "validation" in balance.next_step.text()
+    balance.close()
     dialog.close()
     view.close()
+
+
+def observation(role, value=27, **changes):
+    return {
+        "role": role,
+        "value": value,
+        "results": {
+            axis: {"deltas": dict.fromkeys(gains.GUARDS, 0.0) | changes}
+            for axis in AXES
+        },
+    }
+
+
+def test_review_by_value_and_independent_pair(tmp_path):
+    from pid_tune.advisor.personal import read_book
+    from pid_tune.advisor.repeatability import review
+
+    book = read_book(tmp_path, personal_sessions(tmp_path)[0], "D", "roll")
+    aa = observation("repeat", 26, rebound=-2, margin_percent=1)
+    ab = observation("calibration", rebound=-4, margin_percent=3)
+    check = observation("validation", rebound=-3, margin_percent=-1)
+    other = observation("validation", 28, rebound=5)
+    book = replace(book, entries=(aa, ab, other))
+    assert review(book, 27).status == "missing"
+    book = replace(book, entries=(*book.entries, check))
+    result = review(book, 27)
+    assert result.status == "repeated" and result.counts == (1, 1, 1)
+    assert result.rows[0].metric == "rebound" and result.rows[0].spread == 2
+    assert review(book, 28).status == "adverse"
+    for extra, status in (
+        (observation("repeat", 26, rebound=3), "uncertain"),
+        (observation("validation", rebound=-2), "uncertain"),
+        (observation("calibration", rebound=-5, margin_percent=-1.1), "adverse"),
+        (observation("validation", rebound=-3, d_power=1), "adverse"),
+    ):
+        assert (
+            review(replace(book, entries=(*book.entries, extra)), 27).status == status
+        )
+
+
+def test_review_filter_checks_every_axis(tmp_path):
+    from pid_tune.advisor.personal import read_book
+    from pid_tune.advisor.repeatability import review
+
+    sessions = personal_sessions(tmp_path)
+    book = read_book(tmp_path, sessions[0], "dterm_lpf2", "roll")
+    check = observation("validation", 119, d_power=-1)
+    book = replace(
+        book,
+        entries=(
+            observation("repeat", 120),
+            observation("calibration", 119, d_power=-2),
+            check,
+        ),
+    )
+    assert review(book, 119).status == "repeated"
+    check["results"]["yaw"]["deltas"]["d_power"] = 0
+    assert review(book, 119).status == "uncertain"
+    check["results"]["yaw"]["deltas"]["error_rms"] = 1
+    assert review(book, 119).status == "adverse"
+    assert review(replace(book, entries=book.entries[1:]), 119).status == "missing"

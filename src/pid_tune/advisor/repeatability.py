@@ -1,0 +1,90 @@
+"""Descriptive comparisons of file pairs. No inference or tuning authority."""
+
+from dataclasses import dataclass
+from math import isfinite
+
+from .gains import GUARDS, KEYS, TARGET
+from .personal import ROLES, Book
+
+
+@dataclass(frozen=True)
+class Comparison:
+    axis: str
+    metric: str
+    primary: bool
+    spread: float | None
+    calibration: tuple[float, ...]
+    validation: tuple[float, ...]
+    status: str
+
+
+@dataclass(frozen=True)
+class Review:
+    counts: tuple[int, ...]
+    rows: tuple[Comparison, ...]
+    status: str
+
+
+def classify(spread, calibration, validation, metric):
+    if spread is None:
+        return "missing"
+    sign = 1 if metric == "margin_percent" else -1
+    gains = [sign * d for d in calibration + validation]
+    if any(g < -spread for g in gains):
+        return "adverse"
+    if not calibration or not validation:
+        return "missing"
+    if min(gains) > spread:
+        return "repeated"
+    return "mixed" if max(gains) > spread else "within"
+
+
+def review(book: Book, value: int | None) -> Review:
+    target = (
+        "d_power"
+        if book.key.endswith("_static_hz")
+        else next(
+            TARGET[k]
+            for k in ("P", "D", "D Max")
+            if KEYS[k].format(axis=book.axes[0]) == book.key
+        )
+    )
+    groups = [
+        [
+            e
+            for e in book.entries
+            if e["role"] == role and (role == "repeat" or e["value"] == value)
+        ]
+        for role in ROLES
+    ]
+    rows = []
+    for axis in book.axes:
+        for metric in sorted(GUARDS, key=lambda k: k != target):
+            aa, ab, check = (
+                tuple(e["results"][axis]["deltas"][metric] for e in group)
+                for group in groups
+            )
+            if not all(isfinite(d) for d in aa + ab + check):
+                raise ValueError("Mesure de calibration non finie.")
+            spread = max(map(abs, aa), default=None)
+            rows.append(
+                Comparison(
+                    axis,
+                    metric,
+                    metric == target,
+                    spread,
+                    ab,
+                    check,
+                    classify(spread, ab, check, metric),
+                )
+            )
+    counts = tuple(map(len, groups))
+    if any(r.status == "adverse" for r in rows):
+        status = "adverse"
+    elif not all(counts):
+        status = "missing"
+    elif all(r.status == "repeated" for r in rows if r.primary):
+        status = "repeated"
+    else:
+        status = "uncertain"
+    return Review(counts, tuple(rows), status)

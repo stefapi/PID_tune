@@ -4,7 +4,7 @@ PID Tune importe des journaux Blackbox Betaflight dans une application de bureau
 
 **1.0.0rc2 · Synthèse et validation (1.0-D)** — [Notes de version](HISTORY.md) · [Recette Linux hors ligne](doc/qualification.md#recette-linux-de-la-100rc2)
 
-## 1.1 en développement · Parcours guidé (1.1-A à 1.1-Q)
+## 1.1 en développement · Parcours guidé (1.1-A à 1.1-R)
 
 Lancez `./run.sh` ou `./run.sh --gui data/blackbox/chirp/8.bbl`. Le **mode guidé** démarre par défaut. Importez un fichier avec **Ctrl+O** ou par glisser-déposer. **Mes vols** permet de choisir une autre session du dernier import, y compris un fichier en erreur. La barre latérale se réduit aux icônes sous 1 050 pixels de largeur.
 
@@ -180,6 +180,16 @@ Dans **Mes drones**, associez les vols au même profil. Sélectionnez votre vol 
 Chaque paire exige par défaut cinq gestes appariés par axe, sur les trois axes pour un filtre commun. Le seuil est modifiable jusqu’au premier enregistrement. Vérifiez aussi les conditions de vol et le matériel. L’assistant affiche les écarts du second vol par rapport au premier, y compris les dégradations.
 
 Pour reprendre après un autre import, ouvrez le même journal de référence avec les nouveaux fichiers et sélectionnez la même session et le même réglage. Les paires restent sur cet ordinateur. Une modification des associations ou des exclusions peut écarter une paire. Ses fichiers restent réservés dans ce dossier. La collecte ne déclenche aucune recommandation automatique.
+
+### Bilan de calibration (1.1-R)
+
+Ouvrez **Réglages → Calibration personnelle → Bilan de calibration** et choisissez une valeur B observée. Le bilan compare séparément chaque axe et chaque mesure. La colonne A/A donne le plus grand écart absolu observé à réglages constants. Les deux colonnes A/B montrent les écarts signés entre les vols, du minimum au maximum.
+
+- **Gain reproduit** signifie que chaque essai de calibration et de validation dépasse le repère A/A dans le sens favorable. Le critère principal est l’erreur RMS pour P, le rebond pour D et D Max, la puissance D pour les filtres statiques sur les trois axes.
+- **Dégradation** signale qu’au moins un essai dépasse ce repère dans le sens défavorable, y compris sur une autre mesure. Les axes concernés apparaissent en premier. La marge moteur est la seule mesure pour laquelle une hausse est favorable.
+- **À compléter** indique qu’une étape manque. Ajoutez la paire demandée dans l’assistant. Une seule répétition A/A donne un repère fragile.
+
+Ce bilan descriptif ne détermine ni la meilleure valeur ni la signification statistique des écarts. Il ne modifie aucune cible de l’Advisor.
 
 ## Essayer la RC2
 

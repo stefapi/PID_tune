@@ -2959,6 +2959,13 @@ def test_guided_comparison_real_stops(tmp_path, app):
     assert assistant.book.reference.key == source(w.entries[0])
     assert len(assistant.flights) == 1 and not assistant.run.isEnabled()
     assert "Ctrl+O" in assistant.message.text()
+    from pid_tune.desktop.repeatability import Balance
+
+    balance = Balance(assistant)
+    assert not balance.choice.isEnabled()
+    assert "incomplet" in balance.verdict.text()
+    assert "deux vols" in balance.next_step.text()
+    balance.close()
     assistant.close()
     dialog = Trends(history, w.guided_settings)
     dialog.worker.start()

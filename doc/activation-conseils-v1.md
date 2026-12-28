@@ -84,3 +84,9 @@ Le registre `filters.QUALIFIED` est indexé par signature, paramètre et axe. Ch
 L’assistant de Réglages conserve dans la base locale des profils les essais A/A, A/B et leur reproduction indépendante. Le dossier distingue le profil, sa révision, le fichier et la session de référence, la configuration et le paramètre. Le premier enregistrement fixe le seuil de gestes appariés. Les filtres communs exigent des mesures complètes sur les trois axes avant enregistrement.
 
 La validation désigne ici la collecte sur de nouveaux fichiers. Elle ne démontre ni que les écarts dépassent la variabilité naturelle, ni qu’un changement est bénéfique. Les mesures de rebond, d’erreur RMS, de puissance D et de marge moteur restent disponibles pour examen, quel que soit leur signe. Le registre de règles qualifiées reste indépendant.
+
+### Lecture des écarts personnels (1.1-R)
+
+Pour chaque mesure et chaque axe, le repère est le maximum des valeurs absolues des écarts A/A retenus. Les essais A/B sont regroupés par valeur B exacte et par rôle. Chaque paire compte une fois, quel que soit le nombre de gestes appariés. Une égalité au repère reste dans la variation observée. Une amélioration doit le dépasser strictement dans tous les essais des deux rôles sur chaque axe requis. Un seul dépassement défavorable sur une mesure surveillée est prioritaire. Les paires écartées ne participent à aucun calcul.
+
+Le maximum observé dépend de la taille de l’échantillon et des valeurs extrêmes. Un repère nul ne garantit aucune précision instrumentale. Il ne s’agit ni d’un intervalle de confiance ni d’un seuil minimal d’intérêt pratique. Le bilan est recalculé à partir du dossier local et reste indépendant des règles qualifiées.

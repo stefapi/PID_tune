@@ -18,6 +18,7 @@ from .analysis_dialog import AnalysisDialog, Worker
 from .before_after import ERRORS, number
 from .maneuvers import table
 from .navigation import caption
+from .repeatability import Balance
 from .stop_response import fill
 from .welcome import paragraph
 from .witnesses import AXIS_NAMES
@@ -49,7 +50,8 @@ class Personal(AnalysisDialog):
         scope = (
             "Trois axes" if self.setting in personal.STAGES else AXIS_NAMES[self.axis]
         )
-        layout.addWidget(caption(f"{row.label} · {scope} · {row.current}", "cardTitle"))
+        self.scope = caption(f"{row.label} · {scope} · {row.current}", "cardTitle")
+        layout.addWidget(self.scope)
         layout.addWidget(
             paragraph(
                 f"Référence · {self.session['file']} · Session {self.session['index']}   —   Ce fichier reste hors des essais."
@@ -120,6 +122,9 @@ class Personal(AnalysisDialog):
         self.manage = QPushButton("Mes drones")
         self.manage.clicked.connect(lambda: self.done(2))
         actions.addWidget(self.manage)
+        self.balance = QPushButton("Bilan de calibration")
+        self.balance.clicked.connect(self.show_balance)
+        actions.addWidget(self.balance)
         actions.addStretch()
         self.run = QPushButton("Analyser et enregistrer la paire")
         self.run.setObjectName("primary")
@@ -135,7 +140,13 @@ class Personal(AnalysisDialog):
         self.mode.currentChanged.connect(self.check)
         self.reload()
 
+    def show_balance(self):
+        dialog = Balance(self)
+        dialog.exec()
+        dialog.deleteLater()
+
     def reload(self):
+        self.balance.setEnabled(False)
         self.book = None
         try:
             self.book = personal.read_book(
@@ -150,6 +161,7 @@ class Personal(AnalysisDialog):
                 "Ouvrez Mes drones pour vérifier les associations, puis revenez dans Calibration personnelle."
             )
             return
+        self.balance.setEnabled(True)
         book = self.book
         self.flights = [
             f for f in live if f.uid == book.reference.uid and f.key[0] not in book.used
@@ -214,7 +226,7 @@ class Personal(AnalysisDialog):
         elif not cal:
             text = "Prochaine étape · Mesurer un changement isolé A/B"
         else:
-            text = "Paires collectées · Dossier à examiner avant toute conclusion"
+            text = "Paires collectées · Ouvrez le bilan de calibration pour comparer les écarts"
         if book.stale:
             text += f" · {book.stale} paire(s) écartée(s) après modification du profil ou des exclusions"
         self.progress.setText(text)
@@ -258,7 +270,14 @@ class Personal(AnalysisDialog):
         self.check()
         if not self.run.isEnabled():
             return
-        for widget in (*self.pickers, self.minimum, self.mode, self.run, self.manage):
+        for widget in (
+            *self.pickers,
+            self.minimum,
+            self.mode,
+            self.run,
+            self.manage,
+            self.balance,
+        ):
             widget.setEnabled(False)
         self.message.setText("Appariement des arrêts et contrôle des marges moteur…")
         self.close_button.setText("Annuler")
@@ -282,7 +301,7 @@ class Personal(AnalysisDialog):
             self.reject()
             return
         self.close_button.setText("Fermer")
-        for widget in (*self.pickers, self.mode, self.manage):
+        for widget in (*self.pickers, self.mode, self.manage, self.balance):
             widget.setEnabled(True)
         self.minimum.setEnabled(not self.book.minimum)
         self.check()
