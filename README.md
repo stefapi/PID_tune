@@ -6,7 +6,16 @@ PID Tune is an offline desktop app for Linux and Windows. It compares the rotati
 
 Start with an ordinary Acro flight. You can also analyze **CHIRP** frequency sweeps. All processing happens on your computer, with the drone disconnected.
 
-[**Version 1.1**](HISTORY.md#11) · [Quick start](#quick-start) · [First flight](#analyze-your-first-flight) · [Betaflight tools](#betaflight-tools) · [User guide](GUIDE.md)
+## Download PID Tune v1.1.0
+
+| Platform | Direct download | How to run |
+| --- | --- | --- |
+| Windows x64 | [PIDTune.exe](https://github.com/stefapi/PID_tune/releases/download/v1.1.0/PIDTune.exe) | Double-click `PIDTune.exe`. |
+| Linux x86-64 | [PIDTune](https://github.com/stefapi/PID_tune/releases/download/v1.1.0/PIDTune) | In the download folder, run `chmod +x PIDTune`, then `./PIDTune`. |
+
+Both executables include Python, Qt, and the Blackbox decoder.
+
+[Release notes](https://github.com/stefapi/PID_tune/releases/tag/v1.1.0) · [SHA-256 checksums](https://github.com/stefapi/PID_tune/releases/download/v1.1.0/SHA256SUMS) · [Quick start](#quick-start) · [First flight](#analyze-your-first-flight) · [Betaflight tools](#betaflight-tools) · [User guide](GUIDE.md)
 
 ![AOS Mini flight overview highlighting vibrations linked to motor speed and a list of checks](assets/screenshots/summary.png)
 
@@ -22,7 +31,7 @@ Start with an ordinary Acro flight. You can also analyze **CHIRP** frequency swe
 
 ## Quick start
 
-If you have a packaged build, launch **PIDTune.exe** on Windows x64 or **PIDTune** on Linux x86-64. Both include Python, Qt, and the log decoder. The repository contains the source code and build scripts. See [Building on Windows](GUIDE.md#build-on-windows) or [Building on Linux](GUIDE.md#build-on-linux) to create an executable.
+Launch the [downloaded executable](#download-pid-tune-v110) and press **Ctrl+O** to open a Blackbox log. Press **F2** for the offline guide.
 
 ### Run from source
 
@@ -43,6 +52,8 @@ uv run --locked --extra desktop pid-tune-gui --lang en data/blackbox/chirp/20250
 ```
 
 The interface supports 11 languages. To save a language preference, select the language code in the top bar and restart the app. Press **F2** for the offline guide.
+
+To build your own executable, see [Building on Windows](GUIDE.md#build-on-windows) or [Building on Linux](GUIDE.md#build-on-linux).
 
 ## Analyze your first flight
 
