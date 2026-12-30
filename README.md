@@ -1,10 +1,10 @@
 # pid_tune
 
-PID Tune importe des journaux Blackbox Betaflight dans une application de bureau Qt sous Linux et Windows ou en ligne de commande. Orangebox décode les vols localement. Le rapport JSON détaille les sessions, les champs disponibles, la cadence, les lacunes temporelles et les balayages CHIRP détectés. Le Tuning Advisor hiérarchise les vérifications dans le bureau et dans le rapport CLI. Les directions de réglage restent désactivées.
+PID Tune importe des journaux Blackbox Betaflight dans une application de bureau Qt sous Linux et Windows ou en ligne de commande. Orangebox décode les vols localement. Le rapport JSON détaille les sessions, les champs disponibles, la cadence, les lacunes temporelles et les balayages CHIRP détectés. Le Tuning Advisor hiérarchise les vérifications dans le bureau et dans le rapport CLI. Des pistes de réglage chiffrées à faible confiance sont affichées séparément des propositions qualifiées.
 
 **1.0.0rc2 · Synthèse et validation (1.0-D)** — [Notes de version](HISTORY.md) · [Recette Linux hors ligne](doc/qualification.md#recette-linux-de-la-100rc2)
 
-## 1.1 en développement · Parcours guidé (1.1-A à 1.1-X)
+## 1.1 en développement · Parcours guidé (1.1-A à 1.1-Y)
 
 Lancez `./run.sh` ou `./run.sh --gui data/blackbox/chirp/8.bbl`. Le **mode guidé** démarre par défaut. Importez un fichier avec **Ctrl+O** ou par glisser-déposer. **Mes vols** permet de choisir une autre session du dernier import, y compris un fichier en erreur. La barre latérale se réduit aux icônes sous 1 050 pixels de largeur.
 
@@ -16,6 +16,12 @@ Lancez `./run.sh` ou `./run.sh --gui data/blackbox/chirp/8.bbl`. Le **mode guid�
 | Avant / Après | Préparer une fiche de référence ou comparer deux sessions exploitables du même import. |
 
 **Mode expert** affiche les onglets techniques et la liste des sessions. Une commande qui ouvre une vue technique, par exemple **Alt+2** pour les courbes, active également ce mode. **Revenir au mode guidé** conserve la session. Les raccourcis **F1** et **F2** ouvrent respectivement les accès rapides et le guide.
+
+### Suggestions de faible confiance (1.1.0.dev26)
+
+Dans **Réglages → PID et Feedforward** ou **Filtres et RPM**, sélectionnez une valeur orange pour lire le motif, la variation et les compromis. **Préparer le prochain vol** reprend la mention de confiance. Vérifiez les alertes, sauvegardez le profil et comparez un seul changement à la fois. Une suggestion ne commande aucune écriture dans Betaflight.
+
+Ces pistes utilisent des pas heuristiques de baisse, sans estimation de probabilité de réussite. Elles couvrent P en présence de rebond, I pour certaines reprises des gaz, D pour des vibrations sans alerte de rebond, et les passe-bas PT statiques pour les pics mécaniques. Les fréquences affichées s’appliquent aux trois axes. Deux lignes orange sont des alternatives indépendantes. Les mesures manquantes, les filtres dynamiques et les paramètres désactivés ne donnent pas lieu à une valeur inventée.
 
 ### Premier vol
 
@@ -47,7 +53,7 @@ Le sélecteur classe les contrôles visibles du vol par priorité et par axe. Le
 
 - **Arrêts** — chaque barre représente un arrêt complet. Les barres orange signalent la présence du critère. Cliquez sur une barre ou sélectionnez un instant pour changer de passage. Le premier arrêt est celui choisi comme exemple par l’Advisor. Le graphique compare la consigne au gyroscope ou montre les extrêmes des commandes moteur.
 - **Vibrations et filtres** — le spectre affiche une fenêtre représentative du pic lié au régime. Le retard et l’atténuation utilisent les fréquences évaluables. La proportion affichée concerne des plages de régime ou des fréquences, jamais une probabilité de panne.
-- **Réglage Betaflight** — la valeur actuelle vient de l’en-tête du journal. Une cible de gain nécessite une proposition qualifiée pour ce paramètre et cette valeur. Les contrôles bloqués renvoient à leurs prérequis. **Voir les réglages concernés** sélectionne le paramètre principal dans la table du journal.
+- **Réglage Betaflight** — la valeur actuelle vient de l’en-tête du journal. Un gain proposé à faible confiance porte une mention explicite. Les contrôles bloqués renvoient à leurs prérequis. **Voir les réglages concernés** sélectionne le paramètre principal dans la table du journal.
 
 **Voir les preuves** ouvre le détail technique du contrôle et conserve l’arrêt choisi. **Alt+7** conserve l’accès direct à l’Advisor détaillé, notamment depuis une sélection en mode expert. Aucune commande n’est envoyée au drone.
 
@@ -56,7 +62,7 @@ Le sélecteur classe les contrôles visibles du vol par priorité et par axe. Le
 Choisissez **PID et Feedforward**, **Filtres et RPM** ou **Gaz et moteurs**, puis l’axe à examiner. La fiche de la ligne sélectionnée explique le rôle du réglage, la décision et la prochaine vérification. Pour les réglages communs aux trois axes, l’axe sélectionne les observations du diagnostic. Le mode expert conserve la table brute du journal.
 
 - **Actuel** reprend les paramètres du journal. Un tiret signale une valeur manquante ou inexploitable. Le ralenti dynamique est exprimé en tours par minute.
-- **Cible** reste vide (—) tant que l’Advisor ne valide aucun essai pour ce gain, cet axe et cette valeur actuelle. Une proposition qualifiée indique la plage et la variation du premier essai. Les simulations des filtres ne fournissent aucune cible.
+- **Cible** présente la valeur indicative en orange avec la mention **Confiance faible**, ou la plage qualifiée en vert. Un tiret signifie que l’Advisor ne propose aucune valeur.
 - **Bloqué** indique les contrôles à examiner en premier. **Voir le diagnostic associé** revient au contrôle lorsqu’il est disponible. **Préparer le prochain vol** crée un plan pour la ligne sélectionnée.
 
 ### Avant / Après (1.1-F)
@@ -95,7 +101,7 @@ Dans **Avant / Après**, choisissez les courbes médianes ou une paire d’arrê
 
 ### Préparer le prochain vol (1.1-I)
 
-Dans **Réglages**, sélectionnez une ligne et un axe, puis **Préparer le prochain vol**. Le plan résume la décision, les vérifications avant le départ, les gestes à enregistrer et les mesures à comparer au retour. En l’absence de cible validée, il propose de conserver les réglages. Pour un gain qualifié, il reprend la plage et le premier essai du Tuning Advisor.
+Dans **Réglages**, sélectionnez une ligne et un axe, puis **Préparer le prochain vol**. Le plan résume la décision, les vérifications avant le départ, les gestes à enregistrer et les mesures à comparer au retour. Le plan rappelle le niveau de confiance et les contrôles prioritaires. En l’absence de suggestion, il propose de conserver les réglages. Pour un gain qualifié, il reprend la plage et le premier essai du Tuning Advisor.
 
 - **Copier le plan** place le texte dans le presse-papiers, avec le nom du fichier et le numéro de session. Le logiciel ne modifie aucun réglage du drone.
 - **Ouvrir les fiches** présélectionne le contrôle indiqué et l’axe quand une vérification est disponible. Un prérequis peut être prioritaire sur le gain choisi. L’enregistrement de la fiche reste manuel.
@@ -166,7 +172,7 @@ Dans **Réglages → Historique du réglage → Tendances multivols → Fourchet
 
 - Les répétitions à réglages enregistrés identiques permettent de lire le minimum et le maximum des rebonds médians par fichier sur les gestes communs. Cette étendue décrit les vols examinés. Les sessions du même fichier ne fournissent pas de répétitions indépendantes.
 - Une valeur isolée signifie que seul ce paramètre diffère parmi les réglages enregistrés et comparables. Le matériel non renseigné et les options absentes du journal restent à vérifier. Le vol actif sert de référence visuelle et ne participe pas aux essais de validation.
-- Pour les filtres PT statiques, la plage de simulation limite le retard supplémentaire à 0,1 ms et la perte d’atténuation à 0,5 dB. Seule une calibration contrôlée et confirmée sur les trois axes peut fournir une cible en Hz.
+- Pour les filtres PT statiques, la plage de simulation limite le retard supplémentaire à 0,1 ms et la perte d’atténuation à 0,5 dB. Seule une calibration contrôlée et confirmée sur les trois axes peut fournir une cible validée en Hz.
 - Les registres de calibration livrés sont vides. Les imports locaux ne les alimentent pas. Une valeur observée, même répétée, ne suffit pas à autoriser un essai.
 
 ### Calibration personnelle (1.1-Q)
@@ -242,6 +248,14 @@ Dans **Réglages → Calibration personnelle → Vérifier les gestes**, double-
 Pour un arrêt apparié, la fenêtre ouvre directement la correspondance retenue. Vous pouvez choisir un autre arrêt du même axe dans la liste. Le bandeau indique alors **Comparaison manuelle**. Ce choix temporaire ne remplace aucune paire.
 
 Le panneau de droite compare le pic, la durée, les gaz moyens et leur régime. Deux gestes de même pic et de même durée peuvent avoir des relâchements différents. L’écart RMS mesure la différence entre les deux courbes de consigne sur les 150 ms affichées. Il ne mesure pas l’erreur de suivi du drone et ne définit aucun seuil de réglage.
+
+### Lire le retour au neutre (1.1-Y)
+
+Dans **Réglages → Calibration personnelle → Vérifier les gestes → Comparer les gestes**, les cercles repèrent le passage à 50 % du pic propre à chaque consigne. Les deux courbes sont alignées sur leur entrée dans la zone neutre, au temps zéro. Une valeur de −65 ms indique que la consigne a franchi la moitié de son pic 65 ms avant cette entrée.
+
+La durée de 80 à 20 % décrit la rapidité de la descente. Deux gestes peuvent avoir des durées voisines et franchir le mi-pic à des instants différents. Le résumé compare ces instants uniquement pour deux mouvements de même sens. Un tiret indique un passage absent, ambigu ou impossible à mesurer dans la fenêtre.
+
+Ces repères décrivent la commande enregistrée. Ils ne mesurent ni le retard du gyroscope ni la réponse des PID et ne changent pas les paires retenues.
 
 ## Essayer la RC2
 

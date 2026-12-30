@@ -128,3 +128,20 @@ Les arrêts compatibles mais non retenus distinguent une fenêtre de réponse in
 Le détail temporaire conserve les entrées de commande de chaque arrêt pendant la vérification. La vue réutilise la grille de classement de −150 à 0 ms inclus, au pas de 1 ms. Elle restitue le signe de la consigne principale, sans étirer la durée du geste. L’écart RMS affiché est la racine de la moyenne des carrés des différences entre les 151 consignes signées. Si un profil manque, sa courbe et l’écart RMS restent indisponibles.
 
 La comparaison libre utilise les critères d’entrée existants. Seule la correspondance issue de l’appariement réel porte la mention « Paire retenue ». La comparaison libre ne refait pas l’attribution des gestes, ne lève aucune exclusion et n’intervient pas dans la qualification des réglages.
+
+### Repères temporels de la consigne (1.1-Y)
+
+La consigne principale est orientée dans le sens du mouvement pour le calcul, puis affichée avec son signe d’origine. À partir du maximum de cette courbe sur la grille de 1 ms, chaque seuil vaut une fraction du pic de consigne détecté sur le journal. Le calcul interpole linéairement entre le dernier échantillon au-dessus du seuil et le premier à son niveau ou en dessous. Il exige un seul franchissement descendant et une fin de fenêtre au niveau du seuil ou en dessous. Il n’extrapole pas au-delà du neutre.
+
+Le mi-pic est disponible indépendamment des deux autres seuils. La durée de descente exige trois franchissements ordonnés à 80, 50 et 20 %. Les mesures au dixième de milliseconde sont des estimations interpolées. Pour deux gestes de même sens, un écart inférieur à un pas de grille est signalé sans désigner un vol plus précoce. Aucun seuil d’appariement ni critère d’activation de l’Advisor ne dépend de ces mesures.
+
+### Hypothèses numériques à faible confiance (1.1.0.dev26)
+
+L’Advisor conserve la synthèse des essais qualifiés et ajoute après cette synthèse une clé facultative `hypothesis` aux lignes de `plan.gains.rows` et de `plan.filters.stages`. Elle décrit le paramètre, les axes, la valeur actuelle, la valeur suggérée, le delta, l’unité, le motif et les observations utilisées. La confiance `low` est qualitative. Ce chemin n’alimente ni `proposal` ni les registres de calibration ni la validation automatique. Les alertes restent visibles, même lorsque la piste est chiffrée.
+
+Les pas sont des choix exploratoires propres à PID Tune. Le [guide Betaflight sur les PID](https://betaflight.com/docs/wiki/guides/current/PID-Tuning-Guide) explique les compromis entre correction, maintien, amortissement et bruit. Il ne valide pas les pas proposés ici.
+
+- P diminue si les arrêts présentent une alerte de rebond avec mesure disponible. I diminue si les reprises des gaz et les mesures de variation et de retour du terme I justifient d’examiner une accumulation. D diminue si un pic mécanique et une puissance D positive sont observés et que le contrôle des rebonds est explicitement favorable. Une puissance non nulle ne prouve pas un excès de bruit.
+- Pour chaque gain actif à partir de 20, le pas vaut 3 % arrondi à l’entier, au minimum un cran. Ce plancher de gain limite la taille relative d’un cran à 5 %. Les hausses et le D Max ne sont pas extrapolés.
+- Pour un passe-bas PT statique, le pas vaut 5 % arrondi en Hz, limité à la borne basse du simulateur. La réponse discrète de l’étage isolé donne la variation d’atténuation au pic de plus fort relief dans la bande. La variation de retard à 0 Hz reste limitée à 0,1 ms. Un filtre D nécessite aussi une mesure de puissance D sur l’axe du pic. Un pic au gyro brut peut déjà être atténué en aval.
+- Une horloge invalide, l’absence d’Acro libre, un firmware non pris en charge ou un conflit de synthèse empêchent ces propositions. Une piste n’est pas une preuve de cause. Examiner la mécanique et les limites moteur avant de modifier un paramètre.

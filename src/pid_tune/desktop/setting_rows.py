@@ -71,7 +71,13 @@ class Row:
     blockers: tuple[str, ...] = ()
 
     @property
+    def exploratory(self):
+        return self.decision == "Confiance faible"
+
+    @property
     def tone(self):
+        if self.exploratory:
+            return "warn"
         if self.target != "—":
             return "good"
         return "warn" if self.decision in ("À vérifier", "Bloqué") else "neutral"
@@ -103,6 +109,26 @@ def qualified(p, axis, row, *, shared=False):
     ):
         return proposal
     return None
+
+
+def low_trial(row, key, current, axes):
+    h = row.get("hypothesis")
+    if (
+        not h
+        or row.get("proposal")
+        or h.get("confidence") != "low"
+        or row.get("parameter") != key
+        or h.get("parameter") != key
+        or h.get("axes") != axes
+        or h.get("current") != current
+        or row.get("current") != current
+        or type(h.get("value")) is not int
+        or type(current) is not int
+        or not 0 < h["value"] < current
+        or h.get("delta") != h["value"] - current
+    ):
+        return None
+    return h
 
 
 def gains(session, plan, axis):
@@ -148,6 +174,29 @@ def gains(session, plan, axis):
         elif reason == "no_calibration":
             why = "Les mesures ne suffisent pas à valider une variation chiffrée pour ce gain."
         blockers = tuple(r["blocked_by"]) if reason == "blocked" else ()
+        if (
+            reason in ("blocked", "missing_guard", "no_calibration")
+            and key in ("P", "I", "D")
+            and p.state == "present"
+            and (h := low_trial(r, p.key, p.value, [axis]))
+        ):
+            decision = "Confiance faible"
+            target = str(h["value"])
+            e = h["evidence"]
+            if key == "P":
+                why = f"Rebond observé ({e['rebound']:.1f} °/s). Réduire P peut limiter le rebond, au prix d’un suivi moins vif."
+            elif key == "I":
+                why = f"Variation de I lors des reprises de gaz (indicateur I · {e['i_delta']:.1f}). Réduire I peut limiter son accumulation et affaiblir le maintien."
+            else:
+                why = f"Vibrations et puissance D mesurée ({e['d_power']:.2g}). Réduire D peut diminuer le bruit mais augmenter les rebonds."
+            why += f" Pas exploratoire de {h['delta']:+d}, sans calibration."
+            if blockers:
+                tip = (
+                    "Avant tout essai, vérifier "
+                    + ", ".join(name(k) for k in blockers)
+                    + ". "
+                    + GUIDE[key]
+                )
         yield Row(key, key, value(p), role, why, tip, decision, target, blockers)
 
 
@@ -205,6 +254,24 @@ def filters(session, plan, axis):
         elif reason == "simulation_only":
             decision = "Simulation"
             why = "La simulation estime l’effet d’une coupure. Elle ne valide aucune fréquence à essayer."
+        if (
+            stage
+            and stage.modeled
+            and reason == "simulation_only"
+            and reports[key].get("kind") == stage.kind
+            and reports[key].get("rate_hz") == stage.rate
+            and (
+                h := low_trial(reports[key], stage.sources[0], stage.cutoff, list(AXES))
+            )
+        ):
+            target = f"{h['value']} Hz"
+            decision = "Confiance faible"
+            e = h["evidence"]
+            axis_name = {"roll": "roulis", "pitch": "tangage", "yaw": "lacet"}[
+                e["axis"]
+            ]
+            why = f"Pic à {e['frequency_hz']:.0f} Hz en {axis_name}. Coupure commune {h['delta']:+d} Hz. Simulation à ce pic · {e['attenuation_db']:.2f} dB d’atténuation en plus, avec {e['delay_ms']:.3f} ms de retard supplémentaire à 0 Hz."
+            tip = "Vérifiez la mécanique, le filtre RPM et la marge moteur. Comparez ensuite le bruit D et le suivi sur les trois axes."
         yield Row(key, label, current, role, why, tip, decision, target)
 
 

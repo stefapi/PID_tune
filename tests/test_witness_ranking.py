@@ -328,16 +328,22 @@ def test_gesture_overlay_selection_and_signed_profiles(monkeypatch):
     assert dialog.choice.currentIndex() == 1 and "Paire retenue" in dialog.status.text()
     assert "0,0 °/s" in dialog.values[4].text()
     assert len(dialog.plot.lines) == 2
+    assert len(dialog.plot.markers) == 2
+    assert "moins de 1 ms" in dialog.timing.text()
     assert list(dialog.plot.lines[0].x[[0, -1]]) == [-150, 0]
     dialog.choice.setCurrentIndex(2)
     assert "manuelle" in dialog.status.text()
     assert (
         "Sens opposé" in dialog.reason.text() and "Écart de gaz" in dialog.reason.text()
     )
+    assert "plus tôt" not in dialog.timing.text()
+    assert "moins de 1 ms" not in dialog.timing.text()
+    assert dialog.plot.markers[1][1] == -250
     assert dialog.plot.lines[1].rows[0][0] == -500
     assert dialog.plot.lines[1].rows[1][0] == 25
     dialog.choice.setCurrentIndex(3)
     assert len(dialog.plot.lines) == 1 and "incomplètes" in dialog.reason.text()
+    assert len(dialog.plot.markers) == 1 and "Tiret" in dialog.timing.text()
     dialog.choice.setCurrentIndex(0)
     assert all(v.text() == "—" for v in dialog.values)
     dialog.close()
@@ -347,3 +353,25 @@ def test_gesture_overlay_selection_and_signed_profiles(monkeypatch):
     solo = GestureOverlay(None, replace(row, details=(row.details[0],)), row.details[0])
     assert not solo.choice.isEnabled() and len(solo.plot.lines) == 1
     solo.close()
+
+
+def test_release_crossings_interpolation_and_incomplete_windows():
+    from pid_tune.analysis.release import Release, release
+
+    a = stop(1)
+
+    def measured(primary):
+        return release(replace(a, inputs=Inputs((tuple(primary),))))
+
+    assert release(a).half_ms == pytest.approx(-75)
+    assert release(a).duration_ms == pytest.approx(90)
+    assert release(replace(a, identity=replace(a.identity, direction=-1))) == release(a)
+    assert measured([500] * 100 + [0] * 51).half_ms == pytest.approx(-50.5)
+    assert measured([500] * 100 + [0] * 51).duration_ms == pytest.approx(0.6)
+    assert measured([500] * 100 + [250] * 30 + [0] * 21).half_ms == pytest.approx(-50)
+    assert measured([500] * 100 + [200, 300] + [0] * 49) == Release()
+    assert measured([500] * 100 + [200] * 51).duration_ms is None
+    assert measured([500] * 100 + [200] * 51).half_ms is not None
+    assert measured([500] * 150 + [np.nan]) == Release()
+    assert measured([500] * 151) == Release()
+    assert release(replace(a, inputs=Inputs())) == Release()

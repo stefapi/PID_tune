@@ -358,6 +358,19 @@ class AdvisorDialog(QDialog):
             lines.append(
                 "Aucune plage qualifiée pour ce vol. Les simulations de filtres et de TPA restent théoriques."
             )
+        hints = [
+            row["hypothesis"]
+            for row in (*self.plan["gains"]["rows"], *self.plan["filters"]["stages"])
+            if "hypothesis" in row
+        ]
+        if hints:
+            lines.append(
+                "Confiance faible · Hypothèses indépendantes à examiner après les contrôles prioritaires"
+            )
+            lines.extend(
+                f"{h['parameter']} · {h['current']} → {h['value']} {h['unit'] if h['unit'] == 'Hz' else ''} ({h['delta']:+d})"
+                for h in hints
+            )
         if result["conflicts"]:
             lines.append("Conflits · " + ", ".join(result["conflicts"]))
         lines.append(

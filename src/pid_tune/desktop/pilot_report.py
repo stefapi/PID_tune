@@ -213,7 +213,7 @@ def settings(w, s):
             f'<article class="hero"><small>Prochain vol</small><p>{escape(prep.source)}</p><h3>{escape(prep.decision)}</h3>{steps}</article>'
         )
     return f"""<h2>Réglages · {escape(NAMES[axis])}</h2>
-<p>Valeurs du journal. Un tiret indique une valeur inconnue ou une cible non validée.</p>{"".join(sections)}"""
+<p>Les pistes de confiance faible sont des hypothèses non validées. Vérifiez les alertes et ne changez qu’un réglage à la fois. Un tiret indique une valeur inconnue ou aucune proposition.</p>{"".join(sections)}"""
 
 
 def comparison(w, s):

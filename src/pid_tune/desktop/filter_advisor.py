@@ -287,8 +287,11 @@ class FilterPanel(QWidget):
             replay = entry["reason"] or entry["field"]
             if not self.reference:
                 replay = "Aucune fenêtre de rejeu sur cet axe"
+            suggestion = ""
+            if h := row.get("hypothesis"):
+                suggestion = f"Confiance faible · {h['current']} → {h['value']} Hz ({h['delta']:+d} Hz), pic à {h['evidence']['frequency_hz']:.0f} Hz. "
             self.detail.setText(
-                f"{NAMES[self.axis]} · {replay} · Retard initial à 0 Hz {sim['baseline_delay_ms']:.3f} ms"
+                f"{suggestion}{NAMES[self.axis]} · {replay} · Retard initial à 0 Hz {sim['baseline_delay_ms']:.3f} ms"
             )
         self.preview()
 

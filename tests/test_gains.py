@@ -210,3 +210,39 @@ def test_slider_conflicts(monkeypatch):
         )["conflicts"]["slider"]
         == "blocked"
     )
+
+
+def test_low_confidence_alternatives_stay_out_of_qualified_trials():
+    from pid_tune.advisor import hypotheses, synthesis
+
+    _, session, context, checks = example("I")
+    checks["transients.relax/roll"] = {"status": "blocked"}
+    checks["pid.stop/roll"] = {"status": "blocked"}
+    context["roll"]["gains"]["readings"]["i_delta"] = {"value": 4, "count": 3}
+    context["roll"]["peaks"] = [{"frequency_hz": 230, "prominence_db": 8}]
+
+    def run():
+        plan = {
+            "checks": checks,
+            "gains": gains.decisions(session, context, checks),
+            "filters": {"stages": [], "notches": []},
+            "advanced": {"rows": []},
+        }
+        plan["synthesis"] = synthesis.build(plan)
+        hypotheses.suggest(session, context, plan)
+        assert not synthesis.build(plan)["proposals"]
+        return {
+            r["gain"]: r["hypothesis"]
+            for r in plan["gains"]["rows"]
+            if "hypothesis" in r
+        }
+
+    low = run()
+    assert set(low) == {"P", "I"}
+    assert low["P"]["value"] == 31 and low["I"]["confidence"] == "low"
+    checks["pid.stop/roll"]["status"] = "clear"
+    assert set(run()) == {"I", "D"}
+    context["roll"]["peaks"] = []
+    assert set(run()) == {"I"}
+    session["capabilities"]["clock_valid"] = False
+    assert not run()

@@ -1,8 +1,11 @@
 """Read-only comparison of pilot inputs preceding two stops."""
 
 import numpy as np
+from PySide6.QtCore import QPointF, Qt
+from PySide6.QtGui import QColor, QPen
 from PySide6.QtWidgets import QComboBox, QDialog, QHBoxLayout, QPushButton, QVBoxLayout
 
+from ..analysis.release import release
 from ..analysis.witness_inputs import GRID_US
 from ..analysis.witnesses import LIMITS, compare
 from .health import card
@@ -35,7 +38,22 @@ class CommandPlot(Curves):
     def tick_count(self, start, end):
         return 5
 
-    def show_profiles(self, lines):
+    def background_guides(self, p, left, width, start, end):
+        lo, hi = self.scale_lines[0].rows[0]
+        if hi <= lo:
+            return
+        height = (self.height() - 28) / 2
+        for time, level, color in self.markers:
+            x = left + width * (time - start) / (end - start)
+            y = 7 + (hi - level) * (height - 14) / (hi - lo)
+            p.setPen(QPen(QColor(color), 1, Qt.PenStyle.DotLine))
+            p.drawLine(QPointF(x, y), QPointF(x, height))
+            p.setPen(QPen(QColor(color), 2))
+            p.setBrush(QColor("#121d30"))
+            p.drawEllipse(QPointF(x, y), 5, 5)
+
+    def show_profiles(self, lines, markers):
+        self.markers = markers
         self.scale_lines = []
         if lines:
             primary = np.concatenate([line.rows[0] for line in lines])
@@ -55,7 +73,7 @@ class GestureOverlay(QDialog):
     def __init__(self, parent, row, selected):
         super().__init__(parent)
         self.setWindowTitle("Comparer les gestes")
-        self.resize(990, 600)
+        self.resize(1010, 680)
         self.selected = selected
         self.others = [d for d in row.details if d.side != selected.side]
         layout = QVBoxLayout(self)
@@ -111,8 +129,15 @@ class GestureOverlay(QDialog):
         )
         graph.addWidget(self.plot, 1)
         graph.addWidget(
-            paragraph("Temps relatif à l’arrêt · 0 ms correspond au relâchement.")
+            paragraph(
+                "Les cercles marquent 50 % du pic. Le temps zéro correspond à l’entrée de la consigne dans la zone neutre."
+            )
         )
+        self.timing = paragraph("")
+        self.timing.setStyleSheet(
+            "background:#0d1521; border-radius:8px; padding:10px; color:#e4edfa"
+        )
+        graph.addWidget(self.timing)
         right = card(body, "Écarts entre les gestes", 2)
         self.values = []
         for name in (
@@ -157,7 +182,7 @@ class GestureOverlay(QDialog):
             else:
                 lines.append(line)
             self.labels[d.side].setText(label)
-        self.plot.show_profiles(lines)
+        self.show_timing(lines, origin, other)
         if other is None:
             self.status.setText(
                 "Arrêt seul · Choisissez un geste de l’autre vol pour visualiser les écarts."
@@ -215,3 +240,39 @@ class GestureOverlay(QDialog):
         else:
             reason = "Critères affichés compatibles. Les exclusions de paires, les fenêtres de réponse et les autres correspondances restent à vérifier."
         self.reason.setText(reason)
+
+    def show_timing(self, lines, origin, other):
+        profiles = sorted(
+            (d for d in (origin, other) if d is not None), key=lambda d: d.side
+        )
+        markers = []
+        text = []
+        times = []
+        for detail in profiles:
+            result = release(detail.stop)
+            mid = result.half_ms
+            if mid is not None:
+                markers.append((mid, detail.peak / 2, COLORS[detail.side]))
+                times.append(mid)
+            half = f"{fmt(mid)} ms" if mid is not None else "—"
+            duration = (
+                f"{fmt(result.duration_ms)} ms"
+                if result.duration_ms is not None
+                else "—"
+            )
+            text.append(
+                f"Vol {detail.side + 1}   ·   50 % à {half}   ·   Durée de 80 à 20 %  {duration}"
+            )
+        self.plot.show_profiles(lines, markers)
+        if len(times) == 2 and origin.peak * other.peak > 0:
+            delta = times[1] - times[0]
+            if abs(delta) < 1:
+                text.append("Passages à 50 % espacés de moins de 1 ms.")
+            else:
+                earlier = 1 if delta > 0 else 2
+                text.append(
+                    f"Le vol {earlier} passe à 50 % environ {fmt(abs(delta))} ms plus tôt par rapport au neutre."
+                )
+        if any("—" in line for line in text):
+            text.append("Tiret · Passage absent, ambigu ou données incomplètes.")
+        self.timing.setText("\n".join(text))

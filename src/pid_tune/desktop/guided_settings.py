@@ -3,6 +3,7 @@
 from dataclasses import replace
 
 from PySide6.QtCore import QSignalBlocker, Qt
+from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
     QBoxLayout,
     QComboBox,
@@ -84,7 +85,7 @@ class GuidedSettings(QScrollArea):
         )
         left.addWidget(self.grid, 1)
         note = caption(
-            "Un tiret indique une valeur inconnue ou une cible non validée.\nSélectionnez une ligne pour comprendre son rôle.",
+            "Un tiret indique une valeur inconnue ou aucune proposition.\nSélectionnez une ligne pour comprendre son rôle.",
             "muted",
         )
         note.setWordWrap(True)
@@ -230,7 +231,9 @@ class GuidedSettings(QScrollArea):
         if selected is None and self.grid.currentRow() >= 0:
             selected = self.rows[self.grid.currentRow()].key
         self.rows = list((gains, filters, advanced)[group](session, plan, axis))
-        if any(r.target != "—" for r in self.rows):
+        if any(r.exploratory for r in self.rows):
+            message = "Confiance faible · Les valeurs orange sont des hypothèses non validées. Vérifiez les alertes, puis testez un seul changement à la fois."
+        elif any(r.target != "—" for r in self.rows):
             message = "Un essai est proposé sur cet axe. Vérifiez la plage et ne changez qu’un réglage à la fois."
         elif not plan and (
             d.pending or (d.worker and d.worker.generation == d.generation)
@@ -249,7 +252,11 @@ class GuidedSettings(QScrollArea):
                     index = i
                 for j, text in enumerate((r.label, r.current, r.target, r.decision)):
                     item = QTableWidgetItem(text)
-                    item.setToolTip(text)
+                    if j == 2 and r.exploratory:
+                        item.setForeground(QColor("#ffc174"))
+                        item.setToolTip(f"{r.decision} · {r.why}")
+                    else:
+                        item.setToolTip(text)
                     self.grid.setItem(i, j, item)
                 cell = self.grid.cellWidget(i, 3)
                 if cell is None:
@@ -307,10 +314,14 @@ class GuidedSettings(QScrollArea):
         self.current.setText(row.current)
         self.target.setText(row.target if row.target != "—" else "Non déterminée")
         self.target.setStyleSheet(
-            "color:#4cdeba" if row.target != "—" else "color:#ffc174"
+            "color:#4cdeba" if row.tone == "good" else "color:#ffc174"
         )
         self.reason.setText(
-            "Pourquoi cet essai ?" if row.target != "—" else "Pourquoi attendre ?"
+            "Pourquoi cette hypothèse ?"
+            if row.exploratory
+            else "Pourquoi cet essai ?"
+            if row.target != "—"
+            else "Pourquoi attendre ?"
         )
         self.why.setText(row.why)
         self.tip.setText(row.tip)

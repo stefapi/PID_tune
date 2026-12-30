@@ -2593,6 +2593,21 @@ def test_welcome_automatic_example_analysis(app, tmp_path, monkeypatch):
     health = w.dashboard.health
     assert health.first == "notches.rpm/roll"
     assert w.guided_settings.current.text() == "26"
+    suggestions = w.dashboard.results["advisor"][0]["plan"]
+    assert not suggestions["synthesis"]["proposals"]
+    from pid_tune.desktop.flight_plan import setting_plan
+    from pid_tune.desktop.setting_rows import filters, gains
+
+    pid = list(gains(w.explorer.session, suggestions, "roll"))
+    assert [r.target for r in pid[:3]] == ["32", "50", "—"]
+    assert pid[0].tone == "warn" and pid[0].blockers
+    assert (
+        "Confiance faible"
+        in setting_plan(w.explorer.session, "roll", 0, pid[0], None).decision
+    )
+    stages = list(filters(w.explorer.session, suggestions, "roll"))
+    assert [r.target for r in stages[:4]] == ["—", "760 Hz", "—", "115 Hz"]
+    assert "dB" in stages[3].why and stages[3].exploratory
     assert w.guided_settings.check == health.first
     assert w.guided_settings.target.text() == "Non déterminée"
     assert "3 rebonds possibles sur 8" in health.entries[0].detail.text()
@@ -2640,7 +2655,8 @@ def test_welcome_automatic_example_analysis(app, tmp_path, monkeypatch):
     assert "data:image/png;base64," in report
     assert "Aucune comparaison terminée" in report
     assert guided.plot.zoom.isChecked() and series.x[guided.plot.first] == 0
-    assert guided.value.text() == "Actuel · 33" and "Aucune cible" in guided.goal.text()
+    assert guided.value.text() == "Actuel · 33"
+    assert guided.goal.text() == "Confiance faible · 32 (-1) · non validé"
     assert guided.parent_check.isVisible()
     guided.stops.setCurrentIndex(guided.strip.hits.index(False))
     assert "ne présente pas" in guided.explanation.text()
@@ -2962,7 +2978,20 @@ def test_guided_comparison_real_stops(tmp_path, app):
     from pid_tune.advisor.multivol import coverage
 
     roll, yaw = coverage(w.cache, w.entries, ("roll", "yaw"), 5)
+    from pid_tune.analysis.release import release
+
     assert roll.count == 4 and "4 gestes appariés sur 5" in roll.issue
+    for side in (0, 1):
+        timings = [
+            release(d.stop) for d in roll.details if d.side == side and not d.reasons
+        ]
+        assert any(
+            t.half_ms is not None
+            and -150 < t.half_ms < 0
+            and t.duration_ms is not None
+            and t.duration_ms > 0
+            for t in timings
+        )
     for side in (0, 1):
         chosen = [d for d in roll.details if d.side == side and not d.reasons]
         assert len(chosen) == 4

@@ -111,6 +111,15 @@ def target(plan, p, state):
                 and (proposal := row["proposal"])
             ):
                 return f"Essai {proposal['first_trial']} · plage {proposal['lower']} à {proposal['upper']}"
+    if p["state"] == "present":
+        for row in (
+            *plan.get("gains", {}).get("rows", ()),
+            *plan.get("filters", {}).get("stages", ()),
+        ):
+            h = row.get("hypothesis")
+            if h and h["parameter"] == p["key"] and h["current"] == p["value"]:
+                unit = " Hz" if h["unit"] == "Hz" else ""
+                return f"Confiance faible · {h['value']}{unit} ({h['delta']:+d}) · non validé"
     return "Aucune cible validée"
 
 

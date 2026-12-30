@@ -47,6 +47,15 @@ def cells(row):
         str(row["current"]) if row["current"] is not None else "—",
     ]
     p = row["proposal"]
+    if not p and (h := row.get("hypothesis")):
+        return [
+            *values,
+            "Baisse",
+            "—",
+            str(h["delta"]),
+            str(h["value"]),
+            "Confiance faible",
+        ]
     if not p:
         return [*values, "—", "—", "—", "—", REASONS[row["reason"]]]
 
@@ -128,8 +137,11 @@ class GainsPanel(QWidget):
         ]
         self.context = report["context"]
         count = sum(bool(r["proposal"]) for r in self.rows)
+        low = sum("hypothesis" in r for r in self.rows)
         self.title.setText(
-            f"{count} proposition(s) · Tester un seul changement à la fois."
+            f"{count} proposition(s) validée(s) · {low} hypothèse(s) de confiance faible. Vérifiez les alertes avant tout essai."
+            if low
+            else f"{count} proposition(s) · Tester un seul changement à la fois."
             if count
             else "Aucune plage validée · Sélectionnez un gain pour examiner les mesures et les prérequis."
         )
@@ -169,6 +181,10 @@ class GainsPanel(QWidget):
                 )
         self.open.setEnabled(bool(data))
         details = [row["parameter"], REASONS[row["reason"]], GUIDE[gain]]
+        if h := row.get("hypothesis"):
+            details.append(
+                f"Confiance faible · {h['current']} → {h['value']} ({h['delta']:+d}). Hypothèse non validée, à examiner après les contrôles prioritaires."
+            )
         self.control = next(
             (k for k in row["blocked_by"] if k in self.advisor.by_id), None
         )

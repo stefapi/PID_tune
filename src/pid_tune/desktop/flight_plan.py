@@ -75,6 +75,18 @@ def setting_plan(session, axis, group, row, check):
         f"{source_label(session, axis)}\n{row.label} · Valeur du journal {row.current}"
     )
     rule = check.partition("/")[0] if check else None
+    if row.exploratory:
+        decision = f"Confiance faible · {row.label} · {row.current} → {row.target}. Hypothèse non validée."
+        before = (
+            row.why
+            + " "
+            + row.tip
+            + " Traitez les alertes avant tout essai. Sauvegardez le profil et ne changez qu’un paramètre."
+        )
+        after = f"Comparez les deux journaux avec Ctrl+O. Revenez à {row.current} si les oscillations, le bruit ou le suivi se dégradent."
+        return Plan(
+            source, decision, before, gestures(axis, group, row.key), after, rule
+        )
     if row.target != "—":
         decision = f"Essai proposé pour {row.label} · {row.target}"
         before = row.why + " Notez la valeur initiale. Ne changez que ce réglage."
