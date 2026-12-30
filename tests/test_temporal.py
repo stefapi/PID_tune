@@ -73,7 +73,7 @@ def test_real_study(model):
     rows = list(study())
     assert len(rows) == 360
     assert len({r["source"] for r in rows}) == 6
-    with (Path(__file__).resolve().parents[1] / "doc/temporal.csv").open(
+    with (Path(__file__).resolve().parents[1] / "data/reference/temporal.csv").open(
         newline=""
     ) as stream:
         for expected, r in zip(csv.DictReader(stream), rows, strict=True):

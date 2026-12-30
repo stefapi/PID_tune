@@ -40,12 +40,24 @@ def package(dist: Path, platform: str, locked: dict):
         files = [
             binary,
             ROOT / "LICENSE",
-            ROOT / "doc" / guide,
+            ROOT / "scripts/release" / guide,
             lock_path(version),
-            ROOT / "doc/beta-coverage.csv",
-            *([ROOT / "doc/gains-10a.csv"] if guide in ("DEV.md", "RC2.md") else []),
-            *([ROOT / "doc/filters-10b.csv"] if "filter_audit" in locked else []),
-            *([ROOT / "doc/advanced-10c.csv"] if "advanced_audit" in locked else []),
+            ROOT / "scripts/release/beta-coverage.csv",
+            *(
+                [ROOT / "scripts/release/gains-10a.csv"]
+                if guide in ("DEV.md", "RC2.md")
+                else []
+            ),
+            *(
+                [ROOT / "scripts/release/filters-10b.csv"]
+                if "filter_audit" in locked
+                else []
+            ),
+            *(
+                [ROOT / "scripts/release/advanced-10c.csv"]
+                if "advanced_audit" in locked
+                else []
+            ),
         ]
         manifest = work / "manifest.json"
         manifest.write_text(

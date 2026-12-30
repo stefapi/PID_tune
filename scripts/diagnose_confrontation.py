@@ -34,12 +34,12 @@ def replay(path, arrow):
     x[:, 1] = np.nan_to_num(x[:, 1])
     for col in (2, 3, 4, 5, 6, 7, 20):
         x[:, col] = np.rint(x[:, col] * 10)
-    analyze = runpy.run_path(str(ROOT / "doc/vols_chirp.py"))["analyze"]
+    analyze = runpy.run_path(str(ROOT / "scripts/vols_chirp.py"))["analyze"]
     return {(r[1], r[5]): r for r in analyze(path, x)}
 
 
 def rows(cache):
-    with (ROOT / "doc/vols_chirp.csv").open() as f:
+    with (ROOT / "data/reference/vols_chirp.csv").open() as f:
         original = list(csv.reader(f))[1:]
     with closing(Library(cache)) as library:
         for path in sorted((ROOT / "data/blackbox/chirp").glob("*.bbl")):

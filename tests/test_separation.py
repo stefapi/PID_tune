@@ -57,7 +57,7 @@ def test_recover_known_plant(model):
 def test_real_study(model, tmp_path, monkeypatch):
     import study_separation as bench
 
-    root = Path(__file__).resolve().parents[1] / "doc"
+    root = Path(__file__).resolve().parents[1] / "data/reference"
     bench.write(tmp_path)
     for name, count in (("gain", 38), ("separation", 336), ("injection", 90)):
         with (root / f"{name}.csv").open(newline="") as stream:

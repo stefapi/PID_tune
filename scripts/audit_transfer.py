@@ -29,7 +29,7 @@ def audit(rows):
 
 
 if __name__ == "__main__":
-    with (Path(__file__).resolve().parents[1] / "doc/transfer.csv").open(
+    with (Path(__file__).resolve().parents[1] / "data/reference/transfer.csv").open(
         newline=""
     ) as stream:
         for summary in audit(list(csv.DictReader(stream))):

@@ -77,13 +77,13 @@ def test_audit_sweeps(tmp_path):
         flights = live_flights(library.cache.path, sessions)
         data = collect(library.cache.path, flights + flights)
     assert len(data) == 21
-    with (ROOT / "doc/audit-bbl-ae/mesures.csv").open(encoding="utf-8-sig") as file:
+    with (ROOT / "data/reference/audit-bbl-ae.csv").open(encoding="utf-8-sig") as file:
         expected = {
             (r["file"], int(r["session"])): r
             for r in csv.DictReader(file, delimiter=";")
             if r["cells"]
         }
-    with (ROOT / "doc/audit-bbl-ae/mesures.csv").open(encoding="utf-8-sig") as file:
+    with (ROOT / "data/reference/audit-bbl-ae.csv").open(encoding="utf-8-sig") as file:
         audit = {
             (r["file"], int(r["session"]), int(r["flags"])): r
             for r in csv.DictReader(file, delimiter=";")

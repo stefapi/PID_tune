@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def rows(cache):
-    with (ROOT / "doc/arrets-reference.csv").open() as f:
+    with (ROOT / "data/reference/arrets-reference.csv").open() as f:
         reference = list(csv.DictReader(f))
     with closing(Library(cache)) as library:
         for path in sorted((ROOT / "data/blackbox/chirp").glob("*.bbl")):

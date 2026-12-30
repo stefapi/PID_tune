@@ -82,8 +82,9 @@ uv run --locked mypy src scripts
 
 For changes to decoding, units or timing, replay all nine logs with
 `PIDCORE_CORPUS=1 uv run --locked pytest -q` from the repository root.
-See the [qualification procedure](doc/qualification.md) for the independent
-Betaflight reference and optional comparison with the C decoder.
+The [reference data](data/reference/) provides regression baselines. To compare
+against the C decoder, install `blackbox_decode` on your PATH and set
+`PIDCORE_AUDIT=1` alongside `PIDCORE_CORPUS=1` when running `tests/test_import.py`.
 
 Include regression tests and update the documentation for changes in behavior.
 Keep original flight files unchanged and generated reports out of commits.

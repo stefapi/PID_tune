@@ -94,7 +94,7 @@ def diagnostics(f, models):
 
 
 def read(name):
-    with (ROOT / "doc" / f"{name}.csv").open() as stream:
+    with (ROOT / "data/reference" / f"{name}.csv").open() as stream:
         return list(csv.DictReader(stream))
 
 

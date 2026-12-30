@@ -258,8 +258,8 @@ def snapshot(path):
 
 
 def main():
-    beta = read(ROOT / "doc/beta-candidates.json")
-    rc = read(ROOT / "doc/1.0.0rc2-candidates.json")
+    beta = read(ROOT / "scripts/release/beta-candidates.json")
+    rc = read(ROOT / "scripts/release/1.0.0rc2-candidates.json")
     version = rc["version"]
     sha = beta["development"][FLIGHT.name]
     require(digest(FLIGHT) == sha, "Source mismatch")

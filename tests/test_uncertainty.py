@@ -80,7 +80,7 @@ def test_real_windows(model):
     def key(r):
         return r["source"], r["target"], r["axis"]
 
-    with (ROOT / "doc/coupled.csv").open() as f:
+    with (ROOT / "data/reference/coupled.csv").open() as f:
         baseline = {key(r): r for r in csv.DictReader(f) if r["variant"] == "v4"}
     rows = list(study())
     assert len(rows) == len(baseline) == 44
@@ -104,7 +104,7 @@ def test_real_windows(model):
 def test_export_matches_calibration_and_weights(model):
     from study_uncertainty import study
 
-    with (ROOT / "doc/uncertainty.csv").open() as f:
+    with (ROOT / "data/reference/uncertainty.csv").open() as f:
         scores = {
             (r["source"], r["axis"]): r
             for r in csv.DictReader(f)

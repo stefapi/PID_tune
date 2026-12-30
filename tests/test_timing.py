@@ -62,7 +62,7 @@ def test_calibration_excludes_late_gyro(model):
 def test_reproduction(model):
     from study_timing import study
 
-    root = Path(__file__).resolve().parents[1] / "doc"
+    root = Path(__file__).resolve().parents[1] / "data/reference"
     delays, rows, calibration = study()
     assert (len(delays), len(rows), len(calibration)) == (300, 532, 144)
     for r in rows:

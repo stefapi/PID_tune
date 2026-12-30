@@ -187,7 +187,7 @@ def study():
     events = {key(f): f for f in load(contacts=True)[0]}
     plans = [freeze(f, sessions[f.profile.name], []) for f in flights]
     decisions = prepare(plans)
-    with (ROOT / "doc/reserve.csv").open() as stream:
+    with (ROOT / "data/reference/reserve.csv").open() as stream:
         old = {
             (r["target"], r["axis"], r["mode"], r["preference"]): int(r["v19"])
             for r in csv.DictReader(stream)

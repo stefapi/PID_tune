@@ -5,7 +5,7 @@ from pathlib import Path
 
 
 def read(name):
-    with (Path(__file__).resolve().parents[1] / "doc" / name).open(
+    with (Path(__file__).resolve().parents[1] / "data/reference" / name).open(
         newline=""
     ) as stream:
         return list(csv.DictReader(stream))

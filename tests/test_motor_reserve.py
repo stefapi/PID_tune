@@ -69,7 +69,7 @@ def test_grouped_risk(model):
 def test_real_study(model):
     from study_reserve import study
 
-    folder = Path(__file__).resolve().parents[1] / "doc"
+    folder = Path(__file__).resolve().parents[1] / "data/reference"
     decisions, motors, stress = study()
     assert len(decisions) == 145 and len(stress) == 57
     with (folder / "preferences.csv").open(newline="") as stream:
@@ -131,7 +131,7 @@ def test_logged_outputs(model):
 
     rows = list(check())
     assert len(rows) == 7
-    with (Path(__file__).resolve().parents[1] / "doc/mixer.csv").open(
+    with (Path(__file__).resolve().parents[1] / "data/reference/mixer.csv").open(
         newline=""
     ) as stream:
         for expected, row in zip(csv.DictReader(stream), rows, strict=True):

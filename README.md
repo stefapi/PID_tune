@@ -2,7 +2,7 @@
 
 PID Tune importe des journaux Blackbox Betaflight dans une application de bureau Qt sous Linux et Windows ou en ligne de commande. Orangebox décode les vols localement. Le rapport JSON détaille les sessions, les champs disponibles, la cadence, les lacunes temporelles et les balayages CHIRP détectés. Le Tuning Advisor hiérarchise les vérifications dans le bureau et dans le rapport CLI. Des pistes de réglage chiffrées à faible confiance sont affichées séparément des propositions qualifiées.
 
-**1.0.0rc2 · Synthèse et validation (1.0-D)** — [Notes de version](HISTORY.md) · [Recette Linux hors ligne](doc/qualification.md#recette-linux-de-la-100rc2)
+**1.0.0rc2 · Synthèse et validation (1.0-D)** — [Notes de version](HISTORY.md)
 
 ## 1.1 en développement · Parcours guidé (1.1-A à 1.1-AP)
 
@@ -29,31 +29,31 @@ Ces pistes utilisent des pas heuristiques, sans estimation de probabilité de r�
 
 Pour **P, I, D, D Max et Feedforward**, l’explication donne aussi une plage quand plusieurs valeurs entières sont envisageables. D Max peut être réduit en présence de vibrations et de pics de D sur plusieurs arrêts, en restant au-dessus de D. Sur des mouvements isolés dans les deux sens, un dépassement répété peut justifier une baisse du Feedforward et un retard persistant une hausse si la marge moteur est suffisante. Le mode expert permet de retrouver une manœuvre représentative dans les courbes.
 
-Exemple sur signal simulé avec un Feedforward de 80 et quatre retards concordants sur quatre manœuvres exploitables, sans alerte prioritaire. L’outil affiche une piste à 82 (+2) et une plage de 81 à 82. Cette plage décrit les pas d’essai disponibles. Elle ne prédit pas le résultat en vol. [Méthode et limites](doc/activation-conseils-v1.md#suggestions-pid-d-max-et-feedforward-11-ac).
+Exemple sur signal simulé avec un Feedforward de 80 et quatre retards concordants sur quatre manœuvres exploitables, sans alerte prioritaire. L’outil affiche une piste à 82 (+2) et une plage de 81 à 82. Cette plage décrit les pas d’essai disponibles. Elle ne prédit pas le résultat en vol.
 
 ### Fourchettes de filtrage (1.1-AD · 1.1.0.dev31)
 
 Dans **Réglages → Filtres et RPM**, sélectionnez une valeur orange pour lire la plage d’essai, le nombre de pics pris en compte et le délai supplémentaire simulé. Le premier vol exemple affiche notamment une coupure D LPF 2 enregistrée à 120 Hz, une cible exploratoire de 115 Hz et une plage de 115 à 117 Hz. Pour un effet plus modéré, choisissez la valeur la plus proche de la coupure actuelle. Les trois axes partagent la coupure.
 
-Pour un passe-bas dynamique, la mention **max.** désigne uniquement le plafond. Le minimum reste inchangé. La simulation compare deux plafonds fixes et ne reproduit pas l’évolution de la coupure avec les gaz. Sans pic récurrent observé à gaz élevés, aucune baisse du plafond n’est proposée. [Calcul et limites des fourchettes](doc/activation-conseils-v1.md#fourchettes-de-filtrage-11-ad).
+Pour un passe-bas dynamique, la mention **max.** désigne uniquement le plafond. Le minimum reste inchangé. La simulation compare deux plafonds fixes et ne reproduit pas l’évolution de la coupure avec les gaz. Sans pic récurrent observé à gaz élevés, aucune baisse du plafond n’est proposée.
 
 ### TPA à hauts gaz (1.1-AE · 1.1.0.dev32)
 
 Dans **Réglages → Gaz et moteurs → TPA**, l’Advisor compare des passages où le pilote commande des mouvements similaires de part et d’autre du seuil de gaz. Il indique combien de paires montrent une oscillation plus forte à hauts gaz sur le gyro et le terme D. En mode expert, les deux fenêtres d’une paire présentant cette hausse sont accessibles dans les courbes.
 
-Une hausse répétée en roulis ou en tangage peut donner une seule piste à faible confiance, commune aux axes. Exemple simulé avec un taux de 50 % et un seuil de 1400, la première valeur proposée est 51 % et la plage va de 51 à 52 %. Le seuil et le Low TPA restent inchangés. Vérifiez la mécanique et le filtrage avant tout essai. [Calcul, garde-fous et résultats sur les vols réels](doc/activation-conseils-v1.md#tpa-à-hauts-gaz-11-ae).
+Une hausse répétée en roulis ou en tangage peut donner une seule piste à faible confiance, commune aux axes. Exemple simulé avec un taux de 50 % et un seuil de 1400, la première valeur proposée est 51 % et la plage va de 51 à 52 %. Le seuil et le Low TPA restent inchangés. Vérifiez la mécanique et le filtrage avant tout essai.
 
 ### Betaflight 4.3.1 et 4.5.1 (1.1-AF · 1.1.0.dev33)
 
 Réimportez les anciens relevés pour bénéficier des profils **4.3.1 (8d4f005)** et **4.5.1 (77d01ba3b)**. Les autres révisions 4.x restent en lecture brute. Dans **Données du vol**, les indicateurs précisent si le journal est décodé, si les vitesses sont disponibles en °/s, si le mode a été identifié et si l’Advisor peut analyser des passages en Acro.
 
-En **ANGLE**, le bilan donne l’erreur quadratique moyenne (RMS) entre consigne et gyroscope, axe par axe. Sur un vol mixte comme `data/blackbox/btfl_001.bbl`, ouvrez **Données du vol** pour retrouver ce bilan. Seuls les passages Acro admissibles alimentent les conseils. Une piste à faible confiance reste une hypothèse. [Résultats des 20 sessions et interprétation de D](doc/activation-conseils-v1.md#betaflight-4x--11-af).
+En **ANGLE**, le bilan donne l’erreur quadratique moyenne (RMS) entre consigne et gyroscope, axe par axe. Sur un vol mixte comme `data/blackbox/btfl_001.bbl`, ouvrez **Données du vol** pour retrouver ce bilan. Seuls les passages Acro admissibles alimentent les conseils. Une piste à faible confiance reste une hypothèse.
 
 ### Suivi par mode (1.1-AG · 1.1.0.dev34)
 
 Dans le bilan guidé, ouvrez **Suivi par mode**. Pour chaque axe en Acro ou ANGLE, comparez l’erreur sur toutes les trames admissibles à celle mesurée hors du pic le plus fort. La colonne **Trames** donne les effectifs avant et après. Sélectionnez une ligne puis **Voir le pic sur les courbes** pour examiner la consigne, le gyroscope et la marge moteur autour de l’événement.
 
-Essayez les deux sessions de `data/blackbox/i_09.bbl`. Sur la première, l’erreur de roulis passe de 25,55 à 7,46 °/s hors pic. Sur la seconde, elle varie très peu. Cette comparaison aide à repérer un événement isolé. Elle ne modifie ni les données ni les conseils. [Méthode et résultats du lot AG](doc/activation-conseils-v1.md#suivi-par-mode-et-sensibilité-aux-pics).
+Essayez les deux sessions de `data/blackbox/i_09.bbl`. Sur la première, l’erreur de roulis passe de 25,55 à 7,46 °/s hors pic. Sur la seconde, elle varie très peu. Cette comparaison aide à repérer un événement isolé. Elle ne modifie ni les données ni les conseils.
 
 ### Balayages de réglage (1.1-AH · 1.1.0.dev35)
 
@@ -63,31 +63,31 @@ Importez ensemble `ff_0.bbl`, `ff_05.bbl` et `ff_10.bbl` depuis `data/blackbox`,
 - **Classes communes** indique combien de fenêtres chaque vol apporte à chaque classe de consigne, de variation de consigne et de gaz.
 - **Réglages** détaille les coefficients et curseurs qui changent. Les noms de fichiers n’interviennent pas dans la reconnaissance.
 
-L’outil sépare les modes et signale les changements simultanés. Il suspend la comparaison si les tensions médianes diffèrent de plus de 15 %, seuil de précaution provisoire. Vérifiez que les relevés proviennent du même drone. [Méthode et résultats des quatre séries](doc/activation-conseils-v1.md#comparateur-de-balayages-de-réglage).
+L’outil sépare les modes et signale les changements simultanés. Il suspend la comparaison si les tensions médianes diffèrent de plus de 15 %, seuil de précaution provisoire. Vérifiez que les relevés proviennent du même drone.
 
 ### Retard et effort (1.1-AI · 1.1.0.dev36)
 
 Dans **Avant / Après → Balayages de réglage → Retard et effort**, sélectionnez une série et un axe. Chaque colonne décrit une session et un mode à partir de 15 % de gaz. Comparez **RMS avant alignement** et **RMS résiduelle** sur les mêmes trames. La première ligne d’erreur inclut aussi les fins de plage, où un incident peut peser lourd.
 
-Sur la série FF en roulis, le retard apparent passe de 16 à 4 ms entre les deux extrêmes. L’erreur résiduelle passe de 4,17 à 3,33 °/s. Pour interpréter cet écart, vérifiez aussi l’effort D, les vibrations entre 80 et 300 Hz, les rebonds possibles et les limites moteur. Le tableau reste descriptif. [Méthode et résultats par session](doc/activation-conseils-v1.md#retard-résidu-et-effort).
+Sur la série FF en roulis, le retard apparent passe de 16 à 4 ms entre les deux extrêmes. L’erreur résiduelle passe de 4,17 à 3,33 °/s. Pour interpréter cet écart, vérifiez aussi l’effort D, les vibrations entre 80 et 300 Hz, les rebonds possibles et les limites moteur. Le tableau reste descriptif.
 
 ### Retard et effort dans le Tuning Advisor (1.1-AJ · 1.1.0.dev37)
 
 Ouvrez **Diagnostic** et choisissez un contrôle des arrêts, du feedforward ou des filtres. Sur les passages Acro à partir de 15 % de gaz, l’Advisor compare l’erreur de suivi avant et après alignement temporel. Vous pouvez ainsi voir si le décalage explique une grande partie de l’écart ou si l’erreur persiste. Si les commandes varient trop peu, le conseiller invite à refaire la mesure.
 
-Dans **Réglages**, consultez les détails de D ou des filtres pour retrouver les niveaux de bruit, les rebonds et les limites moteur disponibles. En mode expert, le lien vers le plus long segment Acro admissible ouvre les courbes. Le rapport HTML reprend le bilan de l’axe choisi. Ces observations guident les vérifications et ne valident aucune nouvelle cible chiffrée. [Critères et résultats par firmware](doc/activation-conseils-v1.md#interprétation-du-suivi-dans-le-tuning-advisor).
+Dans **Réglages**, consultez les détails de D ou des filtres pour retrouver les niveaux de bruit, les rebonds et les limites moteur disponibles. En mode expert, le lien vers le plus long segment Acro admissible ouvre les courbes. Le rapport HTML reprend le bilan de l’axe choisi. Ces observations guident les vérifications et ne valident aucune nouvelle cible chiffrée.
 
 ### Un pic change-t-il les réglages proposés ? (1.1-AK · 1.1.0.dev38)
 
 Dans **Diagnostic**, utilisez **Voir le pic sur les courbes** pour examiner la portion de vol écartée lors du second calcul. Le premier calcul conserve toutes les données Acro de la sélection. Le second permet de vérifier si un bref écart de suivi ou un pic du terme D influence les conseils.
 
-Dans les **Réglages** et le rapport HTML, chaque piste indique si elle reste identique, dépend d’un autre axe, change ou disparaît hors pic. Si elle change ou disparaît, vérifiez un autre vol avant de modifier le drone. Une piste inchangée conserve son niveau de confiance. [Méthode et résultats sur les vols du dépôt](doc/activation-conseils-v1.md#sensibilité-des-conseils-à-un-pic).
+Dans les **Réglages** et le rapport HTML, chaque piste indique si elle reste identique, dépend d’un autre axe, change ou disparaît hors pic. Si elle change ou disparaît, vérifiez un autre vol avant de modifier le drone. Une piste inchangée conserve son niveau de confiance.
 
 ### Les suggestions se répètent-elles sur plusieurs vols ? (1.1-AL · 1.1.0.dev39)
 
 Importez plusieurs fichiers et associez-les au même profil dans **Mes drones**. Sélectionnez le vol de référence dans **Mes vols**, puis ouvrez **Réglages → Historique du réglage → Suggestions sur plusieurs vols**. Le calcul porte sur les sessions Acro entières, hors CHIRP. Vous pouvez l’annuler.
 
-Le tableau supérieur regroupe les pistes de faible confiance du vol actif, tous axes confondus. Cliquez sur un paramètre pour retrouver les plages par session et les motifs d’exclusion. **1 / 2** signifie qu’un seul des deux autres fichiers comparables reproduit la piste, y compris hors pic. Un tiret indique qu’aucun autre fichier ne permet la comparaison. Une piste répétée reste à vérifier en vol. [Critères et exemple AOS Mini](doc/activation-conseils-v1.md#répétition-des-pistes-sur-plusieurs-vols).
+Le tableau supérieur regroupe les pistes de faible confiance du vol actif, tous axes confondus. Cliquez sur un paramètre pour retrouver les plages par session et les motifs d’exclusion. **1 / 2** signifie qu’un seul des deux autres fichiers comparables reproduit la piste, y compris hors pic. Un tiret indique qu’aucun autre fichier ne permet la comparaison. Une piste répétée reste à vérifier en vol.
 
 ### Les gestes sont-ils comparables ? (1.1-AM · 1.1.0.dev40)
 
@@ -95,13 +95,13 @@ Dans **Suggestions sur plusieurs vols**, choisissez un réglage puis un autre vo
 
 Lisez les valeurs dans le sens **vol actif → vol sélectionné**. Chaque ligne donne le nombre de paires d’arrêts et les médianes de rebond, de stabilisation, d’erreur de suivi et de bruit D. Sélectionnez un axe pour examiner les arrêts retenus ou refusés. **Comparer les gestes** superpose les consignes et les gaz.
 
-Deux vols peuvent produire la même suggestion avec peu de gestes comparables. Avant de modifier le drone, recherchez des manœuvres de même sens, d’amplitude et de durée voisines, à gaz similaires. [Méthode et exemple AOS Mini](doc/activation-conseils-v1.md#gestes-comparables-à-réglages-identiques).
+Deux vols peuvent produire la même suggestion avec peu de gestes comparables. Avant de modifier le drone, recherchez des manœuvres de même sens, d’amplitude et de durée voisines, à gaz similaires.
 
 ### Les mesures se répètent-elles à réglages identiques ? (1.1-AN · 1.1.0.dev41)
 
 Dans **Réglages → Historique du réglage → Suggestions sur plusieurs vols**, sélectionnez une piste puis **Variabilité entre fichiers**. Choisissez un axe. Le tableau du haut compare le vol actif aux autres fichiers sur les seuls arrêts retrouvés dans toutes les sessions admissibles. Celui du bas détaille les mesures par session.
 
-Avec un seul autre fichier, vous pouvez comparer les médianes. La plage observée apparaît à partir de deux autres fichiers et l’intervalle estimé à partir de huit si ses bornes diffèrent. Si aucun arrêt n’est commun, utilisez **Vérifier les gestes** pour examiner les vols deux par deux. [Méthode et limites](doc/activation-conseils-v1.md#variabilité-entre-fichiers-sur-les-arrêts-communs).
+Avec un seul autre fichier, vous pouvez comparer les médianes. La plage observée apparaît à partir de deux autres fichiers et l’intervalle estimé à partir de huit si ses bornes diffèrent. Si aucun arrêt n’est commun, utilisez **Vérifier les gestes** pour examiner les vols deux par deux.
 
 ### Quelle baisse rechercher au prochain essai ? (1.1-AO · 1.1.0.dev42)
 
@@ -109,7 +109,7 @@ Dans **Suggestions sur plusieurs vols → Variabilité entre fichiers**, choisis
 
 Avec au moins huit autres fichiers et un intervalle dont les bornes diffèrent, saisissez la **baisse minimale souhaitée**. Le logiciel retient le plus élevé de votre minimum et de la borne supérieure estimée pour l’écart médian. Par exemple, pour une borne de 1,2 °/s et un minimum de 2 °/s, recherchez une baisse supérieure à 2 °/s. Pour le rebond, passer de 5 % à 3 % représente une baisse de 2 points.
 
-Ce repère aide à préparer la comparaison. Il ne valide aucun réglage. Les minimums restent disponibles par axe et par mesure jusqu’à la fermeture de la fenêtre. [Calcul et limites](doc/activation-conseils-v1.md#préparer-un-seuil-de-baisse-utile).
+Ce repère aide à préparer la comparaison. Il ne valide aucun réglage. Les minimums restent disponibles par axe et par mesure jusqu’à la fermeture de la fenêtre.
 
 ### Pourquoi cette configuration est-elle mieux classée ? (1.1-AP · 1.1.0.dev43)
 
@@ -117,7 +117,7 @@ Dans **Réglages → Historique du réglage → Tendances multivols → Classeme
 
 La colonne **Δ** donne la différence entre le vol sélectionné et le vol actif. La colonne **Contribution** indique les points gagnés ou perdus pour l’objectif choisi. Un bruit D réduit peut ainsi compenser un rebond plus important. Vérifiez aussi l’alerte de limite moteur et les autres réglages modifiés.
 
-Le **seuil d’écart** compare la différence absolue aux écarts observés à réglages identiques, lorsque les répétitions le permettent. Un tiret indique qu’aucun seuil ne s’applique. [Calcul, seuils et exemple AOS Mini](doc/activation-conseils-v1.md#détail-du-score-par-objectif).
+Le **seuil d’écart** compare la différence absolue aux écarts observés à réglages identiques, lorsque les répétitions le permettent. Un tiret indique qu’aucun seuil ne s’applique.
 
 ### Premier vol
 
@@ -129,7 +129,7 @@ L’analyse se lance sur la session sélectionnée et continue si vous changez d
 
 ### Bilan du vol (1.1-C)
 
-La **Vue générale** reprend les [maquettes](doc/maquettes/index.html) avec les mesures de la session active. Le bandeau suit l’ordre des contrôles visibles du Tuning Advisor. **Examiner ce contrôle** ouvre la carte de diagnostic correspondante avec les mesures déjà calculées. Le nombre de contrôles tient compte des axes. Une même vibration détectée sur trois axes peut ainsi correspondre à trois contrôles.
+La **Vue générale** présente les mesures de la session active. Le bandeau suit l’ordre des contrôles visibles du Tuning Advisor. **Examiner ce contrôle** ouvre la carte de diagnostic correspondante avec les mesures déjà calculées. Le nombre de contrôles tient compte des axes. Une même vibration détectée sur trois axes peut ainsi correspondre à trois contrôles.
 
 Les cinq lignes regroupent les arrêts, le suivi et les reprises de gaz, les vibrations liées au régime moteur, la marge moteur à gaz bas et le filtrage. Cliquez sur une ligne pour consulter le contrôle, une mesure ou les informations du journal. **Votre parcours** permet de consulter les données, le diagnostic, les réglages et la comparaison. Sur une fenêtre étroite, ce panneau se trouve sous le bilan.
 
@@ -301,7 +301,7 @@ Dans **Réglages → Calibration personnelle → Bilan de calibration → Interv
 - **Calibration et validation A/B** — Chaque colonne conserve le signe de B − A. Par exemple, une médiane de −2 °/s pour le rebond indique un rebond généralement plus faible en B. Si l’intervalle contient zéro, les données restent compatibles avec une absence de variation.
 - **Tendances multivols → Fourchettes** — Pour les réglages identiques, l’étendue observée inclut le vol actif. Le calcul de l’incertitude sur le rebond médian utilise uniquement les autres fichiers comparables, sur les gestes communs. Le rebond y est exprimé en pourcentage de la consigne.
 
-Le calcul exige au moins **8 paires par colonne**, ou **8 fichiers de répétition hors vol actif** dans les tendances. Un tiret remplace les bornes si l’effectif est insuffisant ou si les deux limites coïncident. Multiplier les gestes dans un seul vol n’augmente pas cet effectif. Ces estimations exploratoires ne qualifient aucun réglage et ne modifient aucune suggestion. [Méthode et limites](doc/activation-conseils-v1.md#intervalles-de-confiance-multivols-11-z).
+Le calcul exige au moins **8 paires par colonne**, ou **8 fichiers de répétition hors vol actif** dans les tendances. Un tiret remplace les bornes si l’effectif est insuffisant ou si les deux limites coïncident. Multiplier les gestes dans un seul vol n’augmente pas cet effectif. Ces estimations exploratoires ne qualifient aucun réglage et ne modifient aucune suggestion.
 
 ### Un changement apporte-t-il un gain utile ? (1.1-AA · 1.1.0.dev28)
 
@@ -311,7 +311,7 @@ Chaque champ représente une **amplitude positive**, dans l’unité de la mesur
 
 Par exemple, si la variation A/A atteint 1,2 °/s et que vous souhaitez réduire le rebond d’au moins 2 °/s, le seuil retenu est 2 °/s. Une baisse médiane de 2,5 °/s reste incertaine si l’intervalle de validation chevauche ce seuil. Consultez **Intervalles de confiance** pour voir les bornes et les effectifs.
 
-Le tableau donne une lecture par mesure. Un gain utile sur le rebond peut coexister avec une dégradation de la marge moteur. Vérifiez le bilan complet avant de conclure. Cette analyse exploratoire ne crée aucune cible PID ou filtre. [Méthode et limites](doc/activation-conseils-v1.md#gain-utile-11-aa).
+Le tableau donne une lecture par mesure. Un gain utile sur le rebond peut coexister avec une dégradation de la marge moteur. Vérifiez le bilan complet avant de conclure. Cette analyse exploratoire ne crée aucune cible PID ou filtre.
 
 ### Classement par objectif (1.1-AB · 1.1.0.dev29)
 
@@ -322,8 +322,6 @@ Pour comparer vos configurations, ouvrez au moins deux journaux puis associez-le
 3. Survolez le nom du vol pour voir les fichiers regroupés sous les mêmes réglages. Sélectionnez une autre configuration et cliquez sur **Comparer les réglages** pour examiner les changements simultanés. Si une seule configuration est comparable, aucun rang n’est attribué.
 
 Pour examiner des essais contrôlés, ouvrez **Calibration personnelle → Bilan de calibration → Classement par objectif**. Ce second tableau compare les valeurs B d’un même réglage. Seuls les gains utiles reproduits sur tous les axes requis rapportent des points. Un double-clic sur la valeur B ouvre les résultats **Gain utile** correspondants. Les deux tableaux utilisent des scores différents et n’activent aucune proposition dans l’Advisor.
-
-[Poids, calcul et exemples sur les vols réels](doc/activation-conseils-v1.md#classement-par-objectif-11-ab).
 
 ### Influence des vols (1.1-S)
 
@@ -387,17 +385,17 @@ Ces repères décrivent la commande enregistrée. Ils ne mesurent ni le retard d
 
 ## Essayer la RC2
 
-**Alt+7 → Synthèse** présente les contrôles par priorité et leurs prérequis. Double-cliquer sur une ligne pour examiner les preuves. Le rapport JSON expose les plages et les conflits dans `advisor.plan.synthesis`. [Guide de la RC2](doc/RC2.md) · [Qualification](doc/qualification.md#synthèse-et-validation-10-d).
+**Alt+7 → Synthèse** présente les contrôles par priorité et leurs prérequis. Double-cliquer sur une ligne pour examiner les preuves. Le rapport JSON expose les plages et les conflits dans `advisor.plan.synthesis`. [Guide de la RC2](scripts/release/RC2.md).
 
-Dans **Alt+7 → Gaz, I et radio**, examiner le TPA et le Low TPA, l’Anti-Gravity, l’I-Term Relax, le Dynamic Idle et le lissage RC. Sélectionner une ligne TPA pour simuler l’effet d’un taux à une position de gaz donnée. Les contrôles et les facteurs théoriques figurent dans `advisor.plan.advanced` avec `--advisor`. [Résultats et limites du lot 1.0-C](doc/qualification.md#gaz-i-et-radio-10-c).
+Dans **Alt+7 → Gaz, I et radio**, examiner le TPA et le Low TPA, l’Anti-Gravity, l’I-Term Relax, le Dynamic Idle et le lissage RC. Sélectionner une ligne TPA pour simuler l’effet d’un taux à une position de gaz donnée. Les contrôles et les facteurs théoriques figurent dans `advisor.plan.advanced` avec `--advisor`.
 
-Dans **Alt+7 → Filtres et RPM**, sélectionner un LPF gyro ou D et une piste mesurée. Choisir un objectif de retard ou d’atténuation pour obtenir une plage théorique en Hz, puis **Simuler la variante…**. Le rapport `--advisor` contient le calcul initial sous `advisor.plan.filters`. Les valeurs personnalisées restent locales au simulateur. [Résultats et limites](doc/qualification.md#filtres-et-rpm-10-b).
+Dans **Alt+7 → Filtres et RPM**, sélectionner un LPF gyro ou D et une piste mesurée. Choisir un objectif de retard ou d’atténuation pour obtenir une plage théorique en Hz, puis **Simuler la variante…**. Le rapport `--advisor` contient le calcul initial sous `advisor.plan.filters`. Les valeurs personnalisées restent locales au simulateur.
 
-Dans **Alt+7 → PID et feedforward**, sélectionner un gain puis **Voir les trames** ou **Voir le contrôle**. Le [guide de test](doc/RC2.md) explique les colonnes. Aucune plage n’est encore qualifiée sur les vols réels. Consulter les [135 décisions du corpus](doc/gains-10a.csv). Pour reproduire la RC1 historique, utiliser la révision `9813749`.
+Dans **Alt+7 → PID et feedforward**, sélectionner un gain puis **Voir les trames** ou **Voir le contrôle**. Le [guide de test](scripts/release/RC2.md) explique les colonnes. Aucune plage n’est encore qualifiée sur les vols réels. Consulter les [135 décisions du corpus](scripts/release/gains-10a.csv). Pour reproduire la RC1 historique, utiliser la révision `9813749`.
 
 ## Essayer la RC et migrer depuis la bêta
 
-Les archives autonomes de la version courante sont produites dans `dist/`. Chaque archive contient l’exécutable, la licence, le guide de démarrage de la version, le gel des candidats, les effectifs et un manifeste. Les journaux d’exemple restent dans le dépôt. La [qualification](doc/qualification.md#bêta-de-test) distingue les effectifs du développement et les scores indépendants encore indisponibles.
+Les archives autonomes de la version courante sont produites dans `dist/`. Chaque archive contient l’exécutable, la licence, le guide de démarrage de la version, le gel des candidats, les effectifs et un manifeste. Les journaux d’exemple restent dans le dépôt.
 
 Avant de migrer, fermer la bêta et sauvegarder le dossier de cache entier. Essayer la RC sur une copie avec `--cache`. Les essais automatisés couvrent Linux isolé et un démarrage sous Wine. La validation sur poste graphique vierge et sous Windows natif reste ouverte.
 
@@ -413,7 +411,7 @@ Déposer les fichiers sur la fenêtre ou utiliser **Ctrl+O**. Choisir une sessio
 
 **F2** ouvre le guide hors ligne depuis la fenêtre principale. Choisir **Ouvrir les deux exemples AOS Mini…** puis revenir au guide pour afficher le pas-à-pas. Les deux journaux se trouvent dans [data/blackbox/chirp](data/blackbox/chirp). Si nécessaire, sélectionner ce dossier depuis le binaire. Les exercices couvrent le rebond, le régime moteur, la comparaison et la vérification d’un conseil.
 
-Pour un essai observé, consulter le [protocole pilote](doc/parcours-pilotes.md). **Chronométrer** lance un exercice et **F8** signale la preuve. Les relevés sont facultatifs et enregistrés localement sur demande.
+**Chronométrer** lance un exercice et **F8** signale la preuve. Les relevés sont facultatifs et enregistrés localement sur demande.
 
 ### Naviguer au clavier
 
@@ -427,7 +425,7 @@ Le début des courbes et le temps des événements sont exprimés en secondes de
 
 Sélectionner un vol et garder **Tableau de bord** ouvert. Les réglages P/I/D et le contexte apparaissent dès la lecture. Les arrêts, les diagnostics, le gyro, le suivi puis les contrôles Advisor se complètent en arrière-plan sur toute la session Acro libre hors CHIRP. **Annuler** interrompt le calcul. **Actualiser** relance la synthèse.
 
-Cliquer sur une mesure ou utiliser les flèches puis **Entrée**. La ligne des arrêts sélectionne le premier rebond candidat de l’axe s’il existe. La bande gyro se choisit pour les trois axes. Le survol précise le signal et le nombre de fenêtres. **Alt+1** revient au tableau depuis les autres onglets. Les contrôles Advisor restent exploratoires. [Recette sur les neuf journaux](doc/qualification.md#tableau-de-bord).
+Cliquer sur une mesure ou utiliser les flèches puis **Entrée**. La ligne des arrêts sélectionne le premier rebond candidat de l’axe s’il existe. La bande gyro se choisit pour les trois axes. Le survol précise le signal et le nombre de fenêtres. **Alt+1** revient au tableau depuis les autres onglets. Les contrôles Advisor restent exploratoires.
 
 ### Organiser les vols par drone
 
@@ -435,21 +433,21 @@ Ouvrir **Drones…** dans la barre principale, sélectionner une session puis **
 
 Sélectionner le drone et le vol puis **Confirmer l’association**. Une suggestion par nom et carte exige toujours cette confirmation. La bibliothèque conserve une copie du matériel pour cette session. Modifier ou archiver le profil conserve les associations passées et les annotations. Filtrer par drone, firmware, date ou réglage, par exemple `motor_poles=12`.
 
-Pour corriger le calcul du régime moteur de ce vol, saisir un nombre pair dans **Pôles de la session**, puis **Enregistrer**. Vider le champ pour rétablir la valeur du journal ou, à défaut, celle du profil confirmé. Les réglages bruts restent consultables sous la liste des vols. [Recette et limites du lot 0.8-A](doc/qualification.md#bibliothèque-de-drones).
+Pour corriger le calcul du régime moteur de ce vol, saisir un nombre pair dans **Pôles de la session**, puis **Enregistrer**. Vider le champ pour rétablir la valeur du journal ou, à défaut, celle du profil confirmé. Les réglages bruts restent consultables sous la liste des vols.
 
 ### Comparer deux configurations
 
 Dans **Drones…**, sélectionner le vol de référence puis **Comparer les réglages…**. Choisir le vol B. La vue affiche d’abord les changements. Filtrer par famille ou rechercher une clé, y compris un ancien nom Betaflight. Sélectionner une ligne pour retrouver les sources et les valeurs brutes. **Inverser A/B** change la référence et recalcule les écarts relatifs.
 
-Afficher **Non comparables** pour vérifier les données absentes, les alias contradictoires ou les différences de convention. Les réglages du journal, le matériel confirmé et les pôles utilisés par la carte RPM restent distincts. La même fenêtre s’ouvre depuis **Différences de réglages…** pour un geste témoin d’une autre session. [Exemple sur trois vols AOS Mini](doc/qualification.md#comparaison-des-réglages).
+Afficher **Non comparables** pour vérifier les données absentes, les alias contradictoires ou les différences de convention. Les réglages du journal, le matériel confirmé et les pôles utilisés par la carte RPM restent distincts. La même fenêtre s’ouvre depuis **Différences de réglages…** pour un geste témoin d’une autre session.
 
 ### Comparer deux à quatre vols
 
 Ouvrir les journaux puis cliquer sur **Comparer…**. Cocher les sessions, choisir la référence A et ajuster les bornes en secondes depuis le début de chaque session. Choisir l’axe et la bande du spectre puis lancer **Comparer**. Les plages restent disponibles à la réouverture de la fenêtre pour le même lot.
 
-Changer la référence pour relire les écarts ou ouvrir **Réglages…** pour vérifier les différences de configuration. **Fréquences communes** limite le transfert aux fréquences qualifiées dans tous les vols. Si une réponse manque, consulter la couverture et le motif de refus. [Méthode et exemple sur quatre vols](doc/qualification.md#comparaison-multivol).
+Changer la référence pour relire les écarts ou ouvrir **Réglages…** pour vérifier les différences de configuration. **Fréquences communes** limite le transfert aux fréquences qualifiées dans tous les vols. Si une réponse manque, consulter la couverture et le motif de refus.
 
-Dans **Comparer… → Gestes…**, choisir un arrêt de la référence A. La recherche porte sur les autres vols sélectionnés, sur le même axe. L’instant de l’arrêt doit appartenir à la plage du vol. Les mesures conservent le contexte autour de cet instant. Cette recherche fonctionne même si les plages ne permettent pas de comparer les spectres. [Exemple sur deux AOS Mini](doc/qualification.md#gestes-et-corrections-de-session).
+Dans **Comparer… → Gestes…**, choisir un arrêt de la référence A. La recherche porte sur les autres vols sélectionnés, sur le même axe. L’instant de l’arrêt doit appartenir à la plage du vol. Les mesures conservent le contexte autour de cet instant. Cette recherche fonctionne même si les plages ne permettent pas de comparer les spectres.
 
 ### Vérifier une modification sur un second vol
 
@@ -457,21 +455,19 @@ Dans **Comparer… → Gestes…**, choisir un arrêt de la référence A. La re
 2. Après modification externe, ouvrir A et B. Retrouver la référence dans **Fiches…** et choisir **Évaluer B**. Pour apparier des arrêts, associer les deux vols au même profil confirmé dans **Drones…** avant de figer A. Vérifier les changements lus dans **Réglages figés…** et examiner la cible avec ses contreparties. Sélectionner une preuve et cliquer sur **Ouvrir dans Courbes** pour retrouver les trames.
 3. **Réévaluer A** ajoute une révision avant de choisir de nouveau B. **Archiver** et **Rouvrir** conservent l’historique dans `checks.sqlite`. Les résultats restent lisibles sans les journaux ouverts. Les évolutions sont descriptives tant que les tolérances restent à qualifier.
 
-[Recette sur les AOS Mini et limites d’interprétation](doc/qualification.md#fiches-avantaprès).
-
 ### Trouver un geste similaire
 
 Dans **Événements**, lancer la détection puis sélectionner un arrêt et cliquer sur **Trouver un geste similaire**. La recherche commence dans la session active. Pour comparer plusieurs sessions du lot ouvert, les sélectionner puis confirmer la même machine si nécessaire. Un profil commun confirmé est reconnu automatiquement. Deux profils distincts empêchent la qualification, même si les noms sont identiques. **Voir les refus** explique les incompatibilités. Le **mode strict** divise les tolérances par deux.
 
 Sélectionner une ligne pour examiner les écarts de consigne et de gaz, les pics plafonnés et les différences de réglages. **Ouvrir dans Courbes** affiche le vol correspondant avec un curseur sur le retour au neutre. Les cinq candidats les plus proches sont affichés par distance croissante, avec le total admissible.
 
-**Détail du classement** superpose les trois consignes et les gaz avant l’arrêt. Le tableau décompose la distance et signale les critères hors calcul. Voir la [méthode et la recette AOS Mini](doc/qualification.md#classement-des-témoins-en-07-b).
+**Détail du classement** superpose les trois consignes et les gaz avant l’arrêt. Le tableau décompose la distance et signale les critères hors calcul.
 
 Choisir **Comparer A/B…** pour examiner les réponses après l’arrêt. **Superposer** affiche les courbes sur les mêmes axes. **Horizon commun seul** isole la durée utilisée pour les écarts B − A. **Inverser A/B** échange les deux gestes.
 
-**Écarter la paire** conserve chaque geste pour les autres comparaisons. Dans **Voir les refus**, choisir **Réintégrer la paire** pour annuler cette décision ou **Comparer manuellement…** pour examiner un témoin hors tolérances. Voir la [recette de comparaison](doc/qualification.md#comparaison-des-réponses-après-arrêt).
+**Écarter la paire** conserve chaque geste pour les autres comparaisons. Dans **Voir les refus**, choisir **Réintégrer la paire** pour annuler cette décision ou **Comparer manuellement…** pour examiner un témoin hors tolérances.
 
-Dans **Diagnostics**, analyser la session et sélectionner un passage associé à un arrêt. La ligne sous la sélection indique le nombre de témoins admissibles dans la session et l’instant du plus proche. **Gestes témoins…** ouvre la comparaison et permet d’étendre la recherche aux autres vols de la même machine. Voir le [protocole de relecture à l’aveugle](doc/qualification.md#témoins-dans-les-diagnostics).
+Dans **Diagnostics**, analyser la session et sélectionner un passage associé à un arrêt. La ligne sous la sélection indique le nombre de témoins admissibles dans la session et l’instant du plus proche. **Gestes témoins…** ouvre la comparaison et permet d’étendre la recherche aux autres vols de la même machine.
 
 ### Choisir le premier contrôle dans le Tuning Advisor
 
@@ -483,13 +479,13 @@ Dans **Contrôles**, **Premier contrôle** enlève les filtres de la liste et s�
 
 Sur une ligne bloquée, ouvrir **Prérequis et liens**. On peut retrouver un contrôle masqué, examiner la puissance du D ou une piste mécanique et confronter les mesures d’un réglage commun. Le masquage change uniquement la liste affichée.
 
-Depuis une carte de filtrage, **Essai statique** reprend la preuve choisie sur le LPF 2 gyro modélisable. Une variante est locale et ne lève aucun blocage. Revenir à la session entière pour ouvrir une fiche **Avant/après…**. [Exemple et limites](doc/qualification.md#tuning-advisor-intégré).
+Depuis une carte de filtrage, **Essai statique** reprend la preuve choisie sur le LPF 2 gyro modélisable. Une variante est locale et ne lève aucun blocage. Revenir à la session entière pour ouvrir une fiche **Avant/après…**.
 
 ### Valider les contrôles du Tuning Advisor
 
 Dans **Diagnostics → Preuves Advisor…**, choisir un contrôle et ouvrir **Courbes source**. Pour un rebond candidat ou un contact moteur à gaz bas, choisir un arrêt puis un témoin de la même session. **Comparer A/B…** superpose les réponses sur demande. Un contre-exemple est un geste comparable où le critère observé sur la source est absent.
 
-**Masquer** conserve les observations. **Écarter la paire** recalcule les liens dans les deux sens. Pour annuler, retrouver la paire sous **Gestes témoins… → Voir les refus** dans Diagnostics ou depuis Événements. Voir la [recette sur les vols réels](doc/qualification.md#preuves-et-contre-exemples-du-conseil).
+**Masquer** conserve les observations. **Écarter la paire** recalcule les liens dans les deux sens. Pour annuler, retrouver la paire sous **Gestes témoins… → Voir les refus** dans Diagnostics ou depuis Événements.
 
 La ligne de commande exporte les mêmes preuves en JSON.
 
@@ -499,19 +495,19 @@ La ligne de commande exporte les mêmes preuves en JSON.
 
 Lire `files[].sessions[].advisor.cards`. Chaque carte indique l’axe, le réglage lu, les cas évaluables, les preuves et le motif de vérification ou d’abstention. Retrouver la vérification dans `rules` et les mesures dans `evidence`. Pour le lacet, fournir si souhaité `--yaw-objective preserve`, `progressive` ou `responsive`. Cette préférence ne change aucune mesure.
 
-Les [huit règles expérimentales](doc/qualification.md#moteur-de-conseil-en-ligne-de-commande) couvrent sept familles. La CLI ne propose ni cible chiffrée ni commande à appliquer au drone. Le parcours complet dans l’interface est prévu en 0.9.
+Les huit règles expérimentales couvrent sept familles. La CLI ne propose ni cible chiffrée ni commande à appliquer au drone. Le parcours complet dans l’interface est prévu en 0.9.
 
 ### Corriger une détection
 
 Dans **Événements**, lancer la détection, sélectionner un geste puis **Annoter**. Ajouter une note, confirmer, exclure ou préciser la correction d’un geste mal classé. Le filtre **Annotations** permet de retrouver ces décisions. Les gestes exclus ou mal classés restent inspectables et sortent des décomptes temporels des diagnostics. Pour revenir en arrière, sélectionner une révision ou l’état initial puis enregistrer.
 
-Les annotations sont conservées localement dans `annotations.sqlite` dans le répertoire de données. Elles suivent le contenu du fichier après renommage. Si le détecteur change, vérifier **À réassocier** et reprendre la note depuis le nouveau geste. Les [fiches de lecture indépendante](doc/annotations/README.md) servent à évaluer le détecteur sur des plages complètes.
+Les annotations sont conservées localement dans `annotations.sqlite` dans le répertoire de données. Elles suivent le contenu du fichier après renommage. Si le détecteur change, vérifier **À réassocier** et reprendre la note depuis le nouveau geste.
 
 ### Examiner les diagnostics
 
 Ouvrir **Diagnostics → Analyser la session**. Consulter **Couverture** pour distinguer une mesure indisponible d’une recherche sans résultat. Filtrer les constats, choisir une preuve horodatée, puis ouvrir **Mesures** ou **Courbes**. Le compteur porte sur des gestes, des raies ou des classes de régime selon la famille.
 
-Les notes et le masquage sont locaux. Pour retrouver un constat, cocher **Inclure masqués** puis choisir **Réafficher**. Les [critères expérimentaux](doc/qualification.md#diagnostics-en-acro-libre) ne permettent pas de confirmer un défaut mécanique ou du propwash.
+Les notes et le masquage sont locaux. Pour retrouver un constat, cocher **Inclure masqués** puis choisir **Réafficher**. Les critères expérimentaux ne permettent pas de confirmer un défaut mécanique ou du propwash.
 
 ### Parcourir les événements de vol
 
@@ -519,13 +515,13 @@ Les notes et le masquage sont locaux. Pour retrouver un constat, cocher **Inclur
 2. Choisir **Arrêt** pour isoler 16 des 64 événements. Filtrer par axe, sens et contexte des gaz. Les lignes qui partagent un numéro de passage sont simultanées. Les flèches haut et bas parcourent le tableau. Cliquer sur un repère de la chronologie sélectionne le geste.
 3. Double-cliquer sur une ligne ou choisir **Ouvrir dans Courbes**. Le curseur marque l’ancre du geste avec 300 ms avant et 500 ms après dans les limites du segment. Un glissement sur la chronologie ouvre une plage libre.
 
-Consulter les [seuils et résultats du rejeu](doc/qualification.md#événements-de-vol-en-acro-libre). Les événements sont des candidats, sans diagnostic automatique à cette étape.
+Les événements sont des candidats, sans diagnostic automatique à cette étape.
 
 ### Mesurer la réponse après un geste
 
 Dans **Événements**, lancer la détection puis choisir un arrêt et ouvrir **Mesures…**. La plage bleue délimite la mesure. Passer à **Mesure seule** pour agrandir la réponse. Sélectionner une ligne du tableau des bornes pour isoler le moteur correspondant. **Ouvrir dans Courbes** retrouve les trames natives et épingle aussi la nouvelle commande si elle interrompt l’observation.
 
-Essayer **Arrêts partiels** sur `20250907_aosmini_00.bbl` et examiner le lacet à 319,861193 s. Pour une variation de gaz, **Mesures…** compare la puissance du gyro et de la consigne avant et après, sur les trois axes. Voir la [recette des mesures](doc/qualification.md#réponse-après-arrêt-et-variation-de-gaz).
+Essayer **Arrêts partiels** sur `20250907_aosmini_00.bbl` et examiner le lacet à 319,861193 s. Pour une variation de gaz, **Mesures…** compare la puissance du gyro et de la consigne avant et après, sur les trois axes.
 
 ### Examiner le bruit et retrouver un pic
 
@@ -534,13 +530,13 @@ Essayer **Arrêts partiels** sur `20250907_aosmini_00.bbl` et examiner le lacet 
 3. Comparer **Spectrogramme**, **Densité moyenne** et **Amplitude FFT moyenne**. Les fréquences sont en Hz. Le gris du spectrogramme signale une absence de données. Cliquer sur un pixel pour retrouver son maximum ou parcourir les fenêtres et les raies au clavier.
 4. Ajuster la bande en Hz, initialement 20–90 Hz, puis choisir **Maximum de la bande**. **Ouvrir la fenêtre dans Courbes** cadre les trames natives, place un curseur au centre et ajoute la puissance locale calculée. Le préréglage **Filtrage** inclut par défaut la puissance du gyro filtré entre 20 et 90 Hz.
 
-Le résultat reste celui de la dernière analyse. Relancer le calcul après avoir recadré les courbes. Une composante de pilotage peut contribuer à la puissance observée. La [qualification spectrale](doc/qualification.md#spectres-et-puissance-locale) précise les unités, les effets de fenêtre et les limites.
+Le résultat reste celui de la dernière analyse. Relancer le calcul après avoir recadré les courbes. Une composante de pilotage peut contribuer à la puissance observée.
 
 ### Lire la configuration des filtres
 
 Dans **Filtres et bruit → Chaîne de filtrage…**, sélectionner un étage pour lire ses paramètres Blackbox et sa cadence nominale. Aucun calcul de spectre préalable n’est nécessaire. Sur `20250907_aosmini_00.bbl`, comparer le LPF 2 du gyro et celui de la branche D. Sur `8.bbl`, le LPF 1 de D varie de 90 à 180 Hz avec les gaz.
 
-Les flèches indiquent la position des étages, y compris ceux désactivés. La courbe théorique est disponible pour les PT1, PT2 et PT3 statiques compatibles. Les filtres adaptatifs conservent leurs réglages. Pour une révision non vérifiée, une liste brute remplace le schéma. Voir les [révisions et limites](doc/qualification.md#branches-gyro-et-d).
+Les flèches indiquent la position des étages, y compris ceux désactivés. La courbe théorique est disponible pour les PT1, PT2 et PT3 statiques compatibles. Les filtres adaptatifs conservent leurs réglages. Pour une révision non vérifiée, une liste brute remplace le schéma.
 
 ### Essayer une variante de filtre
 
@@ -548,7 +544,7 @@ Les flèches indiquent la position des étages, y compris ceux désactivés. La 
 2. Choisir le type PT, la coupure et la bande d’observation. Les deux courbes sont recalculées ensemble. Le tableau de synthèse compare l’atténuation pour une entrée de densité uniforme et le retard de groupe au milieu de la bande. **Réinitialiser** rétablit le filtre de référence et la bande initiale.
 3. Si le signal exact est enregistré à pleine cadence, choisir un axe et **Rejouer la plage de Courbes**. Sinon, le motif du mode **Théorie seule** apparaît à côté du bouton. Les neuf vols du dépôt permettent uniquement la comparaison théorique.
 
-La simulation est locale et temporaire. Elle ne modifie aucun réglage et ne prédit pas la stabilité en vol. Voir les [limites du rejeu](doc/qualification.md#essai-statique).
+La simulation est locale et temporaire. Elle ne modifie aucun réglage et ne prédit pas la stabilité en vol.
 
 ### Mesurer l’effet de la chaîne de filtrage
 
@@ -557,7 +553,7 @@ La simulation est locale et temporaire. Elle ne modifie aucun réglage et ne pr�
 3. Vérifier la cohérence et les bornes du calcul de retard. Lorsque le transfert est masqué, **Rapport de puissance** permet encore de comparer les densités positives observées. Une valeur positive indique une réduction.
 4. Choisir une fenêtre commune et cliquer sur **Ouvrir dans Courbes** pour retrouver les deux signaux synchronisés.
 
-La mesure décrit la chaîne entre les deux signaux enregistrés. Voir les [critères et résultats de qualification](doc/qualification.md#gyro-avant-et-après-filtrage) avant d’interpréter un retard.
+La mesure décrit la chaîne entre les deux signaux enregistrés.
 
 ### Relier un pic au régime moteur
 
@@ -566,7 +562,7 @@ La mesure décrit la chaîne entre les deux signaux enregistrés. Voir les [crit
 3. Examiner les rangs H1 à H3 et les pics candidats. Cliquer sur une ligne pour voir les classes correspondantes, ou dans la carte pour lire la densité et le nombre de fenêtres. Le gris indique une classe sans données.
 4. Parcourir les fenêtres avec **Source** puis **Ouvrir dans Courbes**. La fenêtre la plus intense de la cellule est présélectionnée. Les signaux de commande ou de télémétrie associés accompagnent les trames natives.
 
-Une même composante peut suivre plusieurs moteurs dont les régimes sont proches. Les [seuils et résultats de qualification](doc/qualification.md#cartes-de-régime-et-pics-persistants) restent exploratoires.
+Une même composante peut suivre plusieurs moteurs dont les régimes sont proches. Les seuils restent exploratoires.
 
 ### Mesurer le suivi PID
 
@@ -574,7 +570,7 @@ Une même composante peut suivre plusieurs moteurs dont les régimes sont proche
 2. Ouvrir **Suivi PID**. Les trois axes sont analysés ensemble. Ajuster si besoin les gaz du mélangeur, l’amplitude absolue et le sens de la consigne. Cliquer sur **Analyser cette plage**.
 3. Lire les durées et les erreurs en °/s. Le survol d’une ligne indique l’effectif et le temps du plus grand écart. Cliquer sur la ligne pour ouvrir cet échantillon dans **Courbes**, repéré par A. Pour revenir, ouvrir **Suivi PID → Revoir la plage analysée**.
 
-La plage affichée en haut suit les courbes. Les résultats restent attachés à la plage du dernier calcul jusqu’à une nouvelle analyse, un changement de filtres ou de session. Seuls les intervalles continus en Acro libre sont retenus. Les filtres d’amplitude et de sens peuvent retenir des durées différentes par axe. Le [protocole de calcul et les résultats de référence](doc/qualification.md#suivi-pid-en-acro-libre) précisent les limites. Ces mesures descriptives sont disponibles dans l’interface et ne figurent pas dans le rapport JSON d’import.
+La plage affichée en haut suit les courbes. Les résultats restent attachés à la plage du dernier calcul jusqu’à une nouvelle analyse, un changement de filtres ou de session. Seuls les intervalles continus en Acro libre sont retenus. Les filtres d’amplitude et de sens peuvent retenir des durées différentes par axe. Ces mesures descriptives sont disponibles dans l’interface et ne figurent pas dans le rapport JSON d’import.
 
 ### Comparer les gestes du pilote
 
@@ -583,7 +579,7 @@ La plage affichée en haut suit les courbes. Les résultats restent attachés à
 3. Dans **Influence par fréquence**, comparer le poids du groupe sélectionné, l’effectif pondéré et la variation du transfert quand on retire un groupe. Survoler le poids pour voir toutes les contributions et le retard pour lire la bande de calcul. Le vote Welch de la sélection initiale reste affiché.
 4. **Exclure le groupe** retire localement les contextes qui se chevauchent sur cet axe. **Annuler les exclusions** les rétablit. **Ouvrir dans Courbes** rejoint les trames enregistrées. La fermeture du dialogue abandonne les exclusions.
 
-Les seuils sont exploratoires. Les candidats ne constituent ni un diagnostic de réglage ni une validation de la réponse à l’échelon. Voir la [méthode et ses limites](doc/qualification.md#gestes-candidats-en-acro-libre).
+Les seuils sont exploratoires. Les candidats ne constituent ni un diagnostic de réglage ni une validation de la réponse à l’échelon.
 
 ### Examiner un balayage CHIRP
 
@@ -592,23 +588,21 @@ Les seuils sont exploratoires. Les candidats ne constituent ni un diagnostic de 
 3. Choisir **Référence répétable de l’axe**. Exclure puis réintégrer une répétition pour voir ce qui reste mesurable. Les exclusions disparaissent à la fermeture du dialogue.
 4. Lire le gain, la phase, la cohérence, le retard apparent et la première coupure à −3 dB. En vol libre, retrouver la même présentation dans **Welch et Wiener… → Bode · vol libre** après analyse. Le feedforward radio suit une voie distincte. Les deux réponses restent séparées.
 
-La [recette CHIRP](doc/qualification.md#référence-chirp-et-bode) précise les deux révisions prises en charge et les motifs de refus.
-
 ### Superposer CHIRP et vol libre
 
 Dans **Suivi PID → CHIRP · session…**, choisir **Référence répétable de l’axe**, puis **CHIRP et vol libre**. L’application reprend la dernière analyse de suivi de cette session ou, à défaut, la session entière. Les traits verticaux indiquent les fréquences communes entre 5 et 100 Hz. **Détail par fréquence** donne les motifs d’exclusion et les écarts complexes autorisés.
 
-Essayer le tangage de `20250907_apex5_00.bbl` en Acro libre puis modéré. Dans `8.bbl`, le feedforward actif empêche de chiffrer l’écart. Voir la [recette et les limites](doc/qualification.md#confrontation-chirp-et-acro-libre).
+Essayer le tangage de `20250907_apex5_00.bbl` en Acro libre puis modéré. Dans `8.bbl`, le feedforward actif empêche de chiffrer l’écart.
 
 ### Comparer FIR et Wiener hors ligne
 
-Le [banc d’identification](doc/qualification.md#identification-causale-fir-et-wiener) rejoue les consignes Acro sur des systèmes connus puis prédit le gyro de gestes réservés. La [synthèse](doc/synthese-fir.csv) sépare les erreurs de prédiction des biais sur l’échelon. Le FIR reste expérimental en raison des faux dépassements sur un retard pur.
+Le banc d’identification rejoue les consignes Acro sur des systèmes connus puis prédit le gyro de gestes réservés. Le [script de synthèse](scripts/summarize_fir.py) sépare les erreurs de prédiction des biais sur l’échelon. Le FIR reste expérimental en raison des faux dépassements sur un retard pur.
 
 ### Vérifier les mesures du futur conseiller
 
 Après **Analyser cette plage**, ouvrir **Mesures Advisor…** et choisir l’axe puis P, I, D, feedforward ou radio. Chaque fiche associe une mesure à une contrepartie, par exemple le pic de D à l’arrêt et sa puissance entre 100 et 400 Hz. Vérifier les effectifs et les motifs d’indisponibilité avant de comparer les valeurs.
 
-Cliquer sur une ligne, choisir une plage source puis **Ouvrir dans Courbes**. Pour une médiane ou un P95, la plage proposée est celle dont la valeur est la plus proche du résultat. Une valeur nulle est une observation. Un tiret indique un calcul indisponible. Les [critères et résultats du corpus](doc/qualification.md#mesures-pour-le-tuning-advisor) précisent les limites. Ces fiches restent descriptives.
+Cliquer sur une ligne, choisir une plage source puis **Ouvrir dans Courbes**. Pour une médiane ou un P95, la plage proposée est celle dont la valeur est la plus proche du résultat. Une valeur nulle est une observation. Un tiret indique un calcul indisponible. Ces fiches restent descriptives.
 
 ### Superposer les axes ou deux sélections d’un vol
 
@@ -617,7 +611,7 @@ Cliquer sur une ligne, choisir une plage source puis **Ouvrir dans Courbes**. Po
 3. **Pics mesurés** aligne chaque courbe sur son propre pic d’erreur. Les instants absolus figurent dans le tableau. Choisir une source pour l’isoler ou ouvrir les trames dans **Courbes**. Les pics peuvent correspondre à des manœuvres différentes.
 4. **Transfert de Welch** et **Échelons reconstruits** affichent uniquement les résultats qualifiés. Ouvrir **Détail Welch et Wiener…** pour examiner les fréquences ou retrouver une fenêtre native de la source choisie.
 
-**Libérer A** efface la référence. Elle disparaît aussi au changement de session. Les gaz du mélangeur ne mesurent pas la vitesse de rotation des moteurs. Voir la [recette sur sept vols](doc/qualification.md#superposition-des-analyses-pid).
+**Libérer A** efface la référence. Elle disparaît aussi au changement de session. Les gaz du mélangeur ne mesurent pas la vitesse de rotation des moteurs.
 
 ### Examiner les contributions et le couplage
 
@@ -625,7 +619,7 @@ Après **Analyser cette plage**, ouvrir **Contributions et couplage…**. Le tab
 
 Choisir **Attaques** pour comparer la variation de consigne, l’erreur et le pic F, **Arrêts** pour rapprocher pic D et rebond, ou **Erreurs persistantes** pour suivre l’accumulation et le retour de I. **Couplage** affiche les commandes et les réponses secondaires sur les mouvements isolés. Double-cliquer sur une observation pour ouvrir ses trames dans **Courbes**. Le préréglage **Contributions** permet ensuite de voir les quatre termes.
 
-Essayer le roulis de `20250907_aosmini_00.bbl` sur le vol entier, sans filtre. Les filtres qui excluent le neutre empêchent de détecter les attaques et les arrêts. Consulter les [seuils et limites](doc/qualification.md#contributions-et-couplage) avant toute comparaison.
+Essayer le roulis de `20250907_aosmini_00.bbl` sur le vol entier, sans filtre. Les filtres qui excluent le neutre empêchent de détecter les attaques et les arrêts.
 
 ### Examiner la réponse du drone
 
@@ -633,12 +627,10 @@ Après **Analyser cette plage**, ouvrir **Welch et Wiener…** et choisir l’ax
 
 Le bilan distingue les axes disposant de mesures temporelles, d’au moins une fréquence qualifiée par Welch et d’un échelon reconstruit par Wiener. Le dialogue reste accessible pour expliquer les données manquantes. La durée du suivi tient compte des filtres. La durée couverte par Welch compte une seule fois les échantillons des fenêtres qui se chevauchent.
 
-- Choisir une bande ou une raie dans la liste puis **Voir les fréquences** pour sélectionner les lignes correspondantes. La cohérence brute reste consultable en cas de rejet si elle est définie. Les colonnes de gain et de phase restent alors vides. Le premier trou délimite la couverture continue depuis zéro. Il ne donne pas la coupure du drone. Voir la [recette sur les vols de référence](doc/qualification.md#couverture-du-suivi).
+- Choisir une bande ou une raie dans la liste puis **Voir les fréquences** pour sélectionner les lignes correspondantes. La cohérence brute reste consultable en cas de rejet si elle est définie. Les colonnes de gain et de phase restent alors vides. Le premier trou délimite la couverture continue depuis zéro. Il ne donne pas la coupure du drone.
 - **Transfert de Welch** affiche le gain, la phase et la cohérence du suivi consigne → gyro filtré. Les interruptions du tracé signalent des fréquences rejetées. **Fréquences** donne la densité de puissance de la consigne et le motif de chaque rejet.
 - **Échelon reconstruit** affiche une estimation expérimentale de la réponse à une commande unitaire lorsque le vol fournit une excitation suffisamment large et répétable. Une bande trop étroite empêche de donner un temps de montée ou un dépassement fiable. Les mesures d’erreur temporelles restent consultables.
 - Choisir une fenêtre en bas du dialogue et cliquer sur **Ouvrir la fenêtre dans Courbes** pour examiner les trames correspondantes. **Revoir la plage analysée** restaure le cadrage initial.
-
-Les [critères et résultats de qualification](doc/qualification.md#welch-et-wiener) détaillent les limites de cette reconstruction en boucle fermée.
 
 ### Explorer les courbes
 
@@ -655,8 +647,6 @@ Ouvrir **Courbes** puis choisir une vue et, si nécessaire, un axe. **Canaux…*
 - Pour une sélection précise, saisir le début en secondes sur l’horloge du journal et la durée en millisecondes, puis cliquer sur **Cadrer**. En cas de retour ou de répétition des horodatages, la navigation utilise les indices de trames.
 - **Exporter CSV…** exporte les trames natives de la plage affichée. Les temps d’origine et relatifs au début de la session sont exprimés en microsecondes. Les cellules manquantes restent vides. Vérifier le fichier, le numéro de session, les trames et les colonnes dans l’aperçu. Même si un import se termine entre-temps, le CSV reprend la sélection confirmée. Si une erreur survient ou si vous annulez avant le remplacement, le fichier précédent reste intact.
 - Si la session change pendant l’édition de canaux ou de modèles, l’application annule cette modification. Si elle ne peut pas enregistrer les préférences, elle conserve le modèle précédent. Les positions en attente restent en mémoire et l’application réessaie de les enregistrer au prochain changement de session ou à la fermeture.
-
-Voir les [contrôles et limites de la première version de l’explorateur](doc/qualification.md#explorateur-de-courbes).
 
 ### Construire sous Windows
 
@@ -690,7 +680,7 @@ uv run --locked --extra desktop --group bundle python scripts/check_desktop.py
 ./dist/PIDTune
 ```
 
-Le [workflow GitHub Actions](.github/workflows/desktop.yml) propose des tâches Windows et Linux à déclencher manuellement ou avec un tag `v*` ou `refonte-*`. Le contrôle du binaire est obligatoire avant la création des artefacts. La [qualification](doc/qualification.md#bureau-linux-et-windows) décrit les limites des essais.
+Le [workflow GitHub Actions](.github/workflows/desktop.yml) propose des tâches Windows et Linux à déclencher manuellement ou avec un tag `v*` ou `refonte-*`. Le contrôle du binaire est obligatoire avant la création des artefacts.
 
 ## Lancer depuis les sources
 
@@ -705,11 +695,11 @@ Installer [uv](https://docs.astral.sh/uv/), puis exécuter depuis la racine du d
 
 Sans argument, le script ouvre la fenêtre Qt. Avec des fichiers seuls, il conserve la sortie JSON de la CLI. Utiliser `./run.sh --help` pour voir les options. Au premier lancement, uv prépare CPython 3.14 et les dépendances fixées dans [uv.lock](uv.lock). Les chemins relatifs sont résolus depuis le répertoire d’appel. La sortie standard contient le rapport, les journaux originaux restent intacts.
 
-Pour analyser les vols classiques, lire `flight_segments` et `free_flight_ranges` dans chaque session décodée. Chaque plage commence à l’indice indiqué et s’arrête avant la borne de fin. Garder les plages séparées, même lorsqu’elles se touchent. La [qualification du lot 0.1-A](doc/qualification.md#segmentation-des-vols) détaille les exclusions et les contrôles sur les neuf journaux.
+Pour analyser les vols classiques, lire `flight_segments` et `free_flight_ranges` dans chaque session décodée. Chaque plage commence à l’indice indiqué et s’arrête avant la borne de fin. Garder les plages séparées, même lorsqu’elles se touchent.
 
-Pour consulter les réglages, ouvrir `parameters`. Les contributions réellement enregistrées par axe figurent dans `capabilities.axes`. Le [lot 0.1-B](doc/qualification.md#réglages-et-capacités-par-axe) explique les unités, les conversions moteur et les motifs de blocage.
+Pour consulter les réglages, ouvrir `parameters`. Les contributions réellement enregistrées par axe figurent dans `capabilities.axes`.
 
-Pour suivre un lot, utiliser `./run.sh --progress data/blackbox/chirp/*.bbl > rapport.json`. La progression apparaît sur la sortie d’erreur. Pendant l’import, Ctrl+C conserve le rapport partiel. Relancer la même commande réutilise les sessions déjà publiées. Voir [import par lot et reprise](doc/qualification.md#import-par-lot-et-reprise).
+Pour suivre un lot, utiliser `./run.sh --progress data/blackbox/chirp/*.bbl > rapport.json`. La progression apparaît sur la sortie d’erreur. Pendant l’import, Ctrl+C conserve le rapport partiel. Relancer la même commande réutilise les sessions déjà publiées.
 
 Le cache des sessions se trouve dans `~/.cache/pid-tune-core`. L’option `--cache DOSSIER` permet de le déplacer. Pour comparer le décodage à un exécutable de confiance `blackbox_decode`, ajouter `--audit` ou `--quick`. L’import ordinaire fonctionne sans cet exécutable.
 
@@ -730,10 +720,12 @@ Le paquet [src/pid_tune](src/pid_tune/) contient le point d’entrée `cli.py` e
 
 ## Repères
 
-- [Noyau, tests et qualification d’Orangebox](doc/qualification.md)
-- [Spécifications fonctionnelles](doc/v1/specifications-fonctionnelles.md), [architecture](doc/v1/architecture-technique.md) et [plan de développement](doc/v1/plan-developpement.md)
-- [Provenance des vols CHIRP](doc/vols_chirp.md) et [étude des vols classiques](doc/autotune-sans-chirp.md)
+- [Données de référence pour les tests et les audits](data/reference/)
+- [Ressources de distribution](scripts/release/)
+- [Provenance et empreintes des vols CHIRP](data/blackbox/vols_chirp.sha256)
 - [Contribution](CONTRIBUTING.md) et [licence](LICENSE)
+
+Le décodeur [Orangebox](src/pid_tune/blackbox/orangebox/__init__.py) est sous licence GPL-3.0-or-later.
 
 Les sources graphiques historiques et le notebook sont isolés dans [research/](research/). Ils restent disponibles comme références et ne sont pas inclus dans le paquet installé.
 

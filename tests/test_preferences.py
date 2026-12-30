@@ -85,7 +85,7 @@ def test_real_decisions(model, monkeypatch):
 
     rows = bench.study()
     assert len(rows) == 145
-    with (Path(__file__).resolve().parents[1] / "doc/preferences.csv").open(
+    with (Path(__file__).resolve().parents[1] / "data/reference/preferences.csv").open(
         newline=""
     ) as stream:
         for expected, row in zip(csv.DictReader(stream), rows, strict=True):

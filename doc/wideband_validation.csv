@@ -1,2 +1,0 @@
-flight,pid,gyro_hz,d_hz,worst,low,middle,high,yaw,effort,peak,passes,noise,noise_mean,gain_db,phase_deg,delay_ms,lost,refined,eligible
-20250918_aosmini_01.bbl,25 40 8 44 74 13 42 65 3,800,120,0.599294784,-0.262295393,0.509705326,0.081918916,-0.0,0.0,0.0,0,0.0,-0.922982339,0.283588097,-0.00243059,0.000114704,0,1,0

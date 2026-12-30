@@ -78,7 +78,7 @@ def test_real_flight_holdouts(model):
 
     rows = list(study())
     assert len(rows) == 36
-    with (ROOT / "doc/differential.csv").open() as f:
+    with (ROOT / "data/reference/differential.csv").open() as f:
         baseline = {
             (r["source"], r["target"], r["axis"]): float(r["consensus"])
             for r in csv.DictReader(f)
@@ -106,7 +106,7 @@ def test_real_flight_holdouts(model):
 def test_individual_sweeps_and_filter_control(model):
     from audit_multiflight import study
 
-    with (ROOT / "doc/multiflight.csv").open() as f:
+    with (ROOT / "data/reference/multiflight.csv").open() as f:
         scores = {
             (r["target"], r["axis"], r["anchor"], r["n"]): float(r["consensus_delta"])
             for r in csv.DictReader(f)

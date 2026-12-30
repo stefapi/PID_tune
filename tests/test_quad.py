@@ -105,7 +105,7 @@ def test_corpus(model):
     for name, rows in zip(
         ("quad", "rotors", "schedules"), (decisions, motors, terms), strict=True
     ):
-        with (ROOT / "doc" / f"{name}.csv").open() as stream:
+        with (ROOT / "data/reference" / f"{name}.csv").open() as stream:
             for saved, row in zip(csv.DictReader(stream), rows, strict=True):
                 for key, value in row.items():
                     if isinstance(value, (float, np.floating)):

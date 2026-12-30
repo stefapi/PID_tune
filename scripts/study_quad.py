@@ -217,7 +217,7 @@ def choose(indices, results):
 
 def study():
     logs = {f.name: f for f in load()}
-    with (ROOT / "doc/windup.csv").open() as stream:
+    with (ROOT / "data/reference/windup.csv").open() as stream:
         old = list(csv.DictReader(stream))
     plans = []
     for name, mode in sorted({(r["target"], r["mode"]) for r in old}):

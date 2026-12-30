@@ -86,7 +86,7 @@ def test_real_decisions(model):
             assert r["beneficial"] == int(r["test_budget"] and r["test_utility"] > 0)
     import csv
 
-    path = Path(__file__).resolve().parents[1] / "doc/risk.csv"
+    path = Path(__file__).resolve().parents[1] / "data/reference/risk.csv"
     with path.open(newline="") as stream:
         for expected, actual in zip(csv.DictReader(stream), rows, strict=True):
             for key, value in expected.items():

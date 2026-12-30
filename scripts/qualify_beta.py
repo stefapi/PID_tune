@@ -22,10 +22,10 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def lock_path(version):
     if "rc" in version and version != "1.0.0rc1":
-        return ROOT / "doc" / f"{version}-candidates.json"
+        return ROOT / "scripts/release" / f"{version}-candidates.json"
     return (
         ROOT
-        / "doc"
+        / "scripts/release"
         / ("rc-candidates.json" if "rc" in version else "beta-candidates.json")
     )
 
@@ -53,7 +53,9 @@ def manifest():
         "version": __version__,
         "source": fingerprint(ROOT),
         "coverage": hashlib.sha256(
-            (ROOT / "doc/beta-coverage.csv").read_bytes().replace(b"\r\n", b"\n")
+            (ROOT / "scripts/release/beta-coverage.csv")
+            .read_bytes()
+            .replace(b"\r\n", b"\n")
         ).hexdigest(),
         "protocol": hashlib.sha256(
             Path(__file__).read_bytes().replace(b"\r\n", b"\n")
@@ -74,13 +76,19 @@ def manifest():
         ],
         "qualified_directions": [],
         "gain_audit": hashlib.sha256(
-            (ROOT / "doc/gains-10a.csv").read_bytes().replace(b"\r\n", b"\n")
+            (ROOT / "scripts/release/gains-10a.csv")
+            .read_bytes()
+            .replace(b"\r\n", b"\n")
         ).hexdigest(),
         "filter_audit": hashlib.sha256(
-            (ROOT / "doc/filters-10b.csv").read_bytes().replace(b"\r\n", b"\n")
+            (ROOT / "scripts/release/filters-10b.csv")
+            .read_bytes()
+            .replace(b"\r\n", b"\n")
         ).hexdigest(),
         "advanced_audit": hashlib.sha256(
-            (ROOT / "doc/advanced-10c.csv").read_bytes().replace(b"\r\n", b"\n")
+            (ROOT / "scripts/release/advanced-10c.csv")
+            .read_bytes()
+            .replace(b"\r\n", b"\n")
         ).hexdigest(),
         "advanced_profile": advisor.advanced.PROFILE,
         "filter_profile": advisor.filters.PROFILE,

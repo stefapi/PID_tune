@@ -65,7 +65,7 @@ def test_choose_checks_every_fold_and_criterion(model):
 def test_real_frozen_choices(model, monkeypatch):
     import study_fusion as bench
 
-    folder = Path(__file__).resolve().parents[1] / "doc"
+    folder = Path(__file__).resolve().parents[1] / "data/reference"
     summaries, rows, pairs = bench.study()
     assert len(summaries) == 20 and len(pairs) == 72
     for name, data in (("responses", summaries), ("relative", rows), ("fusion", pairs)):

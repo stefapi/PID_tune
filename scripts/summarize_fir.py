@@ -51,7 +51,7 @@ def summarize(rows):
 
 
 if __name__ == "__main__":
-    path = Path(__file__).resolve().parents[1] / "doc/diagnostic-fir.csv"
+    path = Path(__file__).resolve().parents[1] / "data/reference/diagnostic-fir.csv"
     with path.open(newline="") as stream:
         data = list(summarize(csv.DictReader(stream)))
     writer = csv.DictWriter(sys.stdout, fieldnames=list(data[0]), lineterminator="\n")

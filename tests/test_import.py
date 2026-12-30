@@ -381,7 +381,7 @@ def test_corpus(tmp_path, name, expected):
     from pid_tune.analysis.events import analyze_session as flight_events
 
     timeline_events = flight_events(cache, s).events
-    with (ROOT / "doc/arrets-reference.csv").open() as f:
+    with (ROOT / "data/reference/arrets-reference.csv").open() as f:
         reference = {
             (r["axis"], int(r["at_us"]))
             for r in csv.DictReader(f)
@@ -395,11 +395,11 @@ def test_corpus(tmp_path, name, expected):
         )
         for e in timeline_events
     )
-    with (ROOT / "doc/diagnostic-evenements.csv").open() as f:
+    with (ROOT / "data/reference/diagnostic-evenements.csv").open() as f:
         counts = next(r for r in csv.DictReader(f) if r["file"] == path.name)
     assert len(timeline_events) == int(counts["events"])
     assert len({e.passage for e in timeline_events}) == int(counts["passages"])
-    with (ROOT / "doc/diagnostic-reponses.csv").open() as f:
+    with (ROOT / "data/reference/diagnostic-reponses.csv").open() as f:
         records = {
             (int(row["frame"]), row["axis"]): row
             for row in csv.DictReader(f)
@@ -445,7 +445,7 @@ def test_corpus(tmp_path, name, expected):
     )
     from pid_tune.analysis.confrontation import compare, prepare
 
-    with (ROOT / "doc/diagnostic-confrontation.csv").open() as f:
+    with (ROOT / "data/reference/diagnostic-confrontation.csv").open() as f:
         baseline = {
             (r["axis"], r["selection"]): r
             for r in csv.DictReader(f)

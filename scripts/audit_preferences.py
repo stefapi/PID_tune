@@ -62,7 +62,7 @@ def audit(rows):
 
 
 if __name__ == "__main__":
-    with (Path(__file__).resolve().parents[1] / "doc/preferences.csv").open(
+    with (Path(__file__).resolve().parents[1] / "data/reference/preferences.csv").open(
         newline=""
     ) as stream:
         audit(list(csv.DictReader(stream)))

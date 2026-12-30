@@ -74,7 +74,9 @@ def test_real_study(model):
     assert len(rows) == 145
     assert len(contacts) == 60
     assert any(r["full"] and r["demand"] for r in contacts)
-    with (Path(__file__).resolve().parents[1] / "doc/windup.csv").open() as stream:
+    with (
+        Path(__file__).resolve().parents[1] / "data/reference/windup.csv"
+    ).open() as stream:
         for expected, actual in zip(csv.DictReader(stream), rows, strict=True):
             for field in (
                 "target",

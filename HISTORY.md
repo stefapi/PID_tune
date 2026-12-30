@@ -4,30 +4,30 @@
 
 - **Synthèse** ouvre le Tuning Advisor sur les contrôles prioritaires et leurs dépendances. Les propositions incompatibles sont écartées avant affichage et export.
 - Les fiches avant/après peuvent conserver une plage de gain validée et la comparer au réglage enregistré sur B, avec les effets secondaires. Les anciennes fiches restent lisibles.
-- [Candidate de test](doc/RC2.md). Les essais positifs de calibration sont synthétiques. Le corpus ne qualifie aucun changement réel.
+- [Candidate de test](scripts/release/RC2.md). Les essais positifs de calibration sont synthétiques. Le corpus ne qualifie aucun changement réel.
 
 ## 1.0.0rc2.dev3 · Lot 1.0-C
 
 - Nouvel onglet **Gaz, I et radio** du Tuning Advisor. Mesures conditionnées par régime, liens vers les trames et simulation du TPA classique.
 - Dix-huit nouveaux champs Blackbox. La comparaison avant/après distingue les paramètres saisis des coupures de lissage calculées et de la fréquence estimée du récepteur.
-- [Recette sur les neuf journaux](doc/qualification.md#gaz-i-et-radio-10-c). La validation indépendante des modifications reste ouverte.
+- Recette sur les neuf journaux. La validation indépendante des modifications reste ouverte.
 
 ## 1.0.0rc2.dev2 · Lot 1.0-B
 
 - **Alt+7 → Filtres et RPM** compare les réglages RPM et Dynamic Notch aux pistes persistantes de chaque axe.
 - Simulation des plages de coupures PT1, PT2 et PT3 pour les LPF gyro et D. Choix d’un objectif au pic ou à basse fréquence, ouverture de la variante dans F20.
-- [Recette sur les neuf journaux](doc/qualification.md#filtres-et-rpm-10-b). Les simulations restent distinctes des recommandations validées.
+- Recette sur les neuf journaux. Les simulations restent distinctes des recommandations validées.
 
 ## 1.0.0rc2.dev1 · Lot 1.0-A en cours
 
 - Tableau par axe pour P, I, D, D Max et feedforward, avec valeurs enregistrées, mesures, accès aux trames et contrôles prioritaires.
 - Contrat JSON des propositions, des écarts signés et du premier essai. Tests sur essais synthétiques isolés.
-- [Qualification sur le corpus](doc/qualification.md#pid-et-feedforward-10-a) en attente de vols indépendants à changement unique. Aucune plage réelle activée.
+- Qualification sur le corpus en attente de vols indépendants à changement unique. Aucune plage réelle activée.
 
 ## 1.0.0rc1 · Première candidate de test
 
-- Archives Linux et Windows avec manifeste et [guide de sauvegarde et de retour à la bêta](doc/RC.md).
-- [Recette Linux hors ligne](doc/qualification.md#recette-linux-de-la-100rc1) sur le vol complet AOS Mini, avec cache vierge et migration depuis la 0.9-E.
+- Archives Linux et Windows avec manifeste et [guide de sauvegarde et de retour à la bêta](scripts/release/RC.md).
+- Recette Linux hors ligne sur le vol complet AOS Mini, avec cache vierge et migration depuis la 0.9-E.
 - Aucune nouvelle direction de réglage. La qualification indépendante et la validation sur les postes cibles restent ouvertes.
 
 ## 1.0.0b1.dev5 · Jalon 0.9-E · Tuning Advisor intégré
@@ -46,38 +46,38 @@
 
 - Guide hors ligne par F2, quatre parcours et accès aux deux exemples AOS Mini depuis le dépôt ou un dossier local.
 - Chronométrage facultatif, signalement de preuve par F8, qualification des interprétations et synthèse des essais sans les notes libres.
-- [Protocole T20](doc/parcours-pilotes.md) disponible. Campagne auprès de pilotes à réaliser.
+- Protocole T20 disponible. Campagne auprès de pilotes à réaliser.
 
 ## 1.0.0b1.dev2 · Jalon 0.9-B · En développement
 
 - Aperçu de l’en-tête pendant l’import, menu des neuf accès par F1 et historique des onglets propre au vol.
 - Temps relatif dans Courbes et Événements, contexte de la sélection, navigation clavier et contraste renforcé.
-- [Mesures sur les sept vols](doc/qualification.md#navigation-et-performances) avec le banc Qt reproductible.
+- Mesures sur les sept vols avec le banc Qt reproductible.
 
 ## 1.0.0b1.dev1 · Jalon 0.9-A · En développement
 
 - Tableau de bord progressif par axe, du décodage aux contrôles Advisor. Les mesures de la session Acro libre ouvrent leurs vues sources.
 - Trois bandes gyro communes aux axes, retour par Alt+←, annulation et rejet des résultats tardifs après changement de session.
-- [Recette T19](doc/qualification.md#tableau-de-bord) et relevé sur neuf journaux. Cette préversion prépare la bêta intégrée de la 0.9.
+- Recette T19 et relevé sur neuf journaux. Cette préversion prépare la bêta intégrée de la 0.9.
 
 ## 1.0.0a8.dev5 · Jalon 0.8-E · En développement
 
 - Fiches avant/après depuis la comparaison, les preuves Advisor et la barre principale. Enregistrement de A avant sélection de B, avec objectif, paramètres observés et preuves.
 - Comparaison des arrêts admissibles et des classes de gaz communes. Affichage des changements simultanés, des compromis descriptifs et des motifs d’incertitude.
-- Historique SQLite, archivage, réouverture et réévaluation explicite après changement de règle, de métadonnées ou d’exclusions. [Recette T25 et T26](doc/qualification.md#fiches-avantaprès).
+- Historique SQLite, archivage, réouverture et réévaluation explicite après changement de règle, de métadonnées ou d’exclusions. Recette T25 et T26.
 
 ## 1.0.0a8.dev4 · Jalon 0.8-D · En développement
 
 - Accès à la comparaison de gestes depuis les plages multivol avec choix de l’arrêt A, mode strict, refus et navigation vers le témoin.
 - Contrôle des identifiants de profil dans la recherche de témoins. Les comparaisons descriptives restent accessibles entre drones différents.
 - Prise en compte des pôles de la session dans les conversions mécaniques, les diagnostics, le classement des témoins et les preuves Advisor. Les spectres gyro et les mesures de suivi multivol sont conservés.
-- [Recette sur deux vols réels et vérification des corrections](doc/qualification.md#gestes-et-corrections-de-session).
+- Recette sur deux vols réels et vérification des corrections.
 
 ## 1.0.0a8.dev3 · Jalon 0.8-C · En développement
 
 - Comparaison de deux à quatre sessions avec plages indépendantes et référence modifiable.
 - Superposition des spectres gyro par classes de gaz communes, des transferts Welch, des échelons Wiener qualifiés et des pics d’erreur mesurés.
-- Tableau des écarts, couverture et motifs de refus. [Recette sur vols réels](doc/qualification.md#comparaison-multivol).
+- Tableau des écarts, couverture et motifs de refus. Recette sur vols réels.
 
 ## 1.0.0a8.dev2 · Jalon 0.8-B · En développement
 
@@ -197,7 +197,7 @@ Ouvrir un journal BBL ou BFL et choisir **Courbes**. Les sept vues permettent de
 - **Compatibilité** — Validation sur sept journaux Betaflight 2025.12 et deux journaux 3.1.5 aux capacités réduites. La version du noyau fait partie de la clé de cache. La première ouverture après mise à jour peut donc redécoder les vols. Les fichiers d’origine restent intacts.
 - **Limites** — Le chargement des canaux est synchrone. Les estimations PID, l’énergie par bande et les conseils de réglage sont prévus aux jalons suivants. Les essais Windows ont été effectués sous Wine. La vérification native reste ouverte.
 
-Consulter le [guide de démarrage](README.md) et les [mesures de qualification](doc/qualification.md#recette-de-la-préversion-100a2).
+Consulter le [guide de démarrage](README.md).
 
 ## 1.0.0a1 · Jalon 0.1
 

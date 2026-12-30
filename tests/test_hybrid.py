@@ -90,7 +90,7 @@ def test_real_hybrid(bench):
     def key(r):
         return r["source"], r["target"], r["axis"], r["status"]
 
-    with (ROOT / "doc/robust.csv").open() as f:
+    with (ROOT / "data/reference/robust.csv").open() as f:
         baseline = {key(r): r for r in csv.DictReader(f)}
     rows = list(study())
     assert len(rows) == len(baseline) == 40

@@ -62,7 +62,7 @@ def test_transfer(model):
             ).all()
     import csv
 
-    path = Path(__file__).resolve().parents[1] / "doc/transfer.csv"
+    path = Path(__file__).resolve().parents[1] / "data/reference/transfer.csv"
     with path.open(newline="") as stream:
         for expected, actual in zip(csv.DictReader(stream), rows, strict=True):
             for key, value in expected.items():

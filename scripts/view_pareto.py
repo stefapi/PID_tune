@@ -298,6 +298,6 @@ class Viewer(QWidget):
 
 if __name__ == "__main__":
     app = QApplication(sys.argv)
-    viewer = Viewer(Path(__file__).resolve().parents[1] / "doc/pareto.csv")
+    viewer = Viewer(Path(__file__).resolve().parents[1] / "data/reference/pareto.csv")
     viewer.show()
     sys.exit(app.exec())

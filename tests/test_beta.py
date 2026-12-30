@@ -140,7 +140,9 @@ def test_prespecified_scoring(beta, tmp_path, monkeypatch, capsys):
 def test_checked_package_only(beta, platform, kind, tmp_path):
     import package_beta
 
-    lock = json.loads((ROOT / "doc" / f"{kind}-candidates.json").read_text())
+    lock = json.loads(
+        (ROOT / "scripts/release" / f"{kind}-candidates.json").read_text()
+    )
     binary = tmp_path / ("PIDTune" if platform == "linux" else "PIDTune.exe")
     binary.write_bytes(b"test")
     receipt = {

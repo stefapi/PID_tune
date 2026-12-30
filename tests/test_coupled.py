@@ -102,7 +102,7 @@ def test_real_coupling(bench):
         return r["source"], r["target"], r["axis"]
 
     for same, name in [(True, "airframe.csv"), (False, "airframe-transfer.csv")]:
-        with (ROOT / "doc" / name).open() as f:
+        with (ROOT / "data/reference" / name).open() as f:
             baseline = {
                 key(r): r
                 for r in csv.DictReader(f)

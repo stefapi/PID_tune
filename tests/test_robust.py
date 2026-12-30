@@ -104,7 +104,7 @@ def test_real_robustness(bench):
     assert len(local) == 20
     assert sum(r["status"] == "evaluated" for r in local) == 16
     assert sum(r["status"] == "transfer" for r in rows) == 8
-    with (ROOT / "doc/airframe.csv").open() as f:
+    with (ROOT / "data/reference/airframe.csv").open() as f:
         baseline = {
             (r["source"], r["target"], r["axis"]): float(r["delta_error_pct"])
             for r in csv.DictReader(f)
