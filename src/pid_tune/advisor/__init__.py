@@ -95,9 +95,16 @@ def snapshot(cache, s, cancelled, publish=None, context=None):
             for finding in report.cards:
                 if finding.axis == axis and finding.family == "mechanical" and spec:
                     proof = finding.proofs[0]
+                    gas = data.values.get("setpoint[3]")
+                    throttle = None
+                    if gas is not None and s["capabilities"].get("mixer_throttle"):
+                        window = gas[proof.first : proof.stop]
+                        if window.size and 0 <= window.min() <= window.max() <= 100:
+                            throttle = float(window.min())
                     peaks.append(
                         {
                             "detail": proof.detail,
+                            "min_throttle_percent": throttle,
                             "frequency_hz": float(spec.windows.frequency[proof.column]),
                             "width_hz": float(proof.width_hz),
                             "prominence_db": float(proof.magnitude),

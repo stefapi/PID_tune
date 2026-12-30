@@ -1,12 +1,13 @@
 """Small, uncalibrated one-parameter alternatives. Never feed validated synthesis."""
 
 from dataclasses import replace
-from math import isfinite, log10
+from math import isfinite
 
 import numpy as np
 
 from ..analysis.chain import chain
 from ..blackbox.settings import AXES
+from .filters import trial_domain
 from .rules import FIRMWARE, parameter
 
 
@@ -160,44 +161,88 @@ def suggest(session, context, plan):
                 )
         elif gain == "Feedforward":
             feedforward(row, facts, checks, step)
-    stages = {s.key: s for s in chain(session).stages} if peaks else {}
-    for row in plan["filters"]["stages"]:
-        if (
-            row["reason"] != "simulation_only"
-            or row["proposal"]
-            or not row["simulation"]
-        ):
-            continue
-        current = row["current"]
-        is_d = row["stage"].startswith("dterm")
-        eligible = [
-            (a, p)
-            for a, p in peaks
-            if p["frequency_hz"] < row["rate_hz"] / 2
-            and (
-                not is_d
-                or positive(context[a].get("gains", {}).get("readings", {}), "d_power")
+    if peaks:
+        stages = {s.key: s for s in chain(session).stages}
+        for row in plan["filters"]["stages"]:
+            stage = stages.get(row["stage"])
+            if stage and not row["proposal"]:
+                filter_trial(session, context, row, stage, peaks)
+
+
+def filter_trial(session, context, row, stage, peaks):
+    """Intersect the attenuation objectives of all eligible peaks on a shared PT."""
+    dynamic = row["reason"] == "dynamic"
+    domain = trial_domain(session, stage, row)
+    if not domain:
+        return
+    stage, lower, delay = domain
+    current = stage.cutoff
+    is_d = stage.key.startswith("dterm")
+    eligible = [
+        (a, p)
+        for a, p in peaks
+        if p["frequency_hz"] < stage.rate / 2
+        and isfinite(p["prominence_db"])
+        and p["prominence_db"] > 0
+        and (
+            not is_d
+            or positive(context[a].get("gains", {}).get("readings", {}), "d_power")
+        )
+        and (
+            not dynamic
+            or (
+                p.get("min_throttle_percent") is not None
+                and 70 <= p["min_throttle_percent"] <= 100
+                and p.get("classes", 0) >= 2
             )
-        ]
-        if not eligible:
-            continue
-        axis, peak = max(eligible, key=lambda item: item[1]["prominence_db"])
-        sim = row["simulation"]
-        step = min(round(current * 0.05), current - sim["lower"])
-        if step > 0:
-            stage = stages[row["stage"]]
-            variant = replace(stage, cutoff=current - step)
-            hz = np.array([peak["frequency_hz"]])
-            attenuation = 20 * log10(
-                abs(stage.transfer(hz)[0] / variant.transfer(hz)[0])
-            )
-            attach(
-                row,
-                AXES,
-                -step,
-                "filter_noise",
-                axis=axis,
-                frequency_hz=peak["frequency_hz"],
-                attenuation_db=attenuation,
-                delay_ms=sim["baseline_delay_ms"] * step / (current - step),
-            )
+        )
+    ]
+    if not eligible:
+        return
+    eligible.sort(key=lambda pair: pair[1]["prominence_db"], reverse=True)
+    hz = np.array([p["frequency_hz"] for _, p in eligible])
+    baseline = stage.transfer(hz)
+
+    def gain(cutoff):
+        return 20 * np.log10(abs(baseline / replace(stage, cutoff=cutoff).transfer(hz)))
+
+    attenuation = gain(lower)
+    # Each retained tick must preserve at least half the simulated reduction
+    # at every peak. Avoid displaying a change rounded to 0.00 dB.
+    threshold = np.maximum(0.01, attenuation / 2)
+    if np.any(attenuation < threshold):
+        return
+    left, right = lower, current - 1
+    while left < right:
+        mid = (left + right + 1) // 2
+        if np.all(gain(mid) >= threshold):
+            left = mid
+        else:
+            right = mid - 1
+    upper = left
+    modest = gain(upper)
+    axis, peak = eligible[0]
+    attach(
+        row,
+        AXES,
+        lower - current,
+        "dynamic_max" if dynamic else "filter_noise",
+        axis=axis,
+        frequency_hz=peak["frequency_hz"],
+        attenuation_db=float(attenuation[0]),
+        delay_ms=delay * (current - lower) / lower,
+        upper_delay_ms=delay * (current - upper) / upper,
+        minimum_hz=row.get("minimum"),
+        peaks=[
+            {
+                "axis": a,
+                "frequency_hz": p["frequency_hz"],
+                "reference": p.get("reference"),
+                "min_throttle_percent": p.get("min_throttle_percent"),
+                "lower_attenuation_db": float(attenuation[i]),
+                "upper_attenuation_db": float(modest[i]),
+            }
+            for i, (a, p) in enumerate(eligible)
+        ],
+    )
+    row["hypothesis"].update(lower=lower, upper=upper)

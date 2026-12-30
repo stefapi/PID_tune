@@ -5,12 +5,13 @@ from dataclasses import dataclass
 from pid_tune import i18n
 
 from ..advisor.advanced import KEYS as ADVANCED
+from ..advisor.filters import trial_domain
 from ..advisor.gains import KEYS
 from ..advisor.rules import parameter
 from ..analysis.chain import chain
 from ..blackbox.settings import AXES
 from .advanced import FAMILY, NOTES, STATUS
-from .filter_advisor import LABELS, TEXT
+from .filter_advisor import LABELS, TEXT, dynamic_note, filter_range
 from .gains import GUIDE, REASONS, extension_note
 from .guided_advisor import name
 
@@ -91,6 +92,7 @@ class Row:
     decision: str = i18n.text("No target")
     target: str = "—"
     blockers: tuple[str, ...] = ()
+    dynamic: bool = False
 
     @property
     def exploratory(self):
@@ -276,6 +278,27 @@ def gains(session, plan, axis):
         yield Row(key, key, value(p), role, why, tip, decision, target, blockers)
 
 
+def filter_hint(session, stage, row):
+    if not row.get("hypothesis") or not (domain := trial_domain(session, stage, row)):
+        return None
+    model, lower, _ = domain
+    h = low_trial(row, row["parameter"], model.cutoff, list(AXES))
+    reason = "dynamic_max" if row["reason"] == "dynamic" else "filter_noise"
+    if (
+        not h
+        or h.get("reason") != reason
+        or h.get("unit") != "Hz"
+        or h.get("lower") != lower
+        or h["value"] != lower
+        or type(h.get("upper")) is not int
+        or not lower <= h["upper"] < model.cutoff
+        or h.get("evidence", {}).get("minimum_hz") != row.get("minimum")
+        or not h.get("evidence", {}).get("peaks")
+    ):
+        return None
+    return h
+
+
 def filters(session, plan, axis):
     data = plan.get("filters", {})
     reports = {
@@ -348,17 +371,13 @@ def filters(session, plan, axis):
             why = i18n.text(
                 "The simulation estimates how the cutoff affects filtering. It cannot validate a new cutoff on its own."
             )
-        if (
-            stage
-            and stage.modeled
-            and reason == "simulation_only"
-            and reports[key].get("kind") == stage.kind
-            and reports[key].get("rate_hz") == stage.rate
-            and (
-                h := low_trial(reports[key], stage.sources[0], stage.cutoff, list(AXES))
-            )
-        ):
-            target = f"{h['value']} Hz"
+        dynamic = bool(
+            stage and stage.enabled and stage.cutoff is None and key.endswith("_lpf1")
+        )
+        if dynamic and reports.get(key, {}).get("minimum"):
+            why += " " + dynamic_note()
+        if stage and (h := filter_hint(session, stage, reports.get(key, {}))):
+            target = ("max. " if dynamic else "") + f"{h['value']} Hz"
             decision = i18n.text("Low confidence")
             e = h["evidence"]
             axis_name = {
@@ -375,10 +394,13 @@ def filters(session, plan, axis):
                 f"{e['attenuation_db']:.2f}",
                 f"{e['delay_ms']:.3f}",
             )
+            why += " " + filter_range(h)
             tip = i18n.text(
                 "Check the mechanics, the RPM filter and the motor margin. Then compare the D-term noise and the tracking on the three axes."
             )
-        yield Row(key, label, current, role, why, tip, decision, target)
+        yield Row(
+            key, label, current, role, why, tip, decision, target, dynamic=dynamic
+        )
 
 
 def advanced(session, plan, axis):

@@ -120,3 +120,128 @@ def test_representative_bin_is_not_proof_of_attenuation():
     assert check("h0", 400) == "in_band" and check("h0", 401) == "outside_band"
     params["dshot_bidir"] = 0
     assert check("h1", 200) == "disabled"
+
+
+def filter_case(kind=0, bounds="90,180", gas=75, classes=3, power=1):
+    from pid_tune.advisor.hypotheses import suggest
+
+    s = {
+        "family": "2025.12.x",
+        "firmware": "Betaflight 2025.12.0-beta (9d3558c3f) FC",
+        "nominal_hz": 2000,
+        "measured_hz": 2000,
+        "capabilities": {"clock_valid": True},
+        "fields": {},
+        "free_flight_ranges": [[0, 5000]],
+    }
+    s["parameters"] = resolve(
+        {
+            "looptime": "125",
+            "pid_process_denom": "2",
+            "gyro_lpf2_static_hz": "800",
+            "gyro_lpf2_type": str(kind),
+            "dterm_lpf1_dyn_hz": bounds,
+            "dterm_lpf1_type": str(kind),
+        },
+        s["family"],
+    )
+    context = {
+        axis: {
+            "peaks": [
+                {
+                    "frequency_hz": freq,
+                    "prominence_db": prominence,
+                    "classes": classes,
+                    "min_throttle_percent": gas,
+                    "reference": axis,
+                    "rule": "h0",
+                    "motor": None,
+                    "width_hz": 8,
+                }
+            ],
+            "gains": {"readings": {"d_power": {"value": power, "count": 3}}},
+        }
+        for axis, freq, prominence in (("roll", 160, 8), ("pitch", 420, 12))
+    }
+    plan = {
+        "filters": analyze(s, context),
+        "gains": {"rows": []},
+        "checks": {},
+        "synthesis": {"conflicts": [], "proposals": []},
+    }
+    suggest(s, context, plan)
+    return s, context, plan
+
+
+@pytest.mark.parametrize("kind", [0, 2, 3])
+def test_shared_ranges_match_discrete_response(kind):
+    from pid_tune.analysis.chain import chain
+
+    s, _, plan = filter_case(kind)
+    stages = {stage.key: stage for stage in chain(s).stages}
+    for row in plan["filters"]["stages"][1:3]:
+        h = row["hypothesis"]
+        assert not row["proposal"] and h["confidence"] == "low"
+        assert h["axes"] == ["roll", "pitch", "yaw"]
+        assert h["lower"] == h["value"] < h["current"]
+        e = h["evidence"]
+        assert [p["reference"] for p in e["peaks"]] == ["pitch", "roll"]
+        stage = replace(stages[row["stage"]], cutoff=h["current"])
+        hz = np.array([0, 420, 160])
+        base, _, delay = theoretical(stage, hz)
+
+        def change(value, stage=stage, hz=hz, base=base, delay=delay):
+            attenuation, _, d = theoretical(replace(stage, cutoff=value), hz)
+            return attenuation[1:] - base[1:], d[0] - delay[0]
+
+        goal = np.maximum(0.01, change(h["lower"])[0] / 2)
+        expected = [
+            v
+            for v in range(h["current"] - round(0.05 * h["current"]), h["current"])
+            if change(v)[1] <= 0.1 and np.all(change(v)[0] >= goal)
+        ]
+        assert expected == list(range(h["lower"], h["upper"] + 1))
+        for end, delay_key in (("lower", "delay_ms"), ("upper", "upper_delay_ms")):
+            gain, extra = change(h[end])
+            assert gain == pytest.approx(
+                [p[end + "_attenuation_db"] for p in e["peaks"]]
+            )
+            assert e[delay_key] == pytest.approx(extra)
+    assert h["parameter"] == "dterm_lpf1_dyn_hz.max"
+    assert row["simulation"] is None and not row["replay"]
+    assert not plan["synthesis"]["proposals"]
+
+
+@pytest.mark.parametrize(
+    "options",
+    [
+        {"gas": None},
+        {"gas": 69.9},
+        {"classes": 1},
+        {"power": 0},
+        {"bounds": "179,180"},
+        {"bounds": "90,2000"},
+        {"bounds": "180,180"},
+        {"kind": 1},
+    ],
+)
+def test_no_unsupported_dynamic_trial(options):
+    _, _, plan = filter_case(**options)
+    assert "hypothesis" not in plan["filters"]["stages"][2]
+
+
+def test_dynamic_filter_display_and_stale_settings():
+    pytest.importorskip("PySide6.QtWidgets")
+    from pid_tune.desktop.filter_advisor import trial_text
+    from pid_tune.desktop.setting_rows import filters
+
+    s, _, plan = filter_case()
+    h = plan["filters"]["stages"][2]["hypothesis"]
+    for axis in ("roll", "pitch", "yaw"):
+        row = list(filters(s, plan, axis))[2]
+        assert row.dynamic and row.exploratory and row.target == "max. 171 Hz"
+        assert "90 Hz" in row.why and "171–175 Hz" in trial_text(h)
+    stale, _, _ = filter_case(bounds="95,180")
+    assert list(filters(stale, plan, "roll"))[2].target == "—"
+    h["upper"] = 185
+    assert list(filters(s, plan, "roll"))[2].target == "—"

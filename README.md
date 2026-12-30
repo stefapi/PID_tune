@@ -4,7 +4,7 @@ PID Tune importe des journaux Blackbox Betaflight dans une application de bureau
 
 **1.0.0rc2 · Synthèse et validation (1.0-D)** — [Notes de version](HISTORY.md) · [Recette Linux hors ligne](doc/qualification.md#recette-linux-de-la-100rc2)
 
-## 1.1 en développement · Parcours guidé (1.1-A à 1.1-AC)
+## 1.1 en développement · Parcours guidé (1.1-A à 1.1-AD)
 
 Lancez `./run.sh` ou `./run.sh --gui data/blackbox/chirp/8.bbl`. Le **mode guidé** démarre par défaut. Importez un fichier avec **Ctrl+O** ou par glisser-déposer. Chaque import ajoute les vols à **Mes vols** tant que la fenêtre reste ouverte. Le nouveau vol devient actif. Réimporter la même session, même sous un autre nom, actualise sa ligne. Les erreurs et le rapport JSON concernent le dernier import. La barre latérale se réduit aux icônes sous 1 050 pixels de largeur.
 
@@ -25,11 +25,17 @@ Pour une seule session, utilisez `./run.sh --gui --lang de` ou `./run.sh --gui -
 
 Dans **Réglages → PID et Feedforward** ou **Filtres et RPM**, sélectionnez une valeur orange pour lire le motif, la variation et les compromis. **Préparer le prochain vol** reprend la mention de confiance. Vérifiez les alertes, sauvegardez le profil et comparez un seul changement à la fois. Une suggestion ne commande aucune écriture dans Betaflight.
 
-Ces pistes utilisent des pas heuristiques, sans estimation de probabilité de réussite. Elles couvrent P en présence de rebond, I pour certaines reprises des gaz, D pour des vibrations sans alerte de rebond, et les passe-bas PT statiques pour les pics mécaniques. Les fréquences affichées s’appliquent aux trois axes. Deux lignes orange sont des alternatives indépendantes. Les mesures manquantes, les filtres dynamiques et les paramètres désactivés ne donnent pas lieu à une valeur inventée.
+Ces pistes utilisent des pas heuristiques, sans estimation de probabilité de réussite. Elles couvrent P en présence de rebond, I pour certaines reprises des gaz, D pour des vibrations sans alerte de rebond, et les passe-bas PT statiques pour les pics mécaniques. Les fréquences affichées s’appliquent aux trois axes. Deux lignes orange sont des alternatives indépendantes. Les mesures manquantes et les paramètres désactivés ne donnent pas lieu à une valeur inventée.
 
 Pour **P, I, D, D Max et Feedforward**, l’explication donne aussi une plage quand plusieurs valeurs entières sont envisageables. D Max peut être réduit en présence de vibrations et de pics de D sur plusieurs arrêts, en restant au-dessus de D. Sur des mouvements isolés dans les deux sens, un dépassement répété peut justifier une baisse du Feedforward et un retard persistant une hausse si la marge moteur est suffisante. Le mode expert permet de retrouver une manœuvre représentative dans les courbes.
 
 Exemple sur signal simulé avec un Feedforward de 80 et quatre retards concordants sur quatre manœuvres exploitables, sans alerte prioritaire. L’outil affiche une piste à 82 (+2) et une plage de 81 à 82. Cette plage décrit les pas d’essai disponibles. Elle ne prédit pas le résultat en vol. [Méthode et limites](doc/activation-conseils-v1.md#suggestions-pid-d-max-et-feedforward-11-ac).
+
+### Fourchettes de filtrage (1.1-AD · 1.1.0.dev31)
+
+Dans **Réglages → Filtres et RPM**, sélectionnez une valeur orange pour lire la plage d’essai, le nombre de pics pris en compte et le délai supplémentaire simulé. Le premier vol exemple affiche notamment une coupure D LPF 2 enregistrée à 120 Hz, une cible exploratoire de 115 Hz et une plage de 115 à 117 Hz. Pour un effet plus modéré, choisissez la valeur la plus proche de la coupure actuelle. Les trois axes partagent la coupure.
+
+Pour un passe-bas dynamique, la mention **max.** désigne uniquement le plafond. Le minimum reste inchangé. La simulation compare deux plafonds fixes et ne reproduit pas l’évolution de la coupure avec les gaz. Sans pic récurrent observé à gaz élevés, aucune baisse du plafond n’est proposée. [Calcul et limites des fourchettes](doc/activation-conseils-v1.md#fourchettes-de-filtrage-11-ad).
 
 ### Premier vol
 

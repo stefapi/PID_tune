@@ -55,6 +55,37 @@ LABELS = {
 }
 
 
+def filter_range(h):
+    peaks = h["evidence"]["peaks"]
+    note = i18n.text("Trial range {0}–{1} Hz across {2} peaks.").format(
+        h["lower"], h["upper"], len(peaks)
+    )
+    if h["reason"] == "dynamic_max":
+        note += " " + i18n.text(
+            "Change only the maximum. Keep the minimum at {0} Hz. Simulation at the fixed ceiling, without throttle tracking."
+        ).format(h["evidence"]["minimum_hz"])
+    return note
+
+
+def dynamic_note():
+    return i18n.text(
+        "A ceiling trial requires a repeated peak with at least 70% throttle throughout the measured window."
+    )
+
+
+def trial_text(h):
+    return (
+        i18n.text("Low confidence · {0} → {1} Hz ({2} Hz), peak at {3} Hz. ").format(
+            h["current"],
+            h["value"],
+            f"{h['delta']:+d}",
+            f"{h['evidence']['frequency_hz']:.0f}",
+        )
+        + filter_range(h)
+        + " "
+    )
+
+
 class FilterPanel(QWidget):
     def __init__(self, advisor):
         super().__init__()
@@ -224,6 +255,17 @@ class FilterPanel(QWidget):
             self.recalculate()
         self.preview()
 
+    def visible_hint(self, row):
+        # The Advisor used the default noise objective, not a custom F20 request.
+        h = row.get("hypothesis")
+        if (
+            h
+            and not self.objective.currentIndex()
+            and h["evidence"]["delay_ms"] <= self.delay.value() + 1e-12
+        ):
+            return h
+        return None
+
     def recalculate(self):
         if not self.rows:
             return
@@ -281,7 +323,16 @@ class FilterPanel(QWidget):
                     ]
                 )
             else:
-                entry.extend([TEXT[r["reason"]], "—", "—"])
+                if h := self.visible_hint(r):
+                    entry.extend(
+                        [
+                            f"max. {h['lower']}–{h['upper']} Hz",
+                            f"{h['delta']:+d}",
+                            i18n.text("Low confidence"),
+                        ]
+                    )
+                else:
+                    entry.extend([TEXT[r["reason"]], "—", "—"])
             lines.append(entry)
             self.ranges.append(sim)
         self.grid.setRowCount(0)
@@ -299,6 +350,18 @@ class FilterPanel(QWidget):
         self.cutoff.setEnabled(bool(sim))
         self.cutoff.setVisible(bool(sim))
         self.trial.setEnabled(bool(sim))
+        if index >= 0 and self.rows[index]["reason"] == "dynamic":
+            row = self.rows[index]
+            if hint := self.visible_hint(row):
+                self.detail.setText(trial_text(hint))
+            elif row.get("hypothesis"):
+                self.detail.setText(
+                    i18n.text(
+                        "Target inaccessible within selected limits or absent peak."
+                    )
+                )
+            elif row.get("minimum"):
+                self.detail.setText(dynamic_note())
         if not sim and index >= 0 and self.rows[index]["simulation"]:
             self.detail.setText(
                 i18n.text("Target inaccessible within selected limits or absent peak.")
@@ -313,15 +376,8 @@ class FilterPanel(QWidget):
             if not self.reference:
                 replay = i18n.text("No replay window on this axis")
             suggestion = ""
-            if h := row.get("hypothesis"):
-                suggestion = i18n.text(
-                    "Low confidence · {0} → {1} Hz ({2} Hz), peak at {3} Hz. "
-                ).format(
-                    f"{h['current']}",
-                    f"{h['value']}",
-                    f"{h['delta']:+d}",
-                    f"{h['evidence']['frequency_hz']:.0f}",
-                )
+            if h := self.visible_hint(row):
+                suggestion = trial_text(h)
             self.detail.setText(
                 i18n.text("{0}{1} · {2} · Initial delay at 0 Hz {3} ms").format(
                     f"{suggestion}",

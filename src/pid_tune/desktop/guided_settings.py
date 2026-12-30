@@ -321,7 +321,9 @@ class GuidedSettings(QScrollArea):
         row = self.rows[index]
         group = self.groups.currentIndex()
         axis = self.axis.currentData()
-        self.calibration.setVisible(bool(self.session and parameter_key(row.key, axis)))
+        self.calibration.setVisible(
+            bool(self.session and not row.dynamic and parameter_key(row.key, axis))
+        )
         if self.context:
             evidence, setting, generation = self.context
             if (

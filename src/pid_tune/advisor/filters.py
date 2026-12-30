@@ -1,5 +1,6 @@
 """Static PT sensitivity, notch coverage and independently reviewed cutoff trials."""
 
+from dataclasses import replace
 from math import ceil, isfinite, log10, pi, sin
 
 from pid_tune import i18n
@@ -8,6 +9,7 @@ from ..analysis.chain import MODERN, PT_CORRECTION, chain
 from ..analysis.trial import inlet
 from ..blackbox.settings import AXES
 from . import gains, synthesis
+from .rules import parameter
 
 PROFILE = "acro-filters-v1"
 DEFAULT_DELAY_MS = 0.1
@@ -115,6 +117,52 @@ def envelope(
     }
 
 
+def dynamic_bounds(session, stage):
+    """Only the fixed upper endpoint can be examined, never replay a dynamic LPF."""
+    if stage.key not in ("gyro_lpf1", "dterm_lpf1") or stage.cutoff is not None:
+        return None
+    key = stage.sources[2]
+    low, high = (
+        parameter(session["parameters"], key + suffix) for suffix in (".min", ".max")
+    )
+    if (
+        low.state == high.state == "present"
+        and low.value < high.value
+        and replace(stage, cutoff=high.value).modeled
+    ):
+        return low.value, high.value
+    return None
+
+
+def trial_domain(session, stage, row):
+    """Match the live setting and bound a single exploratory decrease."""
+    if (
+        row.get("kind") != stage.kind
+        or row.get("rate_hz") != stage.rate
+        or not stage.rate
+        or not 32 <= stage.rate <= 100000
+    ):
+        return None
+    key = stage.sources[0]
+    minimum = 0
+    if row["reason"] == "dynamic":
+        bounds = dynamic_bounds(session, stage)
+        if not bounds or bounds != (row.get("minimum"), row["current"]):
+            return None
+        minimum, maximum = bounds
+        key = stage.sources[2] + ".max"
+        stage = replace(stage, cutoff=maximum)
+    elif row["reason"] != "simulation_only" or not row["simulation"]:
+        return None
+    if not stage.modeled or stage.cutoff != row["current"] or key != row["parameter"]:
+        return None
+    sim = envelope(stage)
+    lower = max(minimum + 1, sim["lower"], stage.cutoff - round(stage.cutoff * 0.05))
+    if lower >= stage.cutoff:
+        return None
+    return stage, lower, sim["baseline_delay_ms"]
+
+
 def stage_row(session, stage):
     row = {
         "stage": stage.key,
@@ -133,6 +181,12 @@ def stage_row(session, stage):
         reason = "unknown_rate"
     elif stage.enabled and stage.cutoff is None:
         reason = "dynamic"
+        if bounds := dynamic_bounds(session, stage):
+            row.update(
+                parameter=stage.sources[2] + ".max",
+                minimum=bounds[0],
+                current=bounds[1],
+            )
     elif not stage.modeled:
         reason = "unsupported_stage"
     else:

@@ -263,3 +263,23 @@ Le champ JSON `hypothesis` de chaque gain contient la valeur enregistrée, le pa
 4. Un dépassement répété oriente vers une baisse. Une hausse pour retard exige aussi des contrôles moteurs et rebond sans alerte, les mesures de garde complètes, aucun blocage et au moins 10 % de marge sur les attaques retenues et les arrêts complets. La cible de hausse est limitée à 200 par le projet. Un retard peut aussi venir des filtres, du lissage RC ou de la dynamique du drone.
 
 **Vérification.** Sur les sept journaux de `data/blackbox/chirp` (3 840 107 trames importées), l’analyse des passages Acro libres hors CHIRP produit 5 pistes P, 13 I et 8 D. Les six journaux datés ont F et D Max à zéro. Dans `8.bbl`, les passages retenus ne contiennent aucune attaque détectée ni les arrêts nécessaires pour D Max. Aucune piste supplémentaire n’a donc pu être évaluée en vol. Les tests de `tests/test_gains.py` vérifient les deux directions, les bornes, le lien vers la mesure et les refus sur signaux contrôlés. Il reste à comparer des vols avec F et D Max actifs, en changeant un seul gain à la fois, pour mesurer l’effet obtenu.
+
+### Fourchettes de filtrage (1.1-AD)
+
+Le lot étend les pistes à faible confiance des passe-bas PT1, PT2 et PT3. Le calcul porte sur un seul étage et une seule coupure à la fois. Il ne valide ni une configuration entière ni l’effet de plusieurs changements cumulés. Les seuils ci-dessous sont des conventions exploratoires du projet. Les registres de calibration, les propositions qualifiées et les règles RPM et notch restent inchangés.
+
+**Sélection des pics.** L’Advisor regroupe les pics mécaniques représentatifs des axes disponibles, de proéminence positive et sous la fréquence de Nyquist de l’étage. Pour un filtre D, il demande aussi une puissance D mesurée et positive sur l’axe concerné. Le pic le plus saillant illustre le calcul. Les autres pics retenus contraignent également la plage. L’absence de pic exploitable sur un axe ne garantit pas que le changement sera bénéfique sur cet axe.
+
+**Calcul.** Soit C la coupure enregistrée. La borne basse L est la plus grande des limites suivantes.
+
+- C diminuée de 5 % arrondis au hertz.
+- La coupure minimale respectant le budget de 0,1 ms de retard supplémentaire à 0 Hz dans le modèle discret de l’étage.
+- Pour un plafond dynamique, la borne basse configurée augmentée de 1 Hz.
+
+Pour chaque fréquence de pic f, l’atténuation supplémentaire à la coupure c est calculée par `20 log10(|H(C,f) / H(c,f)|)`. La borne haute est le dernier cran entier inférieur à C qui conserve, sur chaque pic, au moins la moitié du supplément calculé en L et au moins 0,01 dB. Si aucun cran ne convient, aucune plage n’est affichée. La cible historique reste L. Ces valeurs ne mesurent ni la baisse réelle de bruit en sortie ni un intervalle de confiance.
+
+**Plafond dynamique.** Seul le maximum de LPF 1 est envisagé, avec deux bornes positives, ordonnées et sous Nyquist. Le pic doit couvrir au moins deux classes et sa fenêtre représentative entière doit présenter au moins 70 % de gaz mesurés. Ce seuil ne démontre pas que la coupure a atteint son plafond. Le budget de délai concerne exclusivement la comparaison à coupure fixe. Le rejeu statique et la calibration personnelle de la coupure statique ne sont pas proposés pour ce plafond.
+
+**Traçabilité.** Les champs JSON `lower` et `upper` délimitent la plage de `hypothesis`. Dans `evidence.peaks`, chaque pic conserve son axe, sa fréquence, le lien vers la mesure, le minimum de gaz disponible et les deux atténuations simulées. Les délais aux deux bornes figurent dans `delay_ms` et `upper_delay_ms`. En mode expert, un objectif personnalisé ou un budget de délai trop faible masque la piste par défaut.
+
+**Corpus et tests.** Les sept journaux de `data/blackbox/chirp` ont donné sept plages Gyro LPF 2 et sept plages D LPF 2. Sur les six journaux datés, Gyro LPF 2 passe de 800 Hz à une plage de 760 à 779 Hz. Sur `8.bbl`, les plages sont de 570 à 584 Hz pour Gyro LPF 2 et de 171 à 175 Hz pour D LPF 2. Le D LPF 1 dynamique de ce dernier journal reste sans cible. Les minima de gaz des fenêtres représentatives vont de 20,9 à 34,4 %. Les cas positifs dynamiques sont donc uniquement synthétiques. Les tests de `tests/test_filter_advisor.py` comparent les bornes calculées à toutes les coupures entières candidates dans le simulateur. Des vols avant/après restent nécessaires pour quantifier un bénéfice réel.

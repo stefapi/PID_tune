@@ -2275,6 +2275,7 @@ def test_dashboard_proofs_and_return(tmp_path, app, monkeypatch):
     assert panel.jump.isEnabled() and "gyroUnfilt" in panel.info.text()
     panel.grid.selectRow(3)
     assert panel.cutoff.value() == 120 and panel.cutoff.minimum() == 115
+    assert "115–117 Hz" in panel.detail.text()
     panel.cutoff.setValue(118)
     assert "D LPF 2" in panel.info.text()
 
@@ -2289,12 +2290,14 @@ def test_dashboard_proofs_and_return(tmp_path, app, monkeypatch):
     assert trials[-1] == "D"
     panel.objective.setCurrentIndex(1)
     assert panel.cutoff.maximum() < 120 and panel.trial.isEnabled()
+    assert "115–117 Hz" not in panel.detail.text()
     panel.delay.setValue(0)
     assert not panel.trial.isEnabled()
     panel.objective.setCurrentIndex(2)
     assert panel.cutoff.minimum() > 120 and panel.trial.isEnabled()
     panel.objective.setCurrentIndex(0)
     assert panel.cutoff.minimum() == 120
+    assert "115–117 Hz" not in panel.detail.text()
     panel.grid.selectRow(0)
     assert not panel.trial.isEnabled()
     dialog.filters[4].setCurrentIndex(dialog.filters[4].findData("blocked"))
@@ -2678,6 +2681,7 @@ def test_welcome_automatic_example_analysis(app, tmp_path, monkeypatch):
     stages = list(filters(w.explorer.session, suggestions, "roll"))
     assert [r.target for r in stages[:4]] == ["—", "760 Hz", "—", "115 Hz"]
     assert "dB" in stages[3].why and stages[3].exploratory
+    assert "115–117 Hz" in stages[3].why
     assert w.guided_settings.check == health.first
     assert w.guided_settings.target.text() == "Not determined"
     assert "3 possible rebounds out of 8" in health.entries[0].detail.text()
