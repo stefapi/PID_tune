@@ -4,7 +4,7 @@ PID Tune importe des journaux Blackbox Betaflight dans une application de bureau
 
 **1.0.0rc2 · Synthèse et validation (1.0-D)** — [Notes de version](HISTORY.md) · [Recette Linux hors ligne](doc/qualification.md#recette-linux-de-la-100rc2)
 
-## 1.1 en développement · Parcours guidé (1.1-A à 1.1-AG)
+## 1.1 en développement · Parcours guidé (1.1-A à 1.1-AH)
 
 Lancez `./run.sh` ou `./run.sh --gui data/blackbox/chirp/8.bbl`. Le **mode guidé** démarre par défaut. Importez un fichier avec **Ctrl+O** ou par glisser-déposer. Chaque import ajoute les vols à **Mes vols** tant que la fenêtre reste ouverte. Le nouveau vol devient actif. Réimporter la même session, même sous un autre nom, actualise sa ligne. Les erreurs et le rapport JSON concernent le dernier import. La barre latérale se réduit aux icônes sous 1 050 pixels de largeur.
 
@@ -54,6 +54,16 @@ En **ANGLE**, le bilan donne l’erreur quadratique moyenne (RMS) entre consigne
 Dans le bilan guidé, ouvrez **Suivi par mode**. Pour chaque axe en Acro ou ANGLE, comparez l’erreur sur toutes les trames admissibles à celle mesurée hors du pic le plus fort. La colonne **Trames** donne les effectifs avant et après. Sélectionnez une ligne puis **Voir le pic sur les courbes** pour examiner la consigne, le gyroscope et la marge moteur autour de l’événement.
 
 Essayez les deux sessions de `data/blackbox/i_09.bbl`. Sur la première, l’erreur de roulis passe de 25,55 à 7,46 °/s hors pic. Sur la seconde, elle varie très peu. Cette comparaison aide à repérer un événement isolé. Elle ne modifie ni les données ni les conseils. [Méthode et résultats du lot AG](doc/activation-conseils-v1.md#suivi-par-mode-et-sensibilité-aux-pics).
+
+### Balayages de réglage (1.1-AH · 1.1.0.dev35)
+
+Importez ensemble `ff_0.bbl`, `ff_05.bbl` et `ff_10.bbl` depuis `data/blackbox`, puis ouvrez **Avant / Après → Balayages de réglage**. Choisissez une série ou cochez les sessions à comparer, puis choisissez l’axe.
+
+- **Erreur RMS** affiche les gains, la tension brute médiane, le nombre de fenêtres retenues sur le total admissible, l’erreur relative et l’effort D.
+- **Classes communes** indique combien de fenêtres chaque vol apporte à chaque classe de consigne, de variation de consigne et de gaz.
+- **Réglages** détaille les coefficients et curseurs qui changent. Les noms de fichiers n’interviennent pas dans la reconnaissance.
+
+L’outil sépare les modes et signale les changements simultanés. Il suspend la comparaison si les tensions médianes diffèrent de plus de 15 %, seuil de précaution provisoire. Vérifiez que les relevés proviennent du même drone. [Méthode et résultats des quatre séries](doc/activation-conseils-v1.md#comparateur-de-balayages-de-réglage).
 
 ### Premier vol
 

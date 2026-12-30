@@ -207,3 +207,30 @@ if __name__ == "__main__":
     for item in peaks.findChildren(QLabel):
         assert item.height() >= item.heightForWidth(item.width()), item.text()
     peaks.close()
+
+    from pid_tune.desktop.sweeps import SweepDialog
+
+    sessions = []
+    with closing(Library(work / "mixed")) as library:
+        for stem in ("pd_06", "pd_08"):
+            flight = library.import_file(source.parents[1] / (stem + ".bbl"))
+            sessions.append(
+                dict(
+                    flight["sessions"][0], file=flight["file"], sha256=flight["sha256"]
+                )
+            )
+    sweeps = SweepDialog(None, work / "mixed", sessions)
+    sweeps.resize(880, 480)
+    loop = QEventLoop()
+    sweeps.worker.finished.connect(loop.quit)
+    QTimer.singleShot(10000, loop.quit)
+    sweeps.show()
+    loop.exec()
+    app.processEvents()
+    assert sweeps.worker is None
+    assert sweeps.windowTitle() == i18n.text("Tuning sweeps")
+    assert sweeps.scores.rowCount() == 2 and sweeps.classes.rowCount() > 0
+    assert sweeps.settings.rowCount() == 3
+    for item in sweeps.findChildren(QLabel):
+        assert item.height() >= item.heightForWidth(item.width()), item.text()
+    sweeps.close()

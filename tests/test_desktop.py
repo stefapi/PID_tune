@@ -3624,3 +3624,44 @@ def test_tracking_peaks_navigation(app, tmp_path, monkeypatch):
     )
     assert "gyroADC[0]" in plot.traces.channels
     window.close()
+
+
+@pytest.mark.skipif(not os.getenv("PIDCORE_CORPUS"), reason="Real flights")
+def test_sweep_dialog(app, tmp_path):
+    from PySide6.QtCore import Qt
+
+    from pid_tune.desktop.sweeps import SweepDialog
+
+    logs = Path(__file__).resolve().parents[1] / "data/blackbox"
+    window = Window(tmp_path)
+    window.show()
+    wait_import(
+        window, [logs / f"{k}.bbl" for k in ("pd_06", "pd_08", "pd_10", "4s", "ff_05")]
+    )
+    page = window.before_after
+    assert page.sweeps.isEnabled()
+    dialog = SweepDialog(page, window.cache, page.flights)
+    dialog.show()
+    loop = QEventLoop()
+    dialog.worker.finished.connect(loop.quit)
+    QTimer.singleShot(10000, loop.quit)
+    loop.exec()
+    assert dialog.worker is None
+    assert dialog.series.currentText().startswith("D · ANGLE")
+    assert dialog.scores.rowCount() == 3
+    assert dialog.classes.rowCount() > 0
+    assert dialog.settings.rowCount() == 3
+    dialog.axis.setCurrentIndex(1)
+    assert dialog.scores.item(0, 1).text() == "60 %"
+    assert "47/25/20" in dialog.scores.item(0, 2).text()
+    for i, s in enumerate(dialog.samples):
+        if s.session["file"] == "4s.bbl":
+            dialog.list.item(i).setCheckState(Qt.CheckState.Checked)
+    assert "15 %" in dialog.warning.text()
+    assert dialog.classes.rowCount() == 0 and dialog.scores.item(0, 4).text() == "—"
+    for i, s in enumerate(dialog.samples):
+        if s.mode == "acro":
+            dialog.list.item(i).setCheckState(Qt.CheckState.Checked)
+    assert "Different flight modes" in dialog.warning.text()
+    dialog.close()
+    window.close()

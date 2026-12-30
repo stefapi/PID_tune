@@ -29,6 +29,7 @@ from .navigation import caption
 from .series import COLORS, Series
 from .setting_rows import advanced, filters, gains
 from .stop_plot import StopPlot
+from .sweeps import SweepDialog
 from .views import write_settings
 from .welcome import paragraph
 from .witnesses import AXIS_NAMES
@@ -190,6 +191,10 @@ class BeforeAfter(QScrollArea):
         self.compare = QPushButton(i18n.text("Advanced mode..."))
         self.compare.clicked.connect(host.compare.click)
         controls.addWidget(self.compare)
+        self.sweeps = QPushButton(i18n.text("Tuning sweeps"))
+        self.sweeps.clicked.connect(self.open_sweeps)
+        self.sweeps.setEnabled(False)
+        layout.addWidget(self.sweeps)
         self.grid = QGridLayout()
         self.grid.setSpacing(12)
         layout.addLayout(self.grid)
@@ -331,6 +336,7 @@ class BeforeAfter(QScrollArea):
         s = self.host.explorer.session
         unique = {source(f): f for f in self.host.entries if f.get("frames")}
         self.flights = list(unique.values())
+        self.sweeps.setEnabled(len(self.flights) >= 2)
         index = list(unique).index(source(s)) if s else -1
         self.load_references()
         candidates = []
@@ -395,6 +401,11 @@ class BeforeAfter(QScrollArea):
         with QSignalBlocker(self.confirm):
             self.confirm.setChecked(False)
         self.reset()
+
+    def open_sweeps(self):
+        dialog = SweepDialog(self, self.host.cache, self.flights)
+        dialog.exec()
+        dialog.deleteLater()
 
     def details(self):
         dialog = ConfigurationDialog(self, self.profiles, self.profiles[0])

@@ -365,3 +365,37 @@ Le passage sur les fichiers BBL a donné 28 groupes sur 27 sessions compatibles,
 L’audit AE imposait en plus au moins 15 % de gaz. Cela explique que la première session de `i_09` donnait initialement 29,9 % dans l’audit. AG conserve les bas gaz pour montrer le suivi complet. La proximité des deux sessions hors pic invite à examiner la fin de la première avant de conclure sur I. Le contact avec le plafond moteur ne prouve pas la cause du pic. Sur `btfl_001` en Acro, le pourcentage augmente hors pic malgré une RMS plus faible, car la consigne RMS diminue aussi.
 
 Pour reproduire les contrôles de calcul et de navigation, exécuter `QT_QPA_PLATFORM=offscreen PIDCORE_CORPUS=1 .venv/bin/pytest -q tests/test_tracking_peaks.py tests/test_desktop.py -k tracking_peaks`.
+
+## Comparateur de balayages de réglage
+
+Le lot 1.1-AH (1.1.0.dev35) ajoute un comparateur descriptif dans **Avant / Après**. Aucune valeur n’est transmise à l’Advisor. La liste est ordonnée par position du curseur dans les séries détectées. Une erreur de suivi plus faible ne suffit pas à désigner un meilleur réglage.
+
+### Sélection des sessions
+
+L’identité d’une session repose sur l’empreinte du fichier et la position de son en-tête. Le comparateur garde séparées les deux sessions de `i_09` et les parties Acro et ANGLE de `btfl_001`. Il utilise les plages qualifiées disponibles dans le rapport d’import, les unités vérifiées et une cadence valide. Les commandes de CHIRP restent exclues.
+
+Pour proposer une série FF, I, D ou Master, le logiciel recherche un curseur natif variable sur les profils qui le documentent, puis vérifie les changements de coefficients effectifs sur les trois axes. Il exige des réglages de contexte identiques parmi les champs décrits, hors mode de débogage et mesures de session. Un curseur répété doit donner les mêmes coefficients. Master fait varier plusieurs termes à la fois. La sélection manuelle permet d’examiner aussi les sessions sans curseur reconnu, y compris les passages Acro 2025.12.x. L’onglet Réglages expose les différences observables.
+
+Les profils confirmés différents, les cartes ou révisions différentes et le mélange des modes bloquent le calcul commun. Le logiciel ne déduit pas l’identité physique du drone de sa carte. Une tension médiane brute supérieure à 1,15 fois la plus faible sépare les séries automatiques et bloque le score en sélection manuelle. Cette limite est une hypothèse de comparaison, sans validation expérimentale ni déduction du nombre de cellules. Si la tension manque, un avertissement reste visible. Sur `4s` et `pd_06`, les médianes brutes sont de 1 414 et 2 473 malgré des gains identiques.
+
+### Mesures et effectifs
+
+1. Découper chaque plage continue à partir de 15 % de gaz en fenêtres disjointes de 250 ms, sans franchir une interruption ou une transition de mode. Rejeter les fenêtres incomplètes, les données angulaires manquantes et les consignes RMS inférieures à 50 °/s.
+2. Sur l’axe choisi, former des classes de 50 °/s de consigne RMS, de 10 °/s de variation RMS à 10 ms et de 10 points de gaz moyens. La borne inférieure est incluse. Le calcul du décalage en trames suit la cadence mesurée.
+3. Ne garder que les classes représentées dans chaque session sélectionnée. Afficher les effectifs par classe et le rapport entre fenêtres retenues et admissibles. Changer la sélection peut changer toutes les mesures.
+4. Dans chaque fenêtre, calculer 100 × RMS(consigne − gyro) / RMS(consigne) et la RMS totale du terme D brut. Prendre la médiane de chaque grandeur par classe puis la moyenne non pondérée de ces médianes. Un terme D manquant reste indisponible. Une classe très peu représentée pèse autant que les autres, ce qui impose de consulter les effectifs.
+
+### Vérification sur les fichiers du dépôt
+
+Le tableau reprend les extrémités des séries en roulis. Les 18 lignes, y compris les positions intermédiaires, sont vérifiées par rapport au [CSV indépendant de l’audit AE](audit-bbl-ae/mesures.csv), avec les noms des journaux remplacés avant la détection.
+
+| Curseur (%) | Mode | Sessions | Classes communes | Erreur relative (%) | D RMS brut |
+|---|---|---:|---:|---:|---:|
+| FF 0 → 100 | Acro | 3 | 7 | 18,94 → 6,19 | 33,44 → 34,69 |
+| I 60 → 120 | Acro | 4 | 5 | 9,32 → 7,44 | 30,59 → 30,30 |
+| D 60 → 160 | ANGLE | 6 | 7 | 23,25 → 37,86 | 21,60 → 54,83 |
+| Master 100 → 180 | ANGLE | 5 | 7 | 30,50 → 25,93 | 40,27 → 72,36 |
+
+Les fichiers `pd_*` ne changent que D en roulis et tangage. À l’inverse, la série Master modifie P, I et D. Les deux sessions à I 90 donnent 9,00 % et 9,20 % sur 19 et 51 fenêtres communes. Cette proximité concerne uniquement les manœuvres appariées. Le pic relevé dans le bilan AG reste visible. Les fenêtres d’un même vol ne constituent pas des répétitions indépendantes.
+
+Pour reproduire les contrôles, exécuter `QT_QPA_PLATFORM=offscreen PIDCORE_CORPUS=1 .venv/bin/pytest -q tests/test_sweeps.py tests/test_desktop.py -k sweep`.
