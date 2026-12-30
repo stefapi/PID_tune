@@ -16,6 +16,7 @@ class Summary:
     count: int
     metrics: tuple
     reason: str = ""
+    margin: float | None = None
 
 
 def summarize(stops, reason=""):
@@ -26,7 +27,9 @@ def summarize(stops, reason=""):
         # Never discard censored settling times or missing D channels.
         valid = values and all(v is not None and np.isfinite(v) for v in values)
         metrics.append(float(np.median(values)) if valid else None)
-    return Summary(len(stops), tuple(metrics), reason)
+    margins = [s.margin for s in stops]
+    valid = margins and all(m is not None and np.isfinite(m) for m in margins)
+    return Summary(len(stops), tuple(metrics), reason, min(margins) if valid else None)
 
 
 def common_support(active, matches):
@@ -71,7 +74,7 @@ def trends(cache, sessions, axis, active, cancelled=lambda: False):
                 if key != active and data[active]
                 else []
             )
-            data[key] = samples(cache, pool, axis, cancelled)
+            data[key] = samples(cache, pool, axis, cancelled, margins=True)
             totals[key] = summarize(
                 data[key].values(),
                 "" if data[key] else i18n.text("No complete stop on this axis."),

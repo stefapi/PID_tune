@@ -3119,6 +3119,15 @@ def test_guided_comparison_real_stops(tmp_path, app):
 
     estimate = rebound_interval(dialog.ranges.steps, dialog.worker.result[1])
     assert estimate.count <= 1 and estimate.bounds is None
+    dialog.mode.setCurrentIndex(dialog.rank_tab)
+    assert dialog.advice.selection() is None
+    assert dialog.ranking.grid.rowCount() == 1
+    assert "n = 2" in dialog.ranking.grid.item(0, 1).text()
+    assert dialog.ranking.grid.item(0, 3).text() == "—"
+    assert not dialog.ranking.compare.isEnabled()
+    for goal in range(5):
+        dialog.ranking.goal.setCurrentIndex(goal)
+        assert "Only one comparable" in dialog.ranking.grid.item(0, 4).text()
     dialog.mode.setCurrentIndex(0)
     assert dialog.ranges.isHidden() and not dialog.grid.isHidden()
     dialog.close()

@@ -210,3 +210,41 @@ Pour huit validations, un axe et une valeur B, huit succès donnent une valeur p
 | Données insuffisantes | Il manque une estimation exploitable ou les effectifs A/B ne concordent pas. |
 
 La valeur p concerne uniquement la direction favorable. Elle est conditionnelle au repère A/A et aux choix d’analyse. Des fichiers différents ne garantissent pas des conditions indépendantes. Les consultations répétées du bilan, l’ajout de paires après lecture des résultats et les comparaisons entre dossiers ne sont pas corrigés. Pour un essai prospectif, fixer la collecte A/A, les valeurs B et les effectifs avant la validation. Le calcul ne démontre ni causalité, ni équivalence, ni sécurité d’un réglage. Le corpus actuel ne permet pas de qualifier un cas réel positif. Les tests synthétiques vérifient les directions, les frontières strictes, la correction multiple, le verrouillage et la coexistence d’une amélioration et d’une dégradation.
+
+### Classement par objectif (1.1-AB)
+
+Les pondérations sont des préférences initiales de comparaison. Elles ne sont ni ajustées sur le corpus ni validées par des essais pilotes.
+
+| Objectif | Rebond ↓ | Stabilisation ↓ | Erreur de suivi ↓ | Bruit D ↓ | Marge moteur ↑ |
+|---|---:|---:|---:|---:|---:|
+| Polyvalent | 20 | 20 | 20 | 20 | 20 |
+| Freestyle | 40 | 25 | 15 | 10 | 10 |
+| Racing | 10 | 30 | 40 | 5 | 15 |
+| Cinématique | 20 | 10 | 20 | 40 | 10 |
+| Longue distance | 5 | 5 | 10 | 40 | 40 |
+
+#### Tendances multivols
+
+Les mesures proviennent des mêmes arrêts appariés avec le vol actif sur un axe. Chaque fichier fournit les médianes de rebond en pourcentage de la consigne, de stabilisation en ms, d’erreur RMS en °/s et de bruit D en unités brutes RMS. La marge moteur est le minimum observé sur les fenêtres des arrêts communs. Un arrêt sans temps de stabilisation complet empêche le classement du fichier. Les mesures manquantes ne sont pas remplacées par zéro.
+
+Le classement exige des fichiers distincts, un profil confirmé et des caractéristiques matérielles, pôles, firmware, carte et cadence nominale compatibles avec le vol actif. Les sessions issues d’un même fichier représenté plusieurs fois sont écartées. Si le vol actif est inutilisable, aucune autre configuration ne reçoit de score. L’ensemble commun est celui du tableau de tendances. Un vol sans correspondance peut donc empêcher la comparaison du groupe entier.
+
+Pour une mesure à minimiser, la contribution du fichier de valeur x face au vol actif de valeur a est `poids × (a − x) / (a + x)`. La marge moteur inverse le signe. Deux valeurs nulles contribuent pour zéro. Cette normalisation est bornée mais sensible aux variations de très petites valeurs. La somme varie de −100 à +100 points. Elle dépend du vol actif, du groupe, de l’axe et de l’objectif. Elle ne s’interprète pas comme un pourcentage d’amélioration.
+
+Les fichiers sont regroupés par empreinte des réglages enregistrés. La ligne affiche les médianes des mesures et la médiane des scores individuels. Une configuration répétée incluant le vol actif peut donc avoir un score non nul. Les scores arrondis au centième partagent le même rang en cas d’égalité. À partir de huit fichiers par configuration, le bootstrap du lot Z estime un intervalle conditionnel à 95 % sur la médiane des scores, sauf bornes confondues. La référence et les gestes sont fixes. Les intervalles ne testent pas une différence entre rangs. Moins de cinq arrêts, l’absence d’intervalle ou une marge moteur nulle dans la configuration ou la référence entraînent une confiance faible. Les lignes restent exploratoires même lorsque les intervalles sont disponibles.
+
+#### Calibration personnelle
+
+Le lot AA examine les essais indépendants de chaque valeur B. Pour chaque mesure, la décision la moins favorable des axes est retenue. Une dégradation, y compris une alerte individuelle du bilan descriptif, un résultat incomplet ou incertain suffit à empêcher le classement. Seules les mesures ayant atteint le statut **Gain utile** sur tous les axes requis rapportent leur poids. Les autres ne rapportent rien. Sans aucun gain utile, la valeur reste sans rang.
+
+La calibration possède quatre mesures. Le profil polyvalent attribue 25 points à chacune. Les autres profils additionnent les poids de stabilisation et de suivi pour l’erreur RMS, puisque les dossiers ne conservent pas le temps de stabilisation. La puissance D reprend le poids du bruit D. Le rebond est mesuré en °/s. Le score sur 100 indique la part des priorités couvertes, sans estimer la taille de l’effet. La sélection du profil ne modifie ni les seuils personnels ni le registre de qualification.
+
+#### Vérifications sur le corpus
+
+Quatre paires de journaux AOS Mini et FlipMini ont été examinées sur les trois axes et les cinq objectifs. Les résultats dépendent du choix de la référence et des arrêts communs.
+
+- Sur le roulis, les fichiers AOS Mini `20250907_aosmini_00.bbl` et `20250918_aosmini_00.bbl` présentent quatre arrêts communs et des réglages identiques. Ils produisent une seule ligne sans rang.
+- En prenant le premier de ces fichiers comme référence et `20250918_aosmini_01.bbl` comme seconde configuration, sur quatre arrêts en tangage, le bruit D passe de 5,775 à 0,791 et la stabilisation de 17,475 à 53,677 ms. La seconde configuration obtient −19,63 en Freestyle et +16,73 en Cinématique. Chaque vol atteint une marge minimale nulle. L’ordre est indicatif et plusieurs gains ont changé ensemble.
+- Les deux FlipMini partagent deux arrêts sur le roulis et le tangage et trois sur le lacet. Les trois comparaisons restent à faible confiance. Les paires AOS Mini sans arrêt commun en lacet restent sans rang.
+
+Les cas de gains utiles concurrents et de dégradation sur un seul axe ont été vérifiés avec des données synthétiques. Le corpus ne contient pas les répétitions indépendantes nécessaires à une validation positive du classement de calibration. Les tests se rejouent avec `PIDCORE_CORPUS=1 .venv/bin/pytest -q tests/test_before_after.py tests/test_multivol_ranges.py tests/test_desktop.py tests/test_desktop_locales.py`.

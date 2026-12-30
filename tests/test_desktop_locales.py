@@ -141,3 +141,51 @@ if __name__ == "__main__":
         assert label.height() >= label.heightForWidth(label.width())
     assert effects.save.width() >= effects.save.sizeHint().width()
     effects.close()
+
+    from pid_tune.analysis.trends import Summary
+    from pid_tune.desktop.ranking import CalibrationRanking, FlightRanking, positions
+    from pid_tune.storage.profiles import Flight, Hardware
+
+    assert list(positions([3, 3, 1, None])) == ["1", "1", "3", "—"]
+    flights = [
+        Flight(
+            (str(i), 0),
+            {
+                "board": "FC",
+                "firmware": "BF",
+                "nominal_hz": 2000,
+                "parameters": {"rollPID.D": {"value": 26 + i}},
+            },
+            "uid",
+            Hardware("test"),
+            None,
+            0,
+        )
+        for i in range(2)
+    ]
+    history = SimpleNamespace(
+        active=flights[0], flights=flights, live={f.key for f in flights}
+    )
+    rank = FlightRanking(
+        history, [(f.key, ["", f"{i}.bbl", str(26 + i)]) for i, f in enumerate(flights)]
+    )
+    rank.paired = {
+        f.key: Summary(6, (3 + i, 15, 12, 4), margin=10) for i, f in enumerate(flights)
+    }
+    calibration = CalibrationRanking(SimpleNamespace(book=book, effects=effects))
+    for widget in (rank, calibration):
+        widget.resize(930, 350)
+        widget.show()
+        widget.draw()
+        for idx in range(5):
+            widget.goal.setCurrentIndex(idx)
+            app.processEvents()
+            assert widget.grid.rowCount()
+            assert widget.note.height() >= widget.note.heightForWidth(
+                widget.note.width()
+            )
+            assert not widget.grab().isNull()
+        widget.close()
+    assert rank.grid.item(0, 0).text() == "1"
+    rank.grid.setCurrentCell(1, 0)
+    assert rank.compare.isEnabled()

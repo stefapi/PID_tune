@@ -1,5 +1,6 @@
 """Guards and paired statistics for the guided comparison."""
 
+import os
 from dataclasses import replace
 from types import SimpleNamespace
 
@@ -54,7 +55,7 @@ def test_trends_intersect_active_stops_and_keep_missing_metrics(monkeypatch):
         i: ab.Sample(ab.GRID, i, None if i == 1 else 30, 5, None if i == 3 else 3)
         for i in [1, 2, 3]
     }
-    monkeypatch.setattr(t, "samples", lambda *_: stops)
+    monkeypatch.setattr(t, "samples", lambda *_, **kwargs: stops)
     full, common = t.trends(None, sessions, "roll", ("a", 0))
     assert all(r.count == 3 and r.metrics == (2, None, 5, None) for r in full.values())
     assert all(r.count == 1 for r in common.values())
@@ -83,3 +84,38 @@ def test_asymmetries_use_paired_differences():
     d = Directions(3, 3, ab.aggregate(pairs))
     assert d.result.metrics[0] == (3, 9)
     assert d.differences() == (1, None, 0, 0)
+
+
+@pytest.mark.skipif(not os.getenv("PIDCORE_CORPUS"), reason="requires local logs")
+def test_aos_ranking_changes_with_goal_but_keeps_motor_warning(tmp_path):
+    from contextlib import closing
+    from pathlib import Path
+
+    from pid_tune.advisor.ranking import rank
+    from pid_tune.analysis.trends import trends
+    from pid_tune.importer import Library
+    from pid_tune.storage import profiles
+
+    root = Path(__file__).resolve().parents[1] / "data/blackbox/chirp"
+    sessions = []
+    with closing(Library(tmp_path)) as library:
+        for name in ("20250907_aosmini_00.bbl", "20250918_aosmini_01.bbl"):
+            log = library.import_file(root / name)
+            sessions.append(
+                log["sessions"][0] | {"file": name, "sha256": log["sha256"]}
+            )
+    profiles.register(tmp_path, sessions)
+    profile = profiles.save(tmp_path, profiles.Hardware("AOS Mini"))
+    for flight in profiles.live_flights(tmp_path, sessions):
+        profiles.associate(tmp_path, flight, profile)
+    flights = profiles.live_flights(tmp_path, sessions)
+    active = flights[0].key
+    _, paired = trends(tmp_path, sessions, "pitch", active)
+    assert paired[active].count == 4
+    freestyle = rank(flights, active, paired, "freestyle")
+    cinema = rank(flights, active, paired, "cinematic")
+    assert freestyle[0].keys == (active,)
+    assert cinema[0].keys == (flights[1].key,)
+    assert all(
+        r.status == "saturation" and r.bounds is None for r in freestyle + cinema
+    )

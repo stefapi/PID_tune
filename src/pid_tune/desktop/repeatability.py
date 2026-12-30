@@ -22,6 +22,7 @@ from .flight_plan import FlightPlan, calibration_plan
 from .maneuvers import table
 from .navigation import caption
 from .plan_flights import PlanFlights
+from .ranking import TITLE, CalibrationRanking
 from .sensitivity import Sensitivity
 from .stop_response import fill
 from .uncertainty import Uncertainty
@@ -120,6 +121,9 @@ class Balance(QDialog):
         self.tabs.addTab(self.uncertainty, i18n.text("Confidence intervals"))
         self.effects = Effects(assistant, METRICS)
         self.tabs.addTab(self.effects, i18n.text("Useful gain"))
+        self.ranking = CalibrationRanking(self)
+        self.tabs.addTab(self.ranking, TITLE)
+        self.tabs.currentChanged.connect(self.show_ranking)
         self.grid = table(
             [
                 i18n.text("Axis"),
@@ -154,6 +158,10 @@ class Balance(QDialog):
         layout.addLayout(line)
         self.choice.currentIndexChanged.connect(self.draw)
         self.draw()
+
+    def show_ranking(self):
+        if self.tabs.currentWidget() is self.ranking:
+            self.ranking.draw()
 
     def open_plan(self):
         dialog = FlightPlan(self, self.plan, comparison=True, title=self.prepare.text())

@@ -21,6 +21,7 @@ from .context_advice import AdviceBar, trend_evidence
 from .maneuvers import table
 from .navigation import caption
 from .ranges import RangePanel
+from .ranking import TITLE, FlightRanking
 from .stop_response import fill
 from .welcome import paragraph
 
@@ -125,6 +126,10 @@ class Trends(AnalysisDialog):
             self.ranges = RangePanel(history, view)
             self.ranges.hide()
             layout.addWidget(self.ranges, 1)
+        self.rank_tab = self.mode.addTab(TITLE)
+        self.ranking = FlightRanking(history, self.rows)
+        self.ranking.hide()
+        layout.addWidget(self.ranking, 1)
         self.axis = view.axis.currentData()
         self.setting = (
             view.groups.currentIndex(),
@@ -138,10 +143,12 @@ class Trends(AnalysisDialog):
 
     def draw(self):
         totals, paired = self.worker.result
+        ranking = self.mode.currentIndex() == self.rank_tab
+        audit = self.ranges is not None and self.mode.currentIndex() == 2
+        self.grid.setVisible(not audit and not ranking)
+        self.legend.setVisible(not audit and not ranking)
+        self.ranking.setVisible(ranking)
         if self.ranges:
-            audit = self.mode.currentIndex() == 2
-            self.grid.setVisible(not audit)
-            self.legend.setVisible(not audit)
             self.ranges.setVisible(audit)
             if audit:
                 self.message.setText(self.ranges.draw(paired))
@@ -150,6 +157,14 @@ class Trends(AnalysisDialog):
                 )
                 return
         common = paired[self.active].count
+        if ranking:
+            self.ranking.paired = paired
+            self.ranking.draw()
+            self.advice.update_evidence(None)
+            self.message.setText(
+                i18n.text("Common stops on this axis · {0}").format(common)
+            )
+            return
         if self.mode.currentIndex():
             data = paired
             if common:

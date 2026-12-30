@@ -339,6 +339,13 @@ def test_personal_dialog_progress(tmp_path, monkeypatch):
     assert not balance.effects.inputs["rebound"].isEnabled()
     assert balance.effects.grid.item(0, 7).text() == "Insufficient data"
     assert balance.choice.currentData() == 27
+    balance.tabs.setCurrentWidget(balance.ranking)
+    assert balance.ranking.grid.rowCount() == 2
+    assert balance.ranking.grid.item(0, 0).text() == "—"
+    balance.ranking.grid.cellDoubleClicked.emit(1, 1)
+    assert balance.choice.currentData() == 28
+    assert balance.tabs.currentWidget() is balance.effects
+    balance.choice.setCurrentIndex(0)
     assert balance.grid.rowCount() == 4
     balance.tabs.setCurrentWidget(balance.uncertainty)
     estimates = balance.uncertainty.grid
@@ -713,3 +720,97 @@ def test_minimums_scoped_and_locked_even_after_validation_exclusion(
     assert frozen.locked and frozen.minimums == limits
     with pytest.raises(ValueError, match="changed"):
         effects.save_minimums(tmp_path, book, frozen, (0, 0, 0, 0))
+
+
+def test_objective_weighting_grouping_and_rejections():
+    from pid_tune.advisor.ranking import WEIGHTS, calibration_weights, rank
+    from pid_tune.analysis.trends import Summary
+
+    a, b, c = flight("a"), flight("b", 27), flight("c", 28)
+    paired = {
+        a.key: Summary(6, (5, 50, 20, 4), margin=10),
+        b.key: Summary(6, (1, 25, 30, 8), margin=10),
+        c.key: Summary(6, (8, 60, 10, 1), margin=10),
+    }
+    for goal in WEIGHTS:
+        assert sum(WEIGHTS[goal]) == sum(calibration_weights(goal).values()) == 100
+        result = rank([a, b, c], a.key, paired, goal)
+        assert result == rank([c, b, a], a.key, paired, goal)
+        assert all(r.status == "low" and -100 <= r.score <= 100 for r in result)
+    assert rank([a, b, c], a.key, paired, "freestyle")[0].keys == (b.key,)
+    assert rank([a, b, c], a.key, paired, "cinematic")[0].keys == (c.key,)
+    assert rank([a, b, c], a.key, paired, "racing")[0].keys == (c.key,)
+
+    same = flight("b")
+    (single,) = rank([a, same], a.key, paired, "balanced")
+    assert single.status == "single" and single.score is None and len(single.keys) == 2
+    for extra, reason in [
+        (replace(b, uid="x"), "hardware"),
+        (replace(b, log=b.log | {"board": "other"}), "firmware"),
+        (replace(b, log=b.log | {"parameters": {}}), "incomplete"),
+    ]:
+        result = rank([a, extra], a.key, paired, "balanced")
+        assert result[1].status == reason and result[1].score is None
+
+    duplicate = replace(a, key=("a", 44))
+    result = rank(
+        [a, duplicate, b], a.key, paired | {duplicate.key: paired[a.key]}, "racing"
+    )
+    assert [r.status for r in result] == ["duplicate", "duplicate", "anchor"]
+    for field in (None, float("nan")):
+        paired[b.key] = Summary(6, (1, field, 2, 3), margin=10)
+        assert rank([a, b], a.key, paired, "racing")[1].status == "missing"
+    paired[b.key] = Summary(6, (1, 1, 1, 1), margin=0)
+    assert rank([a, b], a.key, paired, "racing")[0].status == "saturation"
+
+
+def test_goal_bootstrap_is_by_file_and_stable_on_ties():
+    from pid_tune.advisor.ranking import rank
+    from pid_tune.analysis.trends import Summary
+
+    a = flight("a")
+    others = [flight(str(i), 27) for i in range(9)]
+    paired = {a.key: Summary(8, (2, 20, 10, 1), margin=15)}
+    for i, b in enumerate(others):
+        paired[b.key] = Summary(8, (2, 20, 10 + i - 4, 1), margin=15)
+    result = rank([a, *others], a.key, paired, "balanced")
+    assert len(result) == 2 and result[0].score == result[1].score == 0
+    assert result[0].bounds[0] < 0 < result[0].bounds[1]
+    assert result[0].status == "observed" and result[1].status == "low"
+
+
+def test_goal_calibration_vetoes_harm_on_any_axis(tmp_path):
+    from pid_tune.advisor.effects import Protocol
+    from pid_tune.advisor.personal import ROLES, read_book
+    from pid_tune.advisor.ranking import candidates, ranked_candidates
+
+    book = read_book(tmp_path, personal_sessions(tmp_path)[0], "dterm_lpf2", "roll")
+    entries = []
+    for role in ROLES:
+        for value in (120,) if role == "repeat" else (118, 119):
+            for i in range(10):
+                delta = i + 1 if role == "repeat" else -i / 10
+                e = observation(role, value, **dict.fromkeys(gains.GUARDS, delta))
+                e["files"] = [{"sha": f"{role}-{i}-{value}-{j}"} for j in range(2)]
+                if role != "repeat":
+                    for axis in AXES:
+                        e["results"][axis]["deltas"][
+                            "rebound" if value == 118 else "error_rms"
+                        ] = -20 - i
+                entries.append(e)
+    book = replace(book, entries=tuple(entries))
+    protocol = Protocol((5, 5, 5, 5), True)
+    items = candidates(book, protocol)
+    assert [v.status for v in items] == ["useful", "useful"]
+    assert ranked_candidates(items, "freestyle")[0] == (40, items[0])
+    assert ranked_candidates(items, "racing")[0] == (70, items[1])
+    assert all(
+        score is None
+        for score, _ in ranked_candidates(
+            candidates(book, Protocol((0,) * 4, True)), "balanced"
+        )
+    )
+    entries[-1]["results"]["yaw"]["deltas"]["margin_percent"] = -40
+    injured = candidates(book, protocol)
+    assert injured[1].status == "adverse"
+    assert ranked_candidates(injured, "racing")[1][0] is None

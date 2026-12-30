@@ -4,7 +4,7 @@ PID Tune importe des journaux Blackbox Betaflight dans une application de bureau
 
 **1.0.0rc2 · Synthèse et validation (1.0-D)** — [Notes de version](HISTORY.md) · [Recette Linux hors ligne](doc/qualification.md#recette-linux-de-la-100rc2)
 
-## 1.1 en développement · Parcours guidé (1.1-A à 1.1-AA)
+## 1.1 en développement · Parcours guidé (1.1-A à 1.1-AB)
 
 Lancez `./run.sh` ou `./run.sh --gui data/blackbox/chirp/8.bbl`. Le **mode guidé** démarre par défaut. Importez un fichier avec **Ctrl+O** ou par glisser-déposer. Chaque import ajoute les vols à **Mes vols** tant que la fenêtre reste ouverte. Le nouveau vol devient actif. Réimporter la même session, même sous un autre nom, actualise sa ligne. Les erreurs et le rapport JSON concernent le dernier import. La barre latérale se réduit aux icônes sous 1 050 pixels de largeur.
 
@@ -220,6 +220,18 @@ Chaque champ représente une **amplitude positive**, dans l’unité de la mesur
 Par exemple, si la variation A/A atteint 1,2 °/s et que vous souhaitez réduire le rebond d’au moins 2 °/s, le seuil retenu est 2 °/s. Une baisse médiane de 2,5 °/s reste incertaine si l’intervalle de validation chevauche ce seuil. Consultez **Intervalles de confiance** pour voir les bornes et les effectifs.
 
 Le tableau donne une lecture par mesure. Un gain utile sur le rebond peut coexister avec une dégradation de la marge moteur. Vérifiez le bilan complet avant de conclure. Cette analyse exploratoire ne crée aucune cible PID ou filtre. [Méthode et limites](doc/activation-conseils-v1.md#gain-utile-11-aa).
+
+### Classement par objectif (1.1-AB · 1.1.0.dev29)
+
+Pour comparer vos configurations, ouvrez au moins deux journaux puis associez-les au même profil dans **Mes drones**. Dans **Réglages**, sélectionnez l’axe et le paramètre à examiner. Choisissez ensuite **Historique du réglage → Tendances multivols → Classement par objectif**.
+
+1. Choisissez **Polyvalent**, **Freestyle**, **Racing**, **Cinématique** ou **Longue distance**. Les poids sous les noms des mesures indiquent les priorités du profil. Le calcul porte sur les arrêts communs de l’axe choisi.
+2. Repérez le score le plus élevé, puis lisez les mesures et les alertes. Le vol actif sert de référence à zéro avant regroupement. Le score exprime un compromis en points, sans unité physique. Une marge moteur minimale nulle entraîne un avertissement de faible confiance. Le profil Longue distance ne prédit pas l’autonomie.
+3. Survolez le nom du vol pour voir les fichiers regroupés sous les mêmes réglages. Sélectionnez une autre configuration et cliquez sur **Comparer les réglages** pour examiner les changements simultanés. Si une seule configuration est comparable, aucun rang n’est attribué.
+
+Pour examiner des essais contrôlés, ouvrez **Calibration personnelle → Bilan de calibration → Classement par objectif**. Ce second tableau compare les valeurs B d’un même réglage. Seuls les gains utiles reproduits sur tous les axes requis rapportent des points. Un double-clic sur la valeur B ouvre les résultats **Gain utile** correspondants. Les deux tableaux utilisent des scores différents et n’activent aucune proposition dans l’Advisor.
+
+[Poids, calcul et exemples sur les vols réels](doc/activation-conseils-v1.md#classement-par-objectif-11-ab).
 
 ### Influence des vols (1.1-S)
 
