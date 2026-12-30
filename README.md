@@ -4,7 +4,7 @@ PID Tune importe des journaux Blackbox Betaflight dans une application de bureau
 
 **1.0.0rc2 · Synthèse et validation (1.0-D)** — [Notes de version](HISTORY.md) · [Recette Linux hors ligne](doc/qualification.md#recette-linux-de-la-100rc2)
 
-## 1.1 en développement · Parcours guidé (1.1-A à 1.1-AJ)
+## 1.1 en développement · Parcours guidé (1.1-A à 1.1-AK)
 
 Lancez `./run.sh` ou `./run.sh --gui data/blackbox/chirp/8.bbl`. Le **mode guidé** démarre par défaut. Importez un fichier avec **Ctrl+O** ou par glisser-déposer. Chaque import ajoute les vols à **Mes vols** tant que la fenêtre reste ouverte. Le nouveau vol devient actif. Réimporter la même session, même sous un autre nom, actualise sa ligne. Les erreurs et le rapport JSON concernent le dernier import. La barre latérale se réduit aux icônes sous 1 050 pixels de largeur.
 
@@ -76,6 +76,12 @@ Sur la série FF en roulis, le retard apparent passe de 16 à 4 ms entre les deu
 Ouvrez **Diagnostic** et choisissez un contrôle des arrêts, du feedforward ou des filtres. Sur les passages Acro à partir de 15 % de gaz, l’Advisor compare l’erreur de suivi avant et après alignement temporel. Vous pouvez ainsi voir si le décalage explique une grande partie de l’écart ou si l’erreur persiste. Si les commandes varient trop peu, le conseiller invite à refaire la mesure.
 
 Dans **Réglages**, consultez les détails de D ou des filtres pour retrouver les niveaux de bruit, les rebonds et les limites moteur disponibles. En mode expert, le lien vers le plus long segment Acro admissible ouvre les courbes. Le rapport HTML reprend le bilan de l’axe choisi. Ces observations guident les vérifications et ne valident aucune nouvelle cible chiffrée. [Critères et résultats par firmware](doc/activation-conseils-v1.md#interprétation-du-suivi-dans-le-tuning-advisor).
+
+### Un pic change-t-il les réglages proposés ? (1.1-AK · 1.1.0.dev38)
+
+Dans **Diagnostic**, utilisez **Voir le pic sur les courbes** pour examiner la portion de vol écartée lors du second calcul. Le premier calcul conserve toutes les données Acro de la sélection. Le second permet de vérifier si un bref écart de suivi ou un pic du terme D influence les conseils.
+
+Dans les **Réglages** et le rapport HTML, chaque piste indique si elle reste identique, dépend d’un autre axe, change ou disparaît hors pic. Si elle change ou disparaît, vérifiez un autre vol avant de modifier le drone. Une piste inchangée conserve son niveau de confiance. [Méthode et résultats sur les vols du dépôt](doc/activation-conseils-v1.md#sensibilité-des-conseils-à-un-pic).
 
 ### Premier vol
 

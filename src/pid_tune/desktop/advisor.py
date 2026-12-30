@@ -33,6 +33,7 @@ from .gains import GainsPanel
 from .maneuvers import table
 from .paired_stops import PairDialog
 from .response import label
+from .robustness import peak_summary, trial_note
 from .stop_response import fill
 
 RULE_NAMES = {
@@ -399,6 +400,8 @@ class AdvisorDialog(QDialog):
                     f"{p['first_trial']}",
                 )
             )
+            + " "
+            + trial_note(self.plan, key)
             for key, p in result["proposals"].items()
         ]
         if not lines:
@@ -422,8 +425,12 @@ class AdvisorDialog(QDialog):
             )
             lines.extend(
                 f"{h['parameter']} · {h['current']} → {h['value']} {h['unit'] if h['unit'] in ('Hz', '%') else ''} ({h['delta']:+d})"
+                + " "
+                + trial_note(self.plan, h["parameter"])
                 for h in hints
             )
+        if summary := peak_summary(self.plan):
+            lines.append(summary)
         if result["conflicts"]:
             lines.append(i18n.text("Conflicts · ") + ", ".join(result["conflicts"]))
         lines.append(
@@ -762,6 +769,12 @@ class AdvisorDialog(QDialog):
                 i18n.text("Mechanical speed calculated with {0} ({1})").format(
                     f"{rpm['poles']}", f"{rpm['source']}"
                 )
+            )
+        if summary := peak_summary(self.plan, key):
+            lines.append(summary)
+            self.dependencies.addAction(
+                i18n.text("Show peak in curves"),
+                partial(self.jump, self.plan["robustness"]["peak"]["reference"]),
             )
         context = self.report["context"].get(axis, {})
         if c["rule_id"] in EFFORT_RULES and (

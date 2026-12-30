@@ -17,6 +17,7 @@ from .events import NAMES
 from .evidence import LIMITS, METRICS
 from .maneuvers import table
 from .response import label
+from .robustness import peak_summary, trial_note
 from .stop_response import fill
 
 REASONS = {
@@ -191,6 +192,7 @@ class GainsPanel(QWidget):
             if not axis or row["axis"] == axis
         ]
         self.context = report["context"]
+        self.replay_plan = report["plan"]
         self.effort = report["plan"].get("effort", {})
         count = sum(bool(r["proposal"]) for r in self.rows)
         low = sum("hypothesis" in r for r in self.rows)
@@ -267,6 +269,14 @@ class GainsPanel(QWidget):
                     "Low confidence · {0} → {1} ({2}). Unvalidated hypothesis. Review priority checks first."
                 ).format(f"{h['current']}", f"{h['value']}", f"{h['delta']:+d}")
             )
+        if note := trial_note(self.replay_plan, row["parameter"]):
+            details.append(note)
+            if peak_summary(self.replay_plan):
+                self.proofs.addItem(
+                    i18n.text("Show peak in curves"),
+                    self.replay_plan["robustness"]["peak"]["reference"],
+                )
+                self.open.setEnabled(True)
         if note := extension_note(row, row.get("hypothesis")):
             details.append(note)
         self.control = next(

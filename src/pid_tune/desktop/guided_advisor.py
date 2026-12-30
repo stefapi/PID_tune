@@ -24,6 +24,7 @@ from .effort import review_text
 from .events import NAMES
 from .health import badge, card
 from .navigation import caption
+from .robustness import peak_summary, trial_note
 from .series import Series
 from .stop_plot import StopPlot, number
 from .welcome import paragraph
@@ -509,6 +510,11 @@ class GuidedAdvisor(QScrollArea):
         risk.addStretch()
         self.effort = paragraph("")
         sections.addWidget(self.effort)
+        self.incident = paragraph("")
+        sections.addWidget(self.incident)
+        self.show_peak = QPushButton(i18n.text("Show peak in curves"))
+        self.show_peak.clicked.connect(self.open_peak)
+        sections.addWidget(self.show_peak)
         self.panel.updated.connect(self.refresh)
 
     def resizeEvent(self, event):
@@ -586,6 +592,11 @@ class GuidedAdvisor(QScrollArea):
         else:
             self.host.open_advisor()
 
+    def open_peak(self):
+        plan = self.panel.results["advisor"][0]["plan"]
+        self.host.tabs.setCurrentWidget(self.host.explorer)
+        self.host.explorer.restore(plan["robustness"]["peak"]["reference"])
+
     def settings(self):
         w = self.host
         key = self.picker.currentData()
@@ -650,6 +661,12 @@ class GuidedAdvisor(QScrollArea):
         self.effort.setVisible(bool(review))
         self.effort.setText(review_text(review))
         self.effort.setToolTip(review_text(review, details=True))
+        plan = report["plan"]
+        summary = peak_summary(plan, key)
+        note = trial_note(plan, p["key"])
+        self.incident.setText("\n".join(filter(None, (summary, note))))
+        self.incident.setVisible(bool(summary or note))
+        self.show_peak.setVisible(bool(summary))
         self.risk.setText(risk)
         blockers = report["plan"]["checks"][key]["blocked_by"]
         self.parent_key = next((k for k in blockers if k in d.checks), None)

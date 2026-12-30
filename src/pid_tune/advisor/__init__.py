@@ -14,13 +14,13 @@ from ..blackbox.firmware import advisor_supported
 from ..blackbox.settings import AXES, DICTIONARY_VERSION
 from ..storage.annotations import Identity, history
 from ..storage.profiles import rpm_view
-from . import advanced, effort, filters, gains, hypotheses, plan, synthesis
+from . import advanced, effort, filters, gains, hypotheses, plan, robustness, synthesis
 from . import observations as obs
 from .controls import STOP_RULES, passages
 from .rules import FIRMWARE, PROFILE, RULES, Observation, evaluate
 
 
-def snapshot(cache, s, cancelled, publish=None, context=None):
+def snapshot(cache, s, cancelled, publish=None, context=None, supplementary=True):
     timeline = events.analyze_session(cache, s, cancelled)
     records = history(cache, s)
     blocked = {key for key, versions in records.items() if versions[0].blocked}
@@ -57,12 +57,14 @@ def snapshot(cache, s, cancelled, publish=None, context=None):
             return {}, 0, {}, {}
     if context is not None:
         context["advanced"] = advanced.analyze(data, analysis, items, cancelled)
-        excluded_stops = {
-            (e.axis, e.anchor)
-            for e in timeline.events
-            if e.kind == "stop" and not eligible(timeline.method, e)
-        }
-        context["effort"] = effort.assess(data, excluded_stops, cancelled)
+        if supplementary:
+            excluded_stops = {
+                (e.axis, e.anchor)
+                for e in timeline.events
+                if e.kind == "stop" and not eligible(timeline.method, e)
+            }
+            context["effort"] = effort.assess(data, excluded_stops, cancelled)
+            context["peak"] = robustness.strongest(data, cancelled)
     facts = {}
     for result in analysis.axes:
         axis = result.axis
@@ -170,7 +172,6 @@ def inspect_session(
     if objective not in (None, "preserve", "progressive", "responsive"):
         raise ValueError(i18n.text("Unknown objective"))
     session = rpm_view(cache, session)
-    context = {}
     if frames is not None:
         first, stop = frames
         if (
@@ -185,6 +186,28 @@ def inspect_session(
             if max(a, first) < min(b, stop)
         ]
         session = dict(session, free_flight_ranges=ranges)
+    report, stops, peak = _inspect(
+        cache, session, cancelled, objective, publish, frames
+    )
+    if peak:
+
+        def replay(trimmed):
+            if cancelled():
+                raise InterruptedError
+            alternate, _, _ = _inspect(
+                cache, trimmed, cancelled, objective, None, frames, supplementary=False
+            )
+            return alternate["plan"]
+
+        decisions = report["plan"]
+        decisions["robustness"] = robustness.evaluate(session, decisions, peak, replay)
+    return report, stops
+
+
+def _inspect(
+    cache, session, cancelled, objective, publish, frames, *, supplementary=True
+):
+    context = {}
     family = session["family"]
     facts = {}
     sources = {}
@@ -198,7 +221,7 @@ def inspect_session(
             missing = "no_free_flight"
         else:
             facts, excluded, sources, stops = snapshot(
-                cache, session, cancelled, publish, context
+                cache, session, cancelled, publish, context, supplementary
             )
     elif (
         publish
@@ -256,6 +279,7 @@ def inspect_session(
             ).hexdigest()
     advanced_rows = context.pop("advanced", [])
     review = context.pop("effort", {})
+    peak = context.pop("peak", None)
     decisions = plan.build(cards, sources, context)
     decisions["effort"] = review
     decisions["filters"] = filters.analyze(session, context)
@@ -268,19 +292,23 @@ def inspect_session(
     filters.qualify(session, context, decisions)
     decisions["synthesis"] = synthesis.build(decisions)
     hypotheses.suggest(session, context, decisions)
-    return {
-        "profile": PROFILE,
-        "firmware_scope": family if advisor_supported(session) else FIRMWARE,
-        "dictionary": DICTIONARY_VERSION,
-        "mode": "free_acro",
-        "objective": objective,
-        "excluded_events": excluded,
-        "rules": [asdict(r) for r in RULES],
-        "cards": cards,
-        "frames": frames,
-        "context": context,
-        "plan": decisions,
-        "evidence": evidence,
-        "passages": sources,
-        "witness_profile": witness_ranking.PROFILE,
-    }, stops
+    return (
+        {
+            "profile": PROFILE,
+            "firmware_scope": family if advisor_supported(session) else FIRMWARE,
+            "dictionary": DICTIONARY_VERSION,
+            "mode": "free_acro",
+            "objective": objective,
+            "excluded_events": excluded,
+            "rules": [asdict(r) for r in RULES],
+            "cards": cards,
+            "frames": frames,
+            "context": context,
+            "plan": decisions,
+            "evidence": evidence,
+            "passages": sources,
+            "witness_profile": witness_ranking.PROFILE,
+        },
+        stops,
+        peak,
+    )

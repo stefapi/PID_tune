@@ -490,3 +490,33 @@ Les quatre dernières colonnes comptent des axes. Les douze sessions 4.x exclusi
 - Sur `20250907_aosmini_00` en roulis, un décalage de 6,99 ms ne ramène la RMS que de 5,76 à 5,73 °/s. Une recherche directe sur les 141 339 trames communes confirme le minimum à 14 trames et la réduction de 1,01 %. Ces deux cas illustrent pourquoi la durée du retard seule ne permet pas de choisir un gain.
 
 Contrôles ciblés avec `QT_QPA_PLATFORM=offscreen PIDCORE_CORPUS=1 .venv/bin/pytest -q tests/test_effort.py tests/test_betaflight4.py tests/test_desktop.py -k 'effort or all_4x_sessions or welcome_automatic_example_analysis'`.
+
+## Sensibilité des conseils à un pic
+
+Le lot 1.1-AK (1.1.0.dev38) teste si une brève portion du vol influe sur une suggestion. Une manœuvre volontaire, une perturbation ou un artefact de mesure peuvent produire un pic. Les données seules ne permettent pas d’en attribuer la cause.
+
+### Protocole
+
+1. Sur les plages Acro de la sélection, hors CHIRP, repérer par axe le maximum absolu de l’erreur consigne moins gyro (°/s) et du terme D disponible (unités brutes). Tous les niveaux de gaz sont inclus. Ce périmètre diffère de la séquence à gaz soutenus du lot AJ.
+2. Prendre jusqu’à 150 ms de chaque côté du maximum sans franchir une rupture de plage ou une valeur manquante. Rapporter la somme des carrés dans cette fenêtre à celle du même signal sur toutes ses trames finies. Retenir la plus grande fraction parmi les signaux, afin de comparer des grandeurs d’unités différentes. Les deux RMS utilisent chacune leur propre nombre de trames.
+3. Rejouer l’Advisor une seule fois si une piste chiffrée existe ou si la fraction atteint 50 %. Conserver au moins 90 % des trames finies du signal et l’équivalent d’une seconde à la fréquence mesurée. Ces seuils limitent le retrait de données et le coût de calcul. Ils ne constituent pas une validation statistique.
+4. Retirer cette même fenêtre sur les trois axes, en maintenant séparés les segments avant et après. Recalculer les contrôles avec le même objectif. Comparer les statuts et prérequis, puis les valeurs, bornes et justifications des pistes initiales. Une permutation de l’axe déterminant à plage et valeur constantes est signalée séparément.
+5. Conserver les mesures, preuves, suggestions et niveaux de confiance du premier calcul. Le second calcul ne publie aucune nouvelle valeur. Les résultats dérivés figurent dans `plan.robustness` sous le profil `acro-peak-replay-v1`. Une suggestion qui change ou disparaît demande une vérification sur un autre vol.
+
+Le diagnostic et la vue détaillée ouvrent la fenêtre sur les courbes. Le rapport HTML reprend la part d’énergie, les RMS et le résultat par paramètre. Une absence de changement n’écarte ni plusieurs incidents distincts ni un défaut persistant.
+
+### Résultats sur le corpus
+
+| Groupe | Sessions Acro | Seconds calculs | Pistes identiques, même axe | Même plage, axe différent | Pistes modifiées ou absentes |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Betaflight 4.x | 8 | 6 | 6 | 0 | 0 |
+| Dossier `chirp`, portions Acro | 7 | 7 | 38 | 2 | 0 |
+
+Les douze sessions 4.x exclusivement ANGLE restent hors périmètre. Aucun contrôle ne change de statut ou de prérequis sur les treize seconds calculs.
+
+- Sur `i_09` session 1, le pic à 11,467 s représente 91,65 % de l’énergie de l’erreur de roulis. La RMS passe de 25,55 à 7,46 °/s. Aucune piste numérique n’est ajoutée. Sur la session 2, la fraction maximale est de 9,02 % en lacet et aucune piste ne nécessite de second calcul.
+- Sur `20250907_aosmini_00`, le pic d’erreur de lacet à 212,836 s représente 19,46 % de l’énergie de ce signal. Hors pic, le roulis remplace le tangage comme axe déterminant pour les deux filtres. Les plages restent de 760 à 779 Hz pour `gyro_lpf2_static_hz` et de 115 à 117 Hz pour `dterm_lpf2_static_hz`.
+
+Les cas de changement de valeur et de disparition sont testés sur des plans synthétiques. Aucun vol de ce corpus ne démontre à lui seul l’efficacité en vol d’un réglage proposé.
+
+Tests ciblés avec `QT_QPA_PLATFORM=offscreen PIDCORE_CORPUS=1 .venv/bin/pytest -q tests/test_advisor_robustness.py tests/test_betaflight4.py tests/test_desktop.py::test_welcome_automatic_example_analysis`.

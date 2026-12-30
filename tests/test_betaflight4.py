@@ -204,6 +204,18 @@ def test_all_4x_sessions(tmp_path):
                 )
                 assert plan["filters"]["reason"] is None
                 assert set(plan["effort"]) == {"roll", "pitch", "yaw"}
+                test = plan["robustness"]
+                assert all(x == "unchanged" for x in test["targets"].values())
+                if name == "i_09":
+                    assert not test["targets"]
+                    if s["index"] == 1:
+                        assert test["status"] == "replayed"
+                        peak = test["peak"]
+                        assert (peak["axis"], peak["signal"]) == ("roll", "error")
+                        assert peak["energy_pct"] == pytest.approx(91.65, abs=0.01)
+                        assert peak["outside_rms"] == pytest.approx(7.46, abs=0.01)
+                    else:
+                        assert test["status"] == "not_needed"
                 if name == "ff_0":
                     review = plan["effort"]["roll"]
                     assert review["focus"] == "delay"
@@ -247,5 +259,10 @@ def test_effort_selection_excludes_angle_and_anchors_proof(tmp_path):
         a, b = traces.interval(ref.start, ref.end)
         assert 1000 <= a < b <= 18000
         assert min(traces.values["setpoint[3]"][a:b]) >= 15
+        peak = rep["plan"]["robustness"]["peak"]
+        ref = Selection.decode(peak["reference"], traces)
+        assert traces.interval(ref.start, ref.end) == (peak["first"], peak["stop"])
+        assert 1000 <= peak["first"] <= peak["anchor"] < peak["stop"] <= 18000
         rep, _ = advisor.inspect_session(cache, s, frames=tuple(s["angle_ranges"][0]))
         assert not rep["plan"]["effort"]
+        assert "robustness" not in rep["plan"]

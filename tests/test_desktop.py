@@ -2685,6 +2685,8 @@ def test_welcome_automatic_example_analysis(app, tmp_path, monkeypatch):
     assert [r.target for r in stages[:4]] == ["—", "760 Hz", "—", "115 Hz"]
     assert "dB" in stages[3].why and stages[3].exploratory
     assert "115–117 Hz" in stages[3].why
+    assert "different axis" in stages[3].why
+    assert "Same suggestion" in pid[0].why
     assert "80–300 Hz" in stages[3].tip
     assert w.guided_settings.check == health.first
     assert w.guided_settings.target.text() == "Not determined"
@@ -2733,6 +2735,8 @@ def test_welcome_automatic_example_analysis(app, tmp_path, monkeypatch):
     report = target.read_text(encoding="utf-8")
     assert "11.3 %" in report and "3 out of 8" in report
     assert "Delay and effort" in report and "80–300 Hz" in report
+    assert "different axis" in report and "19.46 %" in report
+    assert "212.836 s" in guided.incident.text()
     assert "data:image/png;base64," in report
     assert "No completed comparison" in report
     assert guided.plot.zoom.isChecked() and series.x[guided.plot.first] == 0
@@ -2761,6 +2765,12 @@ def test_welcome_automatic_example_analysis(app, tmp_path, monkeypatch):
     health.steps[1].click()
     assert w.tabs.currentWidget() is w.diagnostics
     assert w.diagnostics.result is w.dashboard.results["diagnostics"][0]
+    w.sidebar.links[w.summary].click()
+    health.action.click()
+    guided.show_peak.click()
+    assert w.tabs.currentWidget() is w.explorer
+    assert w.explorer.axis.currentIndex() == 2
+    assert w.explorer.plot.pins == [suggestions["robustness"]["peak"]["anchor"]]
     w.close()
 
 

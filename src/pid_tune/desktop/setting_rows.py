@@ -15,6 +15,7 @@ from .effort import review_text
 from .filter_advisor import LABELS, TEXT, dynamic_note, filter_range
 from .gains import GUIDE, REASONS, extension_note
 from .guided_advisor import name
+from .robustness import trial_note
 
 GAINS = {
     "P": (
@@ -276,6 +277,8 @@ def gains(session, plan, axis):
                 )
         elif note := extension_note(r):
             why += " " + note
+        if target != "—" and (note := trial_note(plan, p.key)):
+            why += " " + note
         if key in ("D", "D Max") and session.get("parameters", {}).get("d_max", {}).get(
             "derived_from"
         ):
@@ -372,6 +375,8 @@ def filters(session, plan, axis):
                 why = i18n.text(
                     "Range common to all three axes. {0} Hz ({1} Hz)."
                 ).format(f"{trial}", f"{trial - stage.cutoff:+d}")
+                if note := trial_note(plan, param.key):
+                    why += " " + note
                 tip = i18n.text(
                     "Compare D-term noise, tracking and motor margin on all three axes."
                 )
@@ -404,6 +409,8 @@ def filters(session, plan, axis):
                 f"{e['delay_ms']:.3f}",
             )
             why += " " + filter_range(h)
+            if note := trial_note(plan, h["parameter"]):
+                why += " " + note
             tip = i18n.text(
                 "Check the mechanics, the RPM filter and the motor margin. Then compare the D-term noise and the tracking on the three axes."
             )
@@ -492,6 +499,8 @@ def advanced(session, plan, axis):
                 decision = i18n.text("Low confidence")
                 target = f"{hint['value']} %"
                 why = tpa_note(r, hint)
+                if note := trial_note(plan, hint["parameter"]):
+                    why += " " + note
             else:
                 why += " " + tpa_note(r, None)
         yield Row(key, label, current, ROLES[key], why, tip, decision, target)

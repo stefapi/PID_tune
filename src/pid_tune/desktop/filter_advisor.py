@@ -23,6 +23,7 @@ from .effort import review_text
 from .events import NAMES
 from .maneuvers import table
 from .response import label
+from .robustness import trial_note
 from .stop_response import fill
 
 TEXT = {
@@ -210,6 +211,7 @@ class FilterPanel(QWidget):
             )
         )
         self.context = report["context"]
+        self.replay_plan = report["plan"]
         self.effort = report["plan"].get("effort", {})
         self.axes = []
         self.rows = data["stages"]
@@ -389,6 +391,12 @@ class FilterPanel(QWidget):
                     f"{sim['baseline_delay_ms']:.3f}",
                 )
             )
+        if (
+            index >= 0
+            and (hint := self.visible_hint(self.rows[index]))
+            and (note := trial_note(self.replay_plan, hint["parameter"]))
+        ):
+            self.detail.setText(self.detail.text() + "\n" + note)
         if index >= 0 and (review := self.effort.get(self.axis)):
             self.detail.setText(self.detail.text() + "\n" + review_text(review))
             self.detail.setToolTip(review_text(review, details=True))
