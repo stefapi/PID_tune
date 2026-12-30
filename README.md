@@ -51,9 +51,27 @@ On first launch, uv needs internet access to download Python 3.14 and the projec
 uv run --locked --extra desktop pid-tune-gui --lang en data/blackbox/chirp/20250907_aosmini_00.bbl
 ```
 
-The interface supports 11 languages. To save a language preference, select the language code in the top bar and restart the app. Press **F2** for the offline guide.
-
 To build your own executable, see [Building on Windows](GUIDE.md#build-on-windows) or [Building on Linux](GUIDE.md#build-on-linux).
+
+## Supported languages
+
+The interface, offline guide, and HTML flight reports are available in 11 languages.
+
+| Language | Code |
+| --- | --- |
+| English | `en` |
+| French | `fr` |
+| German | `de` |
+| Spanish | `es` |
+| Brazilian Portuguese | `pt-BR` |
+| Russian | `ru` |
+| Polish | `pl` |
+| Italian | `it` |
+| Simplified Chinese | `zh-CN` |
+| Japanese | `ja` |
+| Korean | `ko` |
+
+To change the language, click the language code in the top bar, choose a language, and restart PID Tune.
 
 ## Analyze your first flight
 
