@@ -17,6 +17,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from pid_tune import i18n
+
 from ..advisor import verification as v
 from ..blackbox.settings import AXES
 from ..storage import checks
@@ -33,8 +35,8 @@ METRIC = (
     METRIC_NAMES
     | METRICS
     | {
-        "tracking": "Suivi RMS · classes communes",
-        "gyro": "Gyro RMS · bande commune",
+        "tracking": i18n.text("Tracking RMS · common classes"),
+        "gyro": i18n.text("Gyro RMS · common band"),
     }
 )
 ERRORS = (ValueError, KeyError, OSError, sqlite3.Error)
@@ -70,7 +72,7 @@ class Job(QThread):
         try:
             self.result = self.func(*self.args, cancelled=self.isInterruptionRequested)
         except InterruptedError:
-            self.error = "Calcul annulé"
+            self.error = i18n.text("Calculation cancelled")
         except ERRORS as exc:
             self.error = str(exc)
 
@@ -81,33 +83,52 @@ def describe(data):
         c["check"],
         c["required"],
         c["tradeoff"],
-        "Note pilote · " + (c["note"] or "—"),
-        "Objectif lacet · "
+        i18n.text("Pilot Note · ") + (c["note"] or "—"),
+        i18n.text("Yaw objective ")
         + {
-            "preserve": "Conserver",
-            "progressive": "Progressif",
-            "responsive": "Réactif",
-        }.get(c["objective"], "Non précisé")
+            "preserve": i18n.text("Keep"),
+            "progressive": i18n.text("Progressive"),
+            "responsive": i18n.text("Reagent"),
+        }.get(c["objective"], i18n.text("Not specified"))
         if c["rule"] == "yaw.feel"
-        else "Acro libre · sessions entières",
-        f"Réglage examiné · {c['parameter']} · {NAMES[c['axis']]} · {c['rule']} · v{data['a']['card']['rule_version']}",
+        else i18n.text("Free Acro · whole sessions"),
+        (
+            i18n.text("Adjustment examined · {0} · {1} · {2} · v{3}").format(
+                f"{c['parameter']}",
+                f"{NAMES[c['axis']]}",
+                f"{c['rule']}",
+                f"{data['a']['card']['rule_version']}",
+            )
+        ),
     ]
     if p := data["a"].get("proposal"):
         lines.append(
-            f"A · {p['current']} → {p['lower']} à {p['upper']} {p['unit']} · Δ {p['delta_lower']:+} à {p['delta_upper']:+} · premier essai {p['first_trial']} · calibration {p['calibration']} · baisse minimale {p['minimum_effect']:g}"
+            i18n.text(
+                "A · {0} → {1} to {2} {3} · Δ {4} to {5} · first test {6} · calibration {7} · minimum decrease {8}"
+            ).format(
+                f"{p['current']}",
+                f"{p['lower']}",
+                f"{p['upper']}",
+                f"{p['unit']}",
+                f"{p['delta_lower']:+}",
+                f"{p['delta_upper']:+}",
+                f"{p['first_trial']}",
+                f"{p['calibration']}",
+                f"{p['minimum_effect']:g}",
+            )
         )
         lines.append(
-            "Tolérances de A · "
+            i18n.text("Tolerances of A · ")
             + ", ".join(
                 f"{METRIC.get(k, k)} {limit:g}" for k, limit in p["tolerances"].items()
             )
         )
         if trial := data.get("summary", {}).get("trial"):
             status = {
-                "unverified": "non vérifié",
-                "inside": "dans la plage",
-                "outside": "hors plage",
-                "unchanged": "inchangé",
+                "unverified": i18n.text("not verified"),
+                "inside": i18n.text("in range"),
+                "outside": i18n.text("off the range"),
+                "unchanged": i18n.text("unchanged"),
             }[trial["state"]]
             lines.append(
                 "B · "
@@ -123,37 +144,68 @@ def describe(data):
         machine = (
             f"{f.snapshot.name} · {f.uid[:8]}"
             if f.uid and f.snapshot
-            else "non confirmé"
+            else i18n.text("not confirmed")
         )
         lines.extend(
             [
-                f"{k.upper()} · {title(f)} · {machine} · {f.log['firmware'] or 'Firmware inconnu'}",
-                f"{reason(card['reason'])} · {card['count']} / {card['eligible']} cas · exclusions de session {side['excluded'] if side['excluded'] is not None else '—'} · pôles {f.poles[0] or '—'} ({f.poles[1]})",
+                (
+                    f"{k.upper()} · {title(f)} · {machine} · {f.log['firmware'] or i18n.text('Firmware unknown')}"
+                ),
+                (
+                    i18n.text(
+                        "{0} · {1} / {2} case · session exclusions {3} · poles {4} ({5})"
+                    ).format(
+                        f"{reason(card['reason'])}",
+                        f"{card['count']}",
+                        f"{card['eligible']}",
+                        f"{(side['excluded'] if side['excluded'] is not None else '—')}",
+                        f"{f.poles[0] or '—'}",
+                        f"{f.poles[1]}",
+                    )
+                ),
             ]
         )
         for ref in dict.fromkeys(p["reference"] for p in side["proofs"]):
             obj = json.loads(ref)
             lines.append(
-                f"Preuve · trames {obj['anchors'][0][0]}–{obj['anchors'][1][0]} · {', '.join(obj['signals'])}"
+                i18n.text("Evidence · frames {0}–{1} · {2}").format(
+                    f"{obj['anchors'][0][0]}",
+                    f"{obj['anchors'][1][0]}",
+                    f"{', '.join(obj['signals'])}",
+                )
             )
     if "summary" in data:
         summary = data["summary"]
         lines.append(
-            "Changements observés · "
-            + (", ".join(summary["changed"]) or "aucun vérifiable")
+            i18n.text("Changes observed · ")
+            + (", ".join(summary["changed"]) or i18n.text("no auditable"))
         )
         if m := data.get("match"):
             lines.append(
-                f"Témoin F07 · trames {m['anchors'][0]} et {m['anchors'][1]} · rang {m['rank']} · distance {m['distance']:.5f} · {data['refused']} refus"
+                i18n.text(
+                    "F07 reference · Frames {0} and {1} · rank {2} · distance {3} · {4} refusal"
+                ).format(
+                    f"{m['anchors'][0]}",
+                    f"{m['anchors'][1]}",
+                    f"{m['rank']}",
+                    f"{m['distance']:.5f}",
+                    f"{data['refused']}",
+                )
             )
         elif c["rule"] in v.STOP_RULES:
-            lines.append("Arrêts représentatifs indépendants · aucun témoin commun")
+            lines.append(
+                i18n.text("Independent representative stops · no common reference")
+            )
         if common := data.get("common"):
             lo, hi = common["band"]
             bins = ", ".join(f"{10 * k}–{10 * k + 10}" for k in common["gas"])
-            lines.append(f"Gaz communs (%) · {bins} · gyro {lo:g}–{hi:g} Hz")
             lines.append(
-                "Fenêtres retenues / écartées · "
+                i18n.text("Common throttle (%) · {0} · gyro {1}–{2} Hz").format(
+                    f"{bins}", f"{lo:g}", f"{hi:g}"
+                )
+            )
+            lines.append(
+                i18n.text("Windows retained/excluded ")
                 + " · ".join(
                     f"{name} {x} / {y}"
                     for name, (x, y) in zip("AB", common["windows"], strict=True)
@@ -168,7 +220,7 @@ def describe(data):
 class ChecksDialog(QDialog):
     def __init__(self, parent, cache, flights, active=0, axis=0, rule="pid.stop"):
         super().__init__(parent)
-        self.setWindowTitle("Vérifications avant / après · Tuning Advisor")
+        self.setWindowTitle(i18n.text("Before/after verifications · Tuning Advisor"))
         self.resize(1060, 760)
         self.cache = cache
         self.flights = {f.key: f for f in flights}
@@ -187,11 +239,13 @@ class ChecksDialog(QDialog):
             return r
 
         line = row()
-        self.history = combo(line, "Fiche")
-        self.revisions = combo(line, "Révision")
-        self.archive = button(line, "Archiver", self.toggle)
+        self.history = combo(line, i18n.text("Record"))
+        self.revisions = combo(line, i18n.text("Review"))
+        self.archive = button(line, i18n.text("Archive"), self.toggle)
         self.new = button(
-            line, "Nouvelle fiche", lambda: self.history.setCurrentIndex(0)
+            line,
+            i18n.text("New form"),
+            lambda: self.history.setCurrentIndex(0),
         )
         self.form = QWidget()
         body.addWidget(self.form)
@@ -199,44 +253,46 @@ class ChecksDialog(QDialog):
         form.setContentsMargins(0, 0, 0, 0)
         form.addWidget(
             QLabel(
-                "Nouvelle référence · Acro libre sur toute la session, indépendamment des plages de la comparaison."
+                i18n.text(
+                    "New reference · Free Acro throughout the session, regardless of the comparison ranges."
+                )
             )
         )
         top = QHBoxLayout()
         form.addLayout(top)
-        self.source = combo(top, "Vol A")
+        self.source = combo(top, i18n.text("Flight A"))
         for f in flights:
             self.source.addItem(title(f), f.key)
         self.source.setCurrentIndex(active)
-        self.rule = combo(top, "Contrôle")
+        self.rule = combo(top, i18n.text("Check"))
         for rid, name in RULE_NAMES.items():
             self.rule.addItem(name, rid)
         for rid in v.GAIN_RULES:
-            self.rule.addItem("Plage qualifiée · " + rid[5:], rid)
+            self.rule.addItem(i18n.text("Qualified range · ") + rid[5:], rid)
         self.rule.setCurrentIndex(self.rule.findData(rule))
-        self.axis = combo(top, "Axe")
+        self.axis = combo(top, i18n.text("Axis"))
         for name in AXES:
             self.axis.addItem(NAMES[name], name)
         self.axis.setCurrentIndex(axis)
         opts = QHBoxLayout()
         form.addLayout(opts)
-        self.parameter = combo(opts, "Réglage")
-        self.direction = combo(opts, "Cible attendue")
-        self.objective = combo(opts, "Objectif lacet")
+        self.parameter = combo(opts, i18n.text("Setting"))
+        self.direction = combo(opts, i18n.text("Target expected"))
+        self.objective = combo(opts, i18n.text("Objective yaw"))
         for text, code in (
-            ("Non précisé", None),
-            ("Conserver", "preserve"),
-            ("Progressif", "progressive"),
-            ("Réactif", "responsive"),
+            (i18n.text("Not specified"), None),
+            (i18n.text("Keep"), "preserve"),
+            (i18n.text("Progressive"), "progressive"),
+            (i18n.text("Reagent"), "responsive"),
         ):
             self.objective.addItem(text, code)
         self.note = QLineEdit()
         self.note.setPlaceholderText(
-            "Note pilote · modification prévue, distincte des valeurs lues"
+            i18n.text("Pilot note · planned modification, separate from readings")
         )
         self.note.setMaxLength(1000)
         form.addWidget(self.note)
-        self.freeze = button(form, "Figer la référence A", self.prepare)
+        self.freeze = button(form, i18n.text("Freeze reference A"), self.prepare)
         self.freeze.setEnabled(bool(flights))
         self.rule.currentIndexChanged.connect(self.criteria)
         self.axis.currentIndexChanged.connect(self.criteria)
@@ -244,25 +300,25 @@ class ChecksDialog(QDialog):
         body.addWidget(self.actions)
         actions = QHBoxLayout(self.actions)
         actions.setContentsMargins(0, 0, 0, 0)
-        self.refresh_a = button(actions, "Réévaluer A", self.reevaluate)
-        self.other = combo(actions, "Prochain vol B")
-        self.evaluate = button(actions, "Évaluer B", self.compare)
-        self.config = button(actions, "Réglages figés…", self.settings)
+        self.refresh_a = button(actions, i18n.text("Re-evaluate A"), self.reevaluate)
+        self.other = combo(actions, i18n.text("Next flight B"))
+        self.evaluate = button(actions, i18n.text("Assess B"), self.compare)
+        self.config = button(actions, i18n.text("Fixed settings..."), self.settings)
         links = row()
-        self.proofs = combo(links, "Preuve")
-        self.jump = button(links, "Ouvrir dans Courbes", self.open_proof)
+        self.proofs = combo(links, i18n.text("Evidence"))
+        self.jump = button(links, i18n.text("Open in Curves"), self.open_proof)
         self.outcome = label()
         body.addWidget(self.outcome)
         self.grid = table(
             [
-                "Rôle",
-                "Indicateur",
-                "Sens attendu",
+                i18n.text("Role"),
+                i18n.text("Indicator"),
+                i18n.text("Expected direction"),
                 "A",
                 "B",
                 "B − A",
-                "Unité",
-                "Lecture",
+                i18n.text("Unit"),
+                i18n.text("Playback"),
             ]
         )
         self.grid.horizontalHeader().setSectionResizeMode(
@@ -292,7 +348,10 @@ class ChecksDialog(QDialog):
             self.parameter.addItem(key.format(axis=self.axis.currentData()))
         self.direction.setEnabled(r.rule_id not in v.GAIN_RULES)
         self.direction.clear()
-        for sign, text in ((-1, "Baisse"), (1, "Hausse")):
+        for sign, text in (
+            (-1, i18n.text("Decrease")),
+            (1, i18n.text("Increase")),
+        ):
             self.direction.addItem(text + " · " + METRIC[r.target_metric], sign)
         self.direction.setCurrentIndex(int(r.target_metric in v.HIGHER))
         if self.record is None:
@@ -302,9 +361,11 @@ class ChecksDialog(QDialog):
                         r.check,
                         r.required,
                         r.tradeoff,
-                        "À surveiller · "
+                        i18n.text("To be monitored · ")
                         + METRIC[r.guard_metric]
-                        + " et mesures de suivi et de bruit sur classes communes.",
+                        + i18n.text(
+                            " and noise and tracking measures on common classes."
+                        ),
                     ]
                 )
             )
@@ -313,7 +374,7 @@ class ChecksDialog(QDialog):
         self.items = checks.records(self.cache)
         self.history.blockSignals(True)
         self.history.clear()
-        self.history.addItem("Nouvelle référence…")
+        self.history.addItem(i18n.text("New reference..."))
         seen = set()
         for item in self.items:
             if item.uid in seen:
@@ -322,7 +383,7 @@ class ChecksDialog(QDialog):
             c = item.data["criteria"]
             name = item.data["a"]["log"]["file"]
             self.history.addItem(
-                ("Archivée · " if item.archived else "")
+                (i18n.text("Archived · ") if item.archived else "")
                 + f"{name} · {c['parameter']} · {item.uid[:8]}",
                 item.uid,
             )
@@ -337,7 +398,13 @@ class ChecksDialog(QDialog):
         for r in self.versions:
             self.revisions.addItem(
                 f"r{r.revision} · {r.created} UTC · "
-                + ("archivée" if r.archived else "A/B" if "b" in r.data else "A")
+                + (
+                    i18n.text("archived")
+                    if r.archived
+                    else "A/B"
+                    if "b" in r.data
+                    else "A"
+                )
             )
         self.revisions.blockSignals(False)
         self.display()
@@ -348,7 +415,9 @@ class ChecksDialog(QDialog):
         self.form.setVisible(not item)
         self.actions.setVisible(bool(item))
         self.archive.setEnabled(index == 0)
-        self.archive.setText("Rouvrir" if item and item.archived else "Archiver")
+        self.archive.setText(
+            i18n.text("Reopen") if item and item.archived else i18n.text("Archive")
+        )
         self.grid.setRowCount(0)
         self.other.clear()
         self.proofs.clear()
@@ -359,10 +428,12 @@ class ChecksDialog(QDialog):
         if not item:
             self.note.clear()
             self.outcome.setText(
-                "La sélection de B devient disponible après enregistrement de A."
+                i18n.text("The selection of B becomes available after recording of A.")
             )
             self.status.setText(
-                "Ouvrir des vols pour créer une fiche." if not self.flights else ""
+                i18n.text("Open flights to create a record.")
+                if not self.flights
+                else ""
             )
             self.criteria()
             return
@@ -396,23 +467,23 @@ class ChecksDialog(QDialog):
         self.jump.setEnabled(bool(self.proofs.count()))
         rule = v.RULE.get(c["rule"])
         if not rule or d["version"] != v.version(rule):
-            stale.append("règle")
+            stale.append(i18n.text("rule"))
         self.status.setText(
             " · ".join(
                 [
-                    *(["Obsolète · " + ", ".join(stale)] if stale else []),
+                    *([i18n.text("Obsolete · ") + ", ".join(stale)] if stale else []),
                     *(
-                        ["Sources non ouvertes · " + ", ".join(missing)]
+                        [i18n.text("Sources not open · ") + ", ".join(missing)]
                         if missing
                         else []
                     ),
-                    "Historique en lecture seule"
+                    i18n.text("Read-only history")
                     if not active
-                    else "Une réévaluation ajoute une révision.",
+                    else i18n.text("A reassessment adds a revision."),
                 ]
             )
         )
-        if active and a and "A" not in stale and "règle" not in stale:
+        if active and a and "A" not in stale and i18n.text("rule") not in stale:
             for f in self.flights.values():
                 if f.key != a.key:
                     self.other.addItem(title(f), f.key)
@@ -424,21 +495,27 @@ class ChecksDialog(QDialog):
             rows = summary["rows"]
             values = summary["observed"]
             observed = f"{c['parameter']} · " + (
-                f"{values[0]} → {values[1]}" if values else "non comparable"
+                f"{values[0]} → {values[1]}"
+                if values
+                else i18n.text("Not comparable", context="checks")
             )
             self.outcome.setText(
                 (
-                    "Compromis descriptif · cible dans le sens attendu et contrepartie en sens inverse. "
+                    i18n.text(
+                        "Trade-off · The target improved while the secondary metric worsened. "
+                    )
                     if summary["tradeoff"]
                     else ""
                 )
                 + observed
-                + " · Attribution indéterminée. "
+                + i18n.text(" · Indeterminate attribution. ")
                 + " · ".join(summary["blocks"])
             )
         else:
             self.outcome.setText(
-                "A figée · sélectionner un autre vol ouvert pour évaluer la modification."
+                i18n.text(
+                    "Frozen · select another open flight to evaluate the modification."
+                )
             )
             rows = [
                 v.indicator(
@@ -458,13 +535,17 @@ class ChecksDialog(QDialog):
             self.grid,
             [
                 [
-                    "Cible"
+                    i18n.text("Target")
                     if r["key"] == c["target"]
-                    else "Surveillance"
+                    else i18n.text("Tracking")
                     if r["direction"] or r["key"] == c["guard"]
-                    else "Contexte",
+                    else i18n.text("Background"),
                     METRIC.get(r["key"], r["key"]),
-                    {-1: "Baisse", 0: "—", 1: "Hausse"}[r["direction"]],
+                    {
+                        -1: i18n.text("Decrease"),
+                        0: "—",
+                        1: i18n.text("Increase"),
+                    }[r["direction"]],
                     number(r["a"]),
                     number(r["b"]),
                     signed(r["delta"]),
@@ -535,7 +616,7 @@ class ChecksDialog(QDialog):
 
     def start(self, func, args):
         self.body.setEnabled(False)
-        self.status.setText("Analyse des preuves en cours…")
+        self.status.setText(i18n.text("Analysis of the evidence in progress..."))
         self.job = Job(func, (self.cache, *args), self.record)
         self.job.finished.connect(self.complete)
         self.job.start()
@@ -550,7 +631,9 @@ class ChecksDialog(QDialog):
         if not job.result:
             prefix, sep, code = job.error.partition(" · ")
             self.status.setText(
-                prefix + sep + reason(code) if sep else job.error or "Calcul interrompu"
+                prefix + sep + reason(code)
+                if sep
+                else job.error or i18n.text("Calculation interrupted")
             )
             return
         try:
@@ -579,4 +662,4 @@ def open_checks(parent, cache, sessions, active=None, axis=0, rule="pid.stop"):
         d.deleteLater()
         return d.target
     except ERRORS as exc:
-        QMessageBox.warning(parent, "Fiches indisponibles", str(exc))
+        QMessageBox.warning(parent, i18n.text("Records unavailable"), str(exc))

@@ -5,6 +5,8 @@ from dataclasses import dataclass
 from math import isfinite
 from statistics import median
 
+from pid_tune import i18n
+
 from ..analysis.before_after import NoMatchedStops, compare
 from ..analysis.chain import chain
 from ..analysis.configuration import settings
@@ -102,13 +104,13 @@ def reviewed_trial(
         or type(minimum_pairs) is not int
         or minimum_pairs < 1
     ):
-        raise ValueError("Protocole ou paramètre incompatible.")
+        raise ValueError(i18n.text("Incompatible protocol or parameter."))
     a, b = live_flights(cache, sessions)
     if not a.key[0] or not b.key[0] or a.key[0] == b.key[0]:
-        raise ValueError("Deux fichiers indépendants sont nécessaires.")
+        raise ValueError(i18n.text("Two independent files are required."))
     step = recorded_step(a, b, key)
     if step.status != "isolated":
-        raise ValueError(f"Changement non qualifiable · {step.status}")
+        raise ValueError(i18n.text("Unqualified change · {0}").format(f"{step.status}"))
     _, deltas = paired_measures(cache, sessions, axis, minimum_pairs, cancelled)
     return configuration(a.log), Trial(
         a.key[0], b.key[0], step.changes, step.value, deltas, validation
@@ -124,25 +126,36 @@ def paired_measures(cache, sessions, axis, minimum_pairs, cancelled):
 def checked_deltas(result, minimum_pairs):
     issues = []
     if result.count < minimum_pairs:
-        issues.append(f"{result.count} gestes appariés sur {minimum_pairs} requis.")
+        issues.append(
+            i18n.text("{0} matched maneuvers out of {1} required.").format(
+                f"{result.count}", f"{minimum_pairs}"
+            )
+        )
     before, after = zip(*result.pairs, strict=True)
-    for name, side in (("Premier vol", before), ("Second vol", after)):
+    for name, side in (
+        (i18n.text("First flight"), before),
+        (i18n.text("Second flight"), after),
+    ):
         missing = [
             label
             for field, label in (
-                ("margin", "marge moteur"),
-                ("error", "erreur de suivi"),
-                ("noise", "bruit D"),
-                ("inverse_dps", "rebond"),
+                ("margin", i18n.text("motor margin")),
+                ("error", i18n.text("tracking error")),
+                ("noise", i18n.text("D-term noise")),
+                ("inverse_dps", i18n.text("rebound")),
             )
             if any((v := getattr(s, field)) is None or not isfinite(v) for s in side)
         ]
         if missing:
-            issues.append(f"{name} · mesures indisponibles ({', '.join(missing)}).")
+            issues.append(
+                i18n.text("{0} · measures not available ({1}).").format(
+                    f"{name}", f"{', '.join(missing)}"
+                )
+            )
         if any(
             s.margin is not None and isfinite(s.margin) and s.margin <= 0 for s in side
         ):
-            issues.append(f"{name} · saturation moteur.")
+            issues.append(i18n.text("{0} · motor saturation.").format(f"{name}"))
     if issues:
         raise ValueError(" ".join(issues))
 
@@ -157,7 +170,7 @@ def checked_deltas(result, minimum_pairs):
     before, after = metrics(before), metrics(after)
     deltas = {k: float(after[k] - v) for k, v in before.items()}
     if not all(isfinite(v) for v in deltas.values()):
-        raise ValueError("Écart non fini.")
+        raise ValueError(i18n.text("Non-finite difference."))
     return deltas
 
 

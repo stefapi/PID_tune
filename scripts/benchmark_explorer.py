@@ -127,9 +127,9 @@ def main():
     if not __debug__:
         parser.error("Run without -O to enable integrity checks")
     expected = json.loads((ROOT / "tests/viewer.json").read_text())
+    corpus = ROOT / "data/blackbox"
     logs = [
-        (ROOT / "data/blackbox/chirp" if k.endswith(".bbl") else ROOT) / k
-        for k in expected
+        corpus / k if (corpus / k).is_file() else corpus / "chirp" / k for k in expected
     ]
     cache = args.cache.resolve()
     raw = subprocess.check_output(
@@ -172,7 +172,7 @@ def main():
         for key in results[0]
         if key.endswith("_ms")
     }
-    summary["motors_ms"] = median(r["views"]["Moteurs"] for r in results)
+    summary["motors_ms"] = median(r["views"]["Motors"] for r in results)
     print(
         json.dumps(
             {

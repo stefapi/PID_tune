@@ -60,7 +60,7 @@ def test_pole_entry_does_not_change_raw_or_recompute_spectra():
     c = conditions(n, session(None), v)
     electric = regime_map(n, c, "electrical", "eRPM[1]")
     assert electric.edges[-1] == 40000 and np.isnan(electric.rotation).all()
-    with pytest.raises(ValueError, match="inconnu"):
+    with pytest.raises(ValueError, match="unknown"):
         regime_map(n, c, "rpm", "eRPM[1]")
     for bad in [0, 1, 13, 256]:
         with pytest.raises(ValueError):

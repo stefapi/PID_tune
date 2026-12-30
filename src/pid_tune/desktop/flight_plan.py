@@ -13,6 +13,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from pid_tune import i18n
+
 from ..blackbox.settings import AXES
 from .advisor import RULE_NAMES
 from .events import NAMES
@@ -34,15 +36,15 @@ class Plan:
     @property
     def steps(self):
         return (
-            ("Avant le vol", self.before),
-            ("Pendant le vol", self.during),
-            ("Au retour", self.after),
+            (i18n.text("Before the flight"), self.before),
+            (i18n.text("During flight"), self.during),
+            (i18n.text("On return"), self.after),
         )
 
     def text(self):
         return "\n\n".join(
             (
-                "PID Tune · Prochain vol",
+                i18n.text("PID Tune · Next flight"),
                 self.source,
                 self.decision,
                 *(f"{title}\n{body}" for title, body in self.steps),
@@ -51,78 +53,114 @@ class Plan:
 
 
 def source_label(session, axis):
-    return f"{session['file']} · Session {session['index']} · {NAMES[axis]}"
+    return (
+        f"{session['file']} · {i18n.text('Session')} {session['index']} · {NAMES[axis]}"
+    )
 
 
 def gestures(axis, group=0, key="D"):
     if group == 1:
-        action = "Retrouvez les mêmes plages de gaz et les mêmes régimes moteur. Conservez les voies gyro et les régimes moteur dans le journal si disponibles."
+        action = i18n.text(
+            "Find the same throttle ranges and motor speeds. Keep the gyro tracks and motor speeds in the log if available."
+        )
     elif key in ("tpa", "low_tpa", "gravity", "relax"):
-        action = "Reproduisez les variations de gaz habituelles dans des conditions similaires. Notez les passages où le comportement change."
+        action = i18n.text(
+            "Reproduce the usual throttle variations under similar conditions. Note the passages where the behaviour changes."
+        )
     elif key in ("idle", "motor_output_limit"):
-        action = "Repérez plusieurs passages habituels à gaz bas. Conservez les mesures de régime moteur si elles sont disponibles."
+        action = i18n.text(
+            "Find several usual low throttle crossings. Keep the motor speed measurements if available."
+        )
     elif key in ("Feedforward", "rates", "radio"):
-        action = f"Répétez des mouvements de manche similaires en {NAMES[axis].lower()}. Notez le ressenti au début du mouvement."
+        action = i18n.text(
+            "Repeat similar stick movements in {0}. Note the feeling at the beginning of the movement."
+        ).format(f"{NAMES[axis].lower()}")
     elif key == "I":
-        action = "Repérez les phases de commande stable et les éventuelles dérives sur cet axe."
+        action = i18n.text(
+            "Identify the stable control phases and any drifts on this axis."
+        )
     else:
-        action = f"Enregistrez plusieurs arrêts de {NAMES[axis].lower()} à des vitesses et des niveaux de gaz comparables."
-    return "Utilisez le même drone dans des conditions similaires. " + action
+        action = i18n.text(
+            "Record several {0} stops at similar rotation rates and throttle levels."
+        ).format(f"{NAMES[axis].lower()}")
+    return i18n.text("Use the same drone under similar conditions. ") + action
 
 
 def setting_plan(session, axis, group, row, check):
-    source = (
-        f"{source_label(session, axis)}\n{row.label} · Valeur du journal {row.current}"
+    source = i18n.text("{0}\n{1} · Value of the log {2}").format(
+        f"{source_label(session, axis)}", f"{row.label}", f"{row.current}"
     )
     rule = check.partition("/")[0] if check else None
     if row.exploratory:
-        decision = f"Confiance faible · {row.label} · {row.current} → {row.target}. Hypothèse non validée."
+        decision = i18n.text(
+            "Low confidence · {0} · {1} → {2}. Hypothesis not validated."
+        ).format(f"{row.label}", f"{row.current}", f"{row.target}")
         before = (
             row.why
             + " "
             + row.tip
-            + " Traitez les alertes avant tout essai. Sauvegardez le profil et ne changez qu’un paramètre."
+            + i18n.text(
+                " Resolve warnings before testing. Save the profile and change only one parameter."
+            )
         )
-        after = f"Comparez les deux journaux avec Ctrl+O. Revenez à {row.current} si les oscillations, le bruit ou le suivi se dégradent."
+        after = i18n.text(
+            "Compare the two logs with Ctrl+O. Return to {0} if oscillations, noise or tracking deteriorate."
+        ).format(f"{row.current}")
         return Plan(
             source, decision, before, gestures(axis, group, row.key), after, rule
         )
     if row.target != "—":
-        decision = f"Essai proposé pour {row.label} · {row.target}"
-        before = row.why + " Notez la valeur initiale. Ne changez que ce réglage."
+        decision = i18n.text("Proposed test {0} · {1}").format(
+            f"{row.label}", f"{row.target}"
+        )
+        before = row.why + i18n.text(
+            " Note the initial value. Only change this setting."
+        )
         if group == 0:
             rule = "gain." + row.key
     else:
-        decision = "Conservez les réglages actuels."
-        before = row.why + " Aucune cible chiffrée validée pour ce réglage."
+        decision = i18n.text("Keep current settings.")
+        before = row.why + i18n.text(
+            " No numeric target has been validated for this setting."
+        )
     tip = GUIDE.get(row.key, row.tip) if group == 0 else row.tip
-    after = "Importer les deux journaux ensemble avec Ctrl+O. " + tip
+    after = i18n.text("Import both logs together with Ctrl+O. ") + tip
     return Plan(source, decision, before, gestures(axis, group, row.key), after, rule)
 
 
 def comparison_plan(session, axis, result, other=None, changes=0):
-    source = "Référence A · " + source_label(session, axis)
-    before = "Conservez le journal A et notez les conditions du vol de référence."
-    after = "Importez A et le nouveau journal ensemble avec Ctrl+O. Comparez les arrêts sur le même axe."
+    source = i18n.text("Reference A · ") + source_label(session, axis)
+    before = i18n.text("Keep log A and record the conditions of the reference flight.")
+    after = i18n.text(
+        "Import A and the new log together with Ctrl+O. Compare stops on the same axis."
+    )
     if result and other:
-        source += "\nEssai B · " + source_label(other, axis)
-        pairs = "paire" if result.count == 1 else "paires"
-        before = f"Comparaison sur {result.count} {pairs} d’arrêts. "
+        source += i18n.text("\nTrial B · ") + source_label(other, axis)
+        pairs = i18n.counted(result.count, "pair", "pairs")
+        before = i18n.text("Compared {0} {1} of stops. ").format(
+            f"{result.count}", f"{pairs}"
+        )
         before += (
-            "Plusieurs réglages ont changé. Vérifiez les écarts avant d’interpréter le résultat."
+            i18n.text(
+                "Several settings have changed. Check the deviations before interpreting the result."
+            )
             if changes > 1
-            else "Vérifiez la configuration et les conditions du vol à répéter."
+            else i18n.text(
+                "Check the configuration and conditions of the flight to be repeated."
+            )
         )
         x, y = result.metrics[3]
         if x is not None and y is not None and y > x:
-            after += " Vérifiez si la hausse du bruit du terme D se répète."
+            after += i18n.text(" Check to see if the D-term noise increase repeats.")
         else:
-            after += " Contrôlez aussi l’erreur de suivi et le bruit du terme D."
+            after += i18n.text(
+                " Also check the tracking error and the noise of the D term."
+            )
     return Plan(
         source,
-        "Répétez le vol sans autre changement."
+        i18n.text("Repeat the flight without further change.")
         if result
-        else "Gardez les réglages actuels pour établir une référence.",
+        else i18n.text("Keep current settings to establish a reference."),
         before,
         gestures(axis),
         after,
@@ -139,9 +177,9 @@ class FlightPlan(QDialog):
         self.setWindowTitle(
             title
             or (
-                "Préparer un vol de contrôle"
+                i18n.text("Plan a follow-up flight")
                 if comparison
-                else "Préparer le prochain vol"
+                else i18n.text("Prepare next flight")
             )
         )
         self.resize(670, min(635, host.height() - 45))
@@ -171,28 +209,30 @@ class FlightPlan(QDialog):
         layout.addStretch()
         if plan.rule:
             name = RULE_NAMES.get(plan.rule, plan.rule.removeprefix("gain."))
-            self.checks = QPushButton(f"Ouvrir les fiches · {name} →")
+            self.checks = QPushButton(
+                i18n.text("Open records · {0} →").format(f"{name}")
+            )
             self.checks.setObjectName("primary" if comparison else "learn")
             self.checks.clicked.connect(lambda: self.done(self.OPEN_CHECKS))
             outer.addWidget(self.checks)
         actions = QHBoxLayout()
         outer.addLayout(actions)
-        self.copy = QPushButton("Copier le plan")
+        self.copy = QPushButton(i18n.text("Copy Plan"))
         self.copy.clicked.connect(self.copy_plan)
         actions.addWidget(self.copy)
         actions.addStretch()
-        close = QPushButton("Fermer")
+        close = QPushButton(i18n.text("Close"))
         close.clicked.connect(self.reject)
         actions.addWidget(close)
         if not comparison:
-            self.compare = QPushButton("Utiliser ce vol comme A →")
+            self.compare = QPushButton(i18n.text("Use this flight as A →"))
             self.compare.setObjectName("primary")
             self.compare.clicked.connect(self.accept)
             actions.addWidget(self.compare)
 
     def copy_plan(self):
         QApplication.clipboard().setText(self.plan.text())
-        self.copy.setText("Plan copié ✓")
+        self.copy.setText(i18n.text("Plan copied ✓"))
 
 
 def show_plan(host, session, axis, plan, *, comparison=False):
@@ -208,66 +248,98 @@ def show_plan(host, session, axis, plan, *, comparison=False):
 def calibration_plan(book, scope, value, minimum, step, metric=None):
     """Describe only the observed B and the collection protocol, never a new target."""
     log = book.reference.log
-    source = f"Référence · {log['file']} · Session {log['index']}\n{scope}"
+    source = i18n.text("Reference · {0} · Session {1}\n{2}").format(
+        f"{log['file']}", f"{log['index']}", f"{scope}"
+    )
     if value is not None:
         unit = " Hz" if book.key.endswith("_static_hz") else ""
-        source += f" · B observée {value}{unit}"
+        source += i18n.text(" · B observed {0}{1}").format(f"{value}", f"{unit}")
     if step.alert or step.action == "influence":
         if step.alert:
             reason = (
-                "Dégradation observée"
+                i18n.text("Degradation observed")
                 if step.action == "inspect"
-                else "Dégradation révélée par le retrait d’une paire"
+                else i18n.text("Degradation revealed by withdrawal of a pair")
             )
             reason += f" · {NAMES[step.alert.axis]} · {metric}."
         else:
-            reason = "Le verdict dépend d’une paire de vols."
+            reason = i18n.text("The verdict depends on a pair of flights.")
         return Plan(
             source,
-            "Suspendez les essais de B. Vérifiez le bilan avant de poursuivre.",
+            i18n.text("Suspend testing of B. Check the summary before proceeding."),
             reason
-            + " Comparez le matériel, les configurations et les conditions des vols concernés.",
-            "Aucun nouvel essai de B à prévoir sur la base de ce bilan.",
-            "Dans le bilan, examinez les écarts par mesure et l’influence des vols. Conservez les paires défavorables.",
+            + i18n.text(
+                " Compare the equipment, configurations and conditions of the flights concerned."
+            ),
+            i18n.text("No new tests of B to be planned on the basis of this summary."),
+            i18n.text(
+                "In the summary, examine the deviations by measure and the influence of the flights. Keep the unfavourable pairs."
+            ),
             None,
         )
     if step.action == "complete":
         return Plan(
             source,
-            "Collecte terminée pour cette valeur. Aucune cible automatique.",
-            "Les trois étapes disposent chacune d’au moins deux paires. Conservez les réglages actuels.",
-            "Aucun vol supplémentaire requis pour ce contrôle.",
-            "Relisez les mesures et les écarts entre vols. Un verdict stable ne démontre pas à lui seul un bénéfice.",
+            i18n.text("Collection completed for this value. No automatic target."),
+            i18n.text(
+                "The three steps each have at least two pairs. Keep the current settings."
+            ),
+            i18n.text("No additional flights required for this check."),
+            i18n.text(
+                "Reread the measurements and the differences between flights. A stable verdict does not alone demonstrate a benefit."
+            ),
             None,
         )
     stage = {
-        "repeat": "Répétition A/A",
-        "calibration": "Calibration A/B",
-        "validation": "Validation A/B",
+        "repeat": i18n.text("Repetition A/A"),
+        "calibration": i18n.text("Calibration A/B"),
+        "validation": i18n.text("Validation A/B"),
     }[step.action]
     protocol = (
-        "Deux vols aux réglages de référence."
+        i18n.text("Two flights at the reference settings.")
         if step.action == "repeat"
-        else "A reprend les réglages de référence. Seul le paramètre étudié diffère sur B."
+        else i18n.text(
+            "Use the reference settings for A. Change only the selected parameter for B."
+        )
     )
     if step.action != "repeat":
-        protocol += " Utilisez des journaux existants" + (
-            " avec la même valeur B observée."
+        protocol += i18n.text(" Use existing logs") + (
+            i18n.text(" with the same B value as observed.")
             if value is not None
-            else " avec un changement isolé."
+            else i18n.text(" with an isolated change.")
         )
     a, b, c = step.missing
     scope_axes = (
-        "sur chacun des trois axes"
+        i18n.text("on each of the three axes")
         if len(book.axes) == 3
-        else f"en {NAMES[book.axes[0]].lower()}"
+        else (i18n.text("in {0}").format(f"{NAMES[book.axes[0]].lower()}"))
     )
     return Plan(
         source,
-        f"{stage} · Deux fichiers distincts, hors référence et essais précédents. Ce bilan ne prescrit aucun changement.",
+        (
+            i18n.text(
+                "{0} · Choose two different files, excluding the reference and earlier trials. This summary does not require any change."
+            ).format(f"{stage}")
+        ),
         protocol
-        + f" Pour atteindre deux paires par étape, il reste {2 * sum(step.missing)} fichiers distincts à réunir.\nPaires manquantes · A/A {a} · Calibration {b} · Validation {c}",
-        f"Recherchez au moins {minimum} arrêt{'s' if minimum > 1 else ''} apparié{'s' if minimum > 1 else ''} {scope_axes}, à vitesses et niveaux de gaz comparables. Gardez le même matériel et des conditions similaires.",
-        f"Avec Ctrl+O, ouvrez la référence et les deux fichiers du même profil. Sélectionnez la session de référence puis Réglages → Calibration personnelle → {stage}.",
+        + (
+            i18n.text(
+                " To reach two pairs per step, collect {0} files from separate flights.\nMissing pairs · A/A {1} · Calibration {2} · Validation {3}"
+            ).format(f"{2 * sum(step.missing)}", f"{a}", f"{b}", f"{c}")
+        ),
+        (
+            i18n.text(
+                "Find at least {0} {1} {2} at similar rotation rates and throttle levels. Keep the same equipment and similar conditions."
+            ).format(
+                f"{minimum}",
+                i18n.counted(minimum, "matched stop", "matched stops"),
+                f"{scope_axes}",
+            )
+        ),
+        (
+            i18n.text(
+                "With Ctrl+O, open the reference and both files of the same profile. Select the reference session then Settings → Personal Calibration → {0}."
+            ).format(f"{stage}")
+        ),
         None,
     )

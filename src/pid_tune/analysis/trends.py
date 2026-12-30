@@ -4,6 +4,8 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from pid_tune import i18n
+
 from ..storage.profiles import live_flights
 from .before_after import matched, ranked_edges, samples
 from .witnesses import load, source
@@ -36,9 +38,15 @@ def trends(cache, sessions, axis, active, cancelled=lambda: False):
     flights = live_flights(cache, sessions)
     keys = [f.key for f in flights]
     if len(set(keys)) != len(keys) or len(keys) < 2 or active not in keys:
-        raise ValueError("Il faut le vol actif et au moins un autre vol distinct.")
+        raise ValueError(
+            i18n.text(
+                "Active flight is required and at least one separate flight is required."
+            )
+        )
     if not flights[0].uid or len({f.uid for f in flights}) != 1:
-        raise ValueError("Associez tous les vols au même profil dans Mes drones.")
+        raise ValueError(
+            i18n.text("Match all flights to the same profile in My drones.")
+        )
     by_key = {source(s): s for s in sessions}
     anchor = None
     data, matches, totals = {}, {}, {}
@@ -52,7 +60,8 @@ def trends(cache, sessions, axis, active, cancelled=lambda: False):
             pool = load(cache, by_key[key], cancelled)
             if pool.reason:
                 totals[key] = summarize(
-                    [], "Horloge, commandes ou arrêts Acro libre indisponibles."
+                    [],
+                    i18n.text("Clock, controls or stops Free Acro not available."),
                 )
                 continue
             if key == active:
@@ -65,7 +74,7 @@ def trends(cache, sessions, axis, active, cancelled=lambda: False):
             data[key] = samples(cache, pool, axis, cancelled)
             totals[key] = summarize(
                 data[key].values(),
-                "" if data[key] else "Aucun arrêt complet sur cet axe.",
+                "" if data[key] else i18n.text("No complete stop on this axis."),
             )
             if edges:
                 matches[key] = matched(edges, data[active], data[key])

@@ -6,6 +6,8 @@ from contextlib import closing, contextmanager
 from dataclasses import dataclass
 from uuid import uuid4
 
+from pid_tune import i18n
+
 
 @dataclass(frozen=True)
 class Record:
@@ -20,7 +22,7 @@ class Record:
 def database(cache):
     with closing(sqlite3.connect(cache / "checks.sqlite", timeout=2)) as db, db:
         if db.execute("PRAGMA user_version").fetchone()[0] not in (0, 1):
-            raise ValueError("Version de fiches incompatible.")
+            raise ValueError(i18n.text("Incompatible record version."))
         db.execute("""CREATE TABLE IF NOT EXISTS checks(
             uid TEXT, revision INTEGER, created TEXT DEFAULT CURRENT_TIMESTAMP,
             archived INTEGER, payload TEXT NOT NULL, PRIMARY KEY(uid,revision))""")
@@ -49,12 +51,14 @@ def save(cache, data, previous=None, *, archived=False):
             (uid,),
         ).fetchone()
         if (row[0] if row else 0) != expected:
-            raise ValueError("Fiche modifiée ailleurs. Rouvrir la dernière révision.")
+            raise ValueError(
+                i18n.text("File modified elsewhere. Reopen the last revision.")
+            )
         if row:
             old = json.loads(row[2])
             if row[1] or archived:
                 if payload != row[2] or bool(row[1]) == archived:
-                    raise ValueError("Transition d’archive invalide.")
+                    raise ValueError(i18n.text("Invalid archive transition."))
             elif any(
                 old["criteria"][k] != data["criteria"][k]
                 for k in (
@@ -68,11 +72,13 @@ def save(cache, data, previous=None, *, archived=False):
                     "guard",
                 )
             ) or old["a"]["key"] != list(data["a"]["key"]):
-                raise ValueError("La référence et les critères sont figés.")
+                raise ValueError(i18n.text("Reference and criteria are fixed."))
             elif "b" in data and old["a"] != json.loads(payload)["a"]:
-                raise ValueError("Réévaluer A séparément avant de choisir B.")
+                raise ValueError(
+                    i18n.text("Re-evaluate A separately before selecting B.")
+                )
         elif archived or "b" in data:
-            raise ValueError("Figer A avant la sélection de B.")
+            raise ValueError(i18n.text("Freeze A before selecting B."))
         db.execute(
             "INSERT INTO checks(uid,revision,archived,payload) VALUES(?,?,?,?)",
             (uid, expected + 1, archived, payload),

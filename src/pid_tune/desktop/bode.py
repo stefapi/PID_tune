@@ -5,12 +5,14 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import QLabel, QVBoxLayout, QWidget
 
+from pid_tune import i18n
+
 from .series import Curves, Series
 
 STATUS = {
-    "plateau": "Plateau basse fréquence indéterminé",
-    "not_seen": "Franchissement −3 dB non observé",
-    "gap": "Bande interrompue avant le franchissement −3 dB",
+    "plateau": i18n.text("Unknown low-frequency plateau"),
+    "not_seen": i18n.text("No −3 dB crossing observed"),
+    "gap": i18n.text("Band interrupted before the −3 dB crossing"),
 }
 
 
@@ -37,7 +39,13 @@ class BodeView(QWidget):
         self.summary.setWordWrap(True)
         layout.addWidget(self.summary)
 
-    def display(self, curve, empty="Aucune fréquence positive qualifiée"):
+    def display(
+        self,
+        curve,
+        empty=None,
+    ):
+        if empty is None:
+            empty = i18n.text("No qualifying positive frequency")
         if not curve or not curve.bands:
             self.plot.display([], (), "", empty)
             self.summary.clear()
@@ -53,7 +61,12 @@ class BodeView(QWidget):
         )
         self.plot.display(
             [Series(np.log10(f[sl]), rows)],
-            ("Gain dB", "Phase °", "Cohérence", "Retard ms"),
+            (
+                i18n.text("Gain dB"),
+                i18n.text("Phase °"),
+                i18n.text("Coherence"),
+                i18n.text("Delay ms"),
+            ),
             "Hz",
             "",
         )
@@ -64,7 +77,11 @@ class BodeView(QWidget):
         cutoff = (
             STATUS[curve.status]
             if curve.status
-            else f"Premier passage −3 dB à {curve.cutoff_hz:.2f} Hz"
+            else (
+                i18n.text("First −3 dB crossing at {0} Hz").format(
+                    f"{curve.cutoff_hz:.2f}"
+                )
+            )
         )
         plateau = (
             f"Plateau {curve.plateau_db:+.2f} dB · "
@@ -73,7 +90,11 @@ class BodeView(QWidget):
         )
         self.summary.setToolTip(" · ".join(bands) + " Hz")
         self.summary.setText(
-            f"{plateau}{cutoff} · retard apparent sur cinq raies\nCouverture en Hz · "
+            (
+                i18n.text(
+                    "{0}{1} · apparent delay over five lines\nCoverage in Hz · "
+                ).format(f"{plateau}", f"{cutoff}")
+            )
             + " / ".join(bands[:4])
             + (" …" if len(bands) > 4 else "")
         )

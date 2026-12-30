@@ -2,6 +2,8 @@
 
 from math import ceil, isfinite, log10, pi, sin
 
+from pid_tune import i18n
+
 from ..analysis.chain import MODERN, PT_CORRECTION, chain
 from ..analysis.trial import inlet
 from ..blackbox.settings import AXES
@@ -33,14 +35,14 @@ def envelope(
             for x in (delay_ms, loss_db, reduction_db, advance_ms)
         )
     ):
-        raise ValueError("Étage ou budgets invalides")
+        raise ValueError(i18n.text("Invalid stage or budgets"))
     if reduction_db and (
         advance_ms
         or not peak_hz
         or not isfinite(peak_hz)
         or not 0 < peak_hz < stage.rate / 2
     ):
-        raise ValueError("Objectif incompatible ou pic hors bande")
+        raise ValueError(i18n.text("Incompatible objective or peak outside the band"))
     current = stage.cutoff
     order = int(stage.kind[-1])
     factor = 2 * pi * PT_CORRECTION[stage.kind]

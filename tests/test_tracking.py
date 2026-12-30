@@ -56,7 +56,7 @@ def fixture(
     traces = Traces(path, session, [])
     start, end = bounds or (int(traces.x[0]), int(traces.x[-1]) + 1)
     reference = Selection(
-        start, end, (), 0, "Suivi PID", ("setpoint[0]", "gyroADC[0]")
+        start, end, (), 0, "PID tracking", ("setpoint[0]", "gyroADC[0]")
     ).encode(traces)
     return session, reference
 

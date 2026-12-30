@@ -11,6 +11,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from pid_tune import i18n
+
 from .navigation import caption, flight_actions, icon
 
 
@@ -24,7 +26,7 @@ class FlightHeader(QWidget):
         self.picker = QPushButton(icon("drone", "#77afff", 24), "")
         self.picker.setIconSize(QSize(24, 24))
         self.picker.setObjectName("dronePicker")
-        self.picker.setAccessibleName("Choisir un drone ou un vol")
+        self.picker.setAccessibleName(i18n.text("Choose a drone or flight"))
         self.picker.setMenu(QMenu(self.picker))
         self.picker.menu().aboutToShow.connect(self.populate)
         line.addWidget(self.picker)
@@ -44,11 +46,19 @@ class FlightHeader(QWidget):
         menu = self.picker.menu()
         menu.clear()
         if self.host.entries:
-            menu.addSection("Vol actif · choisir une session")
+            menu.addSection(i18n.text("Active flight · choose a session"))
             flight_actions(self.host, menu)
             menu.addSeparator()
-        menu.addAction(icon("drone"), "Gérer mes drones…", self.host.drones.click)
-        menu.addAction(icon("plus"), "Importer un vol…", self.host.open_button.click)
+        menu.addAction(
+            icon("drone"),
+            i18n.text("Manage my drones..."),
+            self.host.drones.click,
+        )
+        menu.addAction(
+            icon("plus"),
+            i18n.text("Import a flight…"),
+            self.host.open_button.click,
+        )
 
     def refresh(self):
         w = self.host
@@ -57,26 +67,26 @@ class FlightHeader(QWidget):
         self.label = (
             profile.name
             if profile
-            else s.get("craft") or ("Drone inconnu" if s else "PID Tune")
+            else s.get("craft") or (i18n.text("Unknown drone") if s else "PID Tune")
         )
         if profile and profile.size_in:
-            self.label += f" {profile.size_in:g}″".replace(".", ",")
+            self.label += i18n.decimal(f" {profile.size_in:g}″")
         self.picker.setEnabled(w.open_button.isEnabled())
         fw = s.get("firmware") or ""
         self.firmware.setText(" ".join(fw.split()[:2])[:32])
         self.firmware.setToolTip(fw)
         self.firmware.setVisible(bool(fw))
         self.filename = (
-            f"{s['file']} · Session {s['index']}"
+            f"{s['file']} · {i18n.text('Session')} {s['index']}"
             if s
             else w.sessions.currentItem().text().splitlines()[0]
             if w.sessions.currentItem()
             else "Blackbox"
         )
         identity = (
-            "Profil confirmé"
+            i18n.text("Profile confirmed", context="guided_header")
             if profile
-            else "Nom du journal · profil non confirmé"
+            else i18n.text("Log Name · Profile not confirmed")
             if s
             else ""
         )
@@ -112,47 +122,62 @@ class FlightHeader(QWidget):
 class GuidedHelp(QDialog):
     def __init__(self, w):
         super().__init__(w)
-        self.setWindowTitle("Guide du pilote · Mode guidé")
+        self.setWindowTitle(i18n.text("Pilot’s Guide · Guided Mode"))
         self.setFixedWidth(490)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(24, 22, 24, 22)
         layout.setSpacing(14)
-        layout.addWidget(caption("PARCOURS GUIDÉ", "step"))
+        layout.addWidget(caption(i18n.text("GUIDED WORKFLOW"), "step"))
         page = w.tabs.currentWidget()
         active = bool(w.explorer.session)
         if active and page in w.sidebar.links:
             title = w.sidebar.links[page].accessibleName()
             intro, action, slot = {
                 w.summary: (
-                    "Lisez d’abord le bilan et la qualité du journal. Un point à examiner indique une vérification à faire avant de modifier les réglages.",
-                    "Voir le diagnostic",
+                    i18n.text(
+                        "First, read the summary and the quality of the log. Review flagged items before changing any settings."
+                    ),
+                    i18n.text("View diagnostics"),
                     lambda: w.tabs.setCurrentWidget(w.diagnostics),
                 ),
                 w.diagnostics: (
-                    "Choisissez un contrôle et un axe. Comparez les passages signalés aux autres gestes. Voir les preuves ouvre les mesures détaillées.",
-                    "Voir les réglages concernés",
+                    i18n.text(
+                        "Choose a check and an axis. Compare flagged events with similar maneuvers. Select See the evidence for detailed measurements."
+                    ),
+                    i18n.text("See relevant settings"),
                     w.guided_advisor.settings,
                 ),
                 w.settings: (
-                    "Sélectionnez une ligne pour lire son rôle. Actuel vient du journal. Un tiret dans Cible signifie qu’aucun essai chiffré n’est validé. Consultez les contrôles prioritaires avant tout changement.",
-                    "Comparer sur cet axe",
+                    i18n.text(
+                        "Select a row to learn what the setting does. Current shows the logged value. A dash under Target means no suggestion is available. Review priority checks before making changes."
+                    ),
+                    i18n.text("Compare on this axis"),
                     w.before_after.from_settings,
                 ),
                 w.before_after: (
-                    "Importez les deux vols ensemble. Choisissez A comme référence et B comme essai, puis vérifiez le drone et l’axe. Les écarts sur des gestes comparables ne démontrent pas la cause du changement.",
-                    "Préparer un vol de contrôle",
+                    i18n.text(
+                        "Import the two flights together. Choose A as a reference and B as a test, then check the drone and the axis. Variations on comparable maneuvers do not demonstrate the cause of the change."
+                    ),
+                    i18n.text("Plan a follow-up flight"),
                     w.before_after.prepare,
                 ),
             }[page]
         else:
-            title = "Ouvrir un journal Blackbox"
-            intro = "Déposez un fichier BBL ou BFL dans la fenêtre. Si un fichier ne peut pas être lu, choisissez une autre session dans Mes vols ou importez un autre journal."
-            action, slot = "Importer un vol", w.open_button.click
+            title = i18n.text("Open a Blackbox log")
+            intro = i18n.text(
+                "Place a BBL or BFL file in the window. If a file cannot be read, choose another session in My Flights or import another log."
+            )
+            action, slot = (
+                i18n.text("Import a flight"),
+                w.open_button.click,
+            )
         self.title = caption(title, "cardTitle")
         layout.addWidget(self.title)
         for text in (
             intro,
-            "Le sélecteur en haut à gauche change de vol. Le mode expert donne accès aux courbes, aux spectres et aux événements.",
+            i18n.text(
+                "Select a flight in the upper left. Expert mode gives access to curves, spectra and events."
+            ),
         ):
             label = caption(text, "welcomeText")
             label.setWordWrap(True)
@@ -163,7 +188,7 @@ class GuidedHelp(QDialog):
         self.action.clicked.connect(self.accept)
         self.action.clicked.connect(slot)
         layout.addWidget(self.action)
-        examples = QPushButton("Guide complet et exemples · F2")
+        examples = QPushButton(i18n.text("Complete guide and examples · F2"))
         examples.clicked.connect(self.accept)
         examples.clicked.connect(w.open_guide)
         layout.addWidget(examples)

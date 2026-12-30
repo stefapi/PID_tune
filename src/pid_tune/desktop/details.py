@@ -10,6 +10,8 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
 )
 
+from pid_tune import i18n
+
 from ..analysis.explorer import HELD, Traces
 from ..analysis.navigation import channel_hz, missing_ranges
 
@@ -17,7 +19,7 @@ from ..analysis.navigation import channel_hz, missing_ranges
 class Coverage(QDialog):
     def __init__(self, parent, data: Traces, start: int, end: int):
         super().__init__(parent)
-        self.setWindowTitle("Disponibilité sur la plage affichée")
+        self.setWindowTitle(i18n.text("Availability on the posted range"))
         self.resize(620, 380)
         self.data = data
         self.start, self.end = start, end
@@ -33,7 +35,7 @@ class Coverage(QDialog):
         self.rows = QListWidget()
         layout.addWidget(self.rows)
         layout.addWidget(
-            QLabel("Double-cliquez sur une plage pour la situer dans les courbes.")
+            QLabel(i18n.text("Double-click on a range to locate it in curves."))
         )
         self.rows.itemActivated.connect(self.open_range)
         self.names.currentTextChanged.connect(self.describe)
@@ -53,30 +55,44 @@ class Coverage(QDialog):
             data.cuts.searchsorted(a, side="right") : data.cuts.searchsorted(b)
         ]
         hz = channel_hz(data, name, self.start, self.end)
-        cadence = f"{hz:g} Hz" if hz and data.by_time else "indéterminée"
+        cadence = f"{hz:g} Hz" if hz and data.by_time else i18n.text("Not known")
         if channel.operation == "band":
-            cadence = "puissance maintenue sur la moitié de la fenêtre (≈ 125 ms)"
+            cadence = i18n.text("power held for half a window (≈ 125 ms)")
         if name in HELD:
-            cadence = "état maintenu · cadence source inconnue"
+            cadence = i18n.text("maintained condition · unknown source rate")
         self.info.setText(
-            f"Sources · {', '.join(channel.sources)}  |  {channel.unit}\n"
-            f"Cadence sur la plage · {cadence}  |  {b - a - missing} / {b - a} valeurs présentes\n"
-            f"{len(holes)} plages sans valeur  ·  {len(cuts)} interruptions entre trames"
+            i18n.text(
+                "Sources · {0}  |  {1}\nRange sample rate · {2}  |  {3} / {4} present values\n{5} ranges without data ·  {6} interruptions between frames"
+            ).format(
+                f"{', '.join(channel.sources)}",
+                f"{channel.unit}",
+                f"{cadence}",
+                f"{b - a - missing}",
+                f"{b - a}",
+                f"{len(holes)}",
+                f"{len(cuts)}",
+            )
         )
         self.rows.clear()
         for left, right in holes[:500]:
-            self.add_row("Sans valeur", int(left), int(right) - 1)
+            self.add_row(i18n.text("No value"), int(left), int(right) - 1)
         for cut in cuts[:500]:
-            self.add_row("Interruption", int(cut) - 1, int(cut))
+            self.add_row(i18n.text("Interruption"), int(cut) - 1, int(cut))
         if max(len(holes), len(cuts)) > 500:
             self.rows.addItem(
-                "500 premières plages par catégorie · resserrez la sélection"
+                i18n.text("500 first ranges per category · Close selection")
             )
 
     def add_row(self, label: str, left: int, right: int):
         t = self.data.time
         item = QListWidgetItem(
-            f"{label}  ·  trames {left} à {right}  ·  {t[left] / 1e6:.6f} à {t[right] / 1e6:.6f} s"
+            i18n.text("{0}  · frames {1} to {2}  ·  {3} to {4} s").format(
+                f"{label}",
+                f"{left}",
+                f"{right}",
+                f"{t[left] / 1000000.0:.6f}",
+                f"{t[right] / 1000000.0:.6f}",
+            )
         )
         item.setData(
             Qt.ItemDataRole.UserRole, (max(0, left - 10), min(len(t), right + 11))

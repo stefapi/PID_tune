@@ -67,7 +67,7 @@ def pair(tmp_path, monkeypatch):
     monkeypatch.setattr(v, "inspect_session", inspect)
 
     def disjoint(*args, **kwargs):
-        raise ValueError("Aucune classe de gaz commune")
+        raise ValueError("Aucune throttle class commune")
 
     monkeypatch.setattr(v.multiflight, "compare", disjoint)
     a = flight(1, "40,30,20")
@@ -81,51 +81,51 @@ def pair(tmp_path, monkeypatch):
 def test_observed_tradeoff_and_limits(tmp_path, pair, monkeypatch):
     frozen, a, b = pair
     data = v.evaluate(tmp_path, frozen, a, b)
-    assert "b" not in frozen and "classe" in data["refusal"]
+    assert "b" not in frozen and "class" in data["refusal"]
     summary = data["summary"]
     assert summary["tradeoff"] and summary["changed"] == ["rollPID.P"]
     assert summary["observed"] == [40, 35]
     assert [r["delta"] for r in summary["rows"]] == [-10, 3]
-    assert all(r["state"] == "descriptif" for r in summary["rows"])
-    assert "Conditions communes non établies" in summary["blocks"]
-    assert "Aucun arrêt témoin qualifié" in summary["blocks"]
+    assert all(r["state"] == "descriptive" for r in summary["rows"])
+    assert "Common conditions not established" in summary["blocks"]
+    assert "No qualified reference arrest" in summary["blocks"]
     # Synthetic tolerances exercise both signs. Never enable these for flight data.
     monkeypatch.setattr(v, "TOLERANCES", {"inverse_dps": 1, "error_rms": 1})
     data.update(common={"gas": [2]}, match={"rank": 1})
     s = v.summarize(data)
     assert not s["blocks"] and s["tradeoff"]
-    assert [r["state"] for r in s["rows"]] == ["favorable", "défavorable"]
+    assert [r["state"] for r in s["rows"]] == ["favorable", "unfavourable"]
     assert (
         v.indicator("inverse_dps", "deg/s", 20, 21, -1)["state"]
-        == "écart non discernable"
+        == "Non- discernible deviation"
     )
     data["b"]["proofs"][0]["unit"] = "raw"
     assert v.summarize(data)["rows"][0]["delta"] is None
     data["b"]["proofs"].clear()
-    assert v.summarize(data)["rows"][0]["state"] == "indéterminé"
+    assert v.summarize(data)["rows"][0]["state"] == "Indeterminate"
 
 
 def test_changes_identity_and_staleness(tmp_path, pair, monkeypatch):
     frozen, a, b = pair
-    with pytest.raises(ValueError, match="distinctes"):
+    with pytest.raises(ValueError, match="separate"):
         v.evaluate(tmp_path, frozen, a, a)
     with pytest.raises(InterruptedError):
         v.evaluate(tmp_path, frozen, a, b, lambda: True)
     other = replace(flight(2, "35,31,20"), uid="different")
     s = v.evaluate(tmp_path, frozen, a, other)["summary"]
-    assert "Autres changements observés" in s["blocks"]
-    assert "Machine différente ou non confirmée" in s["blocks"]
+    assert "Other changes observed" in s["blocks"]
+    assert "Different machine or not confirmed" in s["blocks"]
     other = flight(2, "40,30,20")
     other.log["firmware"] = "Betaflight 2025.12.1"
     s = v.evaluate(tmp_path, frozen, a, other)["summary"]
-    assert "Modification du réglage non vérifiée" in s["blocks"]
-    assert "Firmware différent ou inconnu" in s["blocks"]
-    with pytest.raises(ValueError, match="obsolète"):
+    assert "Change in unverified setting" in s["blocks"]
+    assert "Different or unknown Firmware" in s["blocks"]
+    with pytest.raises(ValueError, match="obsolete"):
         v.evaluate(tmp_path, frozen, replace(a, correction=14), b)
     rule = v.RULE["pid.stop"]
     with monkeypatch.context() as m:
         m.setitem(v.RULE, "pid.stop", replace(rule, version="2"))
-        with pytest.raises(ValueError, match="obsolète"):
+        with pytest.raises(ValueError, match="obsolete"):
             v.evaluate(tmp_path, frozen, a, b)
     key = annotations.Identity("m", "stop", "roll", 100, 2, 1)
     annotations.save(tmp_path, a.log, key, 0, annotations.Review(note="test"))
@@ -137,18 +137,18 @@ def test_changes_identity_and_staleness(tmp_path, pair, monkeypatch):
 def test_append_only_archive_and_conflicts(tmp_path, pair):
     frozen, a, b = pair
     data = v.evaluate(tmp_path, frozen, a, b)
-    with pytest.raises(ValueError, match="Figer"):
+    with pytest.raises(ValueError, match="Freeze"):
         checks.save(tmp_path, data)
     uid = checks.save(tmp_path, frozen)
     (first,) = checks.records(tmp_path)
-    with pytest.raises(ValueError, match="figés"):
+    with pytest.raises(ValueError, match="fixed"):
         checks.save(
             tmp_path, data | {"criteria": data["criteria"] | {"direction": 1}}, first
         )
-    with pytest.raises(ValueError, match="séparément"):
+    with pytest.raises(ValueError, match="separately"):
         checks.save(tmp_path, data | {"a": data["a"] | {"revision": 7}}, first)
     checks.save(tmp_path, data, first)
-    with pytest.raises(ValueError, match="ailleurs"):
+    with pytest.raises(ValueError, match="elsewhere"):
         checks.save(tmp_path, data, first)
     latest = checks.records(tmp_path)[0]
     checks.save(tmp_path, latest.data, latest, archived=True)
@@ -176,7 +176,7 @@ def test_dialog_restart_and_revision(tmp_path, pair, monkeypatch):
         action.click()
         assert d.job.wait(5000)
         app.processEvents()
-    assert "Compromis" in d.outcome.text()
+    assert "Trade-off" in d.outcome.text()
     assert d.grid.item(0, 5).text() == "-10"
     assert d.proofs.count() == 4
     d.proofs.setCurrentIndex(2)
@@ -191,7 +191,7 @@ def test_dialog_restart_and_revision(tmp_path, pair, monkeypatch):
     d.close()
     d = ChecksDialog(None, tmp_path, [replace(a, correction=14), b])
     d.history.setCurrentIndex(1)
-    assert "Obsolète" in d.status.text() and not d.evaluate.isEnabled()
+    assert "Obsolete" in d.status.text() and not d.evaluate.isEnabled()
     d.refresh_a.click()
     assert d.job.wait(5000)
     app.processEvents()
@@ -294,13 +294,13 @@ def test_frozen_gain_and_cost(pair, tmp_path, monkeypatch, value, state):
         "state": state,
         "delta": value - 40 if value is not None else None,
     }
-    assert summary["tradeoff"] and summary["rows"][1]["state"] == "défavorable"
+    assert summary["tradeoff"] and summary["rows"][1]["state"] == "unfavourable"
     assert "proposal" not in data["b"]
     p.clear()
-    with pytest.raises(ValueError, match="plage"):
+    with pytest.raises(ValueError, match="range"):
         v.freeze(tmp_path, a, "gain.P", "roll", "rollPID.P", -1)
 
     pytest.importorskip("PySide6")
     from pid_tune.desktop.checks import describe
 
-    assert "34 à 35" in describe(data)
+    assert "34 to 35" in describe(data)

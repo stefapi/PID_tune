@@ -5,6 +5,8 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from pid_tune import i18n
+
 from .explorer import HELD, Traces
 
 
@@ -79,7 +81,7 @@ class Selection:
             return result
         except (ValueError, TypeError, KeyError, RecursionError) as exc:
             raise ValueError(
-                "Référence invalide ou incompatible avec cette session."
+                i18n.text("Reference invalid or incompatible with this session.")
             ) from exc
 
 

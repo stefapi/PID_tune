@@ -4,6 +4,8 @@ import json
 from dataclasses import asdict, dataclass
 from hashlib import sha256
 
+from pid_tune import i18n
+
 from ..blackbox.settings import AXES
 from ..storage.annotations import excluded_endpoints, history
 from ..storage.profiles import Flight, database, live_flights, setting_history
@@ -64,7 +66,7 @@ class Book:
             or minimum < 1
             or (self.minimum and minimum != self.minimum)
         ):
-            raise ValueError("Le protocole de mesure a changé.")
+            raise ValueError(i18n.text("The measurement protocol has changed."))
         if (
             not a.key[0]
             or not b.key[0]
@@ -72,30 +74,38 @@ class Book:
             or self.used.intersection((a.key[0], b.key[0]))
         ):
             raise ValueError(
-                "Choisissez deux fichiers distincts, hors référence et hors essais déjà enregistrés."
+                i18n.text(
+                    "Choose two separate files. Exclude the reference and previously recorded trials."
+                )
             )
         if recorded_step(
             self.reference, a, self.key
         ).status != "repeat" or configuration(a.log) != configuration(
             self.reference.log
         ):
-            raise ValueError("Le vol A doit reprendre la configuration de référence.")
+            raise ValueError(
+                i18n.text("Flight A must use the reference configuration.")
+            )
         step = recorded_step(a, b, self.key)
         if role == "repeat":
             if step.status != "repeat" or configuration(b.log) != configuration(a.log):
                 raise ValueError(
-                    "La répétition A/A exige deux configurations identiques."
+                    i18n.text("Repeat A/A requires two identical configurations.")
                 )
         else:
             if not self.values("repeat"):
-                raise ValueError("Mesurez d’abord une répétition A/A.")
+                raise ValueError(i18n.text("First measure a repeat A/A."))
             if step.status != "isolated":
                 raise ValueError(
-                    "B doit différer uniquement par le réglage choisi et rester dans le domaine étudié."
+                    i18n.text(
+                        "B shall differ only by the chosen setting and remain in the field studied."
+                    )
                 )
             if role == "validation" and step.value not in self.values("calibration"):
                 raise ValueError(
-                    "La validation doit reproduire une valeur déjà mesurée en calibration."
+                    i18n.text(
+                        "The validation shall reproduce a value already measured in calibration."
+                    )
                 )
         return step.value
 
@@ -103,10 +113,10 @@ class Book:
 def read_book(cache, session, setting, axis):
     key = parameter_key(setting, axis)
     if not key:
-        raise ValueError("Réglage non pris en charge.")
+        raise ValueError(i18n.text("Adjustment not supported."))
     (ref,) = live_flights(cache, [session])
     if not ref.uid or not ref.snapshot:
-        raise ValueError("Associez le vol actif à un profil dans Mes drones.")
+        raise ValueError(i18n.text("Match active flight to a profile in My drones."))
     scope = json.dumps([1, ref.uid, ref.key, ref.revision, configuration(ref.log), key])
     with database(cache) as db:
         db.execute("""CREATE TABLE IF NOT EXISTS personal_trials(
@@ -160,7 +170,7 @@ def measure(cache, book, sessions, role, minimum, cancelled=lambda: False):
             count, deltas = paired_measures(cache, sessions, axis, minimum, cancelled)
         except ValueError as exc:
             raise ValueError(
-                f"{dict(zip(AXES, ('Roulis', 'Tangage', 'Lacet'), strict=True))[axis]} · {exc}"
+                f"{dict(zip(AXES, (i18n.text('Roll'), i18n.text('Pitch'), i18n.text('Yaw')), strict=True))[axis]} · {exc}"
             ) from exc
         results[axis] = {"count": count, "deltas": deltas}
     return {
@@ -183,16 +193,18 @@ def save(cache, book, entry):
         or ref.revision != book.reference.revision
         or configuration(ref.log) != configuration(book.reference.log)
     ):
-        raise ValueError("Référence modifiée. Rouvrez l’assistant.")
+        raise ValueError(i18n.text("Modified reference. Reopen the assistant."))
     if any(
         not f or fingerprint(cache, f) != r["revision"]
         for f, r in zip(flights, refs, strict=True)
     ):
-        raise ValueError("Profil ou exclusions modifiés. Recalculez la paire.")
+        raise ValueError(
+            i18n.text("Profile or exclusions modified. Recalculate the pair.")
+        )
     if book.check(*flights, entry["role"], entry["minimum"]) != entry["value"] or set(
         entry["results"]
     ) != set(book.axes):
-        raise ValueError("Mesures incompatibles.")
+        raise ValueError(i18n.text("Incompatible measures."))
     pair = json.dumps(sorted(r["sha"] for r in refs))
     with database(cache) as db:
         if (
@@ -201,7 +213,7 @@ def save(cache, book, entry):
             ).fetchone()[0]
             != len(book.entries) + book.stale
         ):
-            raise ValueError("Le dossier a changé. Rouvrez l’assistant.")
+            raise ValueError(i18n.text("The record has changed. Reopen the wizard."))
         db.execute(
             "INSERT INTO personal_trials VALUES(?,?,?)",
             (book.scope, pair, json.dumps(entry, allow_nan=False)),

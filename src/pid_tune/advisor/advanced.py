@@ -5,6 +5,8 @@ from math import isfinite
 
 import numpy as np
 
+from pid_tune import i18n
+
 from ..analysis.chain import MODERN, chain
 from ..analysis.configuration import read
 from ..analysis.timeline import intervals
@@ -69,7 +71,7 @@ def tpa_model(rate, breakpoint, gas, *, low=False):
         and 1000 <= breakpoint <= 2000
         and (-100 if low else 0) <= rate <= 100
     ):
-        raise ValueError("TPA hors domaine")
+        raise ValueError(i18n.text("TPA out of range"))
     threshold = (breakpoint - 1000) / 10
     if low:
         if threshold <= 1:
@@ -84,7 +86,7 @@ def tpa_model(rate, breakpoint, gas, *, low=False):
 def tpa_interval(breakpoint, gas, target, tolerance, *, low=False):
     """Integer attenuation rates only. A flat branch cannot identify the rate."""
     if not 0 <= target <= 100 or not 0 <= tolerance <= 100:
-        raise ValueError("Objectif TPA invalide")
+        raise ValueError(i18n.text("Invalid TPA objective"))
     if tpa_model(100, breakpoint, gas, low=low) == 1:
         return None
     rates = [

@@ -5,6 +5,8 @@ import json
 from dataclasses import dataclass
 from math import isfinite
 
+from pid_tune import i18n
+
 from ..blackbox.headers import Session
 from ..blackbox.settings import (
     DICTIONARY_VERSION,
@@ -232,7 +234,7 @@ def compare(a, b):
         ("size_in", "in"),
         ("mass_g", "g"),
         ("motors", ""),
-        ("kv_rpm_per_v", "tr/min/V"),
+        ("kv_rpm_per_v", i18n.text("rpm/V")),
         ("poles", "poles"),
         ("props", ""),
         ("board", ""),
@@ -240,7 +242,10 @@ def compare(a, b):
         ("battery", ""),
     ):
         x, y = (
-            observation(getattr(f.snapshot, key, None), "profil confirmé")
+            observation(
+                getattr(f.snapshot, key, None),
+                i18n.text("Profile confirmed"),
+            )
             for f in (a, b)
         )
         yield difference(
@@ -250,7 +255,7 @@ def compare(a, b):
             x,
             y,
             numeric=bool(unit),
-            relative=unit in ("in", "g", "tr/min/V"),
+            relative=unit in ("in", "g", i18n.text("rpm/V")),
         )
     yield difference(
         "hardware",

@@ -4,15 +4,20 @@ import argparse
 import sys
 from pathlib import Path
 
+from pid_tune import i18n
+
 
 def main() -> int:
     from PySide6.QtWidgets import QApplication
 
-    from .window import Window
+    from .language import LANGUAGES, configure
 
     parser = argparse.ArgumentParser(prog="PIDTune")
     parser.add_argument(
         "--cache", type=Path, default=Path.home() / ".cache" / "pid-tune-core"
+    )
+    parser.add_argument(
+        "--lang", choices=tuple(LANGUAGES), help=" / ".join(LANGUAGES.values())
     )
     parser.add_argument("files", type=Path, nargs="*")
     mode = parser.add_mutually_exclusive_group()
@@ -22,13 +27,16 @@ def main() -> int:
     app = QApplication([sys.argv[0]])
     app.setApplicationName("PID Tune")
     app.setStyle("Fusion")
+    configure(app, args.cache, args.lang)
+    from .window import Window
+
     window = Window(args.cache)
     window.show()
     if args.acceptance_dir:
         from .acceptance import exercise
 
         if len(args.files) != 1:
-            parser.error("Un journal de recette requis")
+            parser.error(i18n.text("One test log required"))
         exercise(window, args.acceptance_dir)
     if args.smoke_test:
         from PySide6.QtCore import QTimer
@@ -40,7 +48,12 @@ def main() -> int:
         if guide is None or guide.picker.count() != 4:
             return 1
         guide.reveal()
-        if "rebonds" not in guide.instructions.toPlainText():
+        from .guide import EXERCISES
+
+        if (
+            EXERCISES[guide.picker.currentIndex()].check
+            not in guide.instructions.toPlainText()
+        ):
             return 1
         guide.close()
         QTimer.singleShot(90000, lambda: window.cancel())
@@ -108,8 +121,8 @@ def main() -> int:
                 diagnostic = ResponseDialog(window.pid, result)
                 ok = (
                     ok
-                    and "Suivi mesuré" in diagnostic.direct.text()
-                    and "Durée insuffisante" in diagnostic.coverage.text()
+                    and i18n.text("Measured tracking") in diagnostic.direct.text()
+                    and i18n.text("Insufficient duration") in diagnostic.coverage.text()
                     and not diagnostic.open_button.isEnabled()
                 )
                 diagnostic.deleteLater()
@@ -158,11 +171,11 @@ def main() -> int:
             simulator.cutoff.setValue(350)
             ok = (
                 not simulator.run_button.isEnabled()
-                and "Théorie seule" in simulator.status.text()
+                and i18n.text("Theory alone") in simulator.status.text()
                 and len(simulator.plot.lines) == 2
                 and simulator.test.variant.cutoff == 350
                 and panel.result is None
-                and "Aucune fenêtre complète" in panel.summary.text()
+                and i18n.text("No full window") in panel.summary.text()
                 and not panel.jump.isEnabled()
                 and not panel.regimes.isEnabled()
                 and not panel.compare_button.isEnabled()

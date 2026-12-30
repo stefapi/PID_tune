@@ -15,7 +15,11 @@ ROOT = Path(__file__).resolve().parents[1]
 def rows(cache):
     paths = sorted((ROOT / "data/blackbox/chirp").glob("*.bbl"))
     with closing(Library(cache)) as library:
-        for path in [*paths, ROOT / "good_tune.BBL", ROOT / "stock_tune.BFL"]:
+        for path in [
+            *paths,
+            ROOT / "data/blackbox/good_tune.bbl",
+            ROOT / "data/blackbox/stock_tune.bfl",
+        ]:
             record = library.import_file(path)
             for s in record["sessions"]:
                 if s.get("frames"):

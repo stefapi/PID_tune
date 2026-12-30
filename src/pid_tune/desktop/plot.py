@@ -5,6 +5,8 @@ from PySide6.QtCore import QPointF, QRectF, Qt, Signal
 from PySide6.QtGui import QColor, QPainter, QPen, QPixmap, QPolygonF
 from PySide6.QtWidgets import QWidget
 
+from pid_tune import i18n
+
 from ..analysis.explorer import Traces
 from .views import Track, tracks
 
@@ -17,7 +19,9 @@ class Plot(QWidget):
         self.setMouseTracking(True)
         self.setMinimumHeight(155)
         self.setToolTip(
-            "Molette pour zoomer · Glisser pour cadrer · Clic droit pour déplacer · Deux clics pour marquer A et B"
+            i18n.text(
+                "Zoom wheel · Slide to frame · Right click to move · Two clicks to mark A and B"
+            )
         )
         self.traces: Traces | None = None
         self.start = 0
@@ -161,12 +165,12 @@ class Plot(QWidget):
                 else str(round(value))
             )
             painter.drawText(min(int(px) - 24, w - 66), h - 6, tick)
-        painter.drawText(6, h - 6, "s" if data.by_time else "trame")
+        painter.drawText(6, h - 6, "s" if data.by_time else i18n.text("frame"))
         if not groups:
             painter.drawText(
                 self.rect(),
                 Qt.AlignmentFlag.AlignCenter,
-                "Aucun signal disponible dans cette vue",
+                i18n.text("No signal available in this view"),
             )
         for group, ((unit, _, low, high), names) in enumerate(groups.items()):
             height = (h - 28 - self.header) / len(groups)
@@ -253,11 +257,11 @@ class Plot(QWidget):
             19,
             f"{(int(data.time[idx]) - int(data.time[0])) / 1e6:.6f} s"
             if idx is not None and data.by_time
-            else f"Trame {idx}"
+            else (i18n.text("Frame {0}").format(f"{idx}"))
             if idx is not None
-            else "Temps relatif"
+            else i18n.text("Relative time")
             if data.by_time
-            else "Trame",
+            else i18n.text("Frame"),
         )
         step = (self.width() - 112) // min(self.per_row, max(1, len(data.channels)))
         for i, (name, values) in enumerate(data.values.items()):

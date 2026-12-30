@@ -18,6 +18,8 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
 )
 
+from pid_tune import i18n
+
 from ..analysis.paired_stops import HARD_REFUSALS
 from ..analysis.witness_inputs import GRID_US
 from ..analysis.witness_ranking import rank
@@ -31,51 +33,60 @@ from .response import label
 from .series import COLORS, Curves, Series
 from .stop_response import fill
 
-AXIS_NAMES = {"roll": "Roulis", "pitch": "Tangage", "yaw": "Lacet"}
+AXIS_NAMES = {
+    "roll": i18n.text("Roll"),
+    "pitch": i18n.text("Pitch"),
+    "yaw": i18n.text("Yaw"),
+}
 CRITERIA = {
     **AXIS_NAMES,
-    "shape": "Forme",
-    "peak": "Pic",
-    "slope": "Pente sur 10 ms",
-    "gas": "Gaz",
-    "motor_hz": "Régime moteur",
-    "cell_v": "Tension par cellule",
+    "shape": i18n.text("Shape"),
+    "peak": i18n.text("Peak"),
+    "slope": i18n.text("Slope over 10 ms"),
+    "gas": i18n.text("Throttle"),
+    "motor_hz": i18n.text("Motor speed"),
+    "cell_v": i18n.text("Voltage per cell"),
 }
 REASONS = {
-    "pair_excluded": "Paire écartée",
+    "pair_excluded": i18n.text("Pair removed"),
     **{
-        "missing_" + axis: "Consigne indisponible · " + name
+        "missing_" + axis: i18n.text("Setpoint unavailable · ") + name
         for axis, name in AXIS_NAMES.items()
     },
-    "missing_inputs": "Consignes incomplètes",
-    "overlap": "Fenêtres recouvrantes",
-    "machine": "Machine à confirmer",
-    "excluded": "Geste exclu ou mal classé",
-    "method": "Profil incompatible",
-    "axis": "Autre axe",
-    "direction": "Sens opposé",
-    "short": "Historique inférieur à 150 ms",
-    "unknown_gas": "Gaz inconnus",
-    "regime": "Autre régime de gaz",
-    "peak": "Écart de pic",
-    "duration": "Écart de durée",
-    "gas": "Écart de gaz",
-    "clock": "Horloge invalide",
-    "no_acro": "Aucune plage Acro libre",
-    "no_commands": "Consignes indisponibles",
-    "outside": "Aucun arrêt sur cet axe dans la plage",
-    "no_stops": "Aucun arrêt",
+    "missing_inputs": i18n.text("Incomplete setpoints"),
+    "overlap": i18n.text("Covering windows"),
+    "machine": i18n.text("Machine to confirm"),
+    "excluded": i18n.text("Excluded or misclassified"),
+    "method": i18n.text("Conflicting profile"),
+    "axis": i18n.text("Other axis"),
+    "direction": i18n.text("Opposite direction"),
+    "short": i18n.text("History less than 150 ms"),
+    "unknown_gas": i18n.text("Unknown throttle"),
+    "regime": i18n.text("Different throttle range"),
+    "peak": i18n.text("Peak deviation"),
+    "duration": i18n.text("Variance in duration"),
+    "gas": i18n.text("Throttle deviation"),
+    "clock": i18n.text("Invalid clock"),
+    "no_acro": i18n.text("No free Acro range"),
+    "no_commands": i18n.text("Setpoints unavailable"),
+    "outside": i18n.text("No stop on this axis in the range"),
+    "no_stops": i18n.text("No stop"),
 }
 REGIMES = {
-    "low": "bas",
-    "held": "maintenus",
+    "low": i18n.text("low"),
+    "held": i18n.text("held"),
     "variable": "variables",
-    "unknown": "inconnus",
+    "unknown": i18n.text("unknown", context="witnesses"),
 }
 
 
 def title(session):
-    return f"{session['file']} · session {session['index']} · {session.get('craft') or 'Machine inconnue'} · {session.get('firmware') or 'Firmware inconnu'}"
+    return i18n.text("{0} · session {1} · {2} · {3}").format(
+        f"{session['file']}",
+        f"{session['index']}",
+        f"{session.get('craft') or i18n.text('Unknown machine')}",
+        f"{session.get('firmware') or i18n.text('Firmware unknown')}",
+    )
 
 
 class LoadWorker(QThread):
@@ -102,17 +113,26 @@ class LoadWorker(QThread):
 class DistanceDialog(QDialog):
     def __init__(self, parent, origin, match):
         super().__init__(parent)
-        self.setWindowTitle("Détail du classement · consignes avant arrêt")
+        self.setWindowTitle(i18n.text("Detail of classification · pre-stop setpoint"))
         self.resize(920, 700)
         layout = QVBoxLayout(self)
         b = match.comparison.candidate
         info = label()
         n = sum(p.used for p in match.components)
         info.setText(
-            f"Distance {match.distance:.5f} · moyenne de {n} écarts normalisés à poids égaux. Plus elle est faible, plus les entrées sont proches. Les critères optionnels doivent être connus pour toute la liste."
+            i18n.text(
+                "Distance {0} · average of {1} Standardized deviations with equal weights. The smaller it is, the closer the entries are. Optional criteria must be known for the entire list."
+            ).format(f"{match.distance:.5f}", f"{n}")
         )
         layout.addWidget(info)
-        self.grid = table(["Critère", "Écart mesuré", "Normalisé", "Contribution"])
+        self.grid = table(
+            [
+                i18n.text("Criteria"),
+                i18n.text("Measured deviation"),
+                i18n.text("Normalized"),
+                i18n.text("Contribution"),
+            ]
+        )
         lines = []
         for part in match.components:
             lines.append(
@@ -120,16 +140,20 @@ class DistanceDialog(QDialog):
                     CRITERIA[part.key],
                     f"{part.difference:.3f} {part.unit}"
                     if part.difference is not None
-                    else "Inconnu",
+                    else i18n.text("Unknown"),
                     f"{part.normalized:.5f}" if part.normalized is not None else "—",
-                    f"{part.normalized / n:.5f}" if part.used else "Hors calcul",
+                    f"{part.normalized / n:.5f}"
+                    if part.used
+                    else i18n.text("Excluded", context="witnesses"),
                 ]
             )
         fill(self.grid, lines)
         layout.addWidget(self.grid, 1)
         caption = label()
         caption.setText(
-            "Source en turquoise · candidat en orange · axe principal orienté dans le sens du geste, axes secondaires signés en °/s, gaz en %. Aucun signal gyro."
+            i18n.text(
+                "Source in turquoise · applicant in orange · main axis oriented in the direction of the maneuver, secondary axes signed in °/s, throttle in%. No gyro signal."
+            )
         )
         layout.addWidget(caption)
         self.plot = Curves()
@@ -140,7 +164,7 @@ class DistanceDialog(QDialog):
                 for axis, name in AXIS_NAMES.items()
                 if axis != origin.identity.axis
             ),
-            "Gaz %",
+            i18n.text("Throttle %"),
         ]
         self.plot.display(
             [
@@ -165,7 +189,7 @@ class WitnessDialog(QDialog):
         self, parent, cache, session, event, sessions, *, ranges=None, axis=None
     ):
         super().__init__(parent)
-        self.setWindowTitle("Trouver un geste similaire · Acro libre")
+        self.setWindowTitle(i18n.text("Find a similar maneuver · Free Acro"))
         self.resize(1100, 730)
         self.cache = cache
         self.session = session
@@ -182,15 +206,27 @@ class WitnessDialog(QDialog):
         layout.addWidget(header)
         if ranges:
             header.setText(
-                f"A · {title(session)} · {AXIS_NAMES[axis]} · Seul t₀ doit appartenir à la plage de chaque vol. Le contexte peut la dépasser."
+                i18n.text(
+                    "A · {0} · {1} · Only t0 must be within the range of each flight. The context may exceed it."
+                ).format(f"{title(session)}", f"{AXIS_NAMES[axis]}")
             )
             self.origins = QComboBox()
             self.origins.currentIndexChanged.connect(self.choose_origin)
             layout.addWidget(self.origins)
         else:
             header.setText(
-                f"Arrêt source · {title(session)} · {(event.at_us - session['first_us']) / 1e6:.3f} s · {AXIS_NAMES[event.axis]} · {event.direction * event.amplitude:+.0f} °/s · {event.duration_ms:.3f} ms"
-                + (" · pic plafonné" if event.plateau else "")
+                (
+                    i18n.text(
+                        "Source stop · {0} · {1} s · {2} · {3} °/s · {4} ms"
+                    ).format(
+                        f"{title(session)}",
+                        f"{(event.at_us - session['first_us']) / 1000000.0:.3f}",
+                        f"{AXIS_NAMES[event.axis]}",
+                        f"{event.direction * event.amplitude:+.0f}",
+                        f"{event.duration_ms:.3f}",
+                    )
+                )
+                + (i18n.text(" · capped peak") if event.plateau else "")
             )
         self.sessions = QListWidget()
         self.sessions.setSelectionMode(QAbstractItemView.SelectionMode.MultiSelection)
@@ -213,20 +249,24 @@ class WitnessDialog(QDialog):
         if self.others:
             hint = label()
             hint.setText(
-                "Recherche dans les autres vols cochés. Désélectionner une session pour la retirer."
+                i18n.text(
+                    "Search other checked flights. Deselect a session to remove it."
+                )
                 if ranges
-                else "La recherche commence dans ce vol. Sélectionner les autres sessions à inclure, même si le nom de la machine diffère."
+                else i18n.text(
+                    "The search starts in this flight. Select the other sessions to include, even if the name of the machine differs."
+                )
             )
             layout.addWidget(hint)
         layout.addWidget(self.sessions)
         row = QHBoxLayout()
         self.confirm = QCheckBox(
-            "Je confirme la même machine pour les sessions sélectionnées"
+            i18n.text("I confirm the same machine for the selected sessions")
         )
         self.confirm.setVisible(bool(self.others))
         self.confirm.setEnabled(False)
-        self.strict = QCheckBox("Mode strict")
-        self.rejected = QCheckBox("Voir les refus")
+        self.strict = QCheckBox(i18n.text("Strict mode"))
+        self.rejected = QCheckBox(i18n.text("See refusals"))
         for box in (self.confirm, self.strict, self.rejected):
             row.addWidget(box)
             box.toggled.connect(self.refresh)
@@ -235,16 +275,16 @@ class WitnessDialog(QDialog):
         layout.addWidget(self.status)
         self.grid = table(
             [
-                "Rang",
-                "Distance",
-                "Session",
-                "t₀ relatif (s)",
-                "Axe",
-                "Pic (°/s)",
-                "Écart pic",
-                "Écart durée",
-                "Écart gaz",
-                "Décision",
+                i18n.text("Rank"),
+                i18n.text("Distance"),
+                i18n.text("Session"),
+                i18n.text("Relative t0 (s)"),
+                i18n.text("Axis"),
+                i18n.text("Peak (°/s)"),
+                i18n.text("Peak deviation", context="witnesses"),
+                i18n.text("Duration difference"),
+                i18n.text("Throttle gap"),
+                i18n.text("Decision"),
             ]
         )
         self.grid.currentCellChanged.connect(self.select)
@@ -252,20 +292,20 @@ class WitnessDialog(QDialog):
         self.detail = label()
         layout.addWidget(self.detail)
         row = QHBoxLayout()
-        self.open_button = QPushButton("Ouvrir dans Courbes")
+        self.open_button = QPushButton(i18n.text("Open in Curves"))
         self.open_button.clicked.connect(self.open_stop)
-        self.explain = QPushButton("Détail du classement…")
+        self.explain = QPushButton(i18n.text("Details of the ranking..."))
         self.explain.clicked.connect(self.show_distance)
         row.addWidget(self.explain)
-        self.exclude = QPushButton("Écarter la paire")
+        self.exclude = QPushButton(i18n.text("Spread Pair"))
         self.exclude.clicked.connect(self.toggle_pair)
         row.addWidget(self.exclude)
-        self.compare_button = QPushButton("Comparer A/B…")
+        self.compare_button = QPushButton(i18n.text("Compare A/B..."))
         self.compare_button.clicked.connect(self.compare_selected)
         row.addWidget(self.compare_button)
-        self.settings = QPushButton("Différences de réglages…")
+        self.settings = QPushButton(i18n.text("Differences in settings..."))
         self.settings.clicked.connect(self.show_settings)
-        close = QPushButton("Fermer")
+        close = QPushButton(i18n.text("Close"))
         close.clicked.connect(self.reject)
         row.addWidget(self.settings)
         row.addStretch()
@@ -319,9 +359,15 @@ class WitnessDialog(QDialog):
                 for s in stops:
                     t = (s.identity.at_us - self.session["first_us"]) / 1e6
                     self.origins.addItem(
-                        f"Arrêt A · {t:.6f} s · {s.identity.direction * s.peak:+.0f} °/s · {s.duration_ms:.2f} ms"
-                        + (" · pic plafonné" if s.plateau else "")
-                        + (" · exclu" if s.blocked else ""),
+                        (
+                            i18n.text("Stop A · {0} s · {1} °/s · {2} ms").format(
+                                f"{t:.6f}",
+                                f"{s.identity.direction * s.peak:+.0f}",
+                                f"{s.duration_ms:.2f}",
+                            )
+                        )
+                        + (i18n.text(" · capped peak") if s.plateau else "")
+                        + (i18n.text(" · excluded") if s.blocked else ""),
                         s,
                     )
         self.pools[key] = pool
@@ -344,7 +390,7 @@ class WitnessDialog(QDialog):
         self.rows = []
         self.select(-1)
         if self.worker:
-            self.status.setText("Lecture des consignes et des gaz…")
+            self.status.setText(i18n.text("Reading setpoint and throttle..."))
             return
         pools = [
             self.pools[source(s)]
@@ -371,19 +417,30 @@ class WitnessDialog(QDialog):
                 None,
             )
         if origin is None:
-            self.status.setText("Arrêt source indisponible. " + " · ".join(notes))
+            self.status.setText(
+                i18n.text("Source stop unavailable. ") + " · ".join(notes)
+            )
             return
         if origin.gas_mean is not None:
             notes.insert(
                 0,
-                f"Source · gaz {REGIMES[origin.gas_state]} · moyenne sur 150 ms {origin.gas_mean:.2f} %",
+                (
+                    i18n.text("Source · throttle {0} · average on 150 ms {1} %").format(
+                        f"{REGIMES[origin.gas_state]}", f"{origin.gas_mean:.2f}"
+                    )
+                ),
             )
         else:
-            notes.insert(0, "Source · gaz inconnus ou historique incomplet")
+            notes.insert(
+                0,
+                i18n.text("Source · unknown or incomplete historical throttle"),
+            )
         try:
             flights = live_flights(self.cache, self.selected_sessions())
         except (sqlite3.Error, OSError, ValueError) as exc:
-            self.status.setText(f"Profils indisponibles · {exc}")
+            self.status.setText(
+                i18n.text("Profiles not available · {0}").format(f"{exc}")
+            )
             return
         uid = flights[0].uid
         ambiguous = not uid and len({f.uid for f in flights if f.uid}) > 1
@@ -392,7 +449,9 @@ class WitnessDialog(QDialog):
         for f in flights[1:]:
             if (uid and f.uid and uid != f.uid) or (ambiguous and f.uid):
                 notes.append(
-                    f"{f.log['file']} · profils distincts, vérifier les associations"
+                    i18n.text("{0} · separate profiles, check associations").format(
+                        f"{f.log['file']}"
+                    )
                 )
             elif uid and uid == f.uid:
                 confirmed.add(f.key)
@@ -402,14 +461,18 @@ class WitnessDialog(QDialog):
                     confirmed.add(f.key)
         self.confirm.setEnabled(unknown)
         if uid:
-            notes.append(f"Profil source · {uid[:8]} · reconnaissance par identifiant")
+            notes.append(
+                i18n.text("Source profile · {0} · ID recognition").format(f"{uid[:8]}")
+            )
         if self.ranges and origin.blocked:
-            notes.append("Arrêt source exclu")
+            notes.append(i18n.text("Excluded source stop"))
         self.origin = origin
         try:
             excluded = pair_exclusions(self.cache, origin)
         except (sqlite3.Error, OSError) as exc:
-            self.status.setText(f"Exclusions indisponibles · {exc}")
+            self.status.setText(
+                i18n.text("Exclusions not available · {0}").format(f"{exc}")
+            )
             return
         self.ranking = rank(
             origin,
@@ -428,13 +491,26 @@ class WitnessDialog(QDialog):
         )
         limits = [n / 2 if self.strict.isChecked() else n for n in LIMITS]
         mode = (
-            "Refus par session"
+            i18n.text("Refusal per session")
             if self.rejected.isChecked()
-            else f"Distance croissante · lignes affichées {len(self.rows)}"
+            else (
+                i18n.text("Increasing distance · lines displayed {0}").format(
+                    f"{len(self.rows)}"
+                )
+            )
         )
-        text = f"{valid} / {total} admissibles · {mode} · seuils {limits[0]:g} %, {limits[1]:g} ms, {limits[2]:g} points"
+        text = i18n.text(
+            "{0} / {1} eligible · {2} · thresholds {3} %, {4} ms, {5} points"
+        ).format(
+            f"{valid}",
+            f"{total}",
+            f"{mode}",
+            f"{limits[0]:g}",
+            f"{limits[1]:g}",
+            f"{limits[2]:g}",
+        )
         if not valid:
-            text = "Aucun témoin admissible · " + text
+            text = i18n.text("No eligible reference · ") + text
         if counts:
             notes.append(" · ".join(f"{REASONS[k]} ({n})" for k, n in counts.items()))
         self.status.setText("\n".join([text, *notes]))
@@ -443,11 +519,11 @@ class WitnessDialog(QDialog):
             b = c.candidate
             s = self.pools[b.source].session
             verdict = (
-                "Refus"
+                i18n.text("Refusal")
                 if not c.eligible
-                else "À vérifier"
+                else i18n.text("To be checked")
                 if origin.plateau or b.plateau
-                else "Candidat"
+                else i18n.text("Candidate")
             )
             lines.append(
                 [
@@ -485,29 +561,39 @@ class WitnessDialog(QDialog):
             return
         c = self.rows[row]
         self.exclude.setText(
-            "Réintégrer la paire"
+            i18n.text("Reintegrate pair")
             if "pair_excluded" in c.refusals
-            else "Écarter la paire"
+            else i18n.text("Spread Pair")
         )
         self.compare_button.setText(
-            "Comparer A/B…" if c.eligible else "Comparer manuellement…"
+            i18n.text("Compare A/B...")
+            if c.eligible
+            else i18n.text("Compare manually...")
         )
         b = c.candidate
         s = self.pools[b.source].session
         gas = "?" if b.gas_mean is None else f"{b.gas_mean:.2f} %"
         lines = [
             title(s),
-            f"Retour {b.duration_ms:.3f} ms · gaz {REGIMES[b.gas_state]} · moyenne {gas} · profil PID non confirmé",
+            (
+                i18n.text(
+                    "Return {0} ms · throttle {1} · mean {2} · PID profile not confirmed"
+                ).format(f"{b.duration_ms:.3f}", f"{REGIMES[b.gas_state]}", f"{gas}")
+            ),
         ]
         if self.event.plateau or b.plateau:
-            lines.append("Pic plafonné · la durée du retour est ambiguë.")
+            lines.append(i18n.text("Capped peak · return time is ambiguous."))
         if c.eligible:
             parts = self.ranking.visible[row].components
             context = []
             for p in parts[-2:]:
                 a_value = getattr(self.origin.inputs, p.key)
                 b_value = getattr(b.inputs, p.key)
-                unknown = "inconnue" if p.key == "cell_v" else "inconnu"
+                unknown = (
+                    i18n.text("unknown", context="cell_voltage")
+                    if p.key == "cell_v"
+                    else i18n.text("unknown")
+                )
                 value = " → ".join(
                     f"{v:.2f} {p.unit}" if v is not None else unknown
                     for v in (a_value, b_value)
@@ -516,7 +602,7 @@ class WitnessDialog(QDialog):
                     value = unknown
                 context.append(
                     f"{CRITERIA[p.key]} {value}"
-                    + (" (hors calcul)" if not p.used else "")
+                    + (i18n.text(" (excluded)") if not p.used else "")
                 )
             lines.append(" · ".join(context))
         if c.refusals:
@@ -542,7 +628,7 @@ class WitnessDialog(QDialog):
         try:
             exclude_pair(self.cache, self.origin, c.candidate, c.eligible)
         except (sqlite3.Error, OSError, ValueError) as exc:
-            self.status.setText(f"Enregistrement impossible · {exc}")
+            self.status.setText(i18n.text("Unable to register · {0}").format(f"{exc}"))
             return
         self.pairs_changed.emit()
         self.refresh()
@@ -557,7 +643,7 @@ class WitnessDialog(QDialog):
     def show_settings(self):
         b = self.rows[self.grid.currentRow()].candidate
         if b.source == source(self.session):
-            self.status.setText("Même session · les réglages enregistrés sont communs.")
+            self.status.setText(i18n.text("Same session · Saved settings are common."))
             return
         try:
             flights = live_flights(

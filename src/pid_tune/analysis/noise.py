@@ -6,6 +6,8 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from pid_tune import i18n
+
 
 @dataclass(frozen=True)
 class Noise:
@@ -28,11 +30,15 @@ class Noise:
     def band(self, low: float, high: float) -> np.ndarray:
         """Mean square per window, integrating bins by their center frequency."""
         if not 0 <= low < high <= self.rate / 2:
-            raise ValueError(f"Bande hors limites · Nyquist {self.rate / 2:.2f} Hz")
+            raise ValueError(
+                i18n.text("Off-limit band · Nyquist {0} Hz").format(
+                    f"{self.rate / 2:.2f}"
+                )
+            )
         left = self.frequency.searchsorted(low)
         right = self.frequency.searchsorted(high, side="right")
         if left == right:
-            raise ValueError("Aucune fréquence dans cette bande")
+            raise ValueError(i18n.text("No frequency in this band"))
         return self.psd[:, left:right].sum(axis=1) * self.resolution
 
     def local(self, frames: int, low: float, high: float) -> np.ndarray:
@@ -57,13 +63,13 @@ def spectra(
     """Ranges are ordered, disjoint, half-open. Anchor hops at each segment start."""
     stop = len(time) if stop is None else stop
     if not np.isfinite(rate) or not 32 <= rate <= 100000:
-        raise ValueError("Cadence spectrale invalide")
+        raise ValueError(i18n.text("Invalid spectral sample rate"))
     if (
         time.ndim != 1
         or time.shape != values.shape
         or not 0 <= first <= stop <= len(time)
     ):
-        raise ValueError("Sélection spectrale invalide")
+        raise ValueError(i18n.text("Invalid spectral selection"))
     hop = round(rate / 8)
     size = 2 * hop
     freq = np.fft.rfftfreq(size, 1 / rate)
@@ -78,7 +84,7 @@ def spectra(
     previous = 0
     for segment, (a, b) in enumerate(ranges):
         if not previous <= a <= b <= len(time):
-            raise ValueError("Segments spectraux invalides")
+            raise ValueError(i18n.text("Invalid spectral segments"))
         previous = b
         left = a + max(0, (first - a + hop - 1) // hop) * hop
         block = range(left, min(b, stop) - size + 1, hop)
@@ -139,14 +145,14 @@ def segments(session: dict) -> list[tuple[int, int]]:
 
 def analyze(data, name: str, first: int, stop: int, cancelled=lambda: False) -> Noise:
     if name not in data.values:
-        raise ValueError("Signal absent de cette session")
+        raise ValueError(i18n.text("Signal missing from this session"))
     s = data.session
     if (
         not data.by_time
         or not s["capabilities"]["clock_valid"]
         or not s.get("measured_hz")
     ):
-        raise ValueError("Horloge ou cadence indisponible")
+        raise ValueError(i18n.text("Clock or sample rate unavailable"))
     return spectra(
         data.time,
         data.values[name],

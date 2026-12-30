@@ -2,6 +2,8 @@
 
 from dataclasses import dataclass
 
+from pid_tune import i18n
+
 from ..advisor.advanced import KEYS as ADVANCED
 from ..advisor.gains import KEYS
 from ..advisor.rules import parameter
@@ -14,24 +16,32 @@ from .guided_advisor import name
 
 GAINS = {
     "P": (
-        "Réactivité",
-        "P corrige immédiatement l’écart entre le mouvement demandé et le mouvement mesuré.",
+        i18n.text("Responsiveness"),
+        i18n.text(
+            "P immediately corrects the difference between the requested movement and the measured movement."
+        ),
     ),
     "I": (
-        "Maintien",
-        "I compense les erreurs qui persistent, par exemple sous l’effet du vent.",
+        i18n.text("Attitude hold"),
+        i18n.text(
+            "I compensates for errors that persist, for example under the influence of wind."
+        ),
     ),
     "D": (
-        "Amortissement",
-        "D freine les changements rapides de rotation. Il peut aussi amplifier le bruit moteur.",
+        i18n.text("Damping"),
+        i18n.text(
+            "D inhibits rapid rotation changes. It can also amplify motor noise."
+        ),
     ),
     "D Max": (
-        "Amortissement dynamique",
-        "Ce réglage limite la hausse du gain D pendant les mouvements rapides.",
+        i18n.text("Dynamic damping"),
+        i18n.text("This setting limits the increase in D gain during fast movements."),
     ),
     "Feedforward": (
-        "Anticipation",
-        "Le drone réagit au mouvement des manches avant que l’erreur de suivi augmente.",
+        i18n.text("Feedforward"),
+        i18n.text(
+            "Feedforward responds to stick input before a tracking error develops."
+        ),
     ),
 }
 ROUTES = {
@@ -45,16 +55,28 @@ ROUTES = {
     "yaw.feel": (2, "rates"),
 }
 ROLES = {
-    "rpm": "Le filtre RPM suit les fréquences de rotation des moteurs et leurs harmoniques.",
-    "dyn_notch": "Ce filtre suit les pics de vibration qui se déplacent dans le spectre.",
-    "tpa": "Le TPA réduit certains gains lorsque les gaz dépassent le seuil configuré.",
-    "low_tpa": "Ce réglage module les gains à bas régime.",
-    "gravity": "Anti-Gravity aide à maintenir l’attitude lors des variations de gaz.",
-    "relax": "Ce mode limite l’accumulation du terme I pendant les mouvements rapides.",
-    "idle": "Le ralenti dynamique vise un régime minimal lorsque vous coupez les gaz.",
-    "radio": "Le lissage atténue les à-coups de la commande radio.",
-    "motor_output_limit": "Cette limite fixe la sortie maximale des moteurs.",
-    "rates": "Cette valeur règle la réponse aux manches selon le modèle de courbe radio choisi.",
+    "rpm": i18n.text(
+        "The RPM filter tracks motor rotation frequencies and their harmonics."
+    ),
+    "dyn_notch": i18n.text(
+        "This filter follows the vibration peaks that move in the spectrum."
+    ),
+    "tpa": i18n.text(
+        "TPA reduces some gains when the throttle exceeds the set threshold."
+    ),
+    "low_tpa": i18n.text("This setting adjusts gains at low throttle."),
+    "gravity": i18n.text(
+        "Anti-Gravity helps maintain attitude during throttle variations."
+    ),
+    "relax": i18n.text(
+        "This mode limits the accumulation of term I during rapid movements."
+    ),
+    "idle": i18n.text("Dynamic idle maintains a minimum motor speed at low throttle."),
+    "radio": i18n.text("RC smoothing reduces abrupt changes in stick commands."),
+    "motor_output_limit": i18n.text("This limit sets the maximum motor output."),
+    "rates": i18n.text(
+        "Rates define how stick movements translate into commanded rotation rates."
+    ),
 }
 
 
@@ -66,13 +88,13 @@ class Row:
     role: str
     why: str
     tip: str
-    decision: str = "Sans cible"
+    decision: str = i18n.text("No target")
     target: str = "—"
     blockers: tuple[str, ...] = ()
 
     @property
     def exploratory(self):
-        return self.decision == "Confiance faible"
+        return self.decision == i18n.text("Low confidence")
 
     @property
     def tone(self):
@@ -80,7 +102,11 @@ class Row:
             return "warn"
         if self.target != "—":
             return "good"
-        return "warn" if self.decision in ("À vérifier", "Bloqué") else "neutral"
+        return (
+            "warn"
+            if self.decision in (i18n.text("To be checked"), i18n.text("Blocked"))
+            else "neutral"
+        )
 
 
 def value(p):
@@ -142,37 +168,46 @@ def gains(session, plan, axis):
         r = rows.get(key, {})
         reason = r.get("reason")
         _, role = GAINS[key]
-        why = REASONS.get(reason, "Analyse indisponible") + "."
-        decision = "Sans cible"
+        why = REASONS.get(reason, i18n.text("Analysis not available")) + "."
+        decision = i18n.text("No target")
         target = "—"
         tip = GUIDE[key]
         if proposal := qualified(p, axis, r):
             low, high, trial = (proposal[k] for k in ("lower", "upper", "first_trial"))
-            target = str(low) if low == high else f"{low} à {high}"
-            decision = "À tester"
-            why = f"Plage validée dans ce contexte. Premier essai à {trial} ({trial - p.value:+d})."
+            target = (
+                str(low)
+                if low == high
+                else (i18n.text("{0} to {1}").format(f"{low}", f"{high}"))
+            )
+            decision = i18n.text("To be tested")
+            why = i18n.text(
+                "Validated in this context. First try at {0} ({1})."
+            ).format(f"{trial}", f"{trial - p.value:+d}")
             tip = (
-                "Modifiez uniquement ce gain puis comparez deux vols similaires. " + tip
+                i18n.text("Change only this gain and compare two similar flights. ")
+                + tip
             )
         elif value(p) == "—":
-            decision = "Indisponible"
-            why = "La valeur du journal est absente ou invalide."
+            decision = i18n.text("Not available")
+            why = i18n.text("The logged value is missing or invalid.")
         elif reason == "blocked":
-            decision = "Bloqué"
+            decision = i18n.text("Blocked")
             why = (
-                "Contrôles prioritaires — "
+                i18n.text("Priority checks — ")
                 + ", ".join(name(k) for k in r["blocked_by"])
                 + "."
             )
-            tip = "Examinez ces contrôles avant de modifier le gain. " + tip
+            tip = i18n.text("Review these controls before changing the gain. ") + tip
         elif reason == "qualified":
-            why = (
-                "La proposition ne correspond pas à la valeur enregistrée ou à cet axe."
+            why = i18n.text(
+                "The proposal does not correspond to the recorded value or to this axis."
             )
         elif reason == "inactive":
-            decision = "Inactif"
+            decision = i18n.text("Inactive")
         elif reason == "no_calibration":
-            why = "Les mesures ne suffisent pas à valider une variation chiffrée pour ce gain."
+            why = i18n.text(
+                "Measurements are not sufficient to validate a numerical variation for this gain."
+            )
         blockers = tuple(r["blocked_by"]) if reason == "blocked" else ()
         if (
             reason in ("blocked", "missing_guard", "no_calibration")
@@ -180,19 +215,27 @@ def gains(session, plan, axis):
             and p.state == "present"
             and (h := low_trial(r, p.key, p.value, [axis]))
         ):
-            decision = "Confiance faible"
+            decision = i18n.text("Low confidence")
             target = str(h["value"])
             e = h["evidence"]
             if key == "P":
-                why = f"Rebond observé ({e['rebound']:.1f} °/s). Réduire P peut limiter le rebond, au prix d’un suivi moins vif."
+                why = i18n.text(
+                    "Rebound observed ({0} °/s). Lower P may reduce rebound but make tracking less responsive."
+                ).format(f"{e['rebound']:.1f}")
             elif key == "I":
-                why = f"Variation de I lors des reprises de gaz (indicateur I · {e['i_delta']:.1f}). Réduire I peut limiter son accumulation et affaiblir le maintien."
+                why = i18n.text(
+                    "I-term change during throttle increases ({0}). Lower I may reduce buildup but weaken attitude hold."
+                ).format(f"{e['i_delta']:.1f}")
             else:
-                why = f"Vibrations et puissance D mesurée ({e['d_power']:.2g}). Réduire D peut diminuer le bruit mais augmenter les rebonds."
-            why += f" Pas exploratoire de {h['delta']:+d}, sans calibration."
+                why = i18n.text(
+                    "Vibration and D-term power ({0}). Lower D may reduce noise but increase rebound."
+                ).format(f"{e['d_power']:.2g}")
+            why += i18n.text(" Exploratory step of {0}, without calibration.").format(
+                f"{h['delta']:+d}"
+            )
             if blockers:
                 tip = (
-                    "Avant tout essai, vérifier "
+                    i18n.text("Before testing, check ")
                     + ", ".join(name(k) for k in blockers)
                     + ". "
                     + GUIDE[key]
@@ -212,27 +255,35 @@ def filters(session, plan, axis):
     for key, label in LABELS.items():
         stage = stages.get(key)
         reason = reports.get(key, {}).get("reason")
-        signal = "du gyroscope" if key.startswith("gyro") else "du terme D"
+        signal = i18n.text("gyro") if key.startswith("gyro") else i18n.text("D-term")
         role = ROLES.get(
             key,
-            f"Ce filtre réduit le bruit {signal}. Une coupure plus basse peut ajouter du retard.",
+            (
+                i18n.text(
+                    "This filter reduces {0} noise. A lower cutoff can add delay."
+                ).format(f"{signal}")
+            ),
         )
-        tip = "Comparez le bruit et le retard sur deux vols similaires avant de changer le filtrage."
+        tip = i18n.text(
+            "Compare noise and delay on two similar flights before changing filtering."
+        )
         current = stage.setting if stage else "—"
         target = "—"
-        decision = "Sans cible"
-        why = TEXT.get(reason, "Analyse indisponible") + "."
+        decision = i18n.text("No target")
+        why = TEXT.get(reason, i18n.text("Analysis not available")) + "."
         if not stage or stage.enabled is None:
-            decision = "Indisponible"
-            why = "La configuration de ce filtre ne peut pas être déterminée."
+            decision = i18n.text("Not available")
+            why = i18n.text("The configuration of this filter cannot be determined.")
         elif not stage.enabled:
-            current = "Désactivé"
-            decision = "Inactif"
-            why = "Ce filtre est désactivé sur le vol sélectionné."
+            current = i18n.text("Off")
+            decision = i18n.text("Inactive")
+            why = i18n.text("This filter is disabled on the selected flight.")
         elif reason == "inspect":
-            decision = "À vérifier"
-            why = "Une piste de vibration a été détectée. Elle ne permet pas de choisir une nouvelle fréquence."
-            tip = "Comparez les pics de vibration aux régimes des moteurs sur plusieurs plages de gaz."
+            decision = i18n.text("To be checked")
+            why = i18n.text("A vibration peak alone cannot determine a new cutoff.")
+            tip = i18n.text(
+                "Compare vibration peaks to motor speeds over several throttle ranges."
+            )
         elif reason == "qualified" and stage.modeled:
             report = reports[key]
             param = parameter(session["parameters"], stage.sources[0])
@@ -247,13 +298,23 @@ def filters(session, plan, axis):
                 low, high, trial = (
                     proposal[k] for k in ("lower", "upper", "first_trial")
                 )
-                target = (str(low) if low == high else f"{low} à {high}") + " Hz"
-                decision = "À tester"
-                why = f"Plage commune aux trois axes. Premier essai à {trial} Hz ({trial - stage.cutoff:+d} Hz)."
-                tip = "Comparez le bruit D, le suivi et la marge moteur sur les trois axes."
+                target = (
+                    str(low)
+                    if low == high
+                    else (i18n.text("{0} to {1}").format(f"{low}", f"{high}"))
+                ) + " Hz"
+                decision = i18n.text("To be tested")
+                why = i18n.text(
+                    "Range common to all three axes. {0} Hz ({1} Hz)."
+                ).format(f"{trial}", f"{trial - stage.cutoff:+d}")
+                tip = i18n.text(
+                    "Compare D-term noise, tracking and motor margin on all three axes."
+                )
         elif reason == "simulation_only":
-            decision = "Simulation"
-            why = "La simulation estime l’effet d’une coupure. Elle ne valide aucune fréquence à essayer."
+            decision = i18n.text("Simulation")
+            why = i18n.text(
+                "The simulation estimates how the cutoff affects filtering. It cannot validate a new cutoff on its own."
+            )
         if (
             stage
             and stage.modeled
@@ -265,13 +326,25 @@ def filters(session, plan, axis):
             )
         ):
             target = f"{h['value']} Hz"
-            decision = "Confiance faible"
+            decision = i18n.text("Low confidence")
             e = h["evidence"]
-            axis_name = {"roll": "roulis", "pitch": "tangage", "yaw": "lacet"}[
-                e["axis"]
-            ]
-            why = f"Pic à {e['frequency_hz']:.0f} Hz en {axis_name}. Coupure commune {h['delta']:+d} Hz. Simulation à ce pic · {e['attenuation_db']:.2f} dB d’atténuation en plus, avec {e['delay_ms']:.3f} ms de retard supplémentaire à 0 Hz."
-            tip = "Vérifiez la mécanique, le filtre RPM et la marge moteur. Comparez ensuite le bruit D et le suivi sur les trois axes."
+            axis_name = {
+                "roll": i18n.text("roll"),
+                "pitch": i18n.text("pitch"),
+                "yaw": i18n.text("yaw"),
+            }[e["axis"]]
+            why = i18n.text(
+                "Peak at {0} Hz in {1}. Shared cutoff {2} Hz. Simulation at this peak · {3} dB in addition, with {4} ms of additional delay at 0 Hz."
+            ).format(
+                f"{e['frequency_hz']:.0f}",
+                f"{axis_name}",
+                f"{h['delta']:+d}",
+                f"{e['attenuation_db']:.2f}",
+                f"{e['delay_ms']:.3f}",
+            )
+            tip = i18n.text(
+                "Check the mechanics, the RPM filter and the motor margin. Then compare the D-term noise and the tracking on the three axes."
+            )
         yield Row(key, label, current, role, why, tip, decision, target)
 
 
@@ -284,7 +357,7 @@ def advanced(session, plan, axis):
     params = session.get("parameters", {})
     for key, label in {
         **FAMILY,
-        "motor_output_limit": "Limite moteur",
+        "motor_output_limit": i18n.text("Motor limit"),
         "rates": "Rates",
     }.items():
         source = (
@@ -298,40 +371,52 @@ def advanced(session, plan, axis):
         current = value(p)
         r = reports.get(key, {})
         reason = r.get("reason")
-        why = STATUS.get(reason, "Valeur du journal sans recommandation chiffrée") + "."
-        decision = "Sans cible"
+        why = (
+            STATUS.get(
+                reason,
+                i18n.text("Value of log without numerical recommendation"),
+            )
+            + "."
+        )
+        decision = i18n.text("No target")
         if current == "—":
-            decision = "Indisponible"
-            why = "La valeur du journal est absente ou invalide."
+            decision = i18n.text("Not available")
+            why = i18n.text("The logged value is missing or invalid.")
         else:
             if key == "idle":
-                current = f"{p.value * 100} tr/min"
+                current = i18n.text("{0} rpm").format(f"{p.value * 100}")
             elif key == "radio" and p.value in (0, 1):
-                current = "Activé" if p.value else "Désactivé"
+                current = i18n.text("Enabled") if p.value else i18n.text("Off")
             elif key == "relax":
                 current = {
-                    0: "Désactivé",
-                    1: "Roulis et tangage",
-                    2: "Trois axes",
+                    0: i18n.text("Off"),
+                    1: i18n.text("Roll and pitch"),
+                    2: i18n.text("Three axes"),
                     3: "RP incr.",
                     4: "RPY incr.",
                 }.get(p.value, current)
             elif key in ("tpa", "low_tpa", "motor_output_limit"):
                 current += " %"
                 if "threshold_percent" in r:
-                    why = f"Seuil de gaz à {r['threshold_percent']:g} %. " + why
+                    why = (
+                        i18n.text("Throttle threshold at {0} %. ").format(
+                            f"{r['threshold_percent']:g}"
+                        )
+                    ) + why
             if reason == "inspect":
-                decision = "À vérifier"
+                decision = i18n.text("To be checked")
                 why = why.replace(
-                    "À examiner.",
-                    "Les mesures seules ne déterminent pas une nouvelle valeur.",
+                    i18n.text("To be considered."),
+                    i18n.text("Measurements alone do not determine a new value."),
                 )
             elif reason in ("disabled", "smoothing_off") or p.state == "disabled":
-                decision = "Inactif"
+                decision = i18n.text("Inactive")
         tip = NOTES.get(
             key,
-            "Comparez la marge moteur à gaz bas."
+            i18n.text("Compare the low throttle motor margin.")
             if key == "motor_output_limit"
-            else "Comparez la consigne au mouvement mesuré et au ressenti recherché.",
+            else i18n.text(
+                "Compare the set to the measured motion and the desired feel."
+            ),
         )
         yield Row(key, label, current, ROLES[key], why, tip, decision)

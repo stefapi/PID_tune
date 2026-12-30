@@ -17,12 +17,14 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from pid_tune import i18n
+
 from ..analysis.noise import Noise
 from ..analysis.regimes import Conditions, Map, persistent_peaks, regime_map
 from .response import label
 from .spectral_colors import FLOOR, db, spectral_palette
 
-UNITS = {"gas": "%", "rpm": "tr/min", "electrical": "eRPM"}
+UNITS = {"gas": "%", "rpm": i18n.text("rpm"), "electrical": "eRPM"}
 COLORS = ("#ffffff", "#ffcb54", "#ff8ac0")
 
 
@@ -67,7 +69,9 @@ class RegimeChart(QWidget):
             if g is None:
                 p.setPen(QColor("#c1cee1"))
                 p.drawText(
-                    self.rect(), Qt.AlignmentFlag.AlignCenter, "Carte indisponible"
+                    self.rect(),
+                    Qt.AlignmentFlag.AlignCenter,
+                    i18n.text("Heatmap unavailable"),
                 )
                 return
             rect = self.area()
@@ -150,10 +154,12 @@ class RegimeDialog(QDialog):
         unit,
         local,
         *,
-        origin="journal",
+        origin=None,
     ):
+        if origin is None:
+            origin = i18n.text("log")
         super().__init__(parent)
-        self.setWindowTitle("Gaz, régimes moteur et pics persistants")
+        self.setWindowTitle(i18n.text("Throttle, motor speeds and persistent peaks"))
         self.resize(990, 720)
         self.n = n
         self.source = source
@@ -162,30 +168,49 @@ class RegimeDialog(QDialog):
         layout = QVBoxLayout(self)
         heading = label()
         heading.setText(
-            f"{name} · {len(n.starts)} fenêtres · Δf {n.resolution:.3f} Hz · Nyquist {n.rate / 2:.2f} Hz · dB réf. 1 {self.unit}"
+            i18n.text(
+                "{0} · {1} windows Δf {2} Hz · Nyquist {3} Hz · dB ref. 1 {4}"
+            ).format(
+                f"{name}",
+                f"{len(n.starts)}",
+                f"{n.resolution:.3f}",
+                f"{n.rate / 2:.2f}",
+                f"{self.unit}",
+            )
         )
         layout.addWidget(heading)
         top = QHBoxLayout()
         self.mode = QComboBox()
         for title, mode in [
-            ("Gaz du mélangeur", "gas"),
-            ("Régime mécanique", "rpm"),
-            ("Télémétrie électrique", "electrical"),
+            (i18n.text("Mixer throttle"), "gas"),
+            (i18n.text("Mechanical speed"), "rpm"),
+            (i18n.text("Electrical telemetry"), "electrical"),
         ]:
             self.mode.addItem(title, mode)
         top.addWidget(self.mode)
         self.motor = QComboBox()
         for key in source.electrical:
-            self.motor.addItem(f"Moteur {int(key[5:-1]) + 1} · {key}", key)
+            self.motor.addItem(
+                (
+                    i18n.text("Motor {0} · {1}").format(
+                        f"{int(key[5:-1]) + 1}", f"{key}"
+                    )
+                ),
+                key,
+            )
         top.addWidget(self.motor, 1)
         top.addWidget(
-            QLabel(f"Pôles · {origin}" if source.poles else "Pôles temporaires")
+            QLabel(
+                (i18n.text("Poles · {0}").format(f"{origin}"))
+                if source.poles
+                else i18n.text("Temporary poles")
+            )
         )
         self.poles = QSpinBox()
         self.poles.setRange(0, 254)
         self.poles.setSingleStep(2)
         self.poles.setKeyboardTracking(False)
-        self.poles.setSpecialValueText("Inconnus")
+        self.poles.setSpecialValueText(i18n.text("Unknown", context="regimes"))
         self.poles.setValue(source.poles or local or 0)
         self.poles.setEnabled(source.poles is None and bool(source.electrical))
         top.addWidget(self.poles)
@@ -200,14 +225,14 @@ class RegimeDialog(QDialog):
         self.table = QTableWidget(0, 8)
         self.table.setHorizontalHeaderLabels(
             [
-                "Pic candidat",
-                "Fréquence (Hz)",
-                "Classes",
-                "Régime / gaz",
-                "Largeur (Hz)",
+                i18n.text("Candidate peak"),
+                i18n.text("Frequency (Hz)"),
+                i18n.text("Classes"),
+                i18n.text("Speed/throttle"),
+                i18n.text("Width (Hz)"),
                 f"Ampl. ({unit})",
                 "PSD (dB)",
-                "Relief (dB)",
+                i18n.text("Prominence (dB)"),
             ]
         )
         self.table.verticalHeader().hide()
@@ -224,14 +249,14 @@ class RegimeDialog(QDialog):
         layout.addWidget(self.cell)
         bottom = QHBoxLayout()
         self.window_box = QSpinBox()
-        self.window_box.setPrefix("Source ")
+        self.window_box.setPrefix(i18n.text("Source "))
         bottom.addWidget(self.window_box)
         self.frames = QLabel()
         bottom.addWidget(self.frames, 1)
-        self.open_button = QPushButton("Ouvrir dans Courbes")
+        self.open_button = QPushButton(i18n.text("Open in Curves"))
         self.open_button.clicked.connect(self.jump)
         bottom.addWidget(self.open_button)
-        close = QPushButton("Fermer")
+        close = QPushButton(i18n.text("Close"))
         close.clicked.connect(self.reject)
         bottom.addWidget(close)
         layout.addLayout(bottom)
@@ -273,19 +298,23 @@ class RegimeDialog(QDialog):
         self.open_button.setEnabled(False)
         note = self.source.reason
         if motor and not valid:
-            note = "Aucune fenêtre eRPM valide pour ce moteur."
+            note = i18n.text("There is no valid ERPM window for this motor.")
         elif valid:
             note = "eRPM = champ × 100 · "
             note += (
-                f"tr/min = eRPM ÷ {poles // 2} paires de pôles."
+                (i18n.text("RPM = eRPM ÷ {0} pole pairs.").format(f"{poles // 2}"))
                 if poles
-                else "Indiquer un nombre pair de pôles pour les tr/min et harmoniques."
+                else i18n.text(
+                    "Indicate an even number of poles for rpm and harmonics."
+                )
             )
         if self.source.throttle is None:
-            note += " Gaz du mélangeur absents."
+            note += i18n.text(" Mixer throttle unavailable.")
         self.info.setText(note)
         self.info.setToolTip(
-            "Fenêtres entières requises. Gaz entre 0 et 100 %, eRPM strictement positifs et au plus 1 200 000. Les fenêtres successives se recouvrent de moitié."
+            i18n.text(
+                "Whole windows required. Throttle between 0 and 100%, eRPM strictly positive and at most 1,200,000. Adjacent windows overlap by 50%."
+            )
         )
         try:
             g = regime_map(self.n, self.source, self.mode.currentData(), motor, poles)
@@ -296,7 +325,9 @@ class RegimeDialog(QDialog):
         self.grid = g
         self.chart.display(g)
         self.info.setText(
-            f"{sum(map(len, g.members))} / {len(self.n.starts)} fenêtres retenues · gris sans données. {note}"
+            i18n.text("{0} / {1} windows retained · grey without data. {2}").format(
+                f"{sum(map(len, g.members))}", f"{len(self.n.starts)}", f"{note}"
+            )
         )
         harmonics = "&nbsp;&nbsp;&nbsp;".join(
             f'<span style="color:{color}">H{i} · ×{i}</span>'
@@ -304,16 +335,18 @@ class RegimeDialog(QDialog):
             if np.isfinite(g.harmonic(i, self.n.rate / 2)).any()
         )
         self.legend.setText(
-            harmonics + "   ·   Rotation mesurée par classe"
+            harmonics + i18n.text("   · Rotation measured by class")
             if harmonics
-            else "Pas de superposition mécanique sur cette carte"
+            else i18n.text("No mechanical overlay on this heatmap")
         )
         self.peaks = persistent_peaks(g, self.n.frequency)
         self.table.setRowCount(len(self.peaks))
         for i, p in enumerate(self.peaks):
             freq = self.n.frequency[p.bins]
             values = [
-                f"Proche H{p.rank}" if p.rank else "Fixe",
+                (i18n.text("Near H{0}").format(f"{p.rank}"))
+                if p.rank
+                else i18n.text("Fixed"),
                 f"{freq.min():.1f}–{freq.max():.1f}",
                 f"{len(freq)} / {p.eligible}",
                 f"{g.edges[p.groups[0]]:g}–{g.edges[p.groups[-1] + 1]:g} {UNITS[g.mode]}",
@@ -326,10 +359,14 @@ class RegimeDialog(QDialog):
                 self.table.setItem(i, j, QTableWidgetItem(text))
         self.table.resizeColumnsToContents()
         self.table.setToolTip(
-            "Amplitude crête quadratique par classe. Largeur à mi-puissance, amplitude, densité et relief médians sur les classes détectées. Les bornes de régime peuvent inclure des classes sans détection."
+            i18n.text(
+                "RMS peak amplitude per bin. Half-power width, amplitude, density and prominence are medians across bins with detections. The RPM range may include gaps."
+            )
         )
         self.status.setText(
-            f"{len(self.peaks)} candidats · ≥ 6 dB au-dessus du fond sur au moins 4 classes et 50 % des classes admissibles. Aucune cause mécanique établie."
+            i18n.text(
+                "{0} · ≥ 6 dB above the noise floor in at least 4 bins and 50% of eligible bins. No mechanical cause established."
+            ).format(f"{len(self.peaks)}")
         )
         if self.peaks:
             self.pick_peak(0, 0)
@@ -359,12 +396,20 @@ class RegimeDialog(QDialog):
         self.window_box.setSuffix(f" / {total}")
         self.frames.clear()
         if not total:
-            self.cell.setText(title + " · aucune fenêtre")
+            self.cell.setText(title + i18n.text(" · no window"))
             return
         self.cell.setText(
-            f"{title} · PSD moyenne {g.psd[i, k]:.5g} {self.unit} · {total} fenêtres"
+            (
+                i18n.text("{0} · Mean PSD {1} {2} · {3} windows").format(
+                    f"{title}", f"{g.psd[i, k]:.5g}", f"{self.unit}", f"{total}"
+                )
+            )
             + (
-                f" · rotation {g.rotation[i]:.2f} Hz sur {g.coverage[i]} fenêtres"
+                (
+                    i18n.text(" · rotation {0} Hz on {1} windows").format(
+                        f"{g.rotation[i]:.2f}", f"{g.coverage[i]}"
+                    )
+                )
                 if g.coverage[i]
                 else ""
             )
@@ -377,7 +422,11 @@ class RegimeDialog(QDialog):
             index = self.rows[self.window_box.value() - 1]
             first = self.n.starts[index]
             self.frames.setText(
-                f"{self.n.centers_us[index] / 1e6:.4f} s · trames {first}–{first + self.n.size - 1}"
+                i18n.text("{0} s · Frames {1}–{2}").format(
+                    f"{self.n.centers_us[index] / 1000000.0:.4f}",
+                    f"{first}",
+                    f"{first + self.n.size - 1}",
+                )
             )
 
     def jump(self):

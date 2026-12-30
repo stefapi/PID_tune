@@ -10,53 +10,70 @@ import sys
 from contextlib import closing
 from pathlib import Path
 
+from . import i18n
 from .importer import Library
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(prog="pid-tune", description=__doc__)
+    language = argparse.ArgumentParser(add_help=False)
+    lang_option = language.add_argument(
+        "--lang", choices=tuple(i18n.LANGUAGES), default="en"
+    )
+    i18n.select(language.parse_known_args()[0].lang)
+    lang_option.help = i18n.text("Language")
+    parser = argparse.ArgumentParser(
+        prog="pid-tune",
+        parents=[language],
+        description=i18n.text(__doc__ or ""),
+    )
     parser.add_argument("files", type=Path, nargs="+")
     parser.add_argument(
         "--cache", type=Path, default=Path.home() / ".cache" / "pid-tune-core"
     )
     parser.add_argument(
-        "--decoder", type=Path, help="reference executable (implies --audit)"
+        "--decoder",
+        type=Path,
+        help=i18n.text("reference executable (implies --audit)"),
     )
     parser.add_argument(
         "--progress",
         action="store_true",
-        help="emit one JSON event per import phase on stderr",
+        help=i18n.text("emit one JSON event per import phase on stderr"),
     )
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument(
         "--audit",
         action="store_true",
         default=None,
-        help="compare all I/P frames against blackbox_decode",
+        help=i18n.text("compare all I/P frames against blackbox_decode"),
     )
     mode.add_argument(
         "--quick",
         action="store_false",
         dest="audit",
-        help="compare the first 512 Orangebox frames only",
+        help=i18n.text("compare the first 512 Orangebox frames only"),
     )
     parser.add_argument(
         "--advisor",
         action="store_true",
-        help="include experimental inspection cards for each decoded session",
+        help=i18n.text(
+            "include experimental inspection cards for each decoded session"
+        ),
     )
     parser.add_argument(
         "--yaw-objective",
         choices=("preserve", "progressive", "responsive"),
-        help="optional pilot preference for --advisor",
+        help=i18n.text("optional pilot preference for --advisor"),
     )
     args = parser.parse_args()
     if args.yaw_objective and not args.advisor:
-        parser.error("--yaw-objective requires --advisor")
+        parser.error(i18n.text("--yaw-objective requires --advisor"))
     if args.audit is not None and args.decoder is None:
         binary = shutil.which("blackbox_decode")
         if not binary:
-            parser.error("comparison requires blackbox_decode: pass --decoder PATH")
+            parser.error(
+                i18n.text("comparison requires blackbox_decode: pass --decoder PATH")
+            )
         args.decoder = Path(binary)
     logging.basicConfig(level=logging.ERROR)
 

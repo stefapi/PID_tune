@@ -2,6 +2,8 @@
 
 import numpy as np
 
+from pid_tune import i18n
+
 from ..analysis import diagnostics
 from ..analysis.explorer import catalogue
 from ..analysis.navigation import Selection
@@ -15,7 +17,7 @@ def link(data, axis, a, b, anchor, fields):
     if not names or not any(
         lo <= a <= anchor < b <= hi for lo, hi in data.session["free_flight_ranges"]
     ):
-        raise ValueError("Preuve hors sélection")
+        raise ValueError(i18n.text("Evidence out of selection"))
     return Selection(
         int(data.x[a]),
         int(data.x[b - 1]) + 1,

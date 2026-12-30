@@ -14,6 +14,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from pid_tune import i18n
+
 from ..analysis.diagnostics import filter_tests
 from ..analysis.health import PRIORITIES
 from .advisor import METRICS, RULE_NAMES, reason
@@ -25,60 +27,76 @@ from .stop_plot import StopPlot, number
 from .welcome import paragraph
 
 STATUS = {
-    "recommended": ("À examiner", "warn"),
-    "confirm": ("À confirmer", "warn"),
-    "blocked": ("À revoir ensuite", "warn"),
-    "optional": ("Facultatif", "blue"),
-    "clear": ("Sans écart", "good"),
-    "insufficient": ("Données insuffisantes", "neutral"),
-    "pending": ("En attente", "neutral"),
+    "recommended": (i18n.text("To be considered"), "warn"),
+    "confirm": (i18n.text("To be confirmed"), "warn"),
+    "blocked": (i18n.text("Check prerequisites"), "warn"),
+    "optional": (i18n.text("Optional"), "blue"),
+    "clear": (i18n.text("No issues detected"), "good"),
+    "insufficient": (i18n.text("Insufficient data"), "neutral"),
+    "pending": (i18n.text("Pending"), "neutral"),
 }
 COUNTS = {
-    "rpm_classes": "plages de régime avec une vibration persistante",
-    "complete_stops": "arrêts avec un rebond possible",
-    "bins": "fréquences présentant un écart",
-    "flagged_rises": "reprises déjà repérées avec un terme I mesurable",
+    "rpm_classes": i18n.text("speed ranges with persistent vibration"),
+    "complete_stops": i18n.text("stops with a possible rebound"),
+    "bins": i18n.text("frequencies with a deviation"),
+    "flagged_rises": i18n.text("throttle rises with a measurable I term"),
 }
 ADVICE = {
     "notches.rpm": (
-        "Harmoniques du filtre RPM",
-        "Comparez les pics sur les trois axes et vérifiez le nombre de pôles déclaré.",
-        "Des moteurs tournant à des vitesses proches peuvent produire le même pic.",
+        i18n.text("Harmonics of the RPM filter"),
+        i18n.text(
+            "Compare the peaks on the three axes and check the number of declared poles."
+        ),
+        i18n.text("Motors running at close speeds can produce the same peak."),
     ),
     "motors.low": (
-        "Limite de sortie moteur",
-        "Vérifiez si la commande atteint aussi sa limite pendant d’autres arrêts à gaz bas.",
-        "À gaz coupés, une commande au minimum peut être normale.",
+        i18n.text("Motor output limit"),
+        i18n.text(
+            "Check if the control also reaches its limit during other low throttle stops."
+        ),
+        i18n.text("When throttle is cut off, a minimum control may be normal."),
     ),
     "pid.stop": (
-        "Gain P",
-        "Comparez plusieurs arrêts similaires. Vérifiez la consigne et les limites moteur.",
-        "Un mouvement sur un autre axe peut imiter un rebond. Le gain P seul ne suffit pas à en expliquer la cause.",
+        i18n.text("P gain"),
+        i18n.text(
+            "Compare several similar stops. Check the setpoint and the motor limits."
+        ),
+        i18n.text(
+            "A movement on another axis can mimic a rebound. P gain alone is not enough to explain the cause."
+        ),
     ),
     "filters.gyro": (
-        "Filtre gyro passe-bas 2",
-        "Comparez le délai mesuré avec le bruit et les filtres actifs.",
-        "Le décalage entre les signaux peut aussi contribuer au retard.",
+        i18n.text("Gyro low-pass filter 2"),
+        i18n.text("Compare the measured time with the noise and the active filters."),
+        i18n.text("The signals may also be offset in time."),
     ),
     "filters.attenuation": (
-        "Filtre gyro passe-bas 2",
-        "Comparez les vibrations avant et après filtrage sur plusieurs passages.",
-        "Une seule fréquence ne permet pas d’isoler l’effet de ce filtre.",
+        i18n.text("Gyro low-pass filter 2"),
+        i18n.text(
+            "Compare the vibrations before and after filtering on several passages."
+        ),
+        i18n.text("There is no single frequency to isolate the effect of this filter."),
     ),
     "feedforward.attack": (
         "Feedforward",
-        "Comparez le début de plusieurs gestes et la réponse du drone.",
-        "Le lissage de la radio peut également modifier la commande.",
+        i18n.text(
+            "Compare the beginning of several maneuvers and the drone’s response."
+        ),
+        i18n.text("RC smoothing can also affect the command."),
     ),
     "transients.relax": (
         "I-Term Relax",
-        "Vérifiez les mouvements du manche et le terme I pendant la reprise des gaz.",
-        "Les vibrations et les turbulences peuvent aussi expliquer le mouvement.",
+        i18n.text(
+            "Check the movements of the stick and the I term during the throttle recovery."
+        ),
+        i18n.text("Vibration and turbulence can also explain the movement."),
     ),
     "yaw.feel": (
-        "Réponse du lacet",
-        "Précisez le comportement recherché dans les contrôles détaillés.",
-        "La sensation de rotation dépend aussi du suivi réel de la commande.",
+        i18n.text("Yaw response"),
+        i18n.text("Specify the desired behaviour in the detailed controls."),
+        i18n.text(
+            "The feeling of rotation also depends on the actual tracking of the command."
+        ),
     ),
 }
 
@@ -86,18 +104,18 @@ ADVICE = {
 def name(key):
     rule, _, axis = key.partition("/")
     return (
-        f"{RULE_NAMES.get(rule, 'Contrôle mécanique')} · {NAMES[axis]}"
+        (f"{RULE_NAMES.get(rule, i18n.text('Mechanical inspection'))} · {NAMES[axis]}")
         if axis in NAMES
-        else "Contrôle préalable"
+        else i18n.text("Prior checking")
     )
 
 
 def current(p):
     if p["state"] not in ("present", "zero", "disabled") or p["value"] is None:
-        return "Non renseignée"
+        return i18n.text("Not provided")
     unit = p["unit"] if p["unit"] in ("Hz", "%") else ""
     return f"{p['value']} {unit}".strip() + (
-        " (désactivé)" if p["state"] == "disabled" else ""
+        i18n.text(" (disabled)") if p["state"] == "disabled" else ""
     )
 
 
@@ -110,7 +128,11 @@ def target(plan, p, state):
                 and row["current"] == p["value"]
                 and (proposal := row["proposal"])
             ):
-                return f"Essai {proposal['first_trial']} · plage {proposal['lower']} à {proposal['upper']}"
+                return i18n.text("Trial {0} · range {1} to {2}").format(
+                    f"{proposal['first_trial']}",
+                    f"{proposal['lower']}",
+                    f"{proposal['upper']}",
+                )
     if p["state"] == "present":
         for row in (
             *plan.get("gains", {}).get("rows", ()),
@@ -119,8 +141,10 @@ def target(plan, p, state):
             h = row.get("hypothesis")
             if h and h["parameter"] == p["key"] and h["current"] == p["value"]:
                 unit = " Hz" if h["unit"] == "Hz" else ""
-                return f"Confiance faible · {h['value']}{unit} ({h['delta']:+d}) · non validé"
-    return "Aucune cible validée"
+                return i18n.text("Low confidence · {0}{1} ({2}) · unvalidated").format(
+                    f"{h['value']}", f"{unit}", f"{h['delta']:+d}"
+                )
+    return i18n.text("No targets validated")
 
 
 class CaseStrip(QWidget):
@@ -142,9 +166,9 @@ class CaseStrip(QWidget):
             and check["basis"] != "flagged_rises"
         )
         self.setToolTip(
-            "Chaque barre correspond à un arrêt. Cliquez pour changer de passage."
+            i18n.text("Each bar corresponds to a stop. Click to change passage.")
             if self.hits
-            else "Part des cas qui remplissent le critère."
+            else i18n.text("Share of cases that meet the criterion.")
         )
         self.setCursor(
             Qt.CursorShape.PointingHandCursor
@@ -224,13 +248,15 @@ class EvidencePlot(StopPlot):
                             Series(t.time_ms, (motors.max(0),), orange),
                             Series(t.time_ms, (motors.min(0),), blue),
                         ],
-                        ("Sortie %",),
+                        (i18n.text("Output%"),),
                         "ms",
                         "",
                     )
                     return (
-                        "Commandes moteur",
-                        "Orange · maximum     Bleu · minimum     0 ms · retour au neutre",
+                        i18n.text("Motor commands"),
+                        i18n.text(
+                            "Orange · maximum Blue · minimum 0 ms · return to neutral"
+                        ),
                     )
                 # Keep the native samples up to the exact endpoint used by measure().
                 sl = (t.time_ms >= -100) & (t.time_ms < r.duration_ms)
@@ -242,7 +268,11 @@ class EvidencePlot(StopPlot):
                     peak = (
                         r.inverse_ms,
                         -r.inverse_dps,
-                        f"Pic inverse · {number(r.inverse_dps)} °/s",
+                        (
+                            i18n.text("Inverse peak · {0} °/s").format(
+                                f"{number(r.inverse_dps)}"
+                            )
+                        ),
                     )
                 if np.isfinite(gyro).all() and np.isfinite(command).all():
                     self.stops(
@@ -250,10 +280,13 @@ class EvidencePlot(StopPlot):
                             Series(times, (gyro,), orange),
                             Series(times, (command,), blue, dashed=True),
                         ],
-                        ("Drone", "Consigne"),
+                        (i18n.text("Drone"), i18n.text("Setpoint")),
                         peak,
                     )
-                    return ("Que se passe-t-il à l’arrêt ?", "")
+                    return (
+                        i18n.text("What’s going on at the stop?"),
+                        "",
+                    )
                 self.display([], (), "", "")
                 return "", ""
         if "frequency" in proofs:
@@ -287,9 +320,13 @@ class EvidencePlot(StopPlot):
                         "",
                     )
                     return (
-                        "Où se trouve la vibration ?",
-                        f"Spectre du gyroscope · repère à {self.marker:.1f} Hz sur le passage retenu".replace(
-                            ".", ","
+                        i18n.text("Where’s the vibration?"),
+                        (
+                            i18n.decimal(
+                                i18n.text(
+                                    "Spectrum of the gyro · reference {0} Hz on the selected passage"
+                                ).format(f"{self.marker:.1f}")
+                            )
                         ),
                     )
             if spec and spec.pair and rule.startswith("filters."):
@@ -312,13 +349,13 @@ class EvidencePlot(StopPlot):
                     "",
                 )
                 return (
-                    "Effet du filtrage",
-                    "Retard du signal selon la fréquence"
+                    i18n.text("Effect of filtering"),
+                    i18n.text("Signal delay according to frequency")
                     if key == "delay"
-                    else "Réduction du bruit selon la fréquence",
+                    else i18n.text("Noise reduction by frequency"),
                 )
         self.display([], (), "", "")
-        return "Que montre le vol ?", ""
+        return i18n.text("What does the flight show?"), ""
 
 
 class GuidedAdvisor(QScrollArea):
@@ -340,7 +377,7 @@ class GuidedAdvisor(QScrollArea):
         toolbar.addWidget(self.position)
         self.picker = QComboBox()
         self.picker.setObjectName("checkPicker")
-        self.picker.setAccessibleName("Contrôle du Tuning Advisor")
+        self.picker.setAccessibleName(i18n.text("Tuning Advisor check"))
         self.picker.setSizeAdjustPolicy(
             QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
         )
@@ -348,24 +385,24 @@ class GuidedAdvisor(QScrollArea):
         toolbar.addWidget(self.picker, 1)
         self.actions = QHBoxLayout()
         toolbar.addLayout(self.actions)
-        self.asymmetry = QPushButton("Comparer les deux sens")
+        self.asymmetry = QPushButton(i18n.text("Compare directions"))
         self.asymmetry.setToolTip(
-            "Comparer les arrêts positifs et négatifs du vol actif en Acro libre"
+            i18n.text("Compare positive and negative flight stops in free Acro")
         )
         self.asymmetry.clicked.connect(self.open_asymmetry)
         self.actions.addWidget(self.asymmetry)
         self.propwash = QPushButton("Propwash")
         self.propwash.setToolTip(
-            "Examiner les oscillations après une variation de gaz en Acro libre"
+            i18n.text("Examine oscillations after throttle variation in free Acro")
         )
         self.propwash.clicked.connect(self.open_propwash)
         self.actions.addWidget(self.propwash)
-        self.proofs = QPushButton("Voir les preuves…")
+        self.proofs = QPushButton(i18n.text("See the evidence..."))
         self.proofs.clicked.connect(self.open_proofs)
         self.actions.addWidget(self.proofs)
         self.empty = paragraph("")
         layout.addWidget(self.empty)
-        self.back = QPushButton("Revenir au bilan")
+        self.back = QPushButton(i18n.text("Back to summary"))
         self.back.clicked.connect(lambda: host.tabs.setCurrentWidget(host.summary))
         layout.addWidget(self.back, 0, Qt.AlignmentFlag.AlignLeft)
         self.content = QWidget()
@@ -389,7 +426,10 @@ class GuidedAdvisor(QScrollArea):
         self.trace_bar.setStyleSheet("QWidget#traceBar {background:transparent;}")
         bar = QHBoxLayout(self.trace_bar)
         bar.setContentsMargins(0, 0, 0, 0)
-        for text, color in (("━  Drone", "#ffb567"), ("┄  Consigne", "#77afff")):
+        for text, color in (
+            (i18n.text("━ Drone"), "#ffb567"),
+            (i18n.text("━ Setpoint"), "#77afff"),
+        ):
             tag = caption(text, "entryTitle")
             tag.setStyleSheet(f"color:{color}")
             bar.addWidget(tag)
@@ -398,7 +438,10 @@ class GuidedAdvisor(QScrollArea):
         left.addWidget(self.trace_bar)
         left.addWidget(self.plot, 1)
         self.time_label = caption(
-            "Temps depuis le retour au neutre (ms) · Sens du geste positif", "muted"
+            i18n.text(
+                "Time since return to neutral (ms) · Positive maneuver direction"
+            ),
+            "muted",
         )
         self.time_label.setWordWrap(True)
         left.addWidget(self.time_label)
@@ -413,7 +456,7 @@ class GuidedAdvisor(QScrollArea):
         self.basis = paragraph("")
         right.addWidget(self.basis)
         self.stops = QComboBox()
-        self.stops.setAccessibleName("Arrêt représenté")
+        self.stops.setAccessibleName(i18n.text("Displayed stop"))
         self.stops.currentIndexChanged.connect(self.trace)
         self.strip = CaseStrip(self.stops)
         right.addWidget(self.strip)
@@ -423,7 +466,7 @@ class GuidedAdvisor(QScrollArea):
         self.median = caption("", "entryTitle")
         self.median.setWordWrap(True)
         right.addWidget(self.median)
-        self.reading = QPushButton("Comment lire ces mesures ?")
+        self.reading = QPushButton(i18n.text("How do I read these measures?"))
         self.reading.setObjectName("learn")
         self.reading.clicked.connect(self.explain_stops)
         right.addWidget(self.reading, 0, Qt.AlignmentFlag.AlignLeft)
@@ -431,25 +474,34 @@ class GuidedAdvisor(QScrollArea):
         self.confidence = caption("", "muted")
         self.confidence.setWordWrap(True)
         right.addWidget(self.confidence)
-        sections.addWidget(caption("Que vérifier en premier ?", "cardTitle"))
+        sections.addWidget(
+            caption(
+                i18n.text("What to check first?"),
+                "cardTitle",
+            )
+        )
         self.bottom = QHBoxLayout()
         self.bottom.setSpacing(16)
         sections.addLayout(self.bottom)
-        parameter = card(self.bottom, "Réglage Betaflight", 1)
+        parameter = card(self.bottom, i18n.text("Betaflight setting"), 1)
         self.parameter = paragraph("")
         self.value = caption("", "title")
         self.goal = paragraph("")
         for label in (self.parameter, self.value, self.goal):
             parameter.addWidget(label)
         parameter.addStretch()
-        step = card(self.bottom, "Prochaine étape", 1)
+        step = card(self.bottom, i18n.text("Next step"), 1)
         self.advice = paragraph("")
         step.addWidget(self.advice)
-        self.parent_check = QPushButton("Voir le prérequis →")
+        self.parent_check = QPushButton(i18n.text("See the prerequisites →"))
         self.parent_check.clicked.connect(lambda: self.focus(self.parent_key))
         step.addWidget(self.parent_check, 0, Qt.AlignmentFlag.AlignLeft)
         step.addStretch()
-        risk = card(self.bottom, "Autre explication possible", 1)
+        risk = card(
+            self.bottom,
+            i18n.text("Other possible explanation"),
+            1,
+        )
         self.risk = paragraph("")
         risk.addWidget(self.risk)
         risk.addStretch()
@@ -545,14 +597,18 @@ class GuidedAdvisor(QScrollArea):
         if not ready:
             self.position.setText("TUNING ADVISOR")
             self.empty.setText(
-                "Tous les contrôles sont masqués. Ouvrez les preuves pour les réafficher."
+                i18n.text(
+                    "All controls are hidden. Open the evidence to re-display them."
+                )
                 if "advisor" in d.results
                 else d.guidance()
             )
             self.plot.display([], (), "", "")
             return
         self.position.setText(
-            f"CONTRÔLE {self.picker.currentIndex() + 1} / {self.picker.count()}"
+            i18n.text("CHECK {0} / {1}").format(
+                f"{self.picker.currentIndex() + 1}", f"{self.picker.count()}"
+            )
         )
         report = d.results["advisor"][0]
         check = d.by_id[key]
@@ -562,42 +618,54 @@ class GuidedAdvisor(QScrollArea):
         title, advice, risk = ADVICE[rule]
         p = check["parameters"][0]
         self.parameter.setText(f"{title} · {p['key']}")
-        self.value.setText("Actuel · " + current(p))
+        self.value.setText(i18n.text("Current · ") + current(p))
         self.goal.setText(target(report["plan"], p, state))
         self.risk.setText(risk)
         blockers = report["plan"]["checks"][key]["blocked_by"]
         self.parent_key = next((k for k in blockers if k in d.checks), None)
         self.parent_check.setVisible(bool(self.parent_key))
         if blockers:
-            advice = "Vérifiez d’abord les points suivants.\n" + "\n".join(
+            advice = i18n.text("First check the following points.\n") + "\n".join(
                 "• " + name(k) for k in blockers
             )
         elif state in ("insufficient", "pending"):
-            advice = "Gardez le réglage actuel. " + {
-                "no_excited_coherent_bin": "Comparez un autre vol où les deux signaux du gyroscope sont enregistrés.",
-                "few_stops": "Enregistrez plusieurs arrêts comparables sur cet axe.",
-                "pilot_objective_required": "Choisissez un objectif de lacet dans les preuves détaillées.",
-                "missing_erpm": "Vérifiez que les régimes des moteurs sont enregistrés.",
+            advice = i18n.text("Keep the current setting. ") + {
+                "no_excited_coherent_bin": i18n.text(
+                    "Compare another flight where the two gyro signals are recorded."
+                ),
+                "few_stops": i18n.text("Record several comparable stops on this axis."),
+                "pilot_objective_required": i18n.text(
+                    "Choose a yaw objective from the detailed evidence."
+                ),
+                "missing_erpm": i18n.text("Check that motor speeds are recorded."),
             }.get(
-                check["reason"], "Consultez les prérequis dans les preuves détaillées."
+                check["reason"],
+                i18n.text("Consult the prerequisites in the detailed evidence."),
             )
         elif state == "clear":
-            advice = "Aucune modification justifiée sur les cas évalués."
+            advice = i18n.text("No justified changes in the cases assessed.")
         self.advice.setText(advice)
         n = check["eligible"]
-        self.total.setText(f"{check['count']} sur {n}" if n else "—")
-        basis = COUNTS.get(check["basis"], "cas relevés parmi les cas évaluables")
+        self.total.setText(
+            (i18n.text("{0} out of {1}").format(f"{check['count']}", f"{n}"))
+            if n
+            else "—"
+        )
+        basis = COUNTS.get(
+            check["basis"],
+            i18n.text("cases identified among assessable cases"),
+        )
         if rule == "motors.low":
-            basis = "arrêts à gaz bas avec une commande en limite"
+            basis = i18n.text("Low-throttle stops at the motor limit")
         if rule == "yaw.feel":
-            basis = "intervalles radio évaluables"
-        self.basis.setText(basis if n else "Aucun cas évaluable")
+            basis = i18n.text("evaluable radio intervals")
+        self.basis.setText(basis if n else i18n.text("No cases assessed"))
         self.confidence.setText(
-            "Confiance dans la mesure · "
+            i18n.text("Measurement confidence · ")
             + (
-                "limitée"
+                i18n.text("limited")
                 if check["observation_confidence"] == "limited"
-                else "insuffisante"
+                else i18n.text("insufficient")
             )
         )
         old_passage = self.stops.currentData()
@@ -609,8 +677,12 @@ class GuidedAdvisor(QScrollArea):
                     event["at_us"] - self.host.explorer.session["first_us"]
                 ) / 1e6
                 self.stops.addItem(
-                    f"{seconds:.2f} s · ".replace(".", ",")
-                    + ("critère présent" if event["hit"] else "critère absent"),
+                    (i18n.decimal(f"{seconds:.2f} s · "))
+                    + (
+                        i18n.text("present criterion")
+                        if event["hit"]
+                        else i18n.text("criteria absent")
+                    ),
                     pid,
                 )
             if old_passage in check["passage_ids"]:
@@ -634,7 +706,9 @@ class GuidedAdvisor(QScrollArea):
             ]
             if len(ratios) == n and np.isfinite(ratios).all():
                 self.median.setText(
-                    f"Pic inverse médian · {number(np.median(ratios))} % de la consigne"
+                    i18n.text("Median inverse peak · {0} % of setpoint").format(
+                        f"{number(np.median(ratios))}"
+                    )
                 )
                 self.median.show()
         self.strip.show_cases(check, report)
@@ -643,11 +717,10 @@ class GuidedAdvisor(QScrollArea):
     def explain_stops(self):
         QMessageBox.information(
             self,
-            "Lire les arrêts",
-            "Chaque barre représente un arrêt complet. Les barres orange signalent un mouvement inverse détecté sans commande opposée au pic.\n\n"
-            "À 0 ms, la consigne revient au neutre. La zone teintée montre les 60 premières millisecondes. Sous zéro, le drone tourne dans le sens opposé au geste. Survolez la courbe ou utilisez les flèches pour lire les vitesses.\n\n"
-            "Le pic inverse et l’erreur RMS décrivent l’arrêt sélectionné. Pour chaque arrêt complet, on divise le pic inverse par le pic de consigne. Le pourcentage affiché est la médiane de ces rapports, y compris les arrêts sans rebond détecté.\n\n"
-            "Avant / Après utilise uniquement des arrêts appariés et une fenêtre plus courte. Ses chiffres peuvent donc différer.",
+            i18n.text("Review stops"),
+            i18n.text(
+                "Each bar represents a complete stop. Orange bars indicate a reversal with no opposing stick input at the peak.\n\nAt 0 ms, the setpoint returns to neutral. The tinted area shows the first 60 milliseconds. Below zero, the drone rotates in the opposite direction to the maneuver. Hover over the curve or use the arrow keys to read both rotation rates.\n\nThe reverse peak and RMS error describe the selected stop. For each complete stop, we divide the reverse peak by the peak setpoint. The percentage is the median of these ratios, including stops without a detected rebound.\n\nBefore / After uses only paired stops and a shorter window, so its numbers may differ."
+            ),
         )
 
     def trace(self):
@@ -664,8 +737,8 @@ class GuidedAdvisor(QScrollArea):
         self.strip.update()
         self.metrics.setText(
             "\n".join(
-                f"{METRICS[m['key']]} · {m['value']:.2f} {m['unit']}".replace(
-                    ".", ","
+                (
+                    i18n.decimal(f"{METRICS[m['key']]} · {m['value']:.2f} {m['unit']}")
                 ).replace("deg/s", "°/s")
                 for m in measures
             )
@@ -684,11 +757,11 @@ class GuidedAdvisor(QScrollArea):
             rule_info = next(
                 rule for rule in report["rules"] if rule["rule_id"] == check["rule_id"]
             )
-            self.title.setText("Comment interpréter ce contrôle ?")
+            self.title.setText(i18n.text("How do I interpret this control?"))
             self.requirement.setText(
-                "Objectif · "
+                i18n.text("Objective · ")
                 + rule_info["benefit"]
-                + "\n\nDonnées nécessaires · "
+                + i18n.text("\n\nRequired data · ")
                 + rule_info["required"]
             )
         rule = check["rule_id"]
@@ -697,14 +770,18 @@ class GuidedAdvisor(QScrollArea):
             text = PRIORITIES[rule][1]
         if passage and rule == "pid.stop":
             text = (
-                "Le drone repart brièvement en sens inverse. Le repère indique le pic inverse après le retour du manche au neutre."
+                i18n.text(
+                    "The drone briefly rotates in the opposite direction. The marker shows the reverse peak after the stick returns to neutral."
+                )
                 if passage["hit"]
-                else "Cet arrêt ne présente pas le critère de rebond. Comparez-le aux autres arrêts."
+                else i18n.text(
+                    "This stop does not meet the rebound criterion. Compare it to other stops."
+                )
             )
         elif passage and rule == "motors.low":
             text = (
-                "Une commande moteur atteint une limite sur cet arrêt."
+                i18n.text("A motor command reaches a limit on this stop.")
                 if passage["hit"]
-                else "Aucune limite détectée sur cet arrêt."
+                else i18n.text("No limit detected on this stop.")
             )
         self.explanation.setText(text)

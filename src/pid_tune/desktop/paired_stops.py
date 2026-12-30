@@ -5,6 +5,8 @@ from PySide6.QtCore import QThread
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import QCheckBox, QDialog, QHBoxLayout, QPushButton, QVBoxLayout
 
+from pid_tune import i18n
+
 from ..analysis.paired_stops import align, read_side
 from .maneuvers import table
 from .response import label
@@ -12,23 +14,23 @@ from .series import COLORS, Curves, Series
 from .stop_response import ENDS, fill
 
 METRICS = {
-    "maximum_deg": "Rotation résiduelle",
-    "maximum_ms": "Instant du maximum",
-    "return_deg": "Retour",
-    "overshoot_deg": "Dépassement",
-    "inverse_dps": "Pic inverse",
-    "inverse_ms": "Instant du pic inverse",
-    "settled_ms": "Stabilisation",
-    "rms": "Erreur RMS",
-    "margin": "Marge moteur",
+    "maximum_deg": i18n.text("Residual rotation"),
+    "maximum_ms": i18n.text("Maximum Instant"),
+    "return_deg": i18n.text("Return"),
+    "overshoot_deg": i18n.text("Overshoot"),
+    "inverse_dps": i18n.text("Inverse peak"),
+    "inverse_ms": i18n.text("Instant reverse peak"),
+    "settled_ms": i18n.text("Stabilization"),
+    "rms": i18n.text("RMS error"),
+    "margin": i18n.text("Motor Margin"),
 }
 LIMITS = {
-    "unobserved": "Non mesuré",
-    "axis": "Axes différents",
-    "direction": "Sens opposés",
-    "duration": "Durées différentes",
-    "motors": "Moteurs différents",
-    "method": "Méthodes différentes",
+    "unobserved": i18n.text("Not measured"),
+    "axis": i18n.text("Different axes"),
+    "direction": i18n.text("Opposite directions"),
+    "duration": i18n.text("Different durations"),
+    "motors": i18n.text("Different motors"),
+    "method": i18n.text("Different methods"),
 }
 
 
@@ -82,7 +84,7 @@ def lines(side, color, start, end):
 class PairDialog(QDialog):
     def __init__(self, parent, cache, sides, reasons=(), warnings=()):
         super().__init__(parent)
-        self.setWindowTitle("Réponses après arrêt · comparaison A/B")
+        self.setWindowTitle(i18n.text("Responses after cessation · comparison A/B"))
         self.resize(1150, 830)
         self.pair = None
         self.warnings = warnings
@@ -90,11 +92,11 @@ class PairDialog(QDialog):
         controls = QHBoxLayout()
         layout.addLayout(controls)
         self.info = label()
-        self.info.setText("Lecture des réponses sur les trames natives…")
+        self.info.setText(i18n.text("Reading responses at the native sample rate…"))
         controls.addWidget(self.info, 1)
-        self.overlay = QCheckBox("Superposer")
-        self.zoom = QCheckBox("Horizon commun seul")
-        self.swap = QPushButton("Inverser A/B")
+        self.overlay = QCheckBox(i18n.text("Overlay"))
+        self.zoom = QCheckBox(i18n.text("Common Horizon alone"))
+        self.swap = QPushButton(i18n.text("Reverse A/B"))
         self.swap.clicked.connect(self.invert)
         for box in (self.overlay, self.zoom):
             box.toggled.connect(self.refresh)
@@ -108,12 +110,20 @@ class PairDialog(QDialog):
         for chart in self.plots:
             charts.addWidget(chart)
         layout.addLayout(charts, 1)
-        self.grid = table(["Mesure", "Unité", "A", "B", "B − A"])
+        self.grid = table(
+            [
+                i18n.text("Measurement"),
+                i18n.text("Unit"),
+                "A",
+                "B",
+                "B − A",
+            ]
+        )
         self.grid.verticalHeader().setDefaultSectionSize(27)
         layout.addWidget(self.grid, 1)
         self.note = label()
         layout.addWidget(self.note)
-        close = QPushButton("Retour aux témoins")
+        close = QPushButton(i18n.text("Back to references"))
         close.clicked.connect(self.reject)
         layout.addWidget(close)
         self.worker = PairWorker(cache, sides, reasons)
@@ -132,7 +142,7 @@ class PairDialog(QDialog):
         self.pair = job.result
         job.deleteLater()
         if self.pair is None:
-            self.info.setText("Comparaison indisponible · " + job.error)
+            self.info.setText(i18n.text("Comparison not available · ") + job.error)
             return
         self.swap.setEnabled(True)
         self.refresh()
@@ -146,16 +156,24 @@ class PairDialog(QDialog):
             return
         a, b = self.pair.a, self.pair.b
         h = a.response.duration_ms
-        summary = f"Horizon commun {h:.3f} ms"
+        summary = i18n.text("Common Horizon {0} ms").format(f"{h:.3f}")
         if h < 250:
-            summary += " · réduit, mesures recalculées"
+            summary += i18n.text(" · reduced, recalculated measures")
         if self.pair.refusals:
-            summary = "Conditions différentes · sélection manuelle · " + summary
+            summary = i18n.text("Different conditions · manual selection · ") + summary
         self.info.setText(summary)
 
         def description(key, color, side):
             identity = side.stop.identity
-            return f"{key} ({color}) · {side.file} · {side.relative_s:.6f} s · {identity.axis} · {ENDS[side.end]} à {side.duration_ms:.3f} ms"
+            return i18n.text("{0} ({1}) · {2} · {3} s · {4} · {5} at {6} ms").format(
+                f"{key}",
+                f"{color}",
+                f"{side.file}",
+                f"{side.relative_s:.6f}",
+                f"{identity.axis}",
+                f"{ENDS[side.end]}",
+                f"{side.duration_ms:.3f}",
+            )
 
         self.legend.setText(
             description("A", "turquoise", a) + "\n" + description("B", "orange", b)
@@ -169,7 +187,10 @@ class PairDialog(QDialog):
             plot.scale_lines = groups[0] + groups[1]
             plot.display(
                 plot.scale_lines if together else groups[i],
-                ("Vitesse °/s", "Écart °"),
+                (
+                    i18n.text("Speed °/s"),
+                    i18n.text("Deviation °"),
+                ),
                 "ms",
                 "",
                 (start, end),
@@ -192,10 +213,12 @@ class PairDialog(QDialog):
             ],
         )
         notes = [
-            "Pointillé · consigne. Trait plein · gyro puis écart intégré orienté. Zone colorée · mesure commune à partir du retour au neutre."
+            i18n.text(
+                "Dotted · set. Full stroke · gyro then integrated spread oriented. Colored area · common measurement from return to neutral."
+            )
         ]
         if a.stop.plateau or b.stop.plateau:
-            notes.append("Pic plafonné · durée du geste ambiguë.")
+            notes.append(i18n.text("Capped peak · duration of ambiguous maneuver."))
         if self.warnings:
             notes.append(" · ".join(self.warnings))
         self.note.setText("\n".join(notes))

@@ -12,6 +12,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from pid_tune import i18n
+
 from ..analysis.health import AXIS, GROUPS, PRIORITIES, priority, summary
 from .navigation import caption, icon
 from .welcome import drone_image, paragraph
@@ -118,7 +120,7 @@ class HealthView(QScrollArea):
         self.columns = QHBoxLayout()
         self.columns.setSpacing(18)
         layout.addLayout(self.columns, 1)
-        left = card(self.columns, "Bilan du vol", 4)
+        left = card(self.columns, i18n.text("Flight review"), 4)
         self.rows = []
         self.entries = []
         for i, ((title, _), symbol) in enumerate(
@@ -130,22 +132,30 @@ class HealthView(QScrollArea):
             )
             left.addWidget(button, 1)
             self.entries.append(button)
-        right = card(self.columns, "Votre parcours", 3)
+        right = card(self.columns, i18n.text("Your journey"), 3)
         self.steps = []
         for i, (name, detail, symbol) in enumerate(
             (
-                ("Vérifier les données", "Qualité et durée du journal", "file"),
                 (
-                    "Comprendre le diagnostic",
-                    "Examiner les phénomènes détectés",
+                    i18n.text("Check data"),
+                    i18n.text("Quality and duration of the log"),
+                    "file",
+                ),
+                (
+                    i18n.text("Understanding the diagnosis"),
+                    i18n.text("Examine detected phenomena"),
                     "pulse",
                 ),
                 (
-                    "Examiner les réglages",
-                    "Retrouver les paramètres Betaflight",
+                    i18n.text("Review settings"),
+                    i18n.text("Find Betaflight Settings"),
                     "tune",
                 ),
-                ("Comparer deux vols", "Mesurer ce qui a changé", "swap"),
+                (
+                    i18n.text("Compare two flights"),
+                    i18n.text("Measuring what has changed"),
+                    "swap",
+                ),
             )
         ):
             button = Entry(name, symbol)
@@ -153,7 +163,10 @@ class HealthView(QScrollArea):
             button.clicked.connect(lambda checked=False, index=i: self.navigate(index))
             right.addWidget(button, 1)
             self.steps.append(button)
-        self.help = QPushButton(icon("book"), "Comment lire ce bilan ?")
+        self.help = QPushButton(
+            icon("book"),
+            i18n.text("How do I read this report?"),
+        )
         self.help.setObjectName("learn")
         self.help.clicked.connect(self.explain)
         right.addWidget(self.help, 0, Qt.AlignmentFlag.AlignLeft)
@@ -169,13 +182,10 @@ class HealthView(QScrollArea):
     def explain(self):
         QMessageBox.information(
             self,
-            "Lire le bilan",
-            "Le bilan couvre les passages en mode Acro libre hors CHIRP. Les contrôles sont expérimentaux.\n\n"
-            "À examiner · une mesure mérite une vérification.\nÀ revoir ensuite · un autre contrôle passe avant ce réglage.\n"
-            "Mesuré · le chiffre décrit le vol, sans verdict. L’écart RMS résume la différence entre commande et mouvement.\n"
-            "Sans écart · les contrôles de cette ligne n’ont rien signalé sur les trois axes.\n"
-            "Partiel ou non évalué · certaines preuves manquent ou sont masquées.\n\n"
-            "Cliquez sur une ligne pour voir les mesures disponibles. Aucune valeur n’est appliquée au drone.",
+            i18n.text("Read the summary"),
+            i18n.text(
+                "This summary covers free Acro segments outside CHIRP. The checks are experimental.\n\nTo be considered · Review this measurement.\nCheck prerequisites · Review the related check first.\nMeasured · the figure describes the flight, without verdict. The RMS gap summarizes the difference between command and movement.\nNo issues detected · the checks on this line did not indicate anything on the three axes.\nPartial or unassessed · Some evidence is missing or hidden.\n\nClick on a line to see the available measurements. No value is applied to the drone."
+            ),
         )
 
     def navigate(self, index):
@@ -184,10 +194,20 @@ class HealthView(QScrollArea):
             s = w.explorer.session
             QMessageBox.information(
                 self,
-                "Données du vol",
-                f"{s['file']} · Session {s['index']}\n{w.stats[0].text()} · {w.stats[1].text()} · {s['frames']} trames\n"
-                f"{w.coverage.text()}\n\n{w.notes.text() or 'Aucun avertissement de décodage.'}\n\n"
-                "La qualité du journal et le comportement du drone sont évalués séparément.",
+                i18n.text("Flight data"),
+                (
+                    i18n.text(
+                        "{0} · Session {1}\n{2} · {3} · {4} frames\n{5}\n\n{6}\n\nThe quality of the log and the behaviour of the drone are assessed separately."
+                    ).format(
+                        f"{s['file']}",
+                        f"{s['index']}",
+                        f"{w.stats[0].text()}",
+                        f"{w.stats[1].text()}",
+                        f"{s['frames']}",
+                        f"{w.coverage.text()}",
+                        f"{w.notes.text() or i18n.text('No decoding warning.')}",
+                    )
+                ),
             )
         elif index == 1 and "diagnostics" in self.panel.results:
             self.panel.open_diagnostics()
@@ -229,58 +249,72 @@ class HealthView(QScrollArea):
         for button, row in zip(self.entries, self.rows, strict=True):
             button.describe(row.detail, row.status, row.tone)
             button.setToolTip(
-                "Voir les mesures" if row.target else "Voir les données du vol"
+                i18n.text("View measurements")
+                if row.target
+                else i18n.text("See flight data")
             )
         self.first = priority(d.checks) if not waiting else None
         if self.first:
             rule, axis = self.first.split("/")
             title, detail = PRIORITIES[rule]
             count = sum(v in ("recommended", "confirm") for v in d.checks.values())
-            label = f"{count} contrôle{'s' if count > 1 else ''} à examiner · priorité au {AXIS[axis]}"
-            action = "Examiner ce contrôle →"
+            label = i18n.text("{0} {1} to review · priority {2}").format(
+                f"{count}",
+                i18n.counted(count, "check", "checks"),
+                f"{AXIS[axis]}",
+            )
+            action = i18n.text("Examine this check →")
         elif not d.run.isEnabled():
             label, title, detail, action = (
-                "Données insuffisantes",
-                "Un autre vol est nécessaire",
+                i18n.text("Insufficient data"),
+                i18n.text("Another flight is required"),
                 d.guidance(),
-                "Choisir un autre vol",
+                i18n.text("Choose another flight"),
             )
         elif waiting:
             label, title, detail, action = (
-                "Analyse automatique",
+                i18n.text("Automatic analysis"),
                 d.message,
                 d.guidance(),
-                "Annuler l’analyse",
+                i18n.text("Cancel Analysis"),
             )
         elif "advisor" not in data:
             label, title, detail, action = (
-                "Calcul interrompu",
-                "Bilan incomplet",
-                "Les mesures disponibles restent visibles. Relancez l’analyse pour obtenir le bilan complet.",
-                "Relancer l’analyse",
+                i18n.text("Calculation interrupted"),
+                i18n.text("Partial summary"),
+                i18n.text(
+                    "The available measurements remain visible. Rerun analysis to obtain the complete summary."
+                ),
+                i18n.text("Rerun analysis"),
             )
         elif "blocked" in d.checks.values():
             label, title, detail, action = (
-                "Prérequis",
-                "Des vérifications restent nécessaires",
-                "Un contrôle préalable empêche de conclure. Examinez les mesures avant de changer les réglages.",
-                "Voir le diagnostic →",
+                i18n.text("Prerequisite"),
+                i18n.text("More checks needed"),
+                i18n.text(
+                    "A prior check prevents you from concluding. Review the measurements before changing the settings."
+                ),
+                i18n.text("View diagnostics →"),
             )
         elif data["advisor"][0].get("plan", {}).get("all_clear") and len(
             d.checks
         ) == len(data["advisor"][0]["cards"]):
             label, title, detail, action = (
-                "Analyse terminée",
-                "Aucun écart sur les contrôles réalisés",
-                "Ces observations concernent uniquement les gestes enregistrés sur ce vol.",
-                "Voir le diagnostic →",
+                i18n.text("Analysis completed"),
+                i18n.text("No issues found in the completed checks"),
+                i18n.text(
+                    "These observations relate only to the actions recorded on this flight."
+                ),
+                i18n.text("View diagnostics →"),
             )
         else:
             label, title, detail, action = (
-                "Analyse terminée",
-                "Le bilan reste partiel",
-                "Les contrôles visibles ne permettent pas de conclure sur l’ensemble du vol. Consultez les mesures disponibles.",
-                "Voir le diagnostic →",
+                i18n.text("Analysis completed"),
+                i18n.text("Partial summary", context="health"),
+                i18n.text(
+                    "The visible checks cover only part of the flight. Review the available measurements."
+                ),
+                i18n.text("View diagnostics →"),
             )
         self.kicker.setStyleSheet("color:#ffc174" if self.first else "")
         self.kicker.setText(label.upper())
@@ -290,7 +324,7 @@ class HealthView(QScrollArea):
         self.sync_actions()
         partial = session["status"] == "partial" or not d.run.isEnabled()
         self.steps[0].describe(
-            "Journal avec réserves" if partial else "Journal décodé",
+            i18n.text("Log with warnings") if partial else i18n.text("Decoded log"),
             "›",
             "warn" if partial else "good",
         )

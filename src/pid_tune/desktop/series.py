@@ -7,6 +7,8 @@ from PySide6.QtCore import QPointF, Qt
 from PySide6.QtGui import QColor, QPainter, QPen, QPolygonF
 from PySide6.QtWidgets import QWidget
 
+from pid_tune import i18n
+
 COLORS = ("#5de0cb", "#ffba62", "#baabff")
 
 
@@ -94,15 +96,19 @@ class Curves(QWidget):
             if not values:
                 p.setPen(QColor("#b8c5d9"))
                 p.drawText(6, int(top + h / 2), name)
-                p.drawText(left + 8, int(top + h / 2), "Indisponible sur cette bande")
+                p.drawText(
+                    left + 8,
+                    int(top + h / 2),
+                    i18n.text("Unavailable in this band"),
+                )
                 continue
             lo = min(float(np.nanmin(y)) for y in values)
             hi = max(float(np.nanmax(y)) for y in values)
-            if name == "Cohérence":
+            if name == i18n.text("Coherence"):
                 lo, hi = 0, 1
-            elif name == "Gain":
+            elif name == i18n.text("Gain"):
                 lo, hi = min(lo, 0.95), max(hi, 1.05)
-            elif name == "Phase °":
+            elif name == i18n.text("Phase °"):
                 lo, hi = min(lo, -5), max(hi, 5)
             elif hi - lo < 1e-4:
                 hi += 0.01
@@ -148,7 +154,7 @@ class Curves(QWidget):
                 for a, b in edges.reshape(-1, 2):
                     jumps = (
                         np.flatnonzero(abs(np.diff(y[a:b])) > 180) + a + 1
-                        if name == "Phase °"
+                        if name == i18n.text("Phase °")
                         else []
                     )
                     for stop in [*jumps, b]:

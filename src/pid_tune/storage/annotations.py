@@ -5,6 +5,8 @@ import sqlite3
 from contextlib import closing
 from dataclasses import asdict, dataclass
 
+from pid_tune import i18n
+
 
 @dataclass(frozen=True)
 class Identity:
@@ -79,11 +81,13 @@ def history(cache, session) -> dict[Identity, list[Review]]:
 
 def save(cache, session, key, expected, item):
     if not session.get("sha256"):
-        raise ValueError("Empreinte source indisponible.")
+        raise ValueError(i18n.text("Source fingerprint unavailable."))
     if item.decision not in ("", "confirmed", "wrong", "excluded") or (
         item.decision == "wrong"
     ) != bool(item.correction.strip()):
-        raise ValueError("Préciser la correction uniquement pour un geste mal classé.")
+        raise ValueError(
+            i18n.text("Specify the correction only for a misclassified maneuver.")
+        )
     scope = (
         session["sha256"],
         session["offset"],
@@ -97,7 +101,7 @@ def save(cache, session, key, expected, item):
         ).fetchone()[0]
         if revision != expected:
             raise ValueError(
-                "Annotation modifiée ailleurs. Relire la dernière révision."
+                i18n.text("Annotation modified elsewhere. Read the last revision.")
             )
         db.execute(
             """INSERT INTO reviews(sha,offset,identity,revision,decision,correction,note,source)
@@ -149,7 +153,7 @@ def pair_exclusions(cache, origin):
 def exclude_pair(cache, origin, candidate, exclude):
     a, b = sorted((_endpoint(origin), _endpoint(candidate)))
     if a == b:
-        raise ValueError("Paire identique.")
+        raise ValueError(i18n.text("Same pair."))
     with closing(connect(cache)) as db, db:
         db.execute(
             "CREATE TABLE IF NOT EXISTS excluded_pairs(a TEXT,b TEXT,date TEXT DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(a,b))"

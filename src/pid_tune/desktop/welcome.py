@@ -16,6 +16,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from pid_tune import i18n
+
 from .guide import EXAMPLES, example_folder
 from .navigation import caption, icon
 
@@ -23,7 +25,7 @@ from .navigation import caption, icon
 def drone_image():
     image = QSvgWidget(str(Path(__file__).with_name("drone.svg")))
     image.renderer().setAspectRatioMode(Qt.AspectRatioMode.KeepAspectRatio)
-    image.setAccessibleName("Illustration du quadricoptère")
+    image.setAccessibleName(i18n.text("Quadcopter illustration"))
     image.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Ignored)
     image.setStyleSheet("background: transparent")
     return image
@@ -48,7 +50,7 @@ class Welcome(QScrollArea):
         outer.setContentsMargins(10, 8, 10, 12)
         outer.setSpacing(18)
         outer.addStretch()
-        outer.addWidget(caption("Bienvenue dans PID Tune", "pageTitle"))
+        outer.addWidget(caption(i18n.text("Welcome to PID Tune"), "pageTitle"))
         self.drop = QFrame()
         self.drop.setObjectName("dropZone")
         row = QHBoxLayout(self.drop)
@@ -56,14 +58,16 @@ class Welcome(QScrollArea):
         copy = QVBoxLayout()
         copy.setSpacing(13)
         copy.addWidget(caption("BLACKBOX   /   BETAFLIGHT", "step"))
-        self.headline = caption("Analysez votre premier vol", "title")
+        self.headline = caption(i18n.text("Analyze your first flight"), "title")
         self.headline.setWordWrap(True)
         copy.addWidget(self.headline)
         self.hint = paragraph(
-            "Déposez ici un ou plusieurs fichiers Blackbox (.bbl ou .bfl). L’analyse démarre automatiquement sur votre ordinateur."
+            i18n.text(
+                "Drop one or more Blackbox files here (.bbl or .bfl). Analysis starts automatically on your computer."
+            )
         )
         copy.addWidget(self.hint)
-        self.browse = QPushButton(icon("plus", "#ffffff"), "Choisir mes fichiers")
+        self.browse = QPushButton(icon("plus", "#ffffff"), i18n.text("Choose files"))
         self.browse.setObjectName("primary")
         self.browse.clicked.connect(host.choose)
         actions = QHBoxLayout()
@@ -82,18 +86,22 @@ class Welcome(QScrollArea):
             (
                 (
                     "file",
-                    "Importer",
-                    "Sélectionnez vos journaux de vol ou découvrez un exemple.",
+                    i18n.text("Import"),
+                    i18n.text("Select your flight logs or find an example."),
                 ),
                 (
                     "pulse",
-                    "Analyser",
-                    "Repérez les vibrations et les écarts entre vos commandes et les mouvements du drone.",
+                    i18n.text("Analyze"),
+                    i18n.text(
+                        "Spot vibrations and see how closely your drone follows your stick inputs."
+                    ),
                 ),
                 (
                     "tune",
-                    "Améliorer",
-                    "Examinez les réglages concernés et comparez deux vols pour vérifier les effets d’un changement.",
+                    i18n.text("Improve"),
+                    i18n.text(
+                        "Review the settings involved and compare two flights to verify the effects of a change."
+                    ),
                 ),
             ),
             1,
@@ -116,9 +124,15 @@ class Welcome(QScrollArea):
             steps.addWidget(card, 1)
         outer.addLayout(steps)
         links = QHBoxLayout()
-        self.example = QPushButton(icon("drone"), "Découvrir un vol exemple")
+        self.example = QPushButton(
+            icon("drone"),
+            i18n.text("Explore a sample flight"),
+        )
         self.example.clicked.connect(self.open_example)
-        self.help = QPushButton(icon("book"), "Comment enregistrer un vol ?")
+        self.help = QPushButton(
+            icon("book"),
+            i18n.text("How do I record a flight?"),
+        )
         self.help.clicked.connect(self.recording_help)
         for button in (self.example, self.help):
             button.setObjectName("learn")
@@ -132,18 +146,20 @@ class Welcome(QScrollArea):
         if path.is_file():
             self.host.load([path])
         else:
-            self.headline.setText("Exemple AOS Mini introuvable")
+            self.headline.setText(i18n.text("Example AOS Mini not found"))
             self.hint.setText(
-                f"Choisissez {path.name} dans le dossier data/blackbox/chirp du projet ou ouvrez votre propre journal Blackbox."
+                i18n.text(
+                    "Choose {0} in the data/blackbox/chirp folder of the project or open your own Blackbox log."
+                ).format(f"{path.name}")
             )
 
     def recording_help(self):
         QMessageBox.information(
             self,
-            "Enregistrer un vol Blackbox",
-            "1. Dans Betaflight Configurator, ouvrez Blackbox et vérifiez que le contrôleur dispose d’un support de stockage avec de l’espace libre.\n\n"
-            "2. Activez l’enregistrement des vols sur ce support et sauvegardez la configuration. Enregistrez un vol habituel.\n\n"
-            "3. Après le vol, récupérez le journal depuis la mémoire du contrôleur ou sa carte SD. Déposez le fichier BBL ou BFL dans PID Tune.",
+            i18n.text("Record a Blackbox flight"),
+            i18n.text(
+                "1. In Betaflight Configurator, open Blackbox and check that the controller has storage media with free space.\n\n2. Enable flight recording on this medium and save the configuration. Record a regular flight.\n\n3. After the flight, retrieve the log from the controller’s memory or SD card. Place the BBL or BFL file in PID Tune."
+            ),
         )
 
     def highlight(self, active):
@@ -155,12 +171,16 @@ class Welcome(QScrollArea):
     def importing(self, paths):
         self.example.setEnabled(False)
         self.browse.setEnabled(False)
-        self.headline.setText("Import en cours…")
-        self.hint.setText(f"Lecture de {paths[0].name} · 1 / {len(paths)}")
+        self.headline.setText(i18n.text("Import in progress..."))
+        self.hint.setText(
+            i18n.text("Reading {0} · 1 / {1}").format(
+                f"{paths[0].name}", f"{len(paths)}"
+            )
+        )
 
     def ready(self, error):
         self.example.setEnabled(True)
         self.browse.setEnabled(True)
         if error:
-            self.headline.setText("Import interrompu")
+            self.headline.setText(i18n.text("Import interrupted"))
             self.hint.setText(error)

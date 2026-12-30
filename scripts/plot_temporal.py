@@ -25,18 +25,18 @@ def plot():
     t = 1000 * np.arange(len(y[i])) / dst.profile.rate
     yield '<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="460" viewBox="0 0 1000 460">'
     yield '<rect width="100%" height="100%" fill="#fafbff"/><g font-family="sans-serif" fill="#162844">'
-    yield '<text x="70" y="35" font-size="22" font-weight="bold">Accélération en tangage · 5–45 Hz · °/s²</text>'
-    yield f'<text x="70" y="60" font-size="14">Source {src.profile.name} · Cible {dst.profile.name} · Fenêtre {i + 1}</text>'
+    yield '<text x="70" y="35" font-size="22" font-weight="bold">Pitch acceleration · 5–45 Hz · °/s²</text>'
+    yield f'<text x="70" y="60" font-size="14">Source {src.profile.name} · Target {dst.profile.name} · Window {i + 1}</text>'
     for v in np.linspace(-limit, limit, 5):
         h = 250 - v / limit * 140
         yield f'<path d="M75 {h}H975" stroke="#cdd5e3"/><text x="65" y="{h + 5}" font-size="14" text-anchor="end">{v:g}</text>'
     for tick in range(0, int(t[-1]) + 1, 50):
         x = 75 + 900 * tick / t[-1]
         yield f'<text x="{x}" y="412" text-anchor="middle" font-size="14">{tick}</text>'
-    yield '<text x="510" y="444" text-anchor="middle" font-size="14">Temps depuis le début de la portion centrale (ms)</text>'
+    yield '<text x="510" y="444" text-anchor="middle" font-size="14">Time since the start of the central segment (ms)</text>'
     for j, (label, color, values) in enumerate(
         zip(
-            ("Gyroscope dérivé", "V13", "V14"),
+            ("Gyro derivative", "V13", "V14"),
             ("#132b4e", "#cc5800", "#007d78"),
             signals,
             strict=True,

@@ -14,7 +14,11 @@ ROOT = Path(__file__).resolve().parents[1]
 def rows(cache):
     with closing(Library(cache)) as library:
         files = sorted((ROOT / "data/blackbox/chirp").glob("*.bbl"))
-        for path in [*files, ROOT / "good_tune.BBL", ROOT / "stock_tune.BFL"]:
+        for path in [
+            *files,
+            ROOT / "data/blackbox/good_tune.bbl",
+            ROOT / "data/blackbox/stock_tune.bfl",
+        ]:
             for s in library.import_file(path)["sessions"]:
                 if s["status"] == "empty":
                     continue

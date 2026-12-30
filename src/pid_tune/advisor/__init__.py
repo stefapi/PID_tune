@@ -4,6 +4,8 @@ import hashlib
 import json
 from dataclasses import asdict
 
+from pid_tune import i18n
+
 from ..analysis import diagnostics, events, witness_ranking
 from ..analysis.explorer import Traces
 from ..analysis.navigation import Selection
@@ -151,7 +153,7 @@ def inspect_session(
     frames=None,
 ):
     if objective not in (None, "preserve", "progressive", "responsive"):
-        raise ValueError("Objectif inconnu")
+        raise ValueError(i18n.text("Unknown objective"))
     session = rpm_view(cache, session)
     context = {}
     if frames is not None:
@@ -161,7 +163,7 @@ def inspect_session(
             or type(stop) is not int
             or not 0 <= first < stop <= session["frames"]
         ):
-            raise ValueError("Plage Advisor hors session")
+            raise ValueError(i18n.text("Advisor range outside session"))
         ranges = [
             [max(a, first), min(b, stop)]
             for a, b in session["free_flight_ranges"]
@@ -205,7 +207,7 @@ def inspect_session(
                     len(ids) != card.eligible
                     or sources[ids[0]]["reference"] != o.proofs[0].reference
                 ):
-                    raise ValueError("Passage représentatif incohérent")
+                    raise ValueError(i18n.text("Incoherent representative passage"))
             entry["passage_ids"] = ids
             entry["witness_status"] = (
                 "no_source" if rule.rule_id in STOP_RULES else "not_applicable"

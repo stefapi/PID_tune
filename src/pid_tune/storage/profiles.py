@@ -8,6 +8,8 @@ from contextlib import closing, contextmanager
 from dataclasses import asdict, dataclass
 from uuid import uuid4
 
+from pid_tune import i18n
+
 from ..analysis.capabilities import ERPM_SCALE, pole_pairs
 
 VERSION = 2
@@ -28,13 +30,13 @@ class Hardware:
 
     def __post_init__(self):
         if not self.name.strip():
-            raise ValueError("Nom du drone obligatoire.")
+            raise ValueError(i18n.text("Enter a drone name."))
         for n in (self.size_in, self.mass_g, self.kv_rpm_per_v):
             if n is not None and (
                 type(n) not in (int, float) or not math.isfinite(n) or n <= 0
             ):
                 raise ValueError(
-                    "Taille, masse et KV doivent être positifs ou laissés vides."
+                    i18n.text("Size, mass and KV must be positive or left empty.")
                 )
         if self.poles is not None:
             pole_pairs(self.poles)
@@ -72,10 +74,10 @@ class Flight:
         if self.correction:
             return self.correction, "correction"
         if self.recorded:
-            return self.recorded, "journal"
+            return self.recorded, i18n.text("log")
         if self.snapshot and self.snapshot.poles:
-            return self.snapshot.poles, "profil confirmé"
-        return None, "inconnus"
+            return self.snapshot.poles, i18n.text("Profile confirmed")
+        return None, i18n.text("unknown", context="profiles")
 
     def suggests(self, profile):
         h = profile.hardware
@@ -142,7 +144,9 @@ def _initialize(db, cache):
     if version == VERSION:
         return
     if version not in (0, 1):
-        raise ValueError(f"Version de bibliothèque incompatible ({version}).")
+        raise ValueError(
+            i18n.text("Incompatible library version ({0}).").format(f"{version}")
+        )
     if version == 0:
         db.execute("""CREATE TABLE profiles(uid TEXT PRIMARY KEY,revision INTEGER NOT NULL,
             hardware TEXT NOT NULL,archived INTEGER NOT NULL,photo BLOB)""")
@@ -251,7 +255,9 @@ def save(cache, hardware, photo=None, *, previous=None, archived=False):
                 "UPDATE profiles SET revision=?,hardware=?,archived=?,photo=? WHERE uid=? AND revision=?",
                 (*values, previous.revision),
             ).rowcount:
-                raise ValueError("Ce profil a changé. Rouvrir la bibliothèque.")
+                raise ValueError(
+                    i18n.text("This profile has changed. Reopen the library.")
+                )
         else:
             db.execute(
                 "INSERT INTO profiles(revision,hardware,archived,photo,uid) VALUES(?,?,?,?,?)",
@@ -273,7 +279,7 @@ def _change(db, flight, uid, snapshot, correction):
         WHERE sha=? AND offset=? AND revision=?""",
         values,
     ).rowcount:
-        raise ValueError("Cette session a changé. Rouvrir la bibliothèque.")
+        raise ValueError(i18n.text("This session has changed. Reopen the library."))
     db.execute(
         """INSERT INTO changes(sha,offset,revision,uid,snapshot,correction)
         SELECT sha,offset,revision,uid,snapshot,correction FROM flights WHERE sha=? AND offset=?""",
@@ -290,7 +296,9 @@ def associate(cache, flight, profile):
             "SELECT 1 FROM profiles WHERE uid=? AND revision=? AND archived=0",
             (profile.uid, profile.revision),
         ).fetchone():
-            raise ValueError("Profil archivé ou modifié. Rouvrir la bibliothèque.")
+            raise ValueError(
+                i18n.text("Archived or modified profile. Reopen the library.")
+            )
         _change(db, flight, profile.uid, profile.hardware, flight.correction)
 
 
@@ -327,7 +335,7 @@ def live_flights(cache, sessions):
 
 def session_poles(cache, s):
     if not s.get("sha256") or not (cache / "profiles.sqlite").exists():
-        return None, "inconnus"
+        return None, i18n.text("unknown", context="profiles")
     return live_flights(cache, [s])[0].poles
 
 
@@ -336,7 +344,7 @@ def rpm_view(cache, session):
     if session.get("rpm_origin"):
         return session
     poles, origin = session_poles(cache, session)
-    if origin not in ("correction", "profil confirmé"):
+    if origin not in ("correction", i18n.text("Profile confirmed")):
         return session
     caps = session.get("capabilities", {})
     conversions = dict(caps.get("conversions", {}))

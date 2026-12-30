@@ -15,6 +15,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from pid_tune import i18n
+
 from ..analysis.events import analyze_session
 from ..analysis.navigation import Selection
 from ..blackbox.settings import AXES
@@ -27,20 +29,31 @@ from .stop_response import ResponseDialog, status
 from .timeline import Overview
 from .witnesses import WitnessDialog
 
-KINDS = {"stop": "Arrêt", "reverse": "Inversion", "throttle": "Variation de gaz"}
-NAMES = {"roll": "Roulis", "pitch": "Tangage", "yaw": "Lacet", "gas": "Gaz"}
+KINDS = {
+    "stop": i18n.text("Stop"),
+    "reverse": i18n.text("Inversion"),
+    "throttle": i18n.text("Change in throttle"),
+}
+NAMES = {
+    "roll": i18n.text("Roll"),
+    "pitch": i18n.text("Pitch"),
+    "yaw": i18n.text("Yaw"),
+    "gas": i18n.text("Throttle"),
+}
 STATES = {
-    "low": "Gaz bas",
-    "held": "Maintenus",
-    "variable": "Variables",
-    "unknown": "Inconnus",
-    "recovery": "Reprise",
+    "low": i18n.text("Low throttle"),
+    "held": i18n.text("Steady"),
+    "variable": i18n.text("Variables"),
+    "unknown": i18n.text("Unknown", context="events"),
+    "recovery": i18n.text("Recovery"),
 }
 MESSAGES = {
-    "missing": "Consignes et gaz indisponibles ou unités inconnues.",
-    "clock": "Horloge invalide · consulter les trames dans Courbes.",
-    "excluded": "Aucun segment Acro libre utilisable.",
-    "empty": "Aucun mouvement aux seuils du profil · les courbes restent disponibles.",
+    "missing": i18n.text("Unavailable records and throttle or unknown units."),
+    "clock": i18n.text("Invalid clock · inspect frames in Curves."),
+    "excluded": i18n.text("No usable free Acro segment."),
+    "empty": i18n.text(
+        "No movement meets the profile thresholds. The curves are still available."
+    ),
 }
 
 
@@ -55,7 +68,9 @@ class EventStrip(Overview):
         self.rows = []
         self.current = -1
         self.setToolTip(
-            "Acro en turquoise, CHIRP en violet, exclusions en gris. Cliquer sur un repère pour sélectionner le geste. Glisser pour ouvrir une plage."
+            i18n.text(
+                "Acro in turquoise, CHIRP in purple, exclusions in grey. Click on a marker to select the maneuver. Slide to open a range."
+            )
         )
 
     def paintEvent(self, event):
@@ -111,7 +126,7 @@ class EventWorker(QThread):
                 self.cache, self.session, self.isInterruptionRequested
             )
         except InterruptedError:
-            self.error = "Détection annulée"
+            self.error = i18n.text("Detection canceled")
         except (ValueError, OSError, KeyError, sqlite3.Error) as exc:
             self.error = str(exc)
 
@@ -146,7 +161,7 @@ def navigate_stop(panel, target, stop):
                 int(data.x[b - 1]) + 1,
                 (stop.identity.anchor,),
                 i,
-                "Témoin",
+                i18n.text("Reference"),
                 (f"setpoint[{i}]", f"gyroADC[{i}]", "setpoint[3]"),
             )
             panel.explorer.restore(ref.encode(data))
@@ -171,7 +186,7 @@ class EventsPanel(QWidget):
         self.status = label()
         self.status.setObjectName("eyebrow")
         header.addWidget(self.status, 1)
-        self.scan = QPushButton("Détecter les gestes")
+        self.scan = QPushButton(i18n.text("Detect maneuvers"))
         self.scan.clicked.connect(self.start)
         self.orphan_button = QPushButton()
         self.orphan_button.clicked.connect(self.show_unmatched)
@@ -193,30 +208,37 @@ class EventsPanel(QWidget):
             filters.addWidget(box)
             return box
 
-        self.kind = combo("Tous les gestes", KINDS)
-        self.axis = combo("Tous les axes", NAMES)
-        self.direction = combo("Tous les sens", {1: "Positif", -1: "Négatif"})
-        self.gas = combo("Tous les gaz", STATES)
+        self.kind = combo(i18n.text("All maneuvers"), KINDS)
+        self.axis = combo(i18n.text("All axes", context="events"), NAMES)
+        self.direction = combo(
+            i18n.text("Both directions"),
+            {1: i18n.text("Positive"), -1: i18n.text("Negative")},
+        )
+        self.gas = combo(i18n.text("All throttle levels"), STATES)
         self.measurement = combo(
-            "Mesures",
+            i18n.text("Measurements"),
             {
-                "complete": "Arrêts complets",
-                "partial": "Arrêts partiels",
-                "rebound": "Excursion inverse ≥ 10 ms",
-                "contact": "Borne moteur",
+                "complete": i18n.text("Full stops"),
+                "partial": i18n.text("Partial stops"),
+                "rebound": i18n.text("Reverse excursion ≥ 10 ms"),
+                "contact": i18n.text("Motor limit", context="events"),
             },
         )
         self.review_filter = combo(
-            "Annotations",
+            i18n.text("Annotations"),
             {
-                "active": "Éligibles",
-                "annotated": "Annotés",
-                "none": "Sans annotation",
+                "active": i18n.text("Eligible"),
+                "annotated": i18n.text("Annotated"),
+                "none": i18n.text("No annotation"),
                 **{k: v for k, v in DECISIONS.items() if k},
             },
         )
         self.order = combo(
-            "Chronologie", {"peak": "Amplitude ↓", "duration": "Durée ↓"}
+            i18n.text("Timeline"),
+            {
+                "peak": i18n.text("Amplitude ↓"),
+                "duration": i18n.text("Duration", context="events"),
+            },
         )
         self.filters = (
             self.kind,
@@ -229,21 +251,21 @@ class EventsPanel(QWidget):
         )
         for box in self.filters:
             box.currentIndexChanged.connect(self.refresh)
-        reset = QPushButton("Réinitialiser")
+        reset = QPushButton(i18n.text("Reset"))
         reset.clicked.connect(self.reset)
         filters.addWidget(reset)
         self.grid = table(
             [
-                "Passage",
-                "t₀ relatif (s)",
-                "Geste",
-                "Axe",
-                "Sens",
-                "Amplitude",
-                "Durée (ms)",
-                "Gaz",
-                "Réponse",
-                "Annotation",
+                i18n.text("Passage"),
+                i18n.text("Relative t0 (s)"),
+                i18n.text("Maneuver"),
+                i18n.text("Axis"),
+                i18n.text("Direction"),
+                i18n.text("Amplitude"),
+                i18n.text("Duration (ms)"),
+                i18n.text("Throttle"),
+                i18n.text("Response"),
+                i18n.text("Annotation"),
             ]
         )
         self.grid.currentCellChanged.connect(self.select)
@@ -252,22 +274,22 @@ class EventsPanel(QWidget):
         self.detail = label()
         layout.addWidget(self.detail)
         row = QHBoxLayout()
-        self.previous = QPushButton("‹ Précédent")
-        self.next = QPushButton("Suivant ›")
+        self.previous = QPushButton(i18n.text("‹ Previous"))
+        self.next = QPushButton(i18n.text("Next ›"))
         self.previous.clicked.connect(lambda: self.move(-1))
         self.next.clicked.connect(lambda: self.move(1))
-        self.jump = QPushButton("Ouvrir dans Courbes")
+        self.jump = QPushButton(i18n.text("Open in Curves"))
         self.jump.clicked.connect(self.open_event)
         row.addWidget(self.previous)
         row.addWidget(self.next)
         row.addStretch()
-        self.similar = QPushButton("Trouver un geste similaire…")
+        self.similar = QPushButton(i18n.text("Find a similar maneuver…"))
         self.similar.clicked.connect(self.find_similar)
         row.addWidget(self.similar)
-        self.edit = QPushButton("Annoter…")
+        self.edit = QPushButton(i18n.text("Annotate…"))
         self.edit.clicked.connect(self.annotate)
         row.addWidget(self.edit)
-        self.inspect = QPushButton("Mesures…")
+        self.inspect = QPushButton(i18n.text("Measures..."))
         self.inspect.clicked.connect(self.inspect_event)
         row.addWidget(self.inspect)
         row.addWidget(self.jump)
@@ -301,7 +323,7 @@ class EventsPanel(QWidget):
         self.worker = EventWorker(self.explorer)
         self.worker.finished.connect(self.complete)
         self.worker.start()
-        self.status.setText("Recherche sur toute la session…")
+        self.status.setText(i18n.text("Searching entire session…"))
 
     def complete(self):
         job = self.worker
@@ -327,7 +349,7 @@ class EventsPanel(QWidget):
             self.records = history(self.explorer.cache, self.explorer.session)
         except (sqlite3.Error, OSError) as exc:
             self.records = {}
-            self.failure = f"Annotations indisponibles · {exc}"
+            self.failure = i18n.text("Annotations unavailable · {0}").format(f"{exc}")
         keys = {self.identity(e) for e in self.result.events} if self.result else set()
         self.orphans = unmatched(self.records, keys)
         blocked = {k for k, v in self.records.items() if k in keys and v[0].blocked}
@@ -339,19 +361,30 @@ class EventsPanel(QWidget):
 
     def show_unmatched(self):
         dialog = QDialog(self)
-        dialog.setWindowTitle("Annotations sans geste correspondant")
+        dialog.setWindowTitle(i18n.text("Annotations without a matching maneuver"))
         dialog.resize(720, 380)
         layout = QVBoxLayout(dialog)
         help_text = label()
         help_text.setText(
-            "Pour reprendre une note, sélectionner le nouveau geste dans Événements, puis choisir la révision à associer dans Annoter."
+            i18n.text(
+                "To take a note, select the new maneuver in Events, then choose the revision to associate in Annoter."
+            )
         )
         layout.addWidget(help_text)
         text = QPlainTextEdit()
         text.setReadOnly(True)
         text.setPlainText(
             "\n\n".join(
-                f"{key.method} · {key.kind} {key.axis} · {key.at_us / 1e6:.6f} s · trame {key.anchor}\n{summary(r)}"
+                (
+                    i18n.text("{0} · {1} {2} · {3} s · frame {4}\n{5}").format(
+                        f"{key.method}",
+                        f"{key.kind}",
+                        f"{key.axis}",
+                        f"{key.at_us / 1000000.0:.6f}",
+                        f"{key.anchor}",
+                        f"{summary(r)}",
+                    )
+                )
                 for key, r in self.orphans.items()
             )
         )
@@ -400,11 +433,15 @@ class EventsPanel(QWidget):
         self.strip.rows = self.rows
         self.select(-1)
         self.orphan_button.setVisible(bool(self.orphans))
-        self.orphan_button.setText(f"À réassocier ({len(self.orphans)})…")
+        self.orphan_button.setText(
+            i18n.text("To be re-associated ({0})…").format(f"{len(self.orphans)}")
+        )
         result = self.result
         if result is None:
             self.status.setText(
-                "Session entière · Acro libre hors CHIRP · détection sur les consignes"
+                i18n.text(
+                    "Full session · Free Acro outside CHIRP · detection on setpoint"
+                )
             )
             return
         gas = self.gas.currentData()
@@ -450,10 +487,14 @@ class EventsPanel(QWidget):
         passages = len({e.passage for e in self.rows})
         message = MESSAGES.get(
             result.status,
-            f"{len(self.rows)} / {len(result.events)} événements · {passages} passages · Acro libre",
+            (
+                i18n.text("{0} / {1} events · {2} segments · Free Acro").format(
+                    f"{len(self.rows)}", f"{len(result.events)}", f"{passages}"
+                )
+            ),
         )
         if result.missing:
-            message += " · indisponible(s) " + " / ".join(
+            message += i18n.text(" · unavailable ") + " / ".join(
                 NAMES[k] for k in result.missing
             )
         excluded = sum(self.review(e).decision == "excluded" for e in self.rows)
@@ -464,13 +505,20 @@ class EventsPanel(QWidget):
             if not self.review(e).blocked
         )
         if self.rows:
-            message += f" · {len(self.rows) - excluded - wrong} éligibles dont {complete} arrêts complets · {excluded} exclus · {wrong} mal classés"
+            message += i18n.text(
+                " · {0} of which {1} complete stops · {2} excluded · {3} misclassified"
+            ).format(
+                f"{len(self.rows) - excluded - wrong}",
+                f"{complete}",
+                f"{excluded}",
+                f"{wrong}",
+            )
         self.status.setText(self.failure or message)
         self.grid.setRowCount(len(self.rows))
         for i, e in enumerate(self.rows):
             state = STATES[e.gas.state if e.gas else "unknown"]
             if e.gas and e.gas.recovery:
-                state += " + reprise"
+                state += i18n.text(" + throttle rise")
             fields = (
                 str(e.passage),
                 f"{(e.at_us - self.explorer.session['first_us']) / 1e6:.4f}",
@@ -483,7 +531,7 @@ class EventsPanel(QWidget):
                 status(e),
                 DECISIONS[self.review(e).decision]
                 if self.review(e).decision
-                else "Note"
+                else i18n.text("Note")
                 if self.review(e).note
                 else "—",
             )
@@ -521,33 +569,44 @@ class EventsPanel(QWidget):
         e = self.rows[row]
         relative = (e.at_us - self.explorer.session["first_us"]) / 1e6
         extra = [
-            f"t₀ · trame {e.anchor} · {relative:.6f} s depuis le début · temps natif {e.at_us} µs"
+            (
+                i18n.text(
+                    "t₀ · frame {0} · {1} s from the beginning · native time {2} µs"
+                ).format(f"{e.anchor}", f"{relative:.6f}", f"{e.at_us}")
+            )
         ]
         if e.kind == "stop":
             extra.append(
-                "Pic → retour au neutre" + (" · plateau ≥ 10 ms" if e.plateau else "")
+                i18n.text("Peak → neutral")
+                + (" · plateau ≥ 10 ms" if e.plateau else "")
             )
         elif e.kind == "reverse":
             extra.append(
-                f"Seuil opposé {number(-e.direction * e.opposite)} °/s · décalage gyro {number(e.gyro_delay_ms)} ms"
+                i18n.text("Opposite threshold {0} °/s · gyro offset {1} ms").format(
+                    f"{number(-e.direction * e.opposite)}", f"{number(e.gyro_delay_ms)}"
+                )
             )
         else:
             extra.append(
-                f"Variation {e.direction * e.amplitude:+.1f} points · trames {e.first}–{e.stop - 1}"
+                i18n.text("Change {0} points · frames {1}–{2}").format(
+                    f"{e.direction * e.amplitude:+.1f}", f"{e.first}", f"{e.stop - 1}"
+                )
             )
         if e.gas:
             extra.append(
-                f"Gaz min. {number(e.gas.minimum)} % · moyenne avant {number(e.gas.before)} %"
+                i18n.text("Min. throttle {0} % · mean before {1} %").format(
+                    f"{number(e.gas.minimum)}", f"{number(e.gas.before)}"
+                )
             )
         if e.partial:
-            extra.append("Contexte partiel")
+            extra.append(i18n.text("Partial context"))
         others = [
             NAMES[q.axis]
             for q in self.result.events
             if q.passage == e.passage and q is not e
         ]
         if others:
-            extra.append("Simultané avec " + " / ".join(others))
+            extra.append(i18n.text("Simultaneous with ") + " / ".join(others))
         review = self.review(e)
         if review.active:
             extra.append(summary(review).replace("\n", " ")[:160])
@@ -616,7 +675,7 @@ class EventsPanel(QWidget):
             int(data.x[b - 1]) + 1,
             pins,
             i,
-            "Événement",
+            i18n.text("Event"),
             tuple(names),
         )
         self.explorer.restore(ref.encode(data))

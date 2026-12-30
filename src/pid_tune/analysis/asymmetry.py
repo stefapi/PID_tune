@@ -4,6 +4,8 @@ from dataclasses import dataclass, replace
 
 import numpy as np
 
+from pid_tune import i18n
+
 from ..blackbox.settings import AXES
 from .before_after import Result, aggregate, matched, ranked_edges, samples
 from .witnesses import load
@@ -43,7 +45,9 @@ def analyze(cache, session, cancelled=lambda: False):
     pool = load(cache, session, cancelled)
     if pool.reason:
         raise ValueError(
-            "Il faut une horloge valide et des arrêts en Acro libre. Vérifiez la consigne et les passages enregistrés."
+            i18n.text(
+                "You need a valid clock and free Acro stops. Check the setpoint and recorded passages."
+            )
         )
     results = {}
     for axis in AXES:
@@ -76,9 +80,13 @@ def analyze(cache, session, cancelled=lambda: False):
             results[axis] = Directions(plus, minus, result)
         else:
             reason = (
-                "Répétez des rotations dans les deux sens avec un retour net au neutre."
+                i18n.text(
+                    "Repeat rotations in both directions with a clear return to neutral."
+                )
                 if not plus or not minus
-                else "Aucune paire comparable. Répétez les gestes à vitesse, durée et gaz similaires."
+                else i18n.text(
+                    "No comparable pair. Repeat maneuvers at similar speed, duration and throttle."
+                )
             )
             results[axis] = Directions(plus, minus, None, reason)
     return results

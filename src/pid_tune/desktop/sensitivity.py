@@ -3,21 +3,23 @@
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import QHeaderView, QVBoxLayout, QWidget
 
+from pid_tune import i18n
+
 from .maneuvers import table
 from .stop_response import fill
 from .welcome import paragraph
 from .witnesses import AXIS_NAMES
 
 ROLES = {
-    "repeat": "Répétition A/A",
-    "calibration": "Calibration A/B",
-    "validation": "Validation A/B",
+    "repeat": i18n.text("Repetition A/A"),
+    "calibration": i18n.text("Calibration A/B"),
+    "validation": i18n.text("Validation A/B"),
 }
 STATUS = {
-    "repeated": "Gain reproduit",
-    "adverse": "Dégradation",
-    "uncertain": "Gain incertain",
-    "missing": "À compléter",
+    "repeated": i18n.text("Reproduced gain"),
+    "adverse": i18n.text("Degradation"),
+    "uncertain": i18n.text("Uncertain gain"),
+    "missing": i18n.text("To be completed"),
 }
 
 
@@ -32,7 +34,9 @@ class Sensitivity(QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.addWidget(
             paragraph(
-                "Chaque ligne recalcule le bilan sans une paire entière, sur tous les axes. Les fichiers restent enregistrés. Le verdict du dossier complet reste prioritaire."
+                i18n.text(
+                    "Each line recalculates the summary without an entire pair, on all axes. Files remain saved. The verdict of the complete folder remains priority."
+                )
             )
         )
         self.summary = paragraph("")
@@ -42,14 +46,16 @@ class Sensitivity(QWidget):
         layout.addWidget(self.summary)
         self.grid = table(
             [
-                "Paire retirée",
-                "Premier vol",
-                "Second vol",
-                "Sans la paire",
-                "Effet du retrait",
+                i18n.text("Pair withdrawn"),
+                i18n.text("First flight"),
+                i18n.text("Second flight"),
+                i18n.text("Without the pair"),
+                i18n.text("Effect of removal"),
             ]
         )
-        self.grid.setAccessibleName("Sensibilité du bilan au retrait de chaque paire")
+        self.grid.setAccessibleName(
+            i18n.text("Sensitivity of summary to withdrawal of each pair")
+        )
         self.grid.verticalHeader().setDefaultSectionSize(40)
         self.grid.horizontalHeader().setSectionResizeMode(
             0, QHeaderView.ResizeMode.ResizeToContents
@@ -67,15 +73,15 @@ class Sensitivity(QWidget):
         changed = unavailable = 0
         for trial in self.trials:
             if trial.unsupported:
-                effect = "Étape manquante"
+                effect = i18n.text("Missing step")
                 unavailable += 1
             elif trial.status != baseline.status:
-                effect = "Verdict modifié"
+                effect = i18n.text("Modified Verdict")
                 changed += 1
             elif trial.changes:
-                effect = "Lecture modifiée"
+                effect = i18n.text("Edited reading")
             else:
-                effect = "Lecture identique"
+                effect = i18n.text("Same reading")
             rows.append(
                 [
                     ROLES[trial.entry["role"]],
@@ -95,14 +101,22 @@ class Sensitivity(QWidget):
             if not trial.unsupported and trial.status != baseline.status:
                 self.grid.item(i, 4).setForeground(QColor("#ffc067"))
         if not rows:
-            text = "Complétez la répétition A/A, la calibration et la validation de cette valeur pour examiner leur influence."
+            text = i18n.text(
+                "Complete the A/A repeat, calibration and validation of this value to examine their influence."
+            )
             self.detail.clear()
         else:
-            text = f"Retraits simulés · {len(rows)}     Verdict modifié · {changed}     Dossier incomplet après retrait · {unavailable}"
+            text = i18n.text(
+                "Simulated withdrawals · {0}     Amended Verdict · {1}     Incomplete file after withdrawal · {2}"
+            ).format(f"{len(rows)}", f"{changed}", f"{unavailable}")
             if unavailable:
-                text += "\nPour conserver toutes les étapes après chaque retrait, il faut au moins deux paires par étape."
+                text += i18n.text(
+                    "\nAt least two pairs per step are needed to keep every step after each removal."
+                )
             elif not changed:
-                text += "\nLe verdict résiste à chaque retrait individuel. Cela ne garantit pas sa validité statistique."
+                text += i18n.text(
+                    "\nThe verdict holds after each individual removal. This does not guarantee statistical validity."
+                )
             first = next(
                 (
                     i
@@ -119,12 +133,16 @@ class Sensitivity(QWidget):
             return
         trial = self.trials[index]
         if trial.unsupported:
-            text = f"Le retrait supprime la seule paire de l’étape « {ROLES[trial.entry['role']]} ». La comparaison est incomplète."
+            text = i18n.text(
+                "This removes the only pair for {0}. The comparison is incomplete."
+            ).format(f"{ROLES[trial.entry['role']]}")
         elif trial.changes:
-            text = "Après retrait · " + "   /   ".join(
+            text = i18n.text("After withdrawal · ") + "   /   ".join(
                 f"{AXIS_NAMES[r.axis]} · {self.metrics[r.metric]} · {self.labels[r.status]}"
                 for r in trial.changes
             )
         else:
-            text = "Le retrait ne change aucune conclusion par mesure. Les écarts numériques peuvent varier."
+            text = i18n.text(
+                "The withdrawal does not change any conclusions by measure. The numerical deviations may vary."
+            )
         self.detail.setText(text)

@@ -4,6 +4,8 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from pid_tune import i18n
+
 from ..blackbox.settings import AXES
 from ..storage.annotations import Identity, history
 from .diagnostics import quiet_windows
@@ -110,21 +112,27 @@ def analyze(cache, session, cancelled=lambda: False):
     ranges = session["free_flight_ranges"]
     if not caps["clock_valid"] or not ranges or not caps["mixer_throttle"]:
         raise ValueError(
-            "Il faut un passage Acro libre avec une horloge valide et les gaz enregistrés."
+            i18n.text(
+                "It takes a free Acro passage with a valid clock and recorded throttle."
+            )
         )
     if not rate or not 180 <= rate <= 100000:
-        raise ValueError("Cadence insuffisante ou inconnue pour la bande 20–90 Hz.")
+        raise ValueError(
+            i18n.text("Sample rate too low or unknown for the 20–90 Hz band.")
+        )
     names = [f"{field}[{i}]" for i in range(3) for field in ("setpoint", "gyroADC")]
     data = Traces(cache / session["arrow"], session, [*names, "setpoint[3]"])
     gas = data.values.get("setpoint[3]")
     if gas is None:
-        raise ValueError("Les gaz ne sont pas enregistrés.")
+        raise ValueError(i18n.text("Throttle are not recorded."))
     time = data.time.astype(np.int64, copy=False)
     timeline = detect(time, {}, {}, gas, ranges, cancelled)
     changes = timeline.events
     if not changes:
         raise ValueError(
-            "Aucune variation de gaz d’au moins 20 points en 200 ms en Acro libre."
+            i18n.text(
+                "No throttle variation of at least 20 points in 200 ms in free Acro."
+            )
         )
     reviews = history(cache, session)
     blocked = {

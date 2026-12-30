@@ -22,14 +22,14 @@ def audit(cache):
                 result = advisor.analyze_session(cache, session)
                 json.dumps(result, allow_nan=False)
                 if result["excluded_events"]:
-                    raise ValueError("Cache avec exclusions personnelles")
+                    raise ValueError("Cache contains personal exclusions")
                 f = result["plan"]["advanced"]
                 prefix = [path.name, session["index"]]
                 if f["reason"]:
                     yield [*prefix, "", "", f["reason"], "", "", ""]
                 for r in f["rows"]:
                     if r["proposal"] is not None:
-                        raise ValueError("Proposition non qualifiée")
+                        raise ValueError("Unverified proposal")
                     yield [
                         *prefix,
                         r["family"],

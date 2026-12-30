@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 480 252" aria-label="Illustration du quadricoptère">
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 480 252" aria-label="Quadcopter illustration">
 <defs>
 <pattern id="grid" width="26" height="26" patternUnits="userSpaceOnUse">
 <path d="M26 0H0V26" fill="none" stroke="#90c6ff" stroke-opacity=".14"/>

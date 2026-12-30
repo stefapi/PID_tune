@@ -9,6 +9,8 @@ from pathlib import Path
 
 import numpy as np
 
+from pid_tune import i18n
+
 from ..storage.arrow import projected_batches
 from ..storage.exports import atomic_text
 from .noise import analyze
@@ -189,7 +191,9 @@ class Traces:
             for batch in batches():
                 stop = offset + batch.num_rows
                 if stop > size:
-                    raise ValueError("Nombre de trames incohérent dans le cache")
+                    raise ValueError(
+                        i18n.text("Number of frames inconsistent in the cache")
+                    )
                 for name in wanted:
                     chunk = batch.column(name).to_numpy(zero_copy_only=False)
                     if name not in data:
@@ -205,7 +209,7 @@ class Traces:
                     data[name][offset:stop] = chunk
                 offset = stop
         if not offset or offset != size:
-            raise ValueError("Nombre de trames incohérent dans le cache")
+            raise ValueError(i18n.text("Number of frames inconsistent in the cache"))
         self.time = data["time"]
         self.by_time = bool(np.all(self.time[1:] > self.time[:-1]))
         self.x = self.time if self.by_time else np.arange(len(self.time))
@@ -304,13 +308,13 @@ class Traces:
     ) -> int:
         """Write native samples atomically. An interrupted export preserves the old file."""
         if target.suffix.lower() != ".csv":
-            raise ValueError("Choisissez un fichier .csv")
+            raise ValueError(i18n.text("Choose a .csv file"))
         a, b = self.interval(start, end)
         if b <= a:
-            raise ValueError("La sélection ne contient aucune trame")
+            raise ValueError(i18n.text("Selection does not contain any frame"))
         names = [k for k in self.channels if not sensitive(k)]
         if not names:
-            raise ValueError("Aucun signal exportable dans cette sélection")
+            raise ValueError(i18n.text("No exportable signal in this selection"))
         headers = ["time [us]", "relative_time [us]"]
         for name in names:
             held = " held" if name in HELD else ""
@@ -320,7 +324,7 @@ class Traces:
             writer.writerow(headers)
             for pos in range(a, b, 4096):
                 if cancelled():
-                    raise InterruptedError("Export annulé")
+                    raise InterruptedError(i18n.text("Export cancelled"))
                 block = slice(pos, min(pos + 4096, b))
                 t = self.time[block]
                 columns = [t.tolist(), (t - self.time[0]).tolist()]

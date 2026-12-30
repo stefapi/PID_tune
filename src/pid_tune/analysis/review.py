@@ -5,6 +5,8 @@ from dataclasses import dataclass
 from math import sqrt
 from statistics import median
 
+from pid_tune import i18n
+
 
 @dataclass(frozen=True, order=True)
 class Mark:
@@ -31,7 +33,7 @@ def template(sha, session, time):
             }
         )
     if not sections:
-        raise ValueError("Aucune plage Acro libre.")
+        raise ValueError(i18n.text("No free Acro range."))
     return {
         "schema": "flight-review-v1",
         "sha256": sha,
@@ -43,9 +45,9 @@ def template(sha, session, time):
 
 def read(document, expected, time):
     if not isinstance(document["reviewer"], str) or not document["reviewer"].strip():
-        raise ValueError("Identifiant de relecteur manquant.")
+        raise ValueError(i18n.text("Missing editor ID."))
     if any(document[k] != expected[k] for k in ("schema", "sha256", "offset")):
-        raise ValueError("Source ou session différente.")
+        raise ValueError(i18n.text("Different source or session."))
     marks = []
     used = set()
     for i, (section, reference) in enumerate(
@@ -59,7 +61,9 @@ def read(document, expected, time):
             or section["reviewed"] is not True
             or not isinstance(section["events"], list)
         ):
-            raise ValueError(f"Plage {i + 1} incomplète ou modifiée.")
+            raise ValueError(
+                i18n.text("Range {0} incomplete or modified.").format(f"{i + 1}")
+            )
         for item in section["events"]:
             frame = item["frame"]
             kind = item["kind"]
@@ -78,7 +82,9 @@ def read(document, expected, time):
                 or (frame, axis) in used
             ):
                 raise ValueError(
-                    f"Annotation invalide ou dupliquée sur la plage {i + 1}."
+                    i18n.text(
+                        "Invalid or duplicated annotation on the range {0}."
+                    ).format(f"{i + 1}")
                 )
             used.add((frame, axis))
             marks.append(Mark(i, kind, axis, regime, sign, int(time[frame]), frame))
@@ -92,7 +98,7 @@ def predictions(timeline, sections):
         while e.anchor >= sections[i]["stop"]:
             i += 1
         if e.anchor < sections[i]["first"]:
-            raise ValueError("Événement hors plage")
+            raise ValueError(i18n.text("Event outside range"))
         result.append(
             Mark(
                 i,
@@ -110,7 +116,7 @@ def predictions(timeline, sections):
 def match(left, right, tolerance):
     """Chronological pairing maximizes cardinality for a fixed symmetric tolerance."""
     if tolerance < 0:
-        raise ValueError("Tolérance négative.")
+        raise ValueError(i18n.text("Negative tolerance."))
     a = iter(sorted(left))
     b = iter(sorted(right))
     x, y = next(a, None), next(b, None)
@@ -138,7 +144,7 @@ def ratio(k, n):
 
 def compare(reference, other, tolerance, scoring=False):
     if type(tolerance) is not int or tolerance < 0:
-        raise ValueError("Tolérance entière positive ou nulle requise.")
+        raise ValueError(i18n.text("Tolerance must be a nonnegative integer."))
     groups = defaultdict(lambda: [[], []])
     for side, marks in enumerate((reference, other)):
         for m in marks:

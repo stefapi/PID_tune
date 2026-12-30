@@ -5,6 +5,8 @@ import re
 import pyarrow as pa
 import pyarrow.compute as pc
 
+from pid_tune import i18n
+
 from ..blackbox.settings import AXES
 
 ERPM_SCALE = {"2025.12.x": 100}
@@ -12,7 +14,7 @@ ERPM_SCALE = {"2025.12.x": 100}
 
 def pole_pairs(poles: int) -> int:
     if type(poles) is not int or not 2 <= poles <= 254 or poles % 2:
-        raise ValueError("Nombre de pôles pair requis entre 2 et 254")
+        raise ValueError(i18n.text("Number of pairs required between 2 and 254"))
     return poles // 2
 
 

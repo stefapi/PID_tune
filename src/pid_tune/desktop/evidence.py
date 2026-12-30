@@ -13,61 +13,69 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
 )
 
+from pid_tune import i18n
+
 from ..analysis.tracking import Tracking
 from .comparison import AXES, conditions
 from .response import REASONS, label
 
 METRICS = {
-    "error_rms": "Erreur RMS",
-    "term_rms": "RMS du terme",
-    "rebound": "Rebond médian",
-    "i_delta": "Médiane |Δ I|",
-    "i_return": "Médiane |écart I à +100 ms|",
-    "d_peak": "Médiane |pic D à l’arrêt|",
-    "d_power": "Puissance D 100–400 Hz",
-    "f_peak": "Médiane |pic F à l’attaque|",
-    "attack_error": "Médiane |erreur moyenne à l’attaque|",
-    "rc_median": "Intervalle médian entre variations RC",
-    "rc_p95": "P95 des intervalles entre variations RC",
-    "rssi_min": "RSSI minimal enregistré",
+    "error_rms": i18n.text("RMS error"),
+    "term_rms": i18n.text("RMS of the term"),
+    "rebound": i18n.text("Median rebound"),
+    "i_delta": i18n.text("Median", context="evidence"),
+    "i_return": i18n.text("Median-range I at +100 ms"),
+    "d_peak": i18n.text("Median peak D at stops"),
+    "d_power": i18n.text("D power 100–400 Hz"),
+    "f_peak": i18n.text("Median F peak at onset"),
+    "attack_error": i18n.text("Median of mean onset errors"),
+    "rc_median": i18n.text("Median interval between variations RC"),
+    "rc_p95": i18n.text("P95 of intervals between variations RC"),
+    "rssi_min": i18n.text("Minimum logged RSSI"),
 }
 BASES = {
-    "pairs": "paires",
-    "intervals": "intervalles",
-    "windows": "fenêtres",
-    "stop": "arrêts",
-    "attack": "attaques",
-    "drift": "épisodes",
+    "pairs": i18n.text("pairs"),
+    "intervals": i18n.text("intervals"),
+    "windows": i18n.text("windows"),
+    "stop": i18n.text("stops"),
+    "attack": i18n.text("onsets"),
+    "drift": i18n.text("episodes"),
 }
 LIMITS = {
-    "rc_not_packets": "Les intervalles dépendent des gestes et du lissage. Ils ne mesurent ni la cadence radio ni les pertes de paquets.",
-    "rc_cuts": "Intervalles traversant une coupure ou une exclusion écartés.",
-    "missing_rc": "Commande RC absente.",
-    "invalid_rc": "Aucune paire RC valide.",
-    "constant_rc": "Commande RC constante sur les paires retenues.",
-    "few_changes": "Deux variations successives sur une plage continue sont nécessaires.",
-    "missing_rssi": "RSSI absent.",
-    "invalid_rssi": "RSSI indisponible sur les paires RC.",
-    "missing_rxSignalReceived": "État de réception absent.",
-    "missing_rxFlightChannelsValid": "Validité des canaux inconnue.",
-    "term_absent": "Terme absent du log.",
-    "term_zero": "Terme mesuré à zéro.",
-    "term_invalid": "Terme sans paire valide.",
-    "partial_term": "Couverture partielle du terme.",
-    "partial_cases": "Certains cas sont incomplets ou rejetés.",
-    "ff_disabled": "Poids F configuré à zéro.",
-    "unknown_i_limit": "Limite I inconnue.",
-    "filter_delay": "Les filtres peuvent retarder D. Le bruit et le rebond portent sur des fenêtres différentes.",
-    "missing_parameter": "Réglage principal inconnu.",
-    "no_primary": "Mesure principale indisponible.",
-    "no_counterpart": "Contrepartie indisponible.",
+    "rc_not_packets": i18n.text(
+        "The intervals depend on maneuvers and smoothing. They do not measure the radio rate or packet losses."
+    ),
+    "rc_cuts": i18n.text("Intervals passing through a cutoff or exclusion excluded."),
+    "missing_rc": i18n.text("RC command absent."),
+    "invalid_rc": i18n.text("No valid RC pair."),
+    "constant_rc": i18n.text("Constant RC control on the selected pairs."),
+    "few_changes": i18n.text(
+        "Two successive variations over a continuous range are required."
+    ),
+    "missing_rssi": i18n.text("Missing RSSI."),
+    "invalid_rssi": i18n.text("RSSI not available on RC pairs."),
+    "missing_rxSignalReceived": i18n.text("Absence of receipt."),
+    "missing_rxFlightChannelsValid": i18n.text("Validity of unknown channels."),
+    "term_absent": i18n.text("Term missing from the log."),
+    "term_zero": i18n.text("Term measured at zero."),
+    "term_invalid": i18n.text("Term without valid pair."),
+    "partial_term": i18n.text("Partial coverage of term."),
+    "partial_cases": i18n.text("Some cases are incomplete or rejected."),
+    "ff_disabled": i18n.text("Weight F set to zero."),
+    "unknown_i_limit": i18n.text("Limit I unknown."),
+    "filter_delay": i18n.text(
+        "Filters can delay D. Noise and bounce carry on different windows."
+    ),
+    "missing_parameter": i18n.text("Unknown main setting."),
+    "no_primary": i18n.text("Main measure unavailable."),
+    "no_counterpart": i18n.text("Counterpart not available."),
 }
 STATES = {
     "missing": "absent",
-    "unsupported": "non pris en charge",
+    "unsupported": i18n.text("not supported"),
     "ambiguous": "ambigu",
-    "invalid": "invalide",
-    "disabled": "désactivé",
+    "invalid": i18n.text("invalid"),
+    "disabled": i18n.text("deactivated"),
 }
 
 
@@ -75,14 +83,19 @@ class EvidenceDialog(QDialog):
     def __init__(self, parent, analysis: Tracking, session: dict):
         super().__init__(parent)
         self.analysis = analysis
-        self.setWindowTitle("Mesures pour le Tuning Advisor")
+        self.setWindowTitle(i18n.text("Measures for the Tuning Advisor"))
         self.resize(930, 560)
         self.target: tuple[int, int, int] | None = None
         self.preset = 0
         layout = QVBoxLayout(self)
         header = label()
         header.setText(
-            f"{session.get('file', '')} · session {session['index']} · {session.get('family', '')} · Acro libre\n{conditions(analysis)}"
+            i18n.text("{0} · session {1} · {2} · Free Acro\n{3}").format(
+                f"{session.get('file', '')}",
+                f"{session['index']}",
+                f"{session.get('family', '')}",
+                f"{conditions(analysis)}",
+            )
         )
         layout.addWidget(header)
         controls = QHBoxLayout()
@@ -91,11 +104,11 @@ class EvidenceDialog(QDialog):
         self.family = QComboBox()
         self.family.addItems(
             [
-                "P · suivi",
-                "I · erreur persistante",
-                "D · amortissement",
+                i18n.text("P · tracking"),
+                i18n.text("I · persistent error"),
+                i18n.text("D · damping"),
                 "F · feedforward",
-                "Radio · commandes",
+                i18n.text("Radio · commands"),
             ]
         )
         controls.addWidget(self.axis)
@@ -107,7 +120,12 @@ class EvidenceDialog(QDialog):
         layout.addWidget(self.parameters)
         self.table = QTableWidget(0, 4)
         self.table.setHorizontalHeaderLabels(
-            ["Rôle", "Mesure", "Valeur", "Retenus / candidats"]
+            [
+                i18n.text("Role"),
+                i18n.text("Measurement"),
+                i18n.text("Value"),
+                i18n.text("Retained / candidates"),
+            ]
         )
         self.table.verticalHeader().hide()
         self.table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
@@ -120,21 +138,23 @@ class EvidenceDialog(QDialog):
         self.origin = label()
         layout.addWidget(self.origin)
         row = QHBoxLayout()
-        row.addWidget(QLabel("Plage source"))
+        row.addWidget(QLabel(i18n.text("Source range")))
         self.range_number = QSpinBox()
         row.addWidget(self.range_number)
         self.frames = QLabel()
         row.addWidget(self.frames, 1)
-        self.open_button = QPushButton("Ouvrir dans Courbes")
+        self.open_button = QPushButton(i18n.text("Open in Curves"))
         row.addWidget(self.open_button)
         self.open_button.clicked.connect(self.jump)
-        close = QPushButton("Fermer")
+        close = QPushButton(i18n.text("Close"))
         close.clicked.connect(self.reject)
         row.addWidget(close)
         layout.addLayout(row)
         layout.addWidget(
             QLabel(
-                "Observations descriptives · Les effectifs peuvent différer entre mesures. Aucun conseil de réglage."
+                i18n.text(
+                    "Descriptive observations · Numbers may differ between measures. No adjustment advice."
+                )
             )
         )
         self.axis.currentIndexChanged.connect(self.refresh)
@@ -155,15 +175,27 @@ class EvidenceDialog(QDialog):
                 f"{a:.2f}–{b:.2f}" if a != b else f"{a:.2f}" for a, b in facts.bands
             ]
             self.coverage.setText(
-                f"Welch · {facts.windows} fenêtres · bandes en Hz · "
-                + (" / ".join(bands[:4]) or "aucune")
+                (
+                    i18n.text("Welch · {0} windows · bands in Hz · ").format(
+                        f"{facts.windows}"
+                    )
+                )
+                + (" / ".join(bands[:4]) or i18n.text("none"))
                 + (" …" if len(bands) > 4 else "")
-                + " · aucune préconisation de coupure"
+                + i18n.text(" · no cutoff recommendation")
             )
             self.coverage.setToolTip(
                 "\n".join(
                     [
-                        f"Résolution {facts.resolution_hz:.2f} Hz · seuil de puissance {facts.input_floor:.3g} (°/s)²/Hz · rejets horloge {facts.clock_rejections}",
+                        (
+                            i18n.text(
+                                "Resolution {0} Hz · power threshold {1} (°/s)²/Hz · timing rejections {2}"
+                            ).format(
+                                f"{facts.resolution_hz:.2f}",
+                                f"{facts.input_floor:.3g}",
+                                f"{facts.clock_rejections}",
+                            )
+                        ),
                         *bands,
                         *(
                             f"{a:.2f}–{b:.2f} Hz · {REASONS.get(reason, reason)}"
@@ -174,7 +206,9 @@ class EvidenceDialog(QDialog):
             )
         if not axis.evidence:
             self.limits.setText(
-                "Suivi indisponible pour cet axe. Consulter le motif dans Suivi PID."
+                i18n.text(
+                    "Tracking not available for this axis. See the pattern in PID Tracking."
+                )
             )
             self.select(-1)
             return
@@ -194,11 +228,17 @@ class EvidenceDialog(QDialog):
         self.table.setRowCount(len(self.measures))
         for i, m in enumerate(self.measures):
             values = [
-                "Mesure" if i == 0 else "Contrepartie" if i == 1 else "Contexte",
+                i18n.text("Measurement")
+                if i == 0
+                else i18n.text("Trade-off")
+                if i == 1
+                else i18n.text("Background"),
                 METRICS[m.key],
                 "—"
                 if m.value is None
-                else f"{m.value:.5g} {m.unit.replace('deg', '°').replace('raw', 'brut')}",
+                else (
+                    f"{m.value:.5g} {m.unit.replace('deg', '°').replace('raw', i18n.text('raw'))}"
+                ),
                 f"{m.count} / {m.eligible} {BASES[m.basis]}",
             ]
             for j, text in enumerate(values):
@@ -232,11 +272,15 @@ class EvidenceDialog(QDialog):
         if self.range_number.value() and self.measure:
             first, stop = self.measure.ranges[self.range_number.value() - 1]
             suffix = (
-                " · valeur la plus proche"
+                i18n.text(" · nearest value")
                 if self.measure.nearest == self.range_number.value() - 1
                 else ""
             )
-            self.frames.setText(f"Trames {first} à {stop - 1}{suffix}")
+            self.frames.setText(
+                i18n.text("Frames {0} to {1}{2}").format(
+                    f"{first}", f"{stop - 1}", f"{suffix}"
+                )
+            )
 
     def jump(self):
         if self.measure and self.range_number.value():

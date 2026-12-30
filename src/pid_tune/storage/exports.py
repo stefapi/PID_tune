@@ -6,6 +6,8 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 from typing import IO
 
+from pid_tune import i18n
+
 
 @contextmanager
 def atomic_text(
@@ -21,7 +23,7 @@ def atomic_text(
             temp = Path(stream.name)
             yield stream
         if cancelled():
-            raise InterruptedError("Export annulé")
+            raise InterruptedError(i18n.text("Export cancelled"))
         temp.replace(target)
     finally:
         if temp is not None:

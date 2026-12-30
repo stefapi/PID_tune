@@ -25,7 +25,7 @@ def audit(cache: Path):
                 result = advisor.analyze_session(cache, s)
                 json.dumps(result, allow_nan=False)
                 if result["excluded_events"]:
-                    raise ValueError("Cache avec exclusions personnelles")
+                    raise ValueError("Cache contains personal exclusions")
                 rows = result["plan"]["gains"]["rows"]
                 flights.append((s, {r["parameter"]: r["current"] for r in rows}))
                 for row in rows:

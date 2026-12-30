@@ -14,21 +14,32 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
 )
 
+from pid_tune import i18n
+
 from ..analysis.maneuvers import influence
 from .response import label
 from .series import COLORS, Curves, Series
 
 REASONS = {
-    "weak": "Entrée faible",
-    "few": "< 3 groupes",
-    "dominant": "Poids > 50 %",
-    "effective": "Effectif < 2,5",
-    "coherence": "Coh. < 0,80",
+    "weak": i18n.text("Low entry"),
+    "few": i18n.text("< 3 groups"),
+    "dominant": i18n.text("Weight > 50 %"),
+    "effective": i18n.text("Effective count < 2.5"),
+    "coherence": i18n.text("Coherence < 0.80"),
     "dispersion": "Δ > 15 %",
-    "": "retenue",
+    "": i18n.text("retained"),
 }
-KINDS = {"attack": "Attaques", "stop": "Arrêts", "reverse": "Inversions"}
-GAS = ["Gaz < 30 %", "Gaz 30–60 %", "Gaz ≥ 60 %", "Gaz inconnus"]
+KINDS = {
+    "attack": i18n.text("Onsets"),
+    "stop": i18n.text("Stops"),
+    "reverse": i18n.text("Inversions"),
+}
+GAS = [
+    i18n.text("Throttle < 30 %"),
+    i18n.text("Throttle 30–60%"),
+    i18n.text("Throttle ≥ 60%"),
+    i18n.text("Unknown throttle"),
+]
 
 
 def number(v, digits=1):
@@ -49,7 +60,7 @@ def table(headings):
 class ManeuverDialog(QDialog):
     def __init__(self, parent, analysis, labels) -> None:
         super().__init__(parent)
-        self.setWindowTitle("Gestes candidats · Acro libre")
+        self.setWindowTitle(i18n.text("Candidates’ maneuvers · Free Acro"))
         self.resize(1020, 735)
         self.analysis = analysis
         self.labels = labels
@@ -67,45 +78,65 @@ class ManeuverDialog(QDialog):
 
         self.axis = combo(list(labels.values()))
         self.kind = combo(list(KINDS.values()))
-        self.direction = combo(["Deux sens", "Positif", "Négatif"])
-        self.gas = combo(["Tous gaz", *GAS])
-        self.rails = combo(
-            ["Toutes marges", "Borne atteinte", "Marge positive", "Marge inconnue"]
+        self.direction = combo(
+            [
+                i18n.text("Both directions", context="maneuvers"),
+                i18n.text("Positive"),
+                i18n.text("Negative"),
+            ]
         )
-        self.amplitude = combo(["Toute amplitude", "100–300 °/s", "≥ 300 °/s"])
-        self.cross = combo(["Tous axes", "Isolé", "Combiné", "Inconnu"])
+        self.gas = combo([i18n.text("All throttle"), *GAS])
+        self.rails = combo(
+            [
+                i18n.text("All margins"),
+                i18n.text("Limit reached"),
+                i18n.text("Positive margin"),
+                i18n.text("Unknown Margin"),
+            ]
+        )
+        self.amplitude = combo([i18n.text("Any amplitude"), "100–300 °/s", "≥ 300 °/s"])
+        self.cross = combo(
+            [
+                i18n.text("All axes"),
+                i18n.text("Isolated"),
+                i18n.text("Combined"),
+                i18n.text("Unknown"),
+            ]
+        )
         self.cross.setToolTip(
-            "Axe isolé si les deux autres consignes restent à 20 °/s ou moins sur le contexte."
+            i18n.text(
+                "Isolated axis if the other two setpoint remain at 20°/s or less in the context."
+            )
         )
         self.summary = label()
         self.summary.setObjectName("eyebrow")
         layout.addWidget(self.summary)
         self.events = table(
             [
-                "Groupe",
-                "Temps s",
-                "Pic °/s",
-                "Durée ms",
-                "Gaz %",
-                "tr/min",
-                "Marge %",
+                i18n.text("Group"),
+                i18n.text("Time"),
+                i18n.text("Peak °/s"),
+                i18n.text("Duration ms"),
+                i18n.text("Throttle %"),
+                i18n.text("rpm"),
+                i18n.text("Margin%"),
                 "RMS °/s",
-                "Écart °/s",
-                "Rebond °/s",
+                i18n.text("Variance °/s"),
+                i18n.text("Rebound °/s"),
             ]
         )
         layout.addWidget(self.events, 2)
         self.events.currentCellChanged.connect(self.choose)
         actions = QHBoxLayout()
         layout.addLayout(actions)
-        self.exclude = QPushButton("Exclure le groupe")
+        self.exclude = QPushButton(i18n.text("Exclude the group"))
         self.exclude.clicked.connect(self.toggle)
         actions.addWidget(self.exclude)
-        self.reset = QPushButton("Annuler les exclusions")
+        self.reset = QPushButton(i18n.text("Undo exclusions"))
         self.reset.clicked.connect(self.restore)
         actions.addWidget(self.reset)
         actions.addStretch()
-        self.open_button = QPushButton("Ouvrir dans Courbes")
+        self.open_button = QPushButton(i18n.text("Open in Curves"))
         self.open_button.clicked.connect(self.navigate)
         actions.addWidget(self.open_button)
         self.detail = label()
@@ -115,18 +146,18 @@ class ManeuverDialog(QDialog):
         self.freq = table(
             [
                 "Hz",
-                "Poids %",
-                "N effectif",
-                "Cohérence",
+                i18n.text("Weight%"),
+                i18n.text("Effective N"),
+                i18n.text("Coherence"),
                 "Δ max %",
-                "Gestes",
-                "Quarts",
+                i18n.text("Maneuvers"),
+                i18n.text("Quarters"),
                 "Welch",
-                "Retard ms",
+                i18n.text("Delay ms"),
             ]
         )
-        self.tabs.addTab(self.plot, "Consigne et gyro")
-        self.tabs.addTab(self.freq, "Influence par fréquence")
+        self.tabs.addTab(self.plot, i18n.text("Setpoint and gyro"))
+        self.tabs.addTab(self.freq, i18n.text("Frequency Influence"))
         layout.addWidget(self.tabs, 3)
         self.note = label()
         self.note.setObjectName("muted")
@@ -210,7 +241,9 @@ class ManeuverDialog(QDialog):
         n = len({e.group for e in active})
         used = len(self.result.groups) if self.result else 0
         self.summary.setText(
-            f"{len(active)} / {len(self.items)} candidats inclus · {n} groupes · {used} groupes spectraux · exclusions locales à cette fenêtre"
+            i18n.text(
+                "{0} / {1} including candidates · {2} groups · {3} spectral groups · local exclusions at this window"
+            ).format(f"{len(active)}", f"{len(self.items)}", f"{n}", f"{used}")
         )
         if self.items:
             self.events.blockSignals(True)
@@ -221,23 +254,36 @@ class ManeuverDialog(QDialog):
 
     def choose(self, row, *_):
         if row < 0:
-            self.plot.display([], (), "", "Aucun geste comparable")
+            self.plot.display([], (), "", i18n.text("No comparable maneuver"))
             self.detail.setText(
-                "Changer les filtres ou sélectionner une plage Acro plus longue avec des transitions répétées."
+                i18n.text(
+                    "Change filters or select a longer Acro range with repeated transitions."
+                )
             )
             self.freq.setRowCount(0)
             return
         e = self.items[row]
         excluded = (self.axis.currentIndex(), e.group) in self.excluded
         self.exclude.setText(
-            "Réintégrer le groupe" if excluded else "Exclure le groupe"
+            i18n.text("Reintegrate the group")
+            if excluded
+            else i18n.text("Exclude the group")
         )
         others = " · ".join(f"{self.labels[k]} {v:.1f} °/s" for k, v in e.secondary)
-        message = f"Groupe {e.group} · trames {e.first}–{e.stop - 1} · pics secondaires · {others or 'inconnus'}"
+        message = i18n.text(
+            "Group {0} · frames {1}–{2} · Secondary peaks · {3}"
+        ).format(
+            f"{e.group}",
+            f"{e.first}",
+            f"{e.stop - 1}",
+            f"{others or i18n.text('unknown', context='maneuvers')}",
+        )
         if e.crossings is not None:
-            message += f" · {e.crossings} alternances sur 50 ms"
+            message += i18n.text(" · {0} alternations over 50 ms").format(
+                f"{e.crossings}"
+            )
         if e.x is None:
-            message += " · fenêtre courte ou horloge irrégulière"
+            message += i18n.text(" · Short window or irregular clock")
         self.detail.setText(message)
         self.plot.display(
             [
@@ -268,7 +314,7 @@ class ManeuverDialog(QDialog):
                     number(100 * v.deviation[j]),
                     REASONS[v.reasons[j]],
                     f"{v.votes[j]}/4",
-                    "retenue" if v.historical[j] else "—",
+                    i18n.text("retained") if v.historical[j] else "—",
                     number(v.delay_ms[j], 3),
                 )
             ):
@@ -282,25 +328,34 @@ class ManeuverDialog(QDialog):
                     )
                 if col == 8 and np.isfinite(v.delay_ms[j]):
                     item.setToolTip(
-                        f"Pente sur {v.frequency[j - 2]:.2f}–{v.frequency[j + 2]:.2f} Hz"
+                        i18n.text("Slope over {0}–{1} Hz").format(
+                            f"{v.frequency[j - 2]:.2f}", f"{v.frequency[j + 2]:.2f}"
+                        )
                     )
                 self.freq.setItem(j, col, item)
 
     def describe(self):
         if self.tabs.currentIndex():
-            text = "Poids du groupe sélectionné dans la puissance de consigne. Δ max mesure la variation relative du transfert en retirant un groupe. Quarts et Welch portent sur la sélection initiale. Retard apparent sur cinq raies contiguës, bornes au survol."
+            text = i18n.text(
+                "Weight of the selected group in the set power. Δ max measures the relative variation of the transfer by removing a group. Quarts and Welch focus on the initial selection. Apparent delay on five adjacent lines, limit to the overflight."
+            )
             if self.result and len(self.result.groups) >= 3:
                 text = (
-                    f"{self.result.accepted.sum()} / {len(self.result.frequency)} raies exploratoires retenues. "
-                    + text
-                )
+                    i18n.text("{0} / {1} Exploratory lines selected. ").format(
+                        f"{self.result.accepted.sum()}", f"{len(self.result.frequency)}"
+                    )
+                ) + text
             if not self.result or len(self.result.groups) < 3:
                 text = (
-                    "Répétabilité indisponible · il faut au moins trois groupes spectraux comparables. "
+                    i18n.text(
+                        "Repeatability not available · at least three comparable spectral groups are required. "
+                    )
                     + text
                 )
         else:
-            text = "Consigne turquoise · gyro orange · zéro au seuil d’arrivée. Écart moyen orienté dans le sens de la transition. Une marge ≤ 0 signale une borne moteur atteinte."
+            text = i18n.text(
+                "Teal setpoint · orange gyro · time zero at the final threshold. Mean error follows the transition direction. A margin ≤ 0 indicates a motor output limit."
+            )
             parts = []
             for band in (0, 1, 2, -1):
                 rms = [
@@ -316,7 +371,7 @@ class ManeuverDialog(QDialog):
                         + (f" [{q[0]:.1f}–{q[2]:.1f}]" if len(rms) > 1 else "")
                     )
             if parts:
-                text += "\nRMS médiane [Q1–Q3] en °/s · " + " · ".join(parts)
+                text += i18n.text("\nMedian RMS [Q1–Q3] in °/s · ") + " · ".join(parts)
         self.note.setText(text)
 
     def toggle(self):

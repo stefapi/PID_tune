@@ -18,6 +18,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from pid_tune import i18n
+
 from ..analysis.multiflight import Selection, compare, delta
 from ..blackbox.settings import AXES
 from .configuration import ConfigurationDialog, signed, title
@@ -42,7 +44,7 @@ class Worker(QThread):
         try:
             self.result = compare(*self.args, cancelled=self.isInterruptionRequested)
         except InterruptedError:
-            self.error = "Comparaison annulée"
+            self.error = i18n.text("Comparison cancelled")
         except (ValueError, OSError, KeyError) as exc:
             self.error = str(exc)
 
@@ -85,7 +87,7 @@ class MultiDialog(QDialog):
 
     def __init__(self, parent, cache, flights, active):
         super().__init__(parent)
-        self.setWindowTitle("Comparer les vols · Acro libre")
+        self.setWindowTitle(i18n.text("Compare flights · Free Acro"))
         self.resize(1150, 815)
         self.cache = cache
         self.flights = flights
@@ -99,12 +101,12 @@ class MultiDialog(QDialog):
         layout.addWidget(self.controls)
         self.sessions = table(
             [
-                "Inclure",
-                "Fichier · session · machine",
-                "Début (s)",
-                "Fin exclue (s)",
-                "Cadence",
-                "Profil confirmé",
+                i18n.text("Include"),
+                i18n.text("File · session · machine"),
+                i18n.text("Start(s)"),
+                i18n.text("Excluded end (s)"),
+                i18n.text("Sample rate"),
+                i18n.text("Profile confirmed", context="multiflight"),
             ]
         )
         self.sessions.setRowCount(len(flights))
@@ -129,12 +131,17 @@ class MultiDialog(QDialog):
             rate = s.get("measured_hz")
             for j, text in (
                 (1, title(f)),
-                (4, f"{rate:g} Hz" if rate else "Inconnue"),
+                (
+                    4,
+                    f"{rate:g} Hz"
+                    if rate
+                    else i18n.text("Unknown", context="multiflight"),
+                ),
                 (
                     5,
                     f"{f.snapshot.name} · {f.uid[:8]}"
                     if f.uid and f.snapshot
-                    else "Non confirmé",
+                    else i18n.text("Not confirmed"),
                 ),
             ):
                 tag = QLabel(text)
@@ -158,13 +165,19 @@ class MultiDialog(QDialog):
         self.reference = QComboBox()
         self.reference.currentIndexChanged.connect(self.draw)
         self.axis = QComboBox()
-        self.axis.addItems(["Roulis", "Tangage", "Lacet"])
+        self.axis.addItems(
+            [
+                i18n.text("Roll"),
+                i18n.text("Pitch"),
+                i18n.text("Yaw"),
+            ]
+        )
         self.axis.currentIndexChanged.connect(self.invalidate)
         self.band = []
-        row.addWidget(QLabel("Référence A"))
+        row.addWidget(QLabel(i18n.text("Reference A")))
         row.addWidget(self.reference)
         row.addWidget(self.axis)
-        row.addWidget(QLabel("Bande gyro"))
+        row.addWidget(QLabel(i18n.text("Gyro band")))
         for value in (20, 500):
             box = QSpinBox()
             box.setRange(1, 50000)
@@ -174,16 +187,16 @@ class MultiDialog(QDialog):
             row.addWidget(box)
             self.band.append(box)
         row.addStretch()
-        self.checks_button = QPushButton("Avant/après…")
+        self.checks_button = QPushButton(i18n.text("Before/after..."))
         self.checks_button.clicked.connect(self.open_checks)
         row.addWidget(self.checks_button)
-        self.gestures = QPushButton("Gestes…")
+        self.gestures = QPushButton(i18n.text("Maneuvers…"))
         self.gestures.clicked.connect(self.show_gestures)
         row.addWidget(self.gestures)
-        self.settings = QPushButton("Réglages…")
+        self.settings = QPushButton(i18n.text("Settings..."))
         self.settings.clicked.connect(self.show_settings)
         row.addWidget(self.settings)
-        self.run = QPushButton("Comparer")
+        self.run = QPushButton(i18n.text("Compare"))
         self.run.setObjectName("primary")
         self.run.clicked.connect(self.start)
         row.addWidget(self.run)
@@ -199,13 +212,13 @@ class MultiDialog(QDialog):
         self.peaks = Curves()
         self.coverage = table(
             [
-                "Vol",
-                "Durée utile",
-                "Hann retenues",
-                "Écartées",
+                i18n.text("Flight"),
+                i18n.text("Duration", context="multiflight"),
+                i18n.text("Accepted Hann windows"),
+                i18n.text("Excluded", context="multiflight"),
                 "Welch",
-                "Raies valides",
-                "Échelon",
+                i18n.text("Valid lines"),
+                i18n.text("Level"),
             ]
         )
         self.coverage.horizontalHeader().setSectionResizeMode(
@@ -213,20 +226,20 @@ class MultiDialog(QDialog):
         )
         self.coverage.setColumnWidth(6, 295)
         for widget, name in (
-            (self.psd, "Spectres gyro"),
-            (self.transfer, "Transfert de Welch"),
-            (self.step, "Échelons Wiener"),
-            (self.peaks, "Pics mesurés"),
-            (self.coverage, "Couverture et refus"),
+            (self.psd, i18n.text("Gyro spectra")),
+            (self.transfer, i18n.text("Welch transfer function")),
+            (self.step, i18n.text("Wiener step")),
+            (self.peaks, i18n.text("Measured peaks")),
+            (self.coverage, i18n.text("Coverage and refusal")),
         ):
             self.tabs.addTab(widget, name)
-        self.common = QCheckBox("Fréquences communes")
+        self.common = QCheckBox(i18n.text("Common frequencies"))
         self.tabs.setCornerWidget(self.common)
         self.common.toggled.connect(self.draw)
         self.tabs.currentChanged.connect(self.describe)
         self.note = label()
         layout.addWidget(self.note)
-        self.grid = table(["Indicateur"])
+        self.grid = table([i18n.text("Indicator")])
         self.grid.setMinimumHeight(146)
         layout.addWidget(self.grid, 1)
         self.selection_changed()
@@ -244,7 +257,7 @@ class MultiDialog(QDialog):
             tag.setText(
                 f"{f.snapshot.name} · {f.uid[:8]}"
                 if f.uid and f.snapshot
-                else "Non confirmé"
+                else i18n.text("Not confirmed")
             )
             tag.setToolTip(tag.text())
         self.update_warning()
@@ -265,7 +278,7 @@ class MultiDialog(QDialog):
             if chosen:
                 if i not in self.palette:
                     self.palette[i] = free.pop(0)
-                self.reference.addItem(f"Vol {i + 1}", i)
+                self.reference.addItem((i18n.text("Flight {0}").format(f"{i + 1}")), i)
             box.setStyleSheet(
                 f"color: {self.palette[i]}; font-weight: bold" if chosen else ""
             )
@@ -276,17 +289,19 @@ class MultiDialog(QDialog):
     def update_warning(self):
         ids = {self.flights[i].uid for i in self.selected}
         warning = (
-            "Sélection incomplète"
+            i18n.text("Incomplete selection")
             if len(self.selected) < 2
-            else "Drones distincts"
+            else i18n.text("Separate drones")
             if len(ids - {None}) > 1
-            else "Identité non confirmée"
+            else i18n.text("Identity not confirmed")
             if None in ids
-            else "Même profil confirmé"
+            else i18n.text("Same profile confirmed")
         )
         self.warning.setText(
             warning
-            + " · Comparaison descriptive par classes de gaz, sans appariement des gestes ni des régimes moteur."
+            + i18n.text(
+                " · Descriptive comparison by throttle classes, without matching of maneuvers or motor speeds."
+            )
         )
         self.run.setEnabled(len(self.selected) >= 2)
         self.checks_button.setEnabled(bool(self.selected))
@@ -300,10 +315,12 @@ class MultiDialog(QDialog):
         self.coverage.setRowCount(0)
         self.note.clear()
         self.info.setText(
-            "Sélectionner deux à quatre sessions et ajuster les plages relatives à chaque vol."
+            i18n.text(
+                "Select two to four sessions and adjust the ranges for each flight."
+            )
         )
         for plot in (self.psd, self.transfer, self.step, self.peaks):
-            plot.display([], (), "", "Lancer la comparaison")
+            plot.display([], (), "", i18n.text("Start comparison"))
         self.describe()
 
     def open_checks(self):
@@ -344,7 +361,7 @@ class MultiDialog(QDialog):
         ranges = {p.key: p for p in picks}
         if len(ranges) != len(picks) or any(p.start_us >= p.stop_us for p in picks):
             self.info.setText(
-                "Sélectionner des sessions distinctes et des plages non vides."
+                i18n.text("Select separate sessions and non-empty ranges.")
             )
             return
         session = self.flights[self.reference.currentData()].log
@@ -369,7 +386,9 @@ class MultiDialog(QDialog):
         self.invalidate()
         picks = self.picks()
         self.controls.setEnabled(False)
-        self.info.setText("Calcul des plages communes, des spectres et des réponses…")
+        self.info.setText(
+            i18n.text("Calculation of common ranges, spectra and responses...")
+        )
         self.worker = Worker(
             self.cache, picks, self.axis.currentIndex(), [s.value() for s in self.band]
         )
@@ -408,11 +427,25 @@ class MultiDialog(QDialog):
         available = sum(bool(r.response.step) for r in c.results)
         self.note.setText(
             (
-                "Hann ≈ 250 ms · recouvrement 50 % · puissance moyenne à poids égal par classe · dB réf. 1 (°/s)²/Hz.",
-                f"{np.isfinite(c.transfer[0]).sum()} fréquences communes entre 5 et 100 Hz · lacunes conservées · interpolation complexe entre voisins valides uniquement.",
-                f"{available}/{len(c.results)} échelons qualifiés · temps relatif à l’échelon unitaire · voir Couverture et refus.",
-                "Consigne, gyro et erreur en °/s · temps relatif au pic d’erreur propre à chaque vol. Les gestes peuvent différer.",
-                "Durée hors recouvrements · survoler Hann retenues pour les effectifs par classe · rejets liés à l’horloge, au signal ou aux gaz.",
+                i18n.text(
+                    "Hann ≈ 250 ms · 50% overlap · Mean power with equal weighting per bin · dB ref. 1 (°/s)²/Hz."
+                ),
+                (
+                    i18n.text(
+                        "{0} common frequencies between 5 and 100 Hz · preserved gaps · complex interpolation between valid neighbours only."
+                    ).format(f"{np.isfinite(c.transfer[0]).sum()}")
+                ),
+                (
+                    i18n.text(
+                        "{0}/{1} · time relative to the unit level · see Coverage and refusal."
+                    ).format(f"{available}", f"{len(c.results)}")
+                ),
+                i18n.text(
+                    "Setpoint, gyro and error in °/s · time relative to the error peak specific to each flight. The maneuvers may differ."
+                ),
+                i18n.text(
+                    "Duration excludes overlap. Hover over accepted Hann windows for counts by bin. Timing, signal or throttle issues can exclude windows."
+                ),
             )[tab]
         )
 
@@ -423,12 +456,14 @@ class MultiDialog(QDialog):
         ref = self.selected.index(self.reference.currentData())
         colors = [self.palette[i] for i in self.selected]
         names = [
-            f"Vol {i + 1}" + (" · A" if j == ref else "")
+            (i18n.text("Flight {0}").format(f"{i + 1}")) + (" · A" if j == ref else "")
             for j, i in enumerate(self.selected)
         ]
         classes = ", ".join(f"{k * 10}–{k * 10 + 10}" for k in c.gas)
         self.info.setText(
-            f"Gaz communs (%) · {classes}    |    Bande {c.edges[0]:g}–{c.edges[-1]:g} Hz    |    Valeur (écart à A · variation relative)"
+            i18n.text(
+                "Common throttle (%) · {0}    |    Band {1}–{2} Hz    |    Value (difference from A · relative change)"
+            ).format(f"{classes}", f"{c.edges[0]:g}", f"{c.edges[-1]:g}")
         )
         lines = []
         native = []
@@ -477,39 +512,47 @@ class MultiDialog(QDialog):
                     str(r.excluded),
                     f"{len(s.starts)} × {s.size / s.rate * 1000:.1f} ms",
                     str(s.accepted.sum()),
-                    REASONS.get(response.refusal, "Qualifié"),
+                    REASONS.get(response.refusal, i18n.text("Qualified")),
                 ]
             )
         self.psd.display(lines, ("PSD dB",), "Hz", "", bounds=(c.edges[0], c.edges[-1]))
         self.transfer.display(
             native,
-            ("Gain", "Phase °"),
+            (i18n.text("Gain"), i18n.text("Phase °")),
             "Hz",
-            "Aucune fréquence qualifiée sur cette sélection",
+            i18n.text("No qualified frequency on this selection"),
             bounds=(5, min(100, max_hz)),
         )
         self.step.display(
             steps,
-            ("Réponse",),
+            (i18n.text("Response"),),
             "ms",
-            "Aucun échelon qualifié · voir Couverture et refus",
+            i18n.text("No level qualified · see Coverage and refusal"),
         )
         self.peaks.display(
-            peaks, ("Consigne", "Gyro", "Erreur"), "ms", "", bounds=(-100, 100)
+            peaks,
+            (
+                i18n.text("Setpoint"),
+                i18n.text("Gyro"),
+                i18n.text("Error"),
+            ),
+            "ms",
+            "",
+            bounds=(-100, 100),
         )
         fill(self.coverage, rows)
         self.coverage.resizeRowsToContents()
         grid = self.grid
         grid.setColumnCount(len(names) + 1)
-        grid.setHorizontalHeaderLabels(["Indicateur", *names])
+        grid.setHorizontalHeaderLabels([i18n.text("Indicator"), *names])
         labels = [
-            "Erreur RMS (°/s)",
-            "Erreur P95 (°/s)",
-            "Gyro bande (°/s RMS)",
-            "Puissance bande (dB)",
-            "Montée (ms)",
-            "Dépassement (%)",
-            "Stabilisation (ms)",
+            i18n.text("RMS error (°/s)"),
+            i18n.text("Error P95 (°/s)"),
+            i18n.text("Gyro band (°/s RMS)"),
+            i18n.text("Band power (dB)"),
+            i18n.text("Rise (ms)"),
+            i18n.text("Overshoot (%)"),
+            i18n.text("Stabilization (ms)"),
         ]
         fill(
             grid,
@@ -534,7 +577,11 @@ class MultiDialog(QDialog):
             self.coverage.item(j, 0).setForeground(QColor(color))
             self.coverage.item(j, 2).setToolTip(
                 "\n".join(
-                    f"{k * 10}–{k * 10 + 10} % · {n} fenêtres"
+                    (
+                        i18n.text("{0}–{1} % · {2} windows").format(
+                            f"{k * 10}", f"{k * 10 + 10}", f"{n}"
+                        )
+                    )
                     for k, n in zip(c.gas, c.results[j].class_counts, strict=True)
                 )
             )

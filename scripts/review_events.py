@@ -32,7 +32,7 @@ def main():
         None,
     )
     if not session or not session["capabilities"]["clock_valid"]:
-        parser.error("Session introuvable ou horloge invalide.")
+        parser.error("Session not found or invalid clock.")
     time = Traces(args.cache / session["arrow"], session, []).time
     blank = review.template(record["sha256"], session, time)
     if args.prepare:
@@ -51,11 +51,11 @@ def main():
             docs[0]["reviewer"].strip().casefold()
             == docs[1]["reviewer"].strip().casefold()
         ):
-            parser.error("Deux lecteurs distincts sont requis.")
+            parser.error("Two different reviewers are required.")
     else:
         timeline = events.analyze_session(args.cache, session)
         if timeline.missing:
-            parser.error("Consigne ou gaz manquants.")
+            parser.error("Missing setpoint or throttle.")
         marks.append(review.predictions(timeline, blank["sections"]))
     report = review.compare(marks[0], marks[1], args.tolerance_us, bool(args.score))
     report.update(

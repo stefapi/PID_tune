@@ -3,6 +3,8 @@
 from PySide6.QtCore import QSignalBlocker
 from PySide6.QtWidgets import QComboBox, QHBoxLayout, QPushButton, QTabBar, QVBoxLayout
 
+from pid_tune import i18n
+
 from ..analysis.asymmetry import analyze
 from ..analysis.before_after import GRID
 from ..blackbox.settings import AXES
@@ -20,23 +22,30 @@ from .witnesses import AXIS_NAMES
 class Asymmetry(AnalysisDialog):
     def __init__(self, parent, cache, session, axis):
         super().__init__(parent)
-        self.setWindowTitle("Asymétries · Arrêts en Acro libre")
+        self.setWindowTitle(i18n.text("Asymmetries · Free Acro Stops"))
         self.resize(1040, 755)
         self.worker = Worker(self, analyze, cache, session)
         self.worker.finished.connect(self.finished_analysis)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(22, 20, 22, 20)
         layout.setSpacing(12)
-        layout.addWidget(caption("DIAGNOSTIC   /   ASYMÉTRIES", "step"))
         layout.addWidget(
             caption(
-                "Le drone s’arrête-t-il de la même façon dans les deux sens ?",
+                i18n.text("DIAGNOSTICS / ASYMMETRIES"),
+                "step",
+            )
+        )
+        layout.addWidget(
+            caption(
+                i18n.text("Does the drone stop the same way in both directions?"),
                 "cardTitle",
             )
         )
         layout.addWidget(
             paragraph(
-                f"{session['file']} · Session {session['index']} · Les signes suivent la consigne Betaflight."
+                i18n.text(
+                    "{0} · Session {1} · The signs follow the Betaflight setpoint."
+                ).format(f"{session['file']}", f"{session['index']}")
             )
         )
         self.mode = QTabBar()
@@ -46,7 +55,9 @@ class Asymmetry(AnalysisDialog):
         self.mode.setEnabled(False)
         layout.addWidget(self.mode)
         self.message = paragraph(
-            "Recherche de gestes opposés à vitesse, durée et gaz similaires…"
+            i18n.text(
+                "Searching for opposing maneuvers at speed, duration and similar throttle..."
+            )
         )
         self.message.setStyleSheet(
             "background:#192941; border:1px solid #2c486e; border-radius:10px; padding:12px; color:#e4edfa"
@@ -59,7 +70,11 @@ class Asymmetry(AnalysisDialog):
             box.itemAt(0).widget().setToolTip(HELP[i])
             sides = QHBoxLayout()
             fields = []
-            for sign, color in zip(("Positif", "Négatif"), COLORS[:2], strict=True):
+            for sign, color in zip(
+                (i18n.text("Positive"), i18n.text("Negative")),
+                COLORS[:2],
+                strict=True,
+            ):
                 column = QVBoxLayout()
                 column.addWidget(caption(sign, "muted"))
                 field = caption("—", "entryTitle")
@@ -69,16 +84,21 @@ class Asymmetry(AnalysisDialog):
                 column.addWidget(field)
                 sides.addLayout(column, 1)
             box.addLayout(sides)
-            delta = caption("Écart médian · —", "muted")
+            delta = caption(i18n.text("Median difference · —"), "muted")
             box.addWidget(delta)
             self.fields.append((*fields, delta))
         layout.addLayout(metrics)
         line = QHBoxLayout()
         self.pair = QComboBox()
-        self.pair.setAccessibleName("Médianes ou paire de gestes opposés")
+        self.pair.setAccessibleName(i18n.text("Median or pair of opposing maneuvers"))
         line.addWidget(self.pair, 1)
         for text, color in zip(
-            ("●  Sens positif", "●  Sens négatif"), COLORS[:2], strict=True
+            (
+                i18n.text("● Positive direction"),
+                i18n.text("● Negative direction"),
+            ),
+            COLORS[:2],
+            strict=True,
         ):
             legend = caption(text, "entryTitle")
             legend.setStyleSheet(f"color:{color}")
@@ -89,21 +109,23 @@ class Asymmetry(AnalysisDialog):
         layout.addWidget(self.plot, 1)
         layout.addWidget(
             paragraph(
-                "Les courbes sont orientées dans le sens du geste. Sous zéro, le drone repart en sens inverse. Les cartes résument toutes les paires. L’écart médian est calculé paire par paire, sens positif moins sens négatif."
+                i18n.text(
+                    "The curves are oriented in the direction of the maneuver. Below zero, the drone goes in the opposite direction. The maps summarize all the pairs. The median difference is calculated pair by pair, positive direction less negative direction."
+                )
             )
         )
-        self.close_button = QPushButton("Annuler")
+        self.close_button = QPushButton(i18n.text("Cancel"))
         self.close_button.clicked.connect(self.reject)
         self.advice = AdviceBar(self, getattr(parent, "host", parent), session)
         layout.addLayout(self.advice)
         self.mode.currentChanged.connect(self.draw)
         self.pair.currentIndexChanged.connect(self.trace)
         self.pair.setEnabled(False)
-        self.plot.display([], (), "", "Analyse en cours")
+        self.plot.display([], (), "", i18n.text("Analyzing"))
 
     def finished_analysis(self):
         if not self.worker.result:
-            self.plot.display([], (), "", "Aucune courbe disponible")
+            self.plot.display([], (), "", i18n.text("No curve available"))
         super().finished_analysis()
 
     def draw(self):
@@ -113,17 +135,24 @@ class Asymmetry(AnalysisDialog):
         self.advice.update_evidence(direction_evidence(axis, data))
         count = self.result.count if self.result else 0
         text = (
-            f"Arrêts exploitables · {data.positive} positifs et {data.negative} négatifs   ·   "
-            + ("1 paire retenue" if count == 1 else f"{count} paires retenues")
+            i18n.text("Usable stops · {0} positive and {1} negative ·   ").format(
+                f"{data.positive}", f"{data.negative}"
+            )
+        ) + (
+            i18n.text("1 matched pair")
+            if count == 1
+            else (i18n.text("{0} pairs retained").format(f"{count}"))
         )
         if not count:
             text += ". " + data.reason
         elif count < 5:
-            text += (
-                ". Peu de gestes comparables. Répétez les manœuvres avant de conclure."
+            text += i18n.text(
+                ". Few comparable maneuvers. Repeat the maneuvers before concluding."
             )
         else:
-            text += ". Un écart ne suffit pas à identifier une cause mécanique ou un réglage."
+            text += i18n.text(
+                ". A deviation is not sufficient to identify a mechanical cause or adjustment."
+            )
         self.message.setText(text)
         differences = data.differences()
         for i, (plus, minus, delta) in enumerate(self.fields):
@@ -134,7 +163,7 @@ class Asymmetry(AnalysisDialog):
             diff = differences[i]
             suffix = " pts" if i == 0 else unit
             delta.setText(
-                "Écart médian · "
+                i18n.text("Median gap · ")
                 + (
                     ("+" if diff > 0 else "") + number(diff) + suffix
                     if diff is not None
@@ -143,18 +172,27 @@ class Asymmetry(AnalysisDialog):
             )
         with QSignalBlocker(self.pair):
             self.pair.clear()
-            self.pair.addItem("Courbes médianes" if count else "Aucune paire")
+            self.pair.addItem(
+                i18n.text("Median curves") if count else i18n.text("No pair")
+            )
             if count:
                 for i, (a, b) in enumerate(self.result.pairs, 1):
                     self.pair.addItem(
-                        f"Paire {i}   ·   + à {number(a.relative_s)} s   /   − à {number(b.relative_s)} s"
+                        i18n.text("Pair {0}   · + at {1} s / − at {2} s").format(
+                            f"{i}", f"{number(a.relative_s)}", f"{number(b.relative_s)}"
+                        )
                     )
         self.pair.setEnabled(bool(count))
         self.trace(0)
 
     def trace(self, index):
         if not self.result or index < 0:
-            self.plot.display([], (), "", "Aucun arrêt apparié sur cet axe")
+            self.plot.display(
+                [],
+                (),
+                "",
+                i18n.text("No stop paired on this axis"),
+            )
             return
         curves = (
             self.result.curves
@@ -166,5 +204,5 @@ class Asymmetry(AnalysisDialog):
                 Series(GRID, (curve,), color)
                 for curve, color in zip(curves, COLORS[:2], strict=True)
             ],
-            ("Positif", "Négatif"),
+            (i18n.text("Positive"), i18n.text("Negative")),
         )

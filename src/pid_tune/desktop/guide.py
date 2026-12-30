@@ -22,6 +22,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from pid_tune import i18n
+
 from .. import __version__
 from ..storage.exports import atomic_text
 
@@ -38,48 +40,96 @@ class Exercise:
 
 EXERCISES = (
     Exercise(
-        "Retrouver un rebond",
-        "Sur A, retrouvez un arrêt de roulis avec rebond candidat. Montrez un témoin et revenez au geste source dans les courbes. Comment distinguer une nouvelle commande d’un rebond ?",
-        (
-            "Ouvrez A et laissez le tableau de bord détecter les gestes. Cliquez sur les arrêts en roulis pour sélectionner un rebond candidat.",
-            "Dans Événements, relevez la trame du retour au neutre. Ouvrez Mesures puis Trouver un geste similaire… sur ce vol.",
-            "Vérifiez la consigne et les gaz avant l’arrêt. Dans Comparer A/B…, confrontez ensuite les gyros. Sans témoin, examinez Voir les refus ou essayez un autre arrêt.",
-            "Fermez les dialogues. Sur la ligne source, cliquez sur Ouvrir dans Courbes. Inspectez la consigne après le retour et le gyro autour du curseur.",
+        i18n.text("Identify a rebound"),
+        i18n.text(
+            "Find a roll stop with a possible rebound in A. Show a comparable stop and return to the original maneuver in Curves. How can you tell a new command from a rebound?"
         ),
-        "Sur A sans exclusions, 3 rebonds candidats parmi 8 arrêts complets en roulis. Une nouvelle consigne peut interrompre l’observation. Un rebond seul ne démontre aucun défaut de PID.",
+        (
+            i18n.text(
+                "Open A and wait for the dashboard to detect maneuvers. Click the roll stops to select a possible rebound."
+            ),
+            i18n.text(
+                "In Events, note the frame where the stick returns to neutral. Open Measurements and find a similar maneuver in this flight."
+            ),
+            i18n.text(
+                "Check setpoint and throttle before the stop. Use Compare A/B to compare gyro traces. If no reference is available, review the rejected matches or try another stop."
+            ),
+            i18n.text(
+                "Close the dialogs. On the original row, choose Open in Curves. Inspect the setpoint after the return to neutral and the gyro trace around the cursor."
+            ),
+        ),
+        i18n.text(
+            "With no exclusions, A has 3 possible rebounds in 8 complete roll stops. A new setpoint can interrupt the observation. A rebound alone does not establish a PID problem."
+        ),
     ),
     Exercise(
-        "Relier un bruit au régime",
-        "Sur A, repérez une plage bruyante en roulis. Montrez une raie qui suit le moteur 1 et retrouvez une fenêtre source. Quel filtre est documenté ?",
-        (
-            "Dans Courbes (Alt+2), choisissez Vol entier. Dans Filtres et bruit (Alt+4), sélectionnez Roulis · Gyro avant filtrage puis Analyser cette plage.",
-            "Dans le spectrogramme, repérez une zone intense. Ouvrez Gaz, RPM et pics… puis Régime mécanique et moteur 1. Comparez les pistes H1 à H3 à la carte.",
-            "Sélectionnez une cellule occupée puis Source et Ouvrir dans Courbes. Le gris indique une absence de données. Recadrez autour du pic et relancez l’analyse pour limiter la plage.",
-            "Consultez Gyro avant / après… puis Chaîne de filtrage… pour distinguer la mesure globale des étages déclarés.",
+        i18n.text("Relate noise to motor RPM"),
+        i18n.text(
+            "Find a noisy roll interval in A. Show a spectral peak that follows motor 1 and locate a source window. Which filter is listed?"
         ),
-        "Sur le vol entier, la piste proche de H1 va d’environ 124 à 597 Hz. LPF 2 gyro est un PT1 à 800 Hz. Une coïncidence de fréquence ne prouve aucune panne. La sélection entière inclut les passages CHIRP.",
+        (
+            i18n.text(
+                "In Curves (Alt+2), select the entire flight. In Filters and noise (Alt+4), select Roll and the unfiltered gyro, then analyze the range."
+            ),
+            i18n.text(
+                "Locate a bright area in the spectrogram. Open Throttle, RPM and peaks. Select mechanical RPM and motor 1. Compare tracks H1 to H3 with the heatmap."
+            ),
+            i18n.text(
+                "Select a populated cell, then Source and Open in Curves. Gray means no data. Zoom in on the peak and run the analysis again."
+            ),
+            i18n.text(
+                "Open Gyro before/after, then Filter chain. Compare the overall measurement with the individual filter stages listed."
+            ),
+        ),
+        i18n.text(
+            "Across the full flight, the track near H1 spans approximately 124 to 597 Hz. Gyro LPF 2 is a PT1 at 800 Hz. Matching frequencies alone do not prove a fault. The full range includes CHIRP segments."
+        ),
     ),
     Exercise(
-        "Comparer deux vols et exporter",
-        "Comparez A et B en roulis sur des conditions communes. Montrez la configuration, les spectres et les réponses disponibles. Exportez les données d’une plage et expliquez son origine.",
-        (
-            "Importez A et B ensemble. Dans une bibliothèque de test uniquement, créez un profil AOS exercice dans Drones… et confirmez l’association de chaque vol. L’identité physique reste une hypothèse.",
-            "Dans Comparer… (Alt+8), cochez les deux vols, prenez A pour référence et ouvrez Réglages… Vérifiez les valeurs absentes et la cadence.",
-            "Choisissez roulis, vols entiers et 20–500 Hz. Lancez Comparer. Vérifiez les classes de gaz communes et la bande où les réponses sont exploitables. Relevez les refus.",
-            "Fermez la comparaison. Sélectionnez A puis Courbes. Cadrez la plage en secondes relatives et durée en ms. Choisissez les canaux puis Exporter CSV… Vérifiez les colonnes de temps natif et relatif en µs.",
+        i18n.text("Compare two flights and export data"),
+        i18n.text(
+            "Compare roll in A and B under similar conditions. Show the settings, spectra and available responses. Export one range and explain how you selected it."
         ),
-        "84 composantes identiques, aucune modifiée et une indisponible sur cette paire. Le CSV contient les trames de la vue choisie. Une différence de suivi ne peut pas être attribuée à un réglage inchangé.",
+        (
+            i18n.text(
+                "Import A and B together. In a test library, create an AOS practice profile under Drones and link each flight to it. This association does not establish physical identity."
+            ),
+            i18n.text(
+                "In Compare (Alt+8), select both flights, use A as the reference and open Settings. Check for missing values and compare sample rates."
+            ),
+            i18n.text(
+                "Select roll, both entire flights and 20–500 Hz. Click Compare. Check shared throttle bins and the usable response band. Note any rejected measurements."
+            ),
+            i18n.text(
+                "Close the comparison and open A in Curves. Set the relative start time in seconds and duration in ms. Select channels and export CSV. Check the native and relative time columns in µs."
+            ),
+        ),
+        i18n.text(
+            "This pair has 84 identical components, no changes and one unavailable component. The CSV contains the frames in the selected view. A tracking difference cannot be attributed to an unchanged setting."
+        ),
     ),
     Exercise(
-        "Vérifier un conseil avant et après",
-        "Sur A, identifiez les limites du contrôle de rebond en roulis. Figez la référence puis examinez B. Montrez le changement de pic inverse et une contrepartie. Que peut-on conclure sur P ?",
-        (
-            "Dans une bibliothèque de test, rattachez A et B au même profil d’exercice avant de figer A. Aucune modification du drone n’est nécessaire.",
-            "Sur A, ouvrez les preuves Advisor (Alt+7). Sélectionnez Rebond candidat en roulis. Lisez les blocages et les contre-exemples. Vérifiez les Courbes source.",
-            "Ouvrez Avant/après… depuis le contrôle ou Comparer… Choisissez A, Rebond candidat, roulis, rollPID.P et une baisse du pic inverse. Figer la référence A enregistre les preuves.",
-            "Dans Fiches…, choisissez B puis Évaluer B. Vérifiez Réglages figés… et comparez la cible et l’erreur RMS après arrêt. Ouvrez les preuves des deux vols.",
+        i18n.text("Verify advice before and after a flight"),
+        i18n.text(
+            "Identify the limits of the roll rebound check on A. Freeze the reference and inspect B. Show the change in reverse peak and a secondary metric. What can you conclude about P?"
         ),
-        "Pour les trames 460058 et 583605 sans exclusions, le pic inverse passe de 109,50 à 3,40 °/s et l’erreur RMS de 32,22 à 6,60 °/s. P reste à 33. Cette comparaison ne justifie aucune direction de réglage.",
+        (
+            i18n.text(
+                "In a test library, link A and B to the same practice profile before freezing A. This exercise requires no changes to the drone."
+            ),
+            i18n.text(
+                "On A, open Advisor evidence (Alt+7). Select the roll rebound candidate. Review blockers and counterexamples, then inspect the source curves."
+            ),
+            i18n.text(
+                "Open Before/after from the check or Compare. Select A, the rebound candidate, roll, rollPID.P and a decrease in reverse peak. Freeze reference A to save the evidence."
+            ),
+            i18n.text(
+                "In Records, choose B and evaluate it. Review frozen settings, compare the target and post-stop RMS error, and open the evidence for both flights."
+            ),
+        ),
+        i18n.text(
+            "At frames 460058 and 583605 with no exclusions, the reverse peak falls from 109.50 to 3.40 °/s and RMS error drops from 32.22 to 6.60 °/s. P stays at 33. This comparison does not justify raising or lowering P."
+        ),
     ),
 )
 
@@ -106,7 +156,7 @@ class Guide(QDialog):
         self.host = host
         self.app = QApplication.instance()
         assert self.app is not None
-        self.setWindowTitle("Guide hors ligne · PID Tune")
+        self.setWindowTitle(i18n.text("Offline guide · PID Tune"))
         self.resize(620, 560)
         self.start_ns: int | None = None
         self.proof_ms: int | None = None
@@ -119,7 +169,7 @@ class Guide(QDialog):
         self.brief = QLabel()
         self.brief.setWordWrap(True)
         layout.addWidget(self.brief)
-        self.examples = QPushButton("Ouvrir les deux exemples AOS Mini…")
+        self.examples = QPushButton(i18n.text("Open both AOS Mini examples…"))
         self.examples.clicked.connect(self.open_examples)
         layout.addWidget(self.examples)
         self.instructions = QTextBrowser()
@@ -130,16 +180,18 @@ class Guide(QDialog):
         self.outcome = QComboBox()
         self.outcome.addItems(
             [
-                "Conclusion à qualifier",
-                "Interprétation correcte",
-                "Erreur d’interprétation",
-                "Conclusion incertaine",
+                i18n.text("Conclusion to be qualified"),
+                i18n.text("Correct interpretation"),
+                i18n.text("Misinterpretation"),
+                i18n.text("Uncertain conclusion"),
             ]
         )
         form.addWidget(self.outcome)
         self.notes = QPlainTextEdit()
         self.notes.setPlaceholderText(
-            "Preuve montrée, interprétation ou blocage observé. Ne saisissez aucune donnée personnelle."
+            i18n.text(
+                "Evidence shown, interpretation or blocking observed. Do not enter any personal data."
+            )
         )
         form.addWidget(self.notes)
         layout.addWidget(self.feedback)
@@ -151,15 +203,15 @@ class Guide(QDialog):
         layout.addWidget(self.info)
         buttons = QHBoxLayout()
         layout.addLayout(buttons)
-        self.help_button = QPushButton("Voir le pas-à-pas")
+        self.help_button = QPushButton(i18n.text("See step-by-step"))
         self.help_button.clicked.connect(self.reveal)
-        self.begin = QPushButton("Chronométrer")
+        self.begin = QPushButton(i18n.text("Start timer"))
         self.begin.clicked.connect(self.start)
-        self.stop = QPushButton("Sans preuve")
+        self.stop = QPushButton(i18n.text("No evidence"))
         self.stop.clicked.connect(lambda: self.finish(False))
-        self.save = QPushButton("Enregistrer localement")
+        self.save = QPushButton(i18n.text("Save locally"))
         self.save.clicked.connect(self.record)
-        self.discard = QPushButton("Effacer le relevé")
+        self.discard = QPushButton(i18n.text("Discard results"))
         self.discard.clicked.connect(self.reset)
         for button in (
             self.help_button,
@@ -186,14 +238,16 @@ class Guide(QDialog):
         self.feedback.hide()
         self.instructions.show()
         self.instructions.setPlainText(
-            f"A · {EXAMPLES[0]}\nB · {EXAMPLES[1]}\n\n"
-            "Ces journaux sont disponibles dans data/blackbox/chirp du projet. Utilisez une bibliothèque de test pour les associations et les fiches.\n\n"
-            "En autonomie, consultez le pas-à-pas. Pour un essai observé, ouvrez les vols avant de chronométrer. Appuyez sur F8 dès que la preuve demandée est visible, même dans un dialogue. Revenez au guide avec F2 pour consigner la conclusion ou terminer sans preuve."
+            i18n.text(
+                "A · {0}\nB · {1}\n\nThese logs are available in project data/blackbox/chirp. Use a test library for associations and records.\n\nFor an observed trial, open the flights before timing. Press F8 as soon as the requested evidence is visible, even in a dialogue. Return to the guide with F2 to record the conclusion or finish without proof."
+            ).format(f"{EXAMPLES[0]}", f"{EXAMPLES[1]}")
         )
         self.brief.setText(EXERCISES[self.picker.currentIndex()].task)
         self.examples.setToolTip("A · " + EXAMPLES[0] + "\nB · " + EXAMPLES[1])
         self.info.setText(
-            "Aucun envoi. Seul un enregistrement explicite conserve le relevé."
+            i18n.text(
+                "Nothing is sent. Results are saved locally only when you click Save locally."
+            )
         )
 
     def reveal(self):
@@ -204,31 +258,34 @@ class Guide(QDialog):
             "".join(
                 f"<p><b>{i}.</b> {step}</p>" for i, step in enumerate(exercise.steps, 1)
             )
-            + f"<h3>Points de contrôle</h3>{exercise.check}"
+            + (i18n.text("<h3>Control points</h3>{0}").format(f"{exercise.check}"))
         )
         self.help_button.setEnabled(False)
         self.info.setText(
-            "Chronomètre actif · F8 à la preuve · aide consultée"
+            i18n.text("Timer running · F8 to mark evidence · help viewed")
             if self.start_ns is not None
-            else "Le relevé signalera la consultation du guide pour cet exercice."
+            else i18n.text(
+                "The results will show that you viewed the guide for this exercise."
+            )
         )
 
     def open_examples(self):
         if self.host.worker:
-            self.info.setText("Attendez la fin de l’import en cours.")
+            self.info.setText(i18n.text("Wait for the end of the current import."))
             return
         folder = example_folder()
         paths = example_paths(folder)
         if not paths:
             chosen = QFileDialog.getExistingDirectory(
-                self, "Dossier contenant les deux exemples AOS Mini"
+                self,
+                i18n.text("Folder containing both AOS Mini examples"),
             )
             if not chosen:
                 return
             paths = example_paths(Path(chosen))
         if not paths:
             self.info.setText(
-                "Les deux fichiers A et B sont nécessaires. Le lot actuel est conservé."
+                i18n.text("Both A and B files are required. The current batch is kept.")
             )
             return
         self.host.load(paths)
@@ -236,7 +293,9 @@ class Guide(QDialog):
 
     def start(self):
         if self.host.worker:
-            self.info.setText("Attendez la fin de l’import avant le départ.")
+            self.info.setText(
+                i18n.text("Wait for the import to finish before starting.")
+            )
             return
         self.picker.setEnabled(False)
         self.proof_ms = None
@@ -244,7 +303,9 @@ class Guide(QDialog):
         self.begin.hide()
         self.stop.show()
         self.info.setText(
-            "Chronomètre actif · F8 à la première preuve ou Sans preuve en cas de blocage."
+            i18n.text(
+                "Timer running · Press F8 when you see the evidence or choose No evidence if blocked."
+            )
         )
         self.start_ns = monotonic_ns()
         self.app.installEventFilter(self)
@@ -292,23 +353,29 @@ class Guide(QDialog):
         self.notes.clear()
         self.save.show()
         self.discard.show()
-        result = "Preuve signalée" if found else "Sans preuve"
+        result = i18n.text("Evidence reported") if found else i18n.text("No evidence")
         self.info.setText(
-            f"{result} · {self.duration_ms / 1000:.2f} s · Consignez l’observation avant de changer de parcours."
+            i18n.text(
+                "{0} · {1} s · Save the observation before switching exercises."
+            ).format(f"{result}", f"{self.duration_ms / 1000:.2f}")
         )
         if not QApplication.activeModalWidget():
             self.show()
             self.raise_()
         else:
             self.host.status.setText(
-                "Temps relevé · Après fermeture du dialogue, F2 pour consigner la conclusion."
+                i18n.text(
+                    "Time recorded · Close the dialog and press F2 to record your conclusion."
+                )
             )
 
     def record(self):
         note = self.notes.toPlainText().strip()
         if not note or (self.proof_ms is not None and not self.outcome.currentIndex()):
             self.info.setText(
-                "Décrivez le résultat et qualifiez la conclusion si une preuve a été signalée."
+                i18n.text(
+                    "Describe the result and qualify the conclusion if evidence has been reported."
+                )
             )
             return
         index = self.picker.currentIndex()
@@ -331,7 +398,7 @@ class Guide(QDialog):
             with atomic_text(target) as stream:
                 json.dump(report, stream, ensure_ascii=False, indent=2)
         except OSError as exc:
-            self.info.setText(f"Échec de l’écriture · {exc}")
+            self.info.setText(i18n.text("Writing failure · {0}").format(exc))
             return
         self.reset()
-        self.info.setText(f"Relevé enregistré · {target}")
+        self.info.setText(i18n.text("Record saved · {0}").format(f"{target}"))

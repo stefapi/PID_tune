@@ -19,17 +19,17 @@ from PySide6.QtWidgets import (
 )
 
 LABELS = {
-    "tracking": "Suivi temporel",
-    "acro": "Suivi Acro",
-    "band": "Bande 5–60 Hz",
-    "rise": "Temps à 90 %",
-    "overshoot": "Dépassement",
-    "tail": "Erreur tardive",
-    "noise": "Sensibilité au bruit",
-    "dterm": "Effort D",
+    "tracking": "Time-domain tracking",
+    "acro": "Acro tracking",
+    "band": "5–60 Hz band",
+    "rise": "Time to 90%",
+    "overshoot": "Overshoot",
+    "tail": "Late error",
+    "noise": "Noise sensitivity",
+    "dterm": "D-term effort",
 }
-AXES = {"roll": "Roulis", "pitch": "Tangage", "yaw": "Lacet"}
-CHOICES = {"balanced": "Équilibre", "quiet": "Bruit", "tracking": "Suivi"}
+AXES = {"roll": "Roll", "pitch": "Pitch", "yaw": "Yaw"}
+CHOICES = {"balanced": "Balanced", "quiet": "Noise", "tracking": "Tracking"}
 ALIGN = Qt.AlignmentFlag.AlignCenter
 
 
@@ -62,7 +62,7 @@ class Plot(QWidget):
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         self.points = {}
         if not self.rows:
-            p.drawText(self.rect(), ALIGN, "Réponse de référence non identifiable")
+            p.drawText(self.rect(), ALIGN, "Unable to identify the reference response")
             return
         w, h = self.width() - 86, self.height() - 94
 
@@ -162,7 +162,7 @@ class Viewer(QWidget):
         super().__init__()
         with path.open(encoding="utf-8") as f:
             self.data = list(csv.DictReader(f))
-        self.setWindowTitle("PID Tune · V11 — Fronts de Pareto")
+        self.setWindowTitle("PID Tune · V11 — Pareto fronts")
         self.setStyleSheet(
             "QWidget{background:white;color:#24374c;font-size:13px} QComboBox{padding:6px;border:1px solid #becbd9} QHeaderView::section{background:#edf3f7;padding:6px;border:0} QTableWidget{gridline-color:#e4e9ef;selection-background-color:#fff1d8;selection-color:#24374c}"
         )
@@ -170,7 +170,7 @@ class Viewer(QWidget):
         layout.setContentsMargins(22, 20, 22, 18)
         layout.setSpacing(12)
         layout.addWidget(
-            QLabel("<h2>V11 · Compromis PID sur l’AOS Mini</h2>"), 0, 0, 1, 3
+            QLabel("<h2>V11 · PID trade-offs on the AOS Mini</h2>"), 0, 0, 1, 3
         )
         self.flight = QComboBox()
         for name in dict.fromkeys(r["target"] for r in self.data):
@@ -190,7 +190,7 @@ class Viewer(QWidget):
         self.plot = Plot()
         layout.addWidget(self.plot, 3, 0, 1, 2)
         self.table = QTableWidget(len(LABELS), 3)
-        self.table.setHorizontalHeaderLabels(["Gain simulé", "Sources", "Test"])
+        self.table.setHorizontalHeaderLabels(["Simulated gain", "Sources", "Test"])
         self.table.verticalHeader().hide()
         self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.table.horizontalHeader().setSectionResizeMode(
@@ -205,7 +205,7 @@ class Viewer(QWidget):
         layout.addWidget(self.status, 4, 2, 1, 2)
         layout.addWidget(
             QLabel(
-                "0 = réglage enregistré   ·   Bleu = front à huit critères   ·   Vert = front regroupé   ·   Anneau orange = sélection"
+                "0 = logged setting   ·   Blue = eight-objective front   ·   Green = grouped front   ·   Orange ring = selection"
             ),
             5,
             0,
@@ -214,7 +214,7 @@ class Viewer(QWidget):
         )
         layout.addWidget(
             QLabel(
-                "Un gain positif est favorable. Les résultats du test sont simulés sur le vol réservé. Aucun réglage à appliquer."
+                "Positive gains indicate improvement. Test results are simulated on the held-out flight. Do not apply these settings."
             ),
             6,
             0,
@@ -249,7 +249,7 @@ class Viewer(QWidget):
             or (r["candidate"] == "0" and r["baseline_valid"] == "1")
         ]
         self.info.setText(
-            f"{len(rows) - 1} alternatives étudiées · {sum(r['candidate'] != '0' for r in self.plot.rows)} sur le front · Choisir un point ou un candidat dans la liste."
+            f"{len(rows) - 1} alternatives evaluated · {sum(r['candidate'] != '0' for r in self.plot.rows)} on the front · Select a point or a candidate from the list."
         )
         self.choice.clear()
         for r in self.plot.rows:
@@ -272,7 +272,7 @@ class Viewer(QWidget):
         self.plot.update()
         self.table.clearContents()
         if j < 0:
-            self.status.setText("Comparaison indisponible")
+            self.status.setText("Comparison unavailable")
             return
         r = self.plot.rows[j]
         for i, k in enumerate(LABELS):
@@ -286,13 +286,13 @@ class Viewer(QWidget):
                 item.setTextAlignment(ALIGN)
                 self.table.setItem(i, col, item)
         self.status.setText(
-            "Référence"
+            "Reference"
             if r["candidate"] == "0"
-            else "Test · contrainte physique dépassée"
+            else "Test · physical constraint exceeded"
             if r["test_admissible"] == "0"
-            else "Test · limites de perte respectées"
+            else "Test · loss limits met"
             if r["test_budget"] == "1"
-            else "Test · limite de perte dépassée"
+            else "Test · loss limit exceeded"
         )
 
 

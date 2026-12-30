@@ -4,6 +4,8 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from pid_tune import i18n
+
 from ..blackbox.settings import AXES
 from ..storage.annotations import pair_exclusions
 from ..storage.profiles import live_flights
@@ -43,7 +45,9 @@ class NoMatchedStops(ValueError):
 def aggregate(pairs):
     if not pairs:
         raise NoMatchedStops(
-            "Aucun arrêt comparable sur cet axe. Essayez un autre axe ou deux vols avec des gestes et des gaz similaires."
+            i18n.text(
+                "No comparable stop on this axis. Try another axis or two flights with similar maneuvers and throttle."
+            )
         )
     curves = tuple(
         np.median([s.curve for s in side], axis=0) for side in zip(*pairs, strict=True)
@@ -77,7 +81,7 @@ def samples(cache, pool, axis, cancelled, *, margins=False):
         k not in data.channels or data.channels[k].unit != "deg/s"
         for k in (target, gyro)
     ):
-        raise ValueError("Consigne ou gyroscope indisponible sur cet axe.")
+        raise ValueError(i18n.text("Setpoint or gyro unavailable on this axis."))
     result = {}
     for stop in pool.stops:
         if cancelled():
@@ -145,18 +149,20 @@ def compare(
 ):
     a, b = live_flights(cache, sessions)
     if a.key == b.key:
-        raise ValueError("Sélectionnez deux sessions distinctes.")
+        raise ValueError(i18n.text("Select two separate sessions."))
     if a.uid and b.uid:
         if a.uid != b.uid:
             raise ValueError(
-                "Profils différents. Vérifiez les associations dans Mes drones."
+                i18n.text("Different profiles. Check the associations in My drones.")
             )
     elif not confirmed:
-        raise ValueError("Confirmez que les deux vols proviennent du même drone.")
+        raise ValueError(
+            i18n.text("Confirm that both flights originate from the same drone.")
+        )
     left, right = (load(cache, s, cancelled) for s in sessions)
     if left.reason or right.reason:
         raise ValueError(
-            "Il faut deux vols avec une horloge valide et des arrêts en Acro libre."
+            i18n.text("It takes two flights with a valid clock and free Acro stops.")
         )
     edges = ranked_edges(cache, left, right, axis, cancelled, audit=audit)
     if not edges:

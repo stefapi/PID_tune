@@ -3,6 +3,8 @@
 from PySide6.QtCore import QThread
 from PySide6.QtWidgets import QDialog
 
+from pid_tune import i18n
+
 from .before_after import ERRORS
 
 
@@ -40,7 +42,7 @@ class AnalysisDialog(QDialog):
         if self.worker and self.worker.isRunning():
             self.worker.requestInterruption()
             self.close_button.setEnabled(False)
-            self.message.setText("Annulation en cours…")
+            self.message.setText(i18n.text("Cancellation in progress..."))
             return
         super().done(result)
 
@@ -48,9 +50,11 @@ class AnalysisDialog(QDialog):
         if not self.close_button.isEnabled():
             self.reject()
             return
-        self.close_button.setText("Fermer")
+        self.close_button.setText(i18n.text("Close"))
         if not self.worker.result:
-            self.message.setText(self.worker.error or "Analyse interrompue.")
+            self.message.setText(
+                self.worker.error or i18n.text("Analysis interrupted.")
+            )
             return
         self.mode.setEnabled(True)
         self.draw()

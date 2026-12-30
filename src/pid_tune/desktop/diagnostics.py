@@ -17,6 +17,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from pid_tune import i18n
+
 from ..analysis.diagnostics import analyze_session, refresh_rpm
 from ..analysis.events import PROFILE
 from ..analysis.navigation import Selection
@@ -32,29 +34,39 @@ from .response import label
 from .stop_response import ResponseDialog, fill
 
 FAMILIES = {
-    "control": "Contrôle",
-    "filter": "Filtrage",
-    "mechanical": "Mécanique",
-    "authority": "Autorité",
-    "throttle": "Gaz",
+    "control": i18n.text("Check"),
+    "filter": i18n.text("Filtering"),
+    "mechanical": i18n.text("Mechanical"),
+    "authority": i18n.text("Authority"),
+    "throttle": i18n.text("Throttle"),
 }
 RULES = {
-    "full": "Arrêt complet",
-    "partial": "Arrêt partiel",
-    "reverse": "Inversion tardive",
-    "delay": "Retard apparent",
-    "attenuation": "Faible atténuation",
-    "rise": "Reprise · 20–90 Hz",
-    "fall": "Baisse · 20–90 Hz",
-    "h0": "Pic fixe",
-    **{f"h{i}": f"Harmonique {i}" for i in range(1, 4)},
+    "full": i18n.text("Full stop"),
+    "partial": i18n.text("Partial stop"),
+    "reverse": i18n.text("Late reversal"),
+    "delay": i18n.text("Apparent delay"),
+    "attenuation": i18n.text("Low attenuation"),
+    "rise": i18n.text("Resumption · 20–90 Hz"),
+    "fall": i18n.text("Decrease · 20–90 Hz"),
+    "h0": i18n.text("Fixed peak"),
+    **{f"h{i}": (i18n.text("Harmonic {0}").format(f"{i}")) for i in range(1, 4)},
 }
 CONTEXT = {
-    "control": "Commande simultanée, manque de marge ou dynamique de boucle ? Vérifier la consigne et les termes PID. Une réponse partielle s’arrête à la première interruption.",
-    "authority": "Une borne approchée peut venir du mélange ou de la demande du pilote. Comparer les moteurs, leur régime et la tension avant de conclure à une perte d’autorité.",
-    "filter": "La cadence et le décalage des voies peuvent influencer le transfert apparent. Vérifier la cohérence et les filtres configurés. La fenêtre repérée contribue à la moyenne.",
-    "mechanical": "Résonance, excitation moteur ou régimes voisins ? Comparer les axes et les moteurs. Le taux décrit la piste la mieux couverte, sans identifier de moteur défectueux.",
-    "throttle": "Épisode compatible avec du propwash. Une manœuvre simultanée ou une vibration peut aussi l’expliquer. Comparer les trois axes au fond hors variation, sans appariement de régime.",
+    "control": i18n.text(
+        "Simultaneous control, lack of margin or dynamic loop ? Check the setpoint and PID terms. A partial response stops at the first break."
+    ),
+    "authority": i18n.text(
+        "The mixer or pilot input can drive motors close to their limits. Compare the motors, their speed and voltage before concluding a loss of authority."
+    ),
+    "filter": i18n.text(
+        "The speed and shift of the tracks can influence the apparent transfer. Check the coherence and the filters configured. The window identified contributes to the average."
+    ),
+    "mechanical": i18n.text(
+        "Resonance, motor excitation or nearby speeds? Compare axes and motors. The rate describes the best covered track, without identifying any defective motor."
+    ),
+    "throttle": i18n.text(
+        "This event is consistent with propwash. A simultaneous maneuver or vibration may also explain it. Compare all three axes with the steady-throttle baseline. RPM is not matched."
+    ),
 }
 
 
@@ -102,35 +114,49 @@ class DiagnosticsPanel(QWidget):
         layout = QVBoxLayout(self.expert)
         top = QHBoxLayout()
         layout.addLayout(top)
-        self.scan = QPushButton("Analyser la session")
+        self.scan = QPushButton(i18n.text("Analyze session"))
         self.scan.clicked.connect(self.start)
         top.addWidget(self.scan)
         self.status = label()
         top.addWidget(self.status, 1)
-        self.advisor = QPushButton("Preuves Advisor…")
+        self.advisor = QPushButton(i18n.text("Evidence Advisor..."))
         self.advisor.clicked.connect(self.show_advisor)
         top.addWidget(self.advisor)
-        self.cover = QPushButton("Couverture…")
+        self.cover = QPushButton(i18n.text("Coverage…"))
         self.cover.clicked.connect(self.coverage)
         top.addWidget(self.cover)
         row = QHBoxLayout()
         layout.addLayout(row)
         self.filters = {}
         for key, title, choices in (
-            ("family", "Famille", FAMILIES),
-            ("axis", "Axe", {a: NAMES[a] for a in AXES}),
+            ("family", i18n.text("Family"), FAMILIES),
+            ("axis", i18n.text("Axis"), {a: NAMES[a] for a in AXES}),
             (
                 "regime",
-                "Régime",
+                i18n.text("RPM"),
                 {
                     **STATES,
-                    "gas": "Gaz",
+                    "gas": i18n.text("Throttle"),
                     "rpm": "RPM",
-                    "mixed": "Tous régimes",
+                    "mixed": i18n.text("All RPM ranges"),
                 },
             ),
-            ("severity", "Sévérité", {"isolated": "Isolée", "repeated": "Multiple"}),
-            ("confidence", "Confiance", {"limited": "Limitée", "measured": "Mesurée"}),
+            (
+                "severity",
+                i18n.text("Severity"),
+                {
+                    "isolated": i18n.text("Isolated", context="diagnostics"),
+                    "repeated": i18n.text("Multiple"),
+                },
+            ),
+            (
+                "confidence",
+                i18n.text("Confidence"),
+                {
+                    "limited": i18n.text("Limited"),
+                    "measured": i18n.text("Measured", context="diagnostics"),
+                },
+            ),
         ):
             box = QComboBox()
             box.addItem(title)
@@ -139,20 +165,20 @@ class DiagnosticsPanel(QWidget):
             box.currentIndexChanged.connect(self.refresh)
             row.addWidget(box, 1)
             self.filters[key] = box
-        self.hidden = QCheckBox("Inclure masqués")
+        self.hidden = QCheckBox(i18n.text("Include masked"))
         self.hidden.toggled.connect(self.refresh)
         row.addWidget(self.hidden)
         self.grid = table(
             [
-                "Famille",
-                "Axe",
-                "Phénomène",
-                "Régime",
-                "Cas / testés",
-                "Amplitude",
-                "Sévérité",
-                "Confiance",
-                "État",
+                i18n.text("Family"),
+                i18n.text("Axis"),
+                i18n.text("Phenomena"),
+                i18n.text("RPM"),
+                i18n.text("Cases / tested"),
+                i18n.text("Amplitude"),
+                i18n.text("Severity"),
+                i18n.text("Confidence"),
+                i18n.text("State"),
             ]
         )
         self.grid.currentCellChanged.connect(self.select)
@@ -169,13 +195,13 @@ class DiagnosticsPanel(QWidget):
             QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
         )
         row.addWidget(self.proofs, 1)
-        self.similar = QPushButton("Gestes témoins…")
+        self.similar = QPushButton(i18n.text("Reference maneuvers…"))
         self.similar.clicked.connect(self.find_similar)
         row.addWidget(self.similar)
-        self.measure = QPushButton("Mesures…")
+        self.measure = QPushButton(i18n.text("Measures..."))
         self.measure.clicked.connect(self.inspect)
         row.addWidget(self.measure)
-        self.jump = QPushButton("Courbes")
+        self.jump = QPushButton(i18n.text("Curves"))
         self.jump.clicked.connect(self.navigate)
         row.addWidget(self.jump)
         self.witness_status = label()
@@ -183,12 +209,12 @@ class DiagnosticsPanel(QWidget):
         row = QHBoxLayout()
         layout.addLayout(row)
         self.note = QLineEdit()
-        self.note.setPlaceholderText("Note locale sur le constat")
+        self.note.setPlaceholderText(i18n.text("Local note on the observation"))
         row.addWidget(self.note, 1)
-        self.save = QPushButton("Enregistrer")
+        self.save = QPushButton(i18n.text("Save"))
         self.save.clicked.connect(self.annotate)
         row.addWidget(self.save)
-        self.toggle = QPushButton("Masquer")
+        self.toggle = QPushButton(i18n.text("Hide"))
         self.toggle.clicked.connect(lambda: self.annotate(True))
         row.addWidget(self.toggle)
         self.bind()
@@ -229,7 +255,9 @@ class DiagnosticsPanel(QWidget):
         self.worker = EventWorker(self.explorer, update)
         self.worker.finished.connect(self.complete)
         self.refresh()
-        self.status.setText("Actualisation des diagnostics mécaniques et des témoins…")
+        self.status.setText(
+            i18n.text("Updating of mechanical diagnostics and controls...")
+        )
         self.worker.start()
 
     def bind(self):
@@ -258,7 +286,7 @@ class DiagnosticsPanel(QWidget):
             self.worker.start()
             self.scan.setEnabled(False)
             self.advisor.setEnabled(False)
-            self.status.setText("Analyse Acro libre en cours…")
+            self.status.setText(i18n.text("Free Acro analysis in progress..."))
 
     def complete(self):
         job = self.worker
@@ -291,7 +319,7 @@ class DiagnosticsPanel(QWidget):
         self.settings.sync()
         self.refresh()
         if self.settings.status() != QSettings.Status.NoError:
-            self.status.setText("Impossible d’enregistrer les annotations locales.")
+            self.status.setText(i18n.text("Could not record local annotations."))
 
     def refresh(self):
         previous = self.grid.currentRow()
@@ -303,7 +331,7 @@ class DiagnosticsPanel(QWidget):
             not self.worker and bool(self.explorer.session.get("sha256"))
         )
         self.cover.setEnabled(bool(self.result))
-        self.status.setText("Profil expérimental · Acro libre uniquement")
+        self.status.setText(i18n.text("Experimental profile · Free Acro only"))
         if not self.result:
             return
         lines = []
@@ -319,11 +347,11 @@ class DiagnosticsPanel(QWidget):
             else:
                 self.rows.append(c)
                 state = (
-                    "Masqué"
+                    i18n.text("Masked")
                     if self.masked(c)
-                    else "Annoté"
+                    else i18n.text("Annotated", context="diagnostics")
                     if self.settings.value(self.prefix + c.key + "/note")
-                    else "À examiner"
+                    else i18n.text("To be considered")
                 )
                 peak = (min if c.rule == "attenuation" else max)(
                     p.magnitude for p in c.proofs
@@ -347,9 +375,13 @@ class DiagnosticsPanel(QWidget):
         if lines:
             self.grid.selectRow(max(0, min(previous, len(lines) - 1)))
         self.status.setText(
-            f"{len(lines)} / {len(self.result.cards)} constats · à examiner · seuils expérimentaux"
+            (
+                i18n.text(
+                    "{0} / {1} findings to be examined · experimental thresholds"
+                ).format(f"{len(lines)}", f"{len(self.result.cards)}")
+            )
             if self.result.cards
-            else "Aucun constat · vérifier les données évaluables dans Couverture."
+            else i18n.text("No findings · check evaluable data in Coverage.")
         )
 
     def select(self, row, *_):
@@ -370,23 +402,43 @@ class DiagnosticsPanel(QWidget):
             return
         c = self.card = self.rows[row]
         self.note.setText(self.settings.value(self.prefix + c.key + "/note", ""))
-        self.toggle.setText("Réafficher" if self.masked(c) else "Masquer")
+        self.toggle.setText(
+            i18n.text("Replay") if self.masked(c) else i18n.text("Hide")
+        )
         self.measure.setEnabled(c.rule != "reverse")
-        unit = {"mechanical": "classes", "filter": "raies"}.get(c.family, "gestes")
-        quality = "Mesure directe sur données qualifiées"
+        unit = {"mechanical": "classes", "filter": i18n.text("lines")}.get(
+            c.family, i18n.text("maneuvers")
+        )
+        quality = i18n.text("Direct measurement on qualified data")
         if c.limited:
             quality = {
-                "filter": "Moins de trois raies retenues",
-                "mechanical": "Association spectrale indirecte",
-                "throttle": "Fond sans témoin de même régime",
-            }.get(c.family, "Réponse, contexte ou gaz incomplets")
+                "filter": i18n.text("Less than three lines retained"),
+                "mechanical": i18n.text("Indirect spectral association"),
+                "throttle": i18n.text(
+                    "Background without reference of the same regime"
+                ),
+            }.get(
+                c.family,
+                i18n.text("Incomplete response, context or throttle"),
+            )
         amplitude = (
-            "relief de la piste principale"
+            i18n.text("prominence of the main peak")
             if c.family == "mechanical"
-            else "amplitude extrême"
+            else i18n.text("extreme amplitude")
         )
         self.detail.setText(
-            f"{RULES[c.rule]} · {c.count}/{c.eligible} {unit} · {amplitude} et multiplicité, sévérité non calibrée. {quality}.\n"
+            (
+                i18n.text(
+                    "{0} · {1}/{2} {3} · {4} and multiplicity, uncalibrated severity. {5}.\n"
+                ).format(
+                    f"{RULES[c.rule]}",
+                    f"{c.count}",
+                    f"{c.eligible}",
+                    f"{unit}",
+                    f"{amplitude}",
+                    f"{quality}",
+                )
+            )
             + CONTEXT[c.family]
         )
         for p in c.proofs:
@@ -402,7 +454,7 @@ class DiagnosticsPanel(QWidget):
         event = self.card.proofs[index].event
         if not event or event.kind != "stop":
             self.witness_status.setText(
-                "Aucun témoin · recherche réservée aux arrêts Acro."
+                i18n.text("No references · search reserved for Acro.")
             )
             return
         key = Identity.of(PROFILE, event)
@@ -413,7 +465,9 @@ class DiagnosticsPanel(QWidget):
         )
         if not origin or origin.blocked:
             self.witness_status.setText(
-                "Témoin indisponible · arrêt source non identifié ou exclu."
+                i18n.text(
+                    "Reference not available · source stop not identified or excluded."
+                )
             )
             return
         self.similar.setEnabled(True)
@@ -424,14 +478,20 @@ class DiagnosticsPanel(QWidget):
                 excluded=pair_exclusions(self.explorer.cache, origin),
             ).matches
         except (OSError, sqlite3.Error, ValueError) as exc:
-            self.witness_status.setText(f"Témoins indisponibles · {exc}")
+            self.witness_status.setText(
+                i18n.text("References not available · {0}").format(f"{exc}")
+            )
             return
         if matches:
             best = matches[0].comparison.candidate
             t = (best.identity.at_us - self.explorer.session["first_us"]) / 1e6
-            text = f"Témoins admissibles dans cette session · {len(matches)} · plus proche à {t:.3f} s"
+            text = i18n.text(
+                "References eligible in this session · {0} · closest match at {1} s"
+            ).format(f"{len(matches)}", f"{t:.3f}")
         else:
-            text = "Aucun témoin admissible dans cette session · voir les refus ou élargir la recherche."
+            text = i18n.text(
+                "No eligible references in this session · see refusals or expand search."
+            )
         self.witness_status.setText(text)
 
     def find_similar(self):
@@ -452,18 +512,18 @@ class DiagnosticsPanel(QWidget):
 
     def coverage(self):
         d = QDialog(self)
-        d.setWindowTitle("Couverture · Acro libre")
+        d.setWindowTitle(i18n.text("Coverage · Free Acro"))
         d.resize(980, 380)
         layout = QVBoxLayout(d)
         status = label()
         status.setText(
             MESSAGES.get(
                 self.result.event_status,
-                "Les effectifs incluent les cas sans détection.",
+                i18n.text("Numbers include cases without detection."),
             )
         )
         layout.addWidget(status)
-        grid = table(["Famille", *(NAMES[a] for a in AXES)])
+        grid = table([i18n.text("Family"), *(NAMES[a] for a in AXES)])
         fill(
             grid,
             [
@@ -500,10 +560,12 @@ class DiagnosticsPanel(QWidget):
                     self,
                     spec.windows,
                     spec.conditions,
-                    "Acro libre · " + spec.source,
+                    i18n.text("Free Acro · ") + spec.source,
                     "°/s",
                     None,
-                    origin=self.explorer.rpm_session.get("rpm_origin", "journal"),
+                    origin=self.explorer.rpm_session.get(
+                        "rpm_origin", i18n.text("log")
+                    ),
                 )
                 if p.motor:
                     d.mode.setCurrentIndex(1)
@@ -559,6 +621,11 @@ class DiagnosticsPanel(QWidget):
         channels = tuple(dict.fromkeys(name for name in (*extra, *names) if name))[:8]
         self.explorer.restore(
             Selection(
-                int(data.x[a]), int(data.x[b - 1]) + 1, (k,), i, "Diagnostic", channels
+                int(data.x[a]),
+                int(data.x[b - 1]) + 1,
+                (k,),
+                i,
+                i18n.text("Diagnostics"),
+                channels,
             ).encode(data)
         )

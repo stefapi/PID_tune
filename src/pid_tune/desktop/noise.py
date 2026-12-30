@@ -18,6 +18,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from pid_tune import i18n
+
 from ..analysis.explorer import HELD, Traces, catalogue, sensitive
 from ..analysis.filtering import compare, gyro_channels
 from ..analysis.navigation import Selection
@@ -73,7 +75,7 @@ class NoiseThread(QThread):
                 )
             self.result = result
         except InterruptedError:
-            self.error = "Analyse annulée"
+            self.error = i18n.text("Analysis canceled")
         except (ValueError, KeyError, OSError) as exc:
             self.error = str(exc)
 
@@ -219,7 +221,11 @@ class Heatmap(QWidget):
                 self.selected.emit(
                     int(a + row), int(c + column), int(b - a), int(d - c)
                 )
-                self.setToolTip(f"{b - a} fenêtres × {d - c} raies · maximum affiché")
+                self.setToolTip(
+                    i18n.text("{0} windows × {1} lines · maximum displayed").format(
+                        f"{b - a}", f"{d - c}"
+                    )
+                )
 
 
 class NoisePanel(QWidget):
@@ -238,13 +244,13 @@ class NoisePanel(QWidget):
         top = QHBoxLayout()
         self.signal = QComboBox()
         top.addWidget(self.signal, 1)
-        self.chain_button = QPushButton("Chaîne de filtrage…")
+        self.chain_button = QPushButton(i18n.text("Filter chain..."))
         self.chain_button.clicked.connect(self.open_chain)
         top.addWidget(self.chain_button)
-        self.compare_button = QPushButton("Gyro avant / après…")
+        self.compare_button = QPushButton(i18n.text("Gyro before / after..."))
         self.compare_button.clicked.connect(self.open_pair)
         top.addWidget(self.compare_button)
-        self.run_button = QPushButton("Analyser cette plage")
+        self.run_button = QPushButton(i18n.text("Analyze this range"))
         self.run_button.setObjectName("primary")
         self.run_button.clicked.connect(self.start)
         top.addWidget(self.run_button)
@@ -255,21 +261,21 @@ class NoisePanel(QWidget):
         self.map = Heatmap()
         self.psd = Curves()
         self.fft = Curves()
-        self.tabs.addTab(self.map, "Spectrogramme")
-        self.tabs.addTab(self.psd, "Densité moyenne")
-        self.tabs.addTab(self.fft, "Amplitude FFT moyenne")
+        self.tabs.addTab(self.map, i18n.text("Spectrogram"))
+        self.tabs.addTab(self.psd, i18n.text("Average density"))
+        self.tabs.addTab(self.fft, i18n.text("Average FFT amplitude"))
         layout.addWidget(self.tabs, 1)
         self.legend = label()
         layout.addWidget(self.legend)
         controls = QHBoxLayout()
         self.window_box = QSpinBox()
         self.window_box.setMinimum(1)
-        self.window_box.setPrefix("Fenêtre ")
+        self.window_box.setPrefix(i18n.text("Window "))
         controls.addWidget(self.window_box)
         self.bin = QSpinBox()
-        self.bin.setPrefix("Raie ")
+        self.bin.setPrefix(i18n.text("Frequency bin "))
         controls.addWidget(self.bin)
-        controls.addWidget(QLabel("Bande"))
+        controls.addWidget(QLabel(i18n.text("Band")))
         self.low, self.high = QSpinBox(), QSpinBox()
         for box, v in ((self.low, 20), (self.high, 90)):
             box.setRange(0, 50000)
@@ -281,13 +287,13 @@ class NoisePanel(QWidget):
         self.readout = label()
         layout.addWidget(self.readout)
         row = QHBoxLayout()
-        self.regimes = QPushButton("Gaz, RPM et pics…")
+        self.regimes = QPushButton(i18n.text("Throttle, RPM and peaks…"))
         self.regimes.clicked.connect(self.open_regimes)
         row.addWidget(self.regimes)
-        self.strong = QPushButton("Maximum de la bande")
+        self.strong = QPushButton(i18n.text("Maximum band"))
         self.strong.clicked.connect(self.maximum)
         row.addWidget(self.strong)
-        self.jump = QPushButton("Ouvrir la fenêtre dans Courbes")
+        self.jump = QPushButton(i18n.text("Open window in Curves"))
         self.jump.clicked.connect(self.navigate)
         row.addWidget(self.jump)
         layout.addLayout(row)
@@ -308,12 +314,18 @@ class NoisePanel(QWidget):
         if self.ex.session:
             channels = catalogue(self.ex.rpm_session)
             preferred = {
-                "gyroADC": "Gyro filtré",
-                "gyroUnfilt": "Gyro avant filtrage",
-                "axisD": "Terme D",
+                "gyroADC": i18n.text("Filtered Gyro"),
+                "gyroUnfilt": i18n.text("Gyro before filtering"),
+                "axisD": i18n.text("Term D"),
             }
             for key, title in preferred.items():
-                for i, axis in enumerate(("Roulis", "Tangage", "Lacet")):
+                for i, axis in enumerate(
+                    (
+                        i18n.text("Roll"),
+                        i18n.text("Pitch"),
+                        i18n.text("Yaw"),
+                    )
+                ):
                     name = f"{key}[{i}]"
                     if name in channels:
                         self.signal.addItem(f"{axis} · {title} · {name}", name)
@@ -343,26 +355,34 @@ class NoisePanel(QWidget):
             bool(plot.traces and self.signal.count() and not self.worker)
         )
         self.preview.setText(
-            f"PLAGE DES COURBES · {plot.start / 1e6:.6f} à {plot.end / 1e6:.6f} s"
+            (
+                i18n.text("PLOT RANGE · {0} to {1} s").format(
+                    f"{plot.start / 1000000.0:.6f}", f"{plot.end / 1000000.0:.6f}"
+                )
+            )
             if plot.traces and plot.traces.by_time
-            else "Horloge indisponible"
+            else i18n.text("Clock not available")
         )
 
     def clear(self):
         self.result = None
         self.pair = None
         self.compare_button.setEnabled(False)
-        self.compare_button.setToolTip("Analyser un gyro avec les deux signaux en °/s.")
+        self.compare_button.setToolTip(
+            i18n.text("Analyze a gyro with both signals in °/s.")
+        )
         self.regimes.setEnabled(False)
         self.conditions = None
         self.power = None
         self.map.display(None, None)
         for plot in (self.fft, self.psd):
-            plot.display([], (), "", "Lancer une analyse")
+            plot.display([], (), "", i18n.text("Run an analysis"))
         self.legend.clear()
         self.readout.clear()
         self.summary.setText(
-            "Tous les modes de la sélection, CHIRP inclus. Les fenêtres ne traversent ni changement de segment ni coupure."
+            i18n.text(
+                "All selected modes, including CHIRP. Windows never cross segment boundaries or data gaps."
+            )
         )
         for item in (self.jump, self.strong, self.window_box, self.bin):
             item.setEnabled(False)
@@ -373,7 +393,7 @@ class NoisePanel(QWidget):
         self.clear()
         self.signal.setEnabled(False)
         self.run_button.setEnabled(False)
-        self.summary.setText("Calcul des spectres…")
+        self.summary.setText(i18n.text("Calculating the spectra..."))
         self.worker = NoiseThread(self.ex, self.signal.currentData())
         self.worker.finished.connect(self.complete)
         self.worker.start()
@@ -401,15 +421,17 @@ class NoisePanel(QWidget):
                     if self.pair and len(self.pair.rows):
                         self.compare_button.setEnabled(True)
                         self.compare_button.setToolTip(
-                            "Comparer les gyros sur les fenêtres communes"
+                            i18n.text("Compare gyros on common windows")
                         )
                     elif job.name.startswith(("gyroADC[", "gyroUnfilt[")):
                         self.summary.setText(
                             self.summary.text()
                             + (
-                                " · Aucune fenêtre commune valide"
+                                i18n.text(" · No valid common window")
                                 if self.pair
-                                else " · Paire gyro avant/après absente ou unités inconnues"
+                                else i18n.text(
+                                    " · Pair gyro before/after absent or unknown units"
+                                )
                             )
                         )
         self.finished.emit()
@@ -423,30 +445,46 @@ class NoisePanel(QWidget):
         self.pair = spec.pair
         s = self.ex.session
         self.display(
-            spec.windows, (s["first_us"], s["last_us"] + 1), "°/s", scope="Acro libre"
+            spec.windows,
+            (s["first_us"], s["last_us"] + 1),
+            "°/s",
+            scope=i18n.text("Free Acro"),
         )
         self.regimes.setEnabled(True)
         self.compare_button.setEnabled(bool(self.pair and len(self.pair.rows)))
         if self.compare_button.isEnabled():
-            self.compare_button.setToolTip(
-                "Comparer les gyros sur les fenêtres communes"
-            )
+            self.compare_button.setToolTip(i18n.text("Compare gyros on common windows"))
 
-    def display(self, n, bounds, unit, scope="Tous modes"):
+    def display(self, n, bounds, unit, scope=None):
+        if scope is None:
+            scope = i18n.text("All modes")
         self.unit = unit
         self.bounds = bounds
-        summary = f"{scope} · {bounds[0] / 1e6:.3f}–{bounds[1] / 1e6:.3f} s · {n.rate:.2f} Hz · Nyquist {n.rate / 2:.2f} Hz · Δf {n.resolution:.3f} Hz\nHann {n.size} trames · recouvrement 50 % · {len(n.starts)} fenêtres · rejets horloge {n.rejected_clock}, données {n.rejected_missing}"
+        summary = i18n.text(
+            "{0} · {1}–{2} s · {3} Hz · Nyquist {4} Hz · Δf {5} Hz\nHann {6} Frames · 50% overlap · {7} windows · windows rejected for timing errors {8}, data {9}"
+        ).format(
+            f"{scope}",
+            f"{bounds[0] / 1000000.0:.3f}",
+            f"{bounds[1] / 1000000.0:.3f}",
+            f"{n.rate:.2f}",
+            f"{n.rate / 2:.2f}",
+            f"{n.resolution:.3f}",
+            f"{n.size}",
+            f"{len(n.starts)}",
+            f"{n.rejected_clock}",
+            f"{n.rejected_missing}",
+        )
         self.summary.setText(summary)
         if not len(n.starts):
             self.summary.setText(
-                summary + " · Aucune fenêtre complète valide. Élargir la plage."
+                summary + i18n.text(" · No full window. Expand the range.")
             )
             return
         self.map.display(n, bounds)
         self.mean = n.psd.mean(axis=0)
         self.psd.display([Series(n.frequency, (db(self.mean),))], ("PSD dB",), "Hz", "")
         self.fft.display(
-            [Series(n.frequency, (n.amplitude,))], ("Amplitude",), "Hz", ""
+            [Series(n.frequency, (n.amplitude,))], (i18n.text("Amplitude"),), "Hz", ""
         )
         self.window_box.setMaximum(len(n.starts))
         self.bin.setMaximum(len(n.frequency) - 1)
@@ -484,7 +522,9 @@ class NoisePanel(QWidget):
     def choose_cell(self, row, column, windows, bins):
         self.select(row, column)
         self.legend.setText(
-            f"dB réf. 1 ({self.unit})²/Hz · pixel sélectionné · {windows} fenêtres × {bins} raies · maximum affiché"
+            i18n.text(
+                "dB ref. 1 ({0})²/Hz · selected pixel · {1} windows × {2} lines · maximum displayed"
+            ).format(f"{self.unit}", f"{windows}", f"{bins}")
         )
 
     def select(self, row, column):
@@ -502,17 +542,47 @@ class NoisePanel(QWidget):
         u = f"({self.unit})²"
         self.legend.setText(
             [
-                f"dB réf. 1 {u}/Hz · gris sans fenêtre · couleurs bornées · clic sur le maximum par pixel",
-                f"dB réf. 1 {u}/Hz · moyenne linéaire avant conversion · plancher {FLOOR} dB",
-                f"Amplitude crête en {self.unit} · moyenne des modules corrigés du gain de Hann",
+                (
+                    i18n.text(
+                        "dB ref. 1 {0}/Hz · grey without window · bounded colors · click on maximum per pixel"
+                    ).format(f"{u}")
+                ),
+                (
+                    i18n.text(
+                        "dB ref. 1 {0}/Hz · linear mean before conversion · floor {1} dB"
+                    ).format(f"{u}", f"{FLOOR}")
+                ),
+                (
+                    i18n.text(
+                        "Amplitude peak in {0} · average modules corrected for Hann gain"
+                    ).format(f"{self.unit}")
+                ),
             ][self.tabs.currentIndex()]
         )
-        energy = (
-            self.warning
-            or f"Puissance locale {self.power[i]:.5g} {u} · RMS {np.sqrt(self.power[i]):.5g} {self.unit}"
+        energy = self.warning or (
+            i18n.text("Local power {0} {1} · RMS {2} {3}").format(
+                f"{self.power[i]:.5g}",
+                f"{u}",
+                f"{np.sqrt(self.power[i]):.5g}",
+                f"{self.unit}",
+            )
         )
         self.readout.setText(
-            f"{n.centers_us[i] / 1e6:.6f} s · trames {n.starts[i]}–{n.starts[i] + n.size - 1} · {n.frequency[j]:.3f} Hz · PSD locale {n.psd[i, j]:.5g} {u}/Hz\n{energy} · PSD moyenne {self.mean[j]:.5g} {u}/Hz · amplitude {n.amplitude[j]:.5g} {self.unit}"
+            i18n.text(
+                "{0} s · Frames {1}–{2} · {3} Hz · Local PSD {4} {5}/Hz\n{6} · Mean PSD {7} {8}/Hz · amplitude {9} {10}"
+            ).format(
+                f"{n.centers_us[i] / 1000000.0:.6f}",
+                f"{n.starts[i]}",
+                f"{n.starts[i] + n.size - 1}",
+                f"{n.frequency[j]:.3f}",
+                f"{n.psd[i, j]:.5g}",
+                f"{u}",
+                f"{energy}",
+                f"{self.mean[j]:.5g}",
+                f"{u}",
+                f"{n.amplitude[j]:.5g}",
+                f"{self.unit}",
+            )
         )
 
     def open_chain(self):
@@ -548,7 +618,7 @@ class NoisePanel(QWidget):
                 self.worker.requestInterruption()
             self.clear()
             self.summary.setText(
-                "Pôles modifiés · relancer le spectre du régime moteur."
+                i18n.text("Modified poles · restart the motor speed spectrum.")
             )
         self.signal.blockSignals(False)
 
@@ -559,10 +629,12 @@ class NoisePanel(QWidget):
         try:
             poles, origin = session_poles(self.ex.cache, self.ex.session)
         except (ValueError, OSError, sqlite3.Error) as exc:
-            self.summary.setText(f"Pôles locaux indisponibles · {exc}")
+            self.summary.setText(
+                i18n.text("Local poles not available · {0}").format(f"{exc}")
+            )
             return
         source = self.conditions
-        if origin in ("correction", "profil confirmé"):
+        if origin in ("correction", i18n.text("Profile confirmed")):
             source = replace(source, poles=poles)
         dialog = RegimeDialog(
             self,
@@ -611,7 +683,7 @@ class NoisePanel(QWidget):
                 int(data.time[first + n.size - 1]) + 1,
                 (first + n.size // 2,),
                 axis,
-                "Filtrage",
+                i18n.text("Filtering"),
                 tuple(names),
             ).encode(data)
             self.open_explorer.emit()

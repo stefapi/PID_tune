@@ -20,6 +20,8 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
 )
 
+from pid_tune import i18n
+
 from ..storage import profiles as store
 from .configuration import ConfigurationDialog
 from .maneuvers import table
@@ -27,16 +29,16 @@ from .response import label
 from .stop_response import fill
 
 FIELDS = {
-    "name": "Nom *",
-    "size_in": "Taille (pouces)",
-    "mass_g": "Masse avec batterie (g)",
-    "motors": "Moteurs",
-    "kv_rpm_per_v": "KV (tr/min/V)",
-    "poles": "Pôles moteur",
-    "props": "Hélices",
-    "board": "Carte de vol",
+    "name": i18n.text("Name *"),
+    "size_in": i18n.text("Size (inches)"),
+    "mass_g": i18n.text("Mass with battery (g)"),
+    "motors": i18n.text("Motors"),
+    "kv_rpm_per_v": i18n.text("KV (rpm/V)"),
+    "poles": i18n.text("Motor poles"),
+    "props": i18n.text("Propellers"),
+    "board": i18n.text("Flight controller"),
     "esc": "ESC",
-    "battery": "Batterie de référence",
+    "battery": i18n.text("Reference battery"),
 }
 
 
@@ -45,12 +47,12 @@ def photo_bytes(path):
     reader.setAutoTransform(True)
     size = reader.size()
     if not size.isValid() or size.width() * size.height() > 50_000_000:
-        raise ValueError("Photo illisible ou supérieure à 50 mégapixels.")
+        raise ValueError(i18n.text("Photo illegible or greater than 50 megapixels."))
     if max(size.width(), size.height()) > 512:
         reader.setScaledSize(size.scaled(512, 512, Qt.AspectRatioMode.KeepAspectRatio))
     image = reader.read().convertToFormat(QImage.Format.Format_RGB32)
     if image.isNull():
-        raise ValueError("Photo illisible.")
+        raise ValueError(i18n.text("Unreadable photo."))
     clean = QImage(
         image.constBits(),
         image.width(),
@@ -61,7 +63,7 @@ def photo_bytes(path):
     buf = QBuffer()
     buf.open(QIODevice.OpenModeFlag.WriteOnly)
     if not clean.save(buf, "PNG"):
-        raise ValueError("Impossible de convertir la photo.")
+        raise ValueError(i18n.text("Could not convert photo."))
     return bytes(buf.data())
 
 
@@ -73,7 +75,9 @@ def number(field, text):
     try:
         return int(text) if field == "poles" else float(text.replace(",", "."))
     except ValueError as exc:
-        raise ValueError(f"Valeur invalide pour {FIELDS[field]}.") from exc
+        raise ValueError(
+            i18n.text("Invalid value for {0}.").format(f"{FIELDS[field]}")
+        ) from exc
 
 
 def button(layout, title, action):
@@ -86,7 +90,9 @@ def button(layout, title, action):
 class Editor(QDialog):
     def __init__(self, parent, profile, flight):
         super().__init__(parent)
-        self.setWindowTitle("Modifier le drone" if profile else "Nouveau drone")
+        self.setWindowTitle(
+            i18n.text("Change the drone") if profile else i18n.text("New drone")
+        )
         layout = QVBoxLayout(self)
         form = QFormLayout()
         layout.addLayout(form)
@@ -100,7 +106,9 @@ class Editor(QDialog):
                     "poles": flight.recorded,
                 }.get(key)
             field = QLineEdit(str(value or ""))
-            field.setPlaceholderText("Obligatoire" if key == "name" else "Inconnu")
+            field.setPlaceholderText(
+                i18n.text("Mandatory") if key == "name" else i18n.text("Unknown")
+            )
             field.setMaxLength(200)
             form.addRow(title, field)
             self.fields[key] = field
@@ -108,8 +116,8 @@ class Editor(QDialog):
         layout.addLayout(row)
         self.preview = QLabel()
         row.addWidget(self.preview)
-        button(row, "Photo…", self.choose)
-        button(row, "Retirer", lambda: self.display(None))
+        button(row, i18n.text("Photo..."), self.choose)
+        button(row, i18n.text("Remove"), lambda: self.display(None))
         self.display(profile.photo if profile else None)
         self.error = label()
         layout.addWidget(self.error)
@@ -123,7 +131,10 @@ class Editor(QDialog):
 
     def choose(self):
         path, _ = QFileDialog.getOpenFileName(
-            self, "Photo locale", "", "Images (*.jpg *.jpeg *.png *.JPG *.JPEG *.PNG)"
+            self,
+            i18n.text("Local photo"),
+            "",
+            "Images (*.jpg *.jpeg *.png *.JPG *.JPEG *.PNG)",
         )
         if path:
             try:
@@ -140,7 +151,7 @@ class Editor(QDialog):
                 pix.scaled(80, 60, Qt.AspectRatioMode.KeepAspectRatio)
             )
         else:
-            self.preview.setText("Sans photo")
+            self.preview.setText(i18n.text("No photo"))
 
     def accept(self):
         try:
@@ -165,7 +176,7 @@ class ProfilesDialog(QDialog):
     def __init__(self, parent, cache, session):
         super().__init__(parent)
         self.cache = cache
-        self.setWindowTitle("Drones · bibliothèque locale")
+        self.setWindowTitle(i18n.text("Drones · local library"))
         self.resize(1060, 730)
         layout = QVBoxLayout(self)
         top = QHBoxLayout()
@@ -173,9 +184,9 @@ class ProfilesDialog(QDialog):
         self.profiles = QComboBox()
         self.profiles.currentIndexChanged.connect(self.profile_changed)
         top.addWidget(self.profiles, 1)
-        button(top, "Nouveau…", lambda: self.edit(False))
-        self.modify = button(top, "Modifier…", lambda: self.edit(True))
-        self.archive = button(top, "Archiver", self.toggle)
+        button(top, i18n.text("New..."), lambda: self.edit(False))
+        self.modify = button(top, i18n.text("Edit..."), lambda: self.edit(True))
+        self.archive = button(top, i18n.text("Archive"), self.toggle)
         row = QHBoxLayout()
         layout.addLayout(row)
         self.photo = QLabel()
@@ -184,11 +195,15 @@ class ProfilesDialog(QDialog):
         row.addWidget(self.hardware, 1)
         filters = QHBoxLayout()
         layout.addLayout(filters)
-        self.only = QCheckBox("Vols de ce drone")
+        self.only = QCheckBox(i18n.text("Flights from this drone"))
         self.only.toggled.connect(self.filter)
         filters.addWidget(self.only)
         self.filters = []
-        for title in ("Firmware", "Date (AAAA-MM-JJ)", "Réglage ou matériel"):
+        for title in (
+            "Firmware",
+            i18n.text("Date (YYYY-MM-DD)"),
+            i18n.text("Adjusting or material"),
+        ):
             box = QLineEdit()
             box.setPlaceholderText(title)
             box.textChanged.connect(self.filter)
@@ -196,12 +211,12 @@ class ProfilesDialog(QDialog):
             self.filters.append(box)
         self.grid = table(
             [
-                "Source · session",
-                "Date du vol",
-                "Nom du journal",
-                "Carte",
+                i18n.text("Source · session"),
+                i18n.text("Date of flight"),
+                i18n.text("Log name"),
+                i18n.text("Board"),
                 "Firmware",
-                "Drone confirmé",
+                i18n.text("Drone confirmed"),
             ]
         )
         self.grid.horizontalHeader().setSectionResizeMode(
@@ -214,18 +229,31 @@ class ProfilesDialog(QDialog):
         layout.addWidget(self.info)
         row = QHBoxLayout()
         layout.addLayout(row)
-        self.link = button(row, "Confirmer l’association", lambda: self.assign(True))
-        self.unlink = button(row, "Dissocier", lambda: self.assign(False))
-        self.compare = button(row, "Comparer les réglages…", self.compare_settings)
+        self.link = button(
+            row,
+            i18n.text("Confirm the association"),
+            lambda: self.assign(True),
+        )
+        self.unlink = button(row, i18n.text("Unlink"), lambda: self.assign(False))
+        self.compare = button(
+            row,
+            i18n.text("Compare settings..."),
+            self.compare_settings,
+        )
         row.addStretch()
         self.poles = QLineEdit()
         self.poles.setMaximumWidth(135)
-        self.poles.setPlaceholderText("Automatique")
-        row.addWidget(QLabel("Pôles de la session"))
+        self.poles.setPlaceholderText(i18n.text("Automatic"))
+        row.addWidget(QLabel(i18n.text("Session poles")))
         row.addWidget(self.poles)
-        self.apply = button(row, "Enregistrer", self.correct)
+        self.apply = button(row, i18n.text("Save"), self.correct)
         self.settings = table(
-            ["Réglage observé", "Valeur brute", "Unité", "Source dans l’en-tête"]
+            [
+                i18n.text("Observed setting"),
+                i18n.text("Raw value"),
+                i18n.text("Unit"),
+                i18n.text("Source in the header"),
+            ]
         )
         layout.addWidget(self.settings, 1)
         self.message = label()
@@ -240,7 +268,7 @@ class ProfilesDialog(QDialog):
             p.uid: p.hardware.name
             + " · "
             + p.uid[:8]
-            + (" (archivé)" if p.archived else "")
+            + (i18n.text(" (archived)") if p.archived else "")
             for p in self.items
         }
         active = next((f for f in self.flights if f.key == key), None)
@@ -248,7 +276,7 @@ class ProfilesDialog(QDialog):
             uid = active.uid
         self.profiles.blockSignals(True)
         self.profiles.clear()
-        self.profiles.addItem("Choisir un drone…", None)
+        self.profiles.addItem(i18n.text("Choosing a drone..."), None)
         for p in self.items:
             self.profiles.addItem(self.names[p.uid], p.uid)
         self.profiles.setCurrentIndex(max(0, self.profiles.findData(uid)))
@@ -262,11 +290,15 @@ class ProfilesDialog(QDialog):
         self.profile = p = next((p for p in self.items if p.uid == uid), None)
         self.archive.setEnabled(bool(p))
         self.modify.setEnabled(bool(p))
-        self.archive.setText("Restaurer" if p and p.archived else "Archiver")
+        self.archive.setText(
+            i18n.text("Restore") if p and p.archived else i18n.text("Archive")
+        )
         self.hardware.setText(
             describe(p.hardware)
             if p
-            else "Choisir ou créer un drone, puis sélectionner un vol pour confirmer son association."
+            else i18n.text(
+                "Choose or create a drone, then select a flight to confirm its association."
+            )
         )
         self.photo.clear()
         pix = QPixmap()
@@ -301,11 +333,13 @@ class ProfilesDialog(QDialog):
             lines.append(
                 [
                     f"{s['file'] or f.key[0][:10]} · {s['index'] or '@' + str(f.key[1])}",
-                    (s["start_datetime"] or "Inconnue")[:10],
+                    (s["start_datetime"] or i18n.text("Unknown", context="profiles"))[
+                        :10
+                    ],
                     s["craft"] or "—",
                     s["board"] or "—",
                     (s["firmware"] or "—").removeprefix("Betaflight "),
-                    self.names.get(f.uid, "Non affecté"),
+                    self.names.get(f.uid, i18n.text("Unassigned")),
                 ]
             )
             self.rows.append(f)
@@ -314,7 +348,9 @@ class ProfilesDialog(QDialog):
             self.grid.item(i, 0).setToolTip(
                 f"{lines[i][0]} · {flight.key[0]} · offset {flight.key[1]}"
             )
-            self.grid.item(i, 1).setToolTip(flight.log["start_datetime"] or "Inconnue")
+            self.grid.item(i, 1).setToolTip(
+                flight.log["start_datetime"] or i18n.text("Unknown", context="profiles")
+            )
             self.grid.item(i, 4).setToolTip(flight.log["firmware"] or "—")
         if lines:
             self.grid.selectRow(
@@ -336,9 +372,9 @@ class ProfilesDialog(QDialog):
             return
         suggestions = [self.names[p.uid] for p in self.items if f.suggests(p)]
         parts = [
-            "Matériel confirmé · " + describe(f.snapshot)
+            i18n.text("Confirmed equipment · ") + describe(f.snapshot)
             if f.snapshot
-            else "Aucun drone confirmé"
+            else i18n.text("No drone confirmed")
         ]
         if (
             f.snapshot
@@ -346,15 +382,21 @@ class ProfilesDialog(QDialog):
             and f.log["board"]
             and f.snapshot.board.casefold() != f.log["board"].strip().casefold()
         ):
-            parts.append("Carte différente de celle du journal.")
+            parts.append(i18n.text("Map different from that of the log."))
         if suggestions and not f.uid:
-            parts.append("Nom et carte compatibles · " + ", ".join(suggestions))
+            parts.append(
+                i18n.text("Compatible name and board · ") + ", ".join(suggestions)
+            )
         poles, origin = f.poles
         profile = f.snapshot.poles if f.snapshot else None
         conflict = len({v for v in (profile, f.recorded, f.correction) if v}) > 1
         parts.append(
-            f"Pôles du journal {f.recorded or '—'} · analyses RPM {poles or '—'} ({origin})"
-            + (" · valeurs contradictoires" if conflict else "")
+            (
+                i18n.text("Logged poles {0} · RPM analyses {1} ({2})").format(
+                    f"{f.recorded or '—'}", f"{poles or '—'}", f"{origin}"
+                )
+            )
+            + (i18n.text(" · conflicting values") if conflict else "")
         )
         self.info.setText("\n".join(parts))
         fill(
@@ -380,7 +422,7 @@ class ProfilesDialog(QDialog):
         try:
             result = action()
             self.reload(result.uid if result else self.profiles.currentData(), key)
-            self.message.setText("Enregistré dans la bibliothèque locale.")
+            self.message.setText(i18n.text("Recorded in the local library."))
         except (ValueError, OSError, sqlite3.Error) as exc:
             self.message.setText(str(exc))
 
@@ -415,8 +457,12 @@ class ProfilesDialog(QDialog):
             and link
             and QMessageBox.question(
                 self,
-                "Remplacer le matériel confirmé",
-                f"Remplacer la copie du matériel de cette session par celle de {self.names[p.uid]} ?",
+                i18n.text("Replace confirmed equipment"),
+                (
+                    i18n.text(
+                        "Replace the copy of the material for this session with that for {0} ?"
+                    ).format(f"{self.names[p.uid]}")
+                ),
             )
             != QMessageBox.StandardButton.Yes
         ):

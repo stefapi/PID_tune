@@ -1,45 +1,68 @@
-"""Read-only, French pilot summary of a single Acro session. No new thresholds."""
+"""Read-only pilot summary of a single Acro session. No new thresholds."""
 
 from dataclasses import dataclass
 
+from pid_tune import i18n
+
 from ..blackbox.settings import AXES
 
-AXIS = {"roll": "roulis", "pitch": "tangage", "yaw": "lacet"}
+AXIS = {
+    "roll": i18n.text("roll"),
+    "pitch": i18n.text("pitch"),
+    "yaw": i18n.text("yaw"),
+}
 GROUPS = (
-    ("Arrêts de rotation", ("pid.stop",)),
-    ("Suivi et reprise des gaz", ("feedforward.attack", "transients.relax")),
-    ("Vibrations", ("notches.rpm",)),
-    ("Marge moteur à gaz bas", ("motors.low",)),
-    ("Filtrage", ("filters.gyro", "filters.attenuation")),
+    (i18n.text("Rotation stops"), ("pid.stop",)),
+    (
+        i18n.text("Tracking and throttle rise"),
+        ("feedforward.attack", "transients.relax"),
+    ),
+    (i18n.text("Vibrations"), ("notches.rpm",)),
+    (i18n.text("Low-throttle motor margin"), ("motors.low",)),
+    (i18n.text("Filtering"), ("filters.gyro", "filters.attenuation")),
 )
 PRIORITIES = {
     "notches.rpm": (
-        "Des vibrations liées au régime moteur",
-        "Une vibration suit la vitesse des moteurs. Comparez les axes avant de modifier les filtres. Ce signal ne désigne pas un moteur défectueux.",
+        i18n.text("Vibrations related to motor speed"),
+        i18n.text(
+            "A vibration follows the speed of the motors. Compare the axes before changing the filters. This signal does not indicate a defective motor."
+        ),
     ),
     "motors.low": (
-        "Une commande moteur atteint sa limite",
-        "À faible gaz, un moteur atteint une borne pendant un arrêt. Comparez les arrêts similaires avant de conclure à un manque de puissance.",
+        i18n.text("A motor command reaches its limit"),
+        i18n.text(
+            "At low throttle, a motor reaches its limit during a stop. Compare similar stops before concluding that there is a lack of power."
+        ),
     ),
     "pid.stop": (
-        "Un rebond possible après une rotation",
-        "Le drone repart brièvement en sens inverse. Vérifiez le mouvement du manche et la marge moteur avant de toucher aux PID.",
+        i18n.text("A possible rebound after a rotation"),
+        i18n.text(
+            "The drone goes back briefly in the opposite direction. Check the stick movement and the motor margin before adjusting PID gains."
+        ),
     ),
     "filters.gyro": (
-        "Un retard du gyroscope à vérifier",
-        "Le signal filtré semble décalé dans le temps. Comparez les mesures avant et après filtrage pour en comprendre la cause.",
+        i18n.text("Check gyro delay"),
+        i18n.text(
+            "The filtered signal appears delayed. Compare measurements before and after filtering to understand the cause."
+        ),
     ),
     "filters.attenuation": (
-        "Des vibrations traversent le filtrage",
-        "Certaines fréquences sont peu atténuées. Vérifiez si ce phénomène se répète avant de modifier un filtre.",
+        i18n.text("Vibration remains after filtering"),
+        i18n.text(
+            "Some frequencies are slightly attenuated. Check if this happens again before changing a filter."
+        ),
     ),
     "feedforward.attack": (
-        "Le début des rotations est à vérifier",
-        "Un écart apparaît quand vous bougez le manche. Comparez la commande et la réaction du drone sur plusieurs gestes.",
+        i18n.text("Check the initial response to stick input"),
+        i18n.text(
+            "The response differs from the setpoint when you move the stick. Compare the two across several maneuvers."
+        ),
     ),
     "transients.relax": (
-        "Des mouvements à la reprise des gaz",
-        "Le gyroscope enregistre une agitation pendant la reprise. Vérifiez si une rotation était demandée au même moment.",
+        i18n.text("Motion during throttle increases"),
+        i18n.text(
+            "The gyro shows movement as throttle rises. Check for simultaneous stick inputs."
+        ),
     ),
 }
 
@@ -81,45 +104,53 @@ def summary(results, checks, waiting):
         blocked = next((k for k, v in group.items() if v == "blocked"), None)
         target = top or blocked or next(iter(group), None)
         if top:
-            status, tone = "À examiner", "warn"
+            status, tone = i18n.text("To be considered"), "warn"
         elif blocked:
-            status, tone = "À revoir ensuite", "warn"
+            status, tone = i18n.text("Check prerequisites"), "warn"
         elif len(group) == len(rules) * len(AXES) and all(
             v == "clear" for v in group.values()
         ):
-            status, tone = "Sans écart", "good"
+            status, tone = i18n.text("No issues detected"), "good"
         elif waiting:
-            status, tone = "En cours", "neutral"
+            status, tone = i18n.text("In progress"), "neutral"
         elif "clear" in group.values():
-            status, tone = "Partiel", "neutral"
+            status, tone = i18n.text("Partial", context="health"), "neutral"
         else:
-            status, tone = "Non évalué", "neutral"
+            status, tone = i18n.text("Not assessed"), "neutral"
         detail = (
-            "Calcul en cours…" if waiting else "Données insuffisantes pour conclure."
+            i18n.text("Calculation in progress...")
+            if waiting
+            else i18n.text("Insufficient data to conclude.")
         )
         if top or blocked:
             rule, axis = target.split("/")
             message = {
-                "pid.stop": "Rebond possible à l’arrêt",
-                "notches.rpm": "Vibration au rythme des moteurs",
-                "motors.low": "Limite de commande atteinte",
-                "filters.gyro": "Retard apparent du gyroscope",
-                "filters.attenuation": "Faible réduction du bruit",
-                "feedforward.attack": "Écart au début du mouvement",
-                "transients.relax": "Agitation à la reprise des gaz",
+                "pid.stop": i18n.text("Rebound possible at stop"),
+                "notches.rpm": i18n.text("Vibration at motor speed"),
+                "motors.low": i18n.text("Control limit achieved"),
+                "filters.gyro": i18n.text("Apparent delay of the gyro"),
+                "filters.attenuation": i18n.text("Low noise reduction"),
+                "feedforward.attack": i18n.text("Deviation at beginning of movement"),
+                "transients.relax": i18n.text("Agitation at throttle recovery"),
             }[rule]
-            detail = f"{message} en {AXIS[axis]}."
+            detail = i18n.text("{0} in {1}.").format(f"{message}", f"{AXIS[axis]}")
         elif "clear" in group.values():
             n = len({k.split("/")[1] for k, v in group.items() if v == "clear"})
-            detail = f"Aucun écart sur les contrôles réalisés ({n} axe{'s' if n > 1 else ''})."
+            detail = i18n.text(
+                "No issues found in the completed checks ({0} {1})."
+            ).format(f"{n}", i18n.counted(n, "axis", "axes"))
             if tone == "neutral" and "filters.gyro" in rules:
                 clear_rules = {
                     k.split("/")[0] for k, v in group.items() if v == "clear"
                 }
                 if clear_rules == {"filters.gyro"}:
-                    detail = "Retard sans écart observé. Atténuation non évaluée."
+                    detail = i18n.text(
+                        "No unusual delay observed. Attenuation not assessed."
+                    )
                 elif clear_rules == {"filters.attenuation"}:
-                    detail = "Atténuation sans écart observé. Retard non évalué."
+                    detail = i18n.text(
+                        "Attenuation without observed deviation. Delay not assessed."
+                    )
         if rules == ("pid.stop",) and "events" in results:
             counts = results["events"][1]
             axis = (
@@ -129,13 +160,21 @@ def summary(results, checks, waiting):
             )
             stop = counts[axis]
             if stop.complete:
-                detail = f"{AXIS[axis].capitalize()} · {stop.rebounds} rebond{'s' if stop.rebounds > 1 else ''} possible{'s' if stop.rebounds > 1 else ''} sur {stop.complete} arrêt{'s' if stop.complete > 1 else ''}."
+                detail = i18n.text("{0} · {1} {2} out of {3} {4}.").format(
+                    f"{AXIS[axis].capitalize()}",
+                    f"{stop.rebounds}",
+                    i18n.counted(
+                        stop.rebounds, "possible rebound", "possible rebounds"
+                    ),
+                    f"{stop.complete}",
+                    i18n.counted(stop.complete, "stop", "stops"),
+                )
                 if not (top or blocked):
                     target = (2, AXES.index(axis) + 1)
                     if stop.rebounds or tone == "neutral":
-                        status, tone = "Mesuré", "blue"
+                        status, tone = i18n.text("Measured"), "blue"
             elif not (top or blocked):
-                detail = "Aucun arrêt complet mesurable."
+                detail = i18n.text("No measurable full stop.")
         if (
             "feedforward.attack" in rules
             and not (top or blocked)
@@ -145,8 +184,10 @@ def summary(results, checks, waiting):
             measured = [i for i, a in enumerate(axes) if a.metrics is not None]
             if measured:
                 i = max(measured, key=lambda j: axes[j].metrics.rms)
-                rms = f"{axes[i].metrics.rms:.1f}".replace(".", ",")
-                detail = f"Plus grand écart moyen (RMS) en {AXIS[AXES[i]]} · {rms} °/s."
-                status, tone, target = "Mesuré", "blue", (0, i + 1)
+                rms = i18n.decimal(f"{axes[i].metrics.rms:.1f}")
+                detail = i18n.text(
+                    "Larger average deviation (RMS) in {0} · {1} °/s."
+                ).format(f"{AXIS[AXES[i]]}", f"{rms}")
+                status, tone, target = i18n.text("Measured"), "blue", (0, i + 1)
         rows.append(Finding(title, detail, status, tone, target))
     return rows

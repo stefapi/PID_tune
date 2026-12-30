@@ -10,6 +10,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from pid_tune import i18n
+
 from ..analysis.confrontation import compare
 from .bode import LogPlot
 from .comparison import conditions
@@ -18,10 +20,12 @@ from .response import label
 from .series import COLORS, Series
 
 BLOCKERS = {
-    "feedforward": "Feedforward actif · voies différentes, écart masqué",
-    "unknown_f": "Feedforward non vérifié · écart masqué",
-    "disjoint": "Aucune fréquence commune",
-    "repetitions": "Choisir la référence répétable pour mesurer l’écart",
+    "feedforward": i18n.text("Active feedforward · different routes, masked gap"),
+    "unknown_f": i18n.text("Feedforward not verified · masked deviation"),
+    "disjoint": i18n.text("No common frequency"),
+    "repetitions": i18n.text(
+        "Select the repeatable reference to measure the deviation"
+    ),
 }
 
 
@@ -30,7 +34,9 @@ def context(items):
         vals = [getattr(c, key) for c in items]
         return number(np.mean(vals), 1) if vals and None not in vals else "—"
 
-    return f"{avg('throttle')} % · {avg('rpm')} tr/min · batterie brute {avg('battery_raw')}"
+    return i18n.text("{0} % · {1} rpm · raw battery {2}").format(
+        f"{avg('throttle')}", f"{avg('rpm')}", f"{avg('battery_raw')}"
+    )
 
 
 class Overlay(QWidget):
@@ -43,17 +49,31 @@ class Overlay(QWidget):
         row = QHBoxLayout()
         layout.addLayout(row)
         self.selection = QComboBox()
-        self.selection.addItems(["Acro libre", "Acro modéré"])
+        self.selection.addItems(
+            [
+                i18n.text("Free Acro"),
+                i18n.text("Moderate acro"),
+            ]
+        )
         self.selection.setToolTip(
-            "Modéré · gaz strictement entre 12 et 45 %, consignes < 400 °/s en valeur absolue, écart type de l’axe > 6 °/s"
+            i18n.text(
+                "Moderate · throttle strictly between 12 and 45%, setpoint < 400 °/s in absolute value, standard axis deviation > 6 °/s"
+            )
         )
         row.addWidget(self.selection)
         self.mode = QComboBox()
-        self.mode.addItems(["Superposition", "Détail par fréquence"])
+        self.mode.addItems(
+            [
+                i18n.text("Overlay", context="confrontation"),
+                i18n.text("Frequency Detail"),
+            ]
+        )
         row.addWidget(self.mode)
         self.summary = label()
         self.summary.setToolTip(
-            "5–100 Hz · les traits verticaux marquent les raies communes. Δ = H Acro / H CHIRP − 1. Les valeurs sous 5 Hz restent visibles pour situer le plateau."
+            i18n.text(
+                "5–100 Hz · Vertical lines mark shared bins. Δ = H Acro / H CHIRP − 1. Frequencies below 5 Hz remain visible to help locate the plateau."
+            )
         )
         row.addWidget(self.summary, 1)
         self.stack = QStackedWidget()
@@ -68,8 +88,12 @@ class Overlay(QWidget):
         scope = label()
         scope.setText(
             "Acro · "
-            + (conditions(analysis) if analysis else "session entière sans filtre")
-            + " · changements de profil non vérifiables"
+            + (
+                conditions(analysis)
+                if analysis
+                else i18n.text("full session without filter")
+            )
+            + i18n.text(" · Non-verifiable changes in profile")
         )
         layout.addWidget(scope)
 
@@ -81,7 +105,11 @@ class Overlay(QWidget):
             (axis, "moderate" if self.selection.currentIndex() else "all")
         )
         if not free or not curve:
-            msg = "Acro indisponible" if not free else "Référence CHIRP indisponible"
+            msg = (
+                i18n.text("Acro not available")
+                if not free
+                else i18n.text("Reference CHIRP not available")
+            )
             self.summary.setText(msg)
             self.plot.display([], (), "", msg)
             return
@@ -89,15 +117,27 @@ class Overlay(QWidget):
         r = compare(curve, free, passages)
         self.result = r
         verdict = (
-            BLOCKERS[r.blocker] if r.blocker else f"Médiane |Δ| {r.median_pct:.2f} %"
+            BLOCKERS[r.blocker]
+            if r.blocker
+            else (i18n.text("Median {0} %").format(f"{r.median_pct:.2f}"))
         )
         if r.common.sum() == 1 and not r.blocker:
-            verdict = f"Point isolé · |Δ| {r.median_pct:.2f} %"
+            verdict = i18n.text("Isolated point {0} %").format(f"{r.median_pct:.2f}")
         self.summary.setText(
-            f"{r.common.sum()}/{len(r.frequency)} communes · {verdict}"
+            i18n.text("{0}/{1} common · {2}").format(
+                f"{r.common.sum()}", f"{len(r.frequency)}", f"{verdict}"
+            )
         )
         self.info.setText(
-            f"CHIRP (turquoise) · {context(passages)}\nAcro (orange) · {context([free.conditions])} · {free.windows} fenêtres · poids F {number(free.weight, 0)} · pic |F| {number(free.conditions.f_peak, 0)}"
+            i18n.text(
+                "CHIRP (Turquoise) · {0}\nAcro (orange) · {1} · {2} windows · weight F {3} · peak {4}"
+            ).format(
+                f"{context(passages)}",
+                f"{context([free.conditions])}",
+                f"{free.windows}",
+                f"{number(free.weight, 0)}",
+                f"{number(free.conditions.f_peak, 0)}",
+            )
         )
         lines = []
         for c, color in zip((curve, free.curve), COLORS[:2], strict=True):
@@ -111,9 +151,13 @@ class Overlay(QWidget):
         self.plot.common = np.log10(r.frequency[r.common])
         self.plot.display(
             lines,
-            ("Gain dB", "Phase °", "Cohérence"),
+            (
+                i18n.text("Gain dB"),
+                i18n.text("Phase °"),
+                i18n.text("Coherence"),
+            ),
             "Hz",
-            "Aucune fréquence qualifiée",
+            i18n.text("No qualified frequency"),
         )
         self.grid.setRowCount(len(r.frequency))
         for i, f in enumerate(r.frequency):

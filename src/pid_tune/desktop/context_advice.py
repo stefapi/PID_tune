@@ -5,6 +5,8 @@ from dataclasses import dataclass
 from PySide6.QtCore import QSignalBlocker, Qt
 from PySide6.QtWidgets import QComboBox, QHBoxLayout, QPushButton
 
+from pid_tune import i18n
+
 from .before_after import number
 from .navigation import caption
 from .setting_rows import GAINS, advanced, filters, gains
@@ -21,18 +23,29 @@ class Evidence:
 def throttle_evidence(axis, episode, title):
     if episode.status not in ("transient", "persistent", "background"):
         return None
-    summary = f"Propwash · {number(episode.seconds)} s · {title} · Gyro 20–90 Hz de {number(episode.gyro[0])} à {number(episode.gyro[1])} (°/s)²."
+    summary = i18n.text(
+        "Propwash · {0} s · {1} · Gyro 20–90 Hz of {2} to {3} (°/s)²."
+    ).format(
+        f"{number(episode.seconds)}",
+        f"{title}",
+        f"{number(episode.gyro[0])}",
+        f"{number(episode.gyro[1])}",
+    )
     if episode.status == "transient":
         return Evidence(
             axis,
             summary,
-            "Comparez plusieurs variations de gaz à consigne stable. Vérifiez le bruit du terme D avant tout essai. La cause reste incertaine.",
+            i18n.text(
+                "Compare several throttle variations with a steady setpoint. Check D-term noise before any test. The cause remains uncertain."
+            ),
             ((0, "D"), (1, "dterm_lpf1"), (2, "gravity")),
         )
     return Evidence(
         axis,
         summary,
-        "Vérifiez les hélices et les fixations, puis comparez les pics aux régimes moteur à gaz constants. Cette mesure ne détermine aucune coupure.",
+        i18n.text(
+            "Check propellers and fasteners, then compare peaks to constant throttle motor speeds. This measure does not determine any cutoff."
+        ),
         ((1, "rpm"), (1, "gyro_lpf2"), (1, "dyn_notch")),
     )
 
@@ -42,10 +55,18 @@ def direction_evidence(axis, data):
         return None
     count = data.result.count
     diff = data.differences()[0]
-    summary = f"Asymétries · {count} {'paire' if count == 1 else 'paires'} · Écart médian de rebond (sens positif moins sens négatif) de {number(diff)} points."
-    tip = "Répétez les arrêts dans les deux sens et vérifiez les hélices et les moteurs. Un gain commun à l’axe ne cible pas un seul sens."
+    summary = i18n.text(
+        "Asymmetries · {0} {1} · Median rebound gap (positive minus negative direction) of {2} points."
+    ).format(
+        f"{count}",
+        i18n.counted(count, "pair", "pairs"),
+        f"{number(diff)}",
+    )
+    tip = i18n.text(
+        "Repeat the stops in both directions and check the propellers and motors. An axis gain affects both directions."
+    )
     if count < 5:
-        tip = "Peu de paires disponibles. " + tip
+        tip = i18n.text("Few pairs available. ") + tip
     return Evidence(axis, summary, tip, ((0, "D"), (0, "P"), (2, "motor_output_limit")))
 
 
@@ -55,17 +76,33 @@ def trend_evidence(axis, setting, paired, active):
         return None
     others = [s.metrics[0] for k, s in paired.items() if k != active]
     reference = (
-        f"{number(others[0])} % sur l’autre vol"
+        (i18n.text("{0} % on the other flight").format(f"{number(others[0])}"))
         if len(others) == 1
-        else f"de {number(min(others))} à {number(max(others))} % sur les autres vols"
+        else (
+            i18n.text("of {0} to {1} % on other flights").format(
+                f"{number(min(others))}", f"{number(max(others))}"
+            )
+        )
     )
-    gestures = "1 geste commun" if stats.count == 1 else f"{stats.count} gestes communs"
-    summary = f"Tendances · {len(paired)} vols · {gestures} par vol · Rebond médian du vol actif {number(stats.metrics[0])} %, {reference}."
-    tip = "Contrôlez les autres différences de configuration et comparez le suivi au bruit D avant d’attribuer un effet à ce réglage."
+    gestures = (
+        i18n.text("1 common maneuver")
+        if stats.count == 1
+        else (i18n.text("{0} common maneuvers").format(f"{stats.count}"))
+    )
+    summary = i18n.text(
+        "Trends · {0} flights · {1} per flight · Median rebound of active flight {2} %, {3}."
+    ).format(
+        f"{len(paired)}", f"{gestures}", f"{number(stats.metrics[0])}", f"{reference}"
+    )
+    tip = i18n.text(
+        "Check the other configuration differences and compare the tracking to D-term noise before attributing any change to this setting."
+    )
     if stats.metrics[3] is None:
-        tip = "Bruit D incomplet. Vérifiez la présence du terme D dans les journaux avant de comparer l’amortissement."
+        tip = i18n.text(
+            "Incomplete D-term noise. Check the presence of the D term in logs before comparing damping."
+        )
     if stats.count < 5:
-        tip = "Peu de gestes communs. " + tip
+        tip = i18n.text("Few common maneuvers. ") + tip
     return Evidence(axis, summary, tip, (setting,))
 
 
@@ -78,11 +115,13 @@ class AdviceBar(QHBoxLayout):
         self.evidence = None
         self.label = caption("Tuning Advisor", "step")
         self.picker = QComboBox()
-        self.picker.setAccessibleName("Réglage à examiner sur le vol actif")
+        self.picker.setAccessibleName(
+            i18n.text("Adjustment to be examined on active flight")
+        )
         self.picker.setSizeAdjustPolicy(
             QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
         )
-        self.open = QPushButton("Voir le réglage  →")
+        self.open = QPushButton(i18n.text("See setting →"))
         self.open.setObjectName("primary")
         self.open.clicked.connect(dialog.accept)
         self.addWidget(self.label)

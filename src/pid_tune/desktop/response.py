@@ -17,6 +17,8 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
 )
 
+from pid_tune import i18n
+
 from ..analysis.bode import free_bode
 from ..analysis.response import MIN_BAND_HZ, MIN_WINDOWS, Response, Spectrum
 from ..analysis.tracking import Tracking
@@ -24,14 +26,14 @@ from .bode import BodeView
 from .series import COLORS, Curves, Series
 
 BLOCKERS = {
-    "invalid_clock": "Horloge ou cadence invalide",
-    "missing_throttle": "Gaz du mélangeur indisponibles",
-    "too_short": "Deux trames au minimum sont nécessaires",
-    "no_free_interval": "Aucun intervalle continu en Acro libre",
-    "filtered": "Aucune paire de trames ne satisfait les filtres",
-    "missing_samples": "Aucune paire de mesures valides",
-    "missing": "Champ absent",
-    "unknown_scale": "Unité non qualifiée",
+    "invalid_clock": i18n.text("Invalid clock or sample rate"),
+    "missing_throttle": i18n.text("Mixer throttle unavailable"),
+    "too_short": i18n.text("At least two frames are required"),
+    "no_free_interval": i18n.text("No continuous interval in free Acro"),
+    "filtered": i18n.text("No frame pairs match the filters"),
+    "missing_samples": i18n.text("No valid measurement pairs"),
+    "missing": i18n.text("Field absent"),
+    "unknown_scale": i18n.text("Unqualified unit"),
 }
 
 
@@ -41,16 +43,24 @@ def reason(code: str) -> str:
 
 
 REASONS = {
-    "few_windows": f"Durée insuffisante · minimum {MIN_WINDOWS} fenêtres",
-    "weak_input": "Excitation insuffisante",
-    "low_coherence": "Cohérence inférieure à 0,80",
-    "unstable": "Moins de trois blocs concordants",
-    "dc": "Gain continu non confirmé",
-    "bandwidth": f"Bande continue insuffisante pour la montée et le pic (minimum {MIN_BAND_HZ} Hz)",
-    "dispersion": "Réponse trop variable entre blocs",
-    "plateau": "Plateau indéterminé",
-    "regularization": "Estimation trop sensible à la régularisation",
-    "threshold": "Seuil de montée non observé",
+    "few_windows": (
+        i18n.text("Insufficient duration · minimum {0} windows").format(
+            f"{MIN_WINDOWS}"
+        )
+    ),
+    "weak_input": i18n.text("Insufficient excitation"),
+    "low_coherence": i18n.text("Coherence below 0.80"),
+    "unstable": i18n.text("Fewer than three blocks agree"),
+    "dc": i18n.text("DC gain not confirmed"),
+    "bandwidth": (
+        i18n.text(
+            "Insufficient continuous bandwidth to estimate rise time and peak (minimum {0} Hz)"
+        ).format(f"{MIN_BAND_HZ}")
+    ),
+    "dispersion": i18n.text("Response varies too much between blocks"),
+    "plateau": i18n.text("Unknown plateau"),
+    "regularization": i18n.text("Estimate too sensitive to regularization"),
+    "threshold": i18n.text("Rise threshold not reached"),
 }
 
 
@@ -58,21 +68,25 @@ def coverage(s: Spectrum) -> str:
     count = int(s.accepted.sum())
     if not count:
         return (
-            "Welch · aucune fréquence qualifiée · premier rejet à 0 Hz · "
+            i18n.text("Welch · no usable frequencies · first rejection at 0 Hz · ")
             + REASONS[s.reasons[0]]
         )
     gap = s.first_gap
     if gap is None:
-        return (
-            f"Welch · toutes les fréquences qualifiées jusqu’à {s.frequency[-1]:.2f} Hz"
+        return i18n.text("Welch · all qualified frequencies up to {0} Hz").format(
+            f"{s.frequency[-1]:.2f}"
         )
     if gap == 0:
-        edge = "composante continue rejetée"
+        edge = i18n.text("DC component rejected")
     elif gap == 1:
-        edge = "seul le continu précède le premier trou"
+        edge = i18n.text("only DC precedes the first gap")
     else:
-        edge = f"bande continue de 0 à {s.continuous_hz:.2f} Hz"
-    return f"Welch partiel · {edge} · premier rejet à {s.frequency[gap]:.2f} Hz · {REASONS[s.reasons[gap]]}"
+        edge = i18n.text("continuous band from 0 to {0} Hz").format(
+            f"{s.continuous_hz:.2f}"
+        )
+    return i18n.text("Partial Welch · {0} · first rejection at {1} Hz · {2}").format(
+        f"{edge}", f"{s.frequency[gap]:.2f}", f"{REASONS[s.reasons[gap]]}"
+    )
 
 
 def plot_responses(transfer: Curves, step: Curves, responses: list[Response | None]):
@@ -100,19 +114,27 @@ def plot_responses(transfer: Curves, step: Curves, responses: list[Response | No
                     np.arange(len(r.curve)) * 1000 / s.rate, (r.curve,), color, r.blocks
                 )
             )
-    message = "Consulter les motifs de refus ci-dessous."
+    message = i18n.text("See the rejection reasons below.")
     if len(responses) == 1:
         single = responses[0]
         message = (
-            REASONS.get(single.refusal, "Aucune fréquence exploitable")
+            REASONS.get(
+                single.refusal,
+                i18n.text("No usable frequencies"),
+            )
             if single
-            else "Suivi ou cadence indisponible"
+            else i18n.text("Tracking or sample rate unavailable")
         )
-    missing = "Aucun transfert qualifié"
+    missing = i18n.text("No qualified transfer")
     if len(responses) == 1 and responses[0]:
         missing = coverage(responses[0].spectrum)
-    transfer.display(spectra, ("Gain", "Phase °", "Cohérence"), "Hz", missing)
-    step.display(steps, ("Réponse",), "ms", message)
+    transfer.display(
+        spectra,
+        (i18n.text("Gain"), i18n.text("Phase °"), i18n.text("Coherence")),
+        "Hz",
+        missing,
+    )
+    step.display(steps, (i18n.text("Response"),), "ms", message)
 
 
 def label():
@@ -125,13 +147,19 @@ def label():
 class ResponseDialog(QDialog):
     def __init__(self, parent, result: Tracking):
         super().__init__(parent)
-        self.setWindowTitle("Suivi en Acro libre · Welch et Wiener")
+        self.setWindowTitle(i18n.text("Tracking in Free Acro · Welch and Wiener"))
         self.resize(965, 685)
         self.analysis = result
         self.target: tuple[int, int, int] | None = None
         layout = QVBoxLayout(self)
         self.axis = QComboBox()
-        self.axis.addItems(["Roulis", "Tangage", "Lacet"])
+        self.axis.addItems(
+            [
+                i18n.text("Roll"),
+                i18n.text("Pitch"),
+                i18n.text("Yaw"),
+            ]
+        )
         header = QHBoxLayout()
         header.addWidget(self.axis)
         self.direct = label()
@@ -140,24 +168,28 @@ class ResponseDialog(QDialog):
         layout.addLayout(header)
         self.summary = label()
         self.summary.setToolTip(
-            "Qualification par fréquence · cohérence ≥ 0,80 et au moins 3 blocs sur 4 avec cohérence ≥ 0,70 et écart complexe ≤ 15 %."
+            i18n.text(
+                "Frequency qualification · coherence ≥ 0.80 and at least 3 blocks out of 4 with coherence ≥ 0.70 and complex deviation ≤ 15%."
+            )
         )
         layout.addWidget(self.summary)
         self.coverage = label()
         layout.addWidget(self.coverage)
         self.regions = QComboBox()
-        self.regions.setAccessibleName("Bandes, raies isolées et motifs de rejet")
+        self.regions.setAccessibleName(
+            i18n.text("Bands, isolated bins and rejection reasons")
+        )
         row = QHBoxLayout()
         row.addWidget(self.regions, 1)
-        self.inspect = QPushButton("Voir les fréquences")
+        self.inspect = QPushButton(i18n.text("See frequencies"))
         self.inspect.clicked.connect(self.inspect_region)
         row.addWidget(self.inspect)
         layout.addLayout(row)
         self.tabs = QTabWidget()
         self.transfer = Curves()
         self.step = Curves()
-        self.tabs.addTab(self.transfer, "Transfert de Welch")
-        self.tabs.addTab(self.step, "Échelon reconstruit")
+        self.tabs.addTab(self.transfer, i18n.text("Welch transfer function"))
+        self.tabs.addTab(self.step, i18n.text("Reconstructed step response"))
         self.table = QTableWidget(0, 7)
         self.table.verticalHeader().hide()
         self.table.horizontalHeader().setSectionResizeMode(
@@ -167,12 +199,12 @@ class ResponseDialog(QDialog):
         self.table.setHorizontalHeaderLabels(
             [
                 "Hz",
-                "PSD entrée",
-                "Gain",
-                "Phase °",
-                "Cohérence brute",
-                "Blocs",
-                "Qualification",
+                i18n.text("Input PSD"),
+                i18n.text("Gain"),
+                i18n.text("Phase °"),
+                i18n.text("Raw coherence"),
+                i18n.text("Blocks"),
+                i18n.text("Qualification"),
             ]
         )
         self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
@@ -180,18 +212,20 @@ class ResponseDialog(QDialog):
         header_item = self.table.horizontalHeaderItem(4)
         assert header_item is not None
         header_item.setToolTip(
-            "Cohérence brute avant qualification. Non définie si un canal est nul ou avec moins de deux fenêtres."
+            i18n.text(
+                "Raw coherence before validation. Undefined if either channel has zero power or fewer than two windows are available."
+            )
         )
-        self.tabs.addTab(self.table, "Fréquences")
+        self.tabs.addTab(self.table, i18n.text("Frequency"))
         self.bode = BodeView()
-        self.tabs.addTab(self.bode, "Bode · vol libre")
+        self.tabs.addTab(self.bode, i18n.text("Bode · free flight"))
         layout.addWidget(self.tabs)
         self.info = label()
         layout.addWidget(self.info)
         row = QHBoxLayout()
         self.windows = QComboBox()
         row.addWidget(self.windows, 1)
-        self.open_button = QPushButton("Ouvrir la fenêtre dans Courbes")
+        self.open_button = QPushButton(i18n.text("Open window in Curves"))
         self.open_button.clicked.connect(self.open_window)
         row.addWidget(self.open_button)
         layout.addLayout(row)
@@ -234,9 +268,17 @@ class ResponseDialog(QDialog):
         m = axis.metrics
         blockers = " · ".join(map(reason, axis.blockers))
         self.direct.setText(
-            f"Suivi mesuré · {m.duration_us / 1e6:.3f} s · erreur RMS {m.rms:.2f} °/s · pic signé {m.peak_error:+.2f} °/s"
+            (
+                i18n.text(
+                    "Measured tracking · {0} s · RMS error {1} °/s · signed peak {2} °/s"
+                ).format(
+                    f"{m.duration_us / 1000000.0:.3f}",
+                    f"{m.rms:.2f}",
+                    f"{m.peak_error:+.2f}",
+                )
+            )
             if m
-            else "Suivi indisponible · " + blockers
+            else i18n.text("Tracking unavailable · ") + blockers
         )
         self.table.setRowCount(0)
         self.open_button.setEnabled(bool(r and len(r.spectrum.starts)))
@@ -244,7 +286,8 @@ class ResponseDialog(QDialog):
         self.bode.display(free_bode(r.spectrum) if r else None)
         if not r:
             self.summary.setText(
-                "Welch et Wiener indisponibles · " + (blockers or "cadence inconnue")
+                i18n.text("Welch and Wiener not available · ")
+                + (blockers or i18n.text("unknown rate"))
             )
             self.info.setText("")
             return
@@ -253,17 +296,34 @@ class ResponseDialog(QDialog):
         for region in s.regions:
             start, end = s.frequency[region.start], s.frequency[region.stop - 1]
             span = (
-                f"{start:.3f}–{end:.3f} Hz" if end > start else f"Raie à {start:.3f} Hz"
+                f"{start:.3f}–{end:.3f} Hz"
+                if end > start
+                else (i18n.text("Bin at {0} Hz").format(f"{start:.3f}"))
             )
-            status = REASONS[region.reason] if region.reason else "Retenue"
+            status = REASONS[region.reason] if region.reason else i18n.text("Retained")
             self.regions.addItem(f"{span} · {status}", region)
         self.summary.setText(
-            f"{s.rate:.2f} Hz · Hann {s.size} trames ({1000 * s.size / s.rate:.1f} ms) · 50 % de recouvrement · Δf {s.rate / s.size:.3f} Hz\n"
-            f"{len(s.starts)} fenêtres · {s.covered_seconds:.3f} s sans double comptage · {s.rejected_clock} rejets d’horloge · {s.accepted.sum()} / {len(s.frequency)} fréquences retenues · PSD en (°/s)²/Hz"
+            i18n.text(
+                "{0} Hz · Hann {1} frames ({2} ms) · 50% overlap · Δf {3} Hz\n{4} windows · {5} s without double counting · {6} windows rejected for timing errors · {7} / {8} frequencies used · PSD in (°/s)²/Hz"
+            ).format(
+                f"{s.rate:.2f}",
+                f"{s.size}",
+                f"{1000 * s.size / s.rate:.1f}",
+                f"{s.rate / s.size:.3f}",
+                f"{len(s.starts)}",
+                f"{s.covered_seconds:.3f}",
+                f"{s.rejected_clock}",
+                f"{s.accepted.sum()}",
+                f"{len(s.frequency)}",
+            )
         )
         self.windows.addItems(
             [
-                f"Fenêtre {i + 1} · trames {a} à {a + s.size - 1}"
+                (
+                    i18n.text("Window {0} · frames {1} to {2}").format(
+                        f"{i + 1}", f"{a}", f"{a + s.size - 1}"
+                    )
+                )
                 for i, a in enumerate(s.starts)
             ]
         )
@@ -276,7 +336,7 @@ class ResponseDialog(QDialog):
                 "—",
                 f"{s.raw_coherence[i]:.4f}" if np.isfinite(s.raw_coherence[i]) else "—",
                 f"{s.votes[i]}/4" if len(s.starts) else "—",
-                REASONS.get(s.reasons[i], "Retenue"),
+                REASONS.get(s.reasons[i], i18n.text("Retained")),
             ]
             if s.accepted[i]:
                 vals[2:4] = [
@@ -286,20 +346,32 @@ class ResponseDialog(QDialog):
             for j, text in enumerate(vals):
                 item = QTableWidgetItem(text)
                 if j == 4 and not s.accepted[i]:
-                    item.setToolTip("Valeur brute · fréquence exclue du transfert")
+                    item.setToolTip(
+                        i18n.text("Raw value · frequency excluded from transfer")
+                    )
                 self.table.setItem(i, j, item)
         if r.step and r.curve is not None and r.blocks is not None:
             m = r.step
             settling = (
                 f"{m.settling_ms:.2f} ms"
                 if m.settling_ms is not None
-                else "non observée"
+                else i18n.text("Not observed", context="response")
             )
             spread = float(np.ptp(r.blocks, axis=0).max())
             self.info.setText(
-                f"Wiener · reconstruction expérimentale sur {1000 * (len(r.curve) - 1) / s.rate:.1f} ms · plateau {m.plateau:.3f} · montée 10–90 % {m.rise_ms:.2f} ms · dépassement {m.overshoot_pct:.2f} % · stabilisation ±2 % {settling}\nEnveloppe min–max de 4 blocs temporels · écart maximal {spread:.3f} pour un échelon unitaire"
+                i18n.text(
+                    "Wiener · experimental reconstruction on {0} ms · plateau {1} · rise time 10–90% {2} ms · Overshoot {3} % · settling ±2% {4}\nMin–max envelope over 4 time blocks · maximum deviation {5} for a single step"
+                ).format(
+                    f"{1000 * (len(r.curve) - 1) / s.rate:.1f}",
+                    f"{m.plateau:.3f}",
+                    f"{m.rise_ms:.2f}",
+                    f"{m.overshoot_pct:.2f}",
+                    f"{settling}",
+                    f"{spread:.3f}",
+                )
             )
         else:
             self.info.setText(
-                "Wiener · reconstruction indisponible · " + REASONS[r.refusal]
+                i18n.text("Wiener · reconstruction not available · ")
+                + REASONS[r.refusal]
             )

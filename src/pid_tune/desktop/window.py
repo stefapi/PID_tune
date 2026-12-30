@@ -29,6 +29,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from pid_tune import i18n
+
 from .. import __version__
 from ..importer import Library
 from ..storage.exports import atomic_text
@@ -42,6 +44,7 @@ from .guide import Guide
 from .guided_advisor import GuidedAdvisor
 from .guided_header import FlightHeader, GuidedHelp
 from .guided_settings import GuidedSettings
+from .language import LanguageButton
 from .multiflight import MultiDialog
 from .navigation import GuidedHeading, Sidebar, icon
 from .noise import NoisePanel
@@ -52,50 +55,50 @@ from .tracking import TrackingPanel
 from .welcome import Welcome
 
 STATES = {
-    "pending": "En attente",
-    "reading": "Lecture",
-    "analyzing": "Analyse",
-    "snapshot": "Copie locale",
-    "decoded": "Prête",
-    "partial": "Avec réserves",
-    "error": "Erreur",
-    "empty": "Vide",
-    "duplicate": "Doublon",
-    "cancelled": "Annulée",
-    "completed": "Import terminé",
+    "pending": i18n.text("Pending"),
+    "reading": i18n.text("Reading"),
+    "analyzing": i18n.text("Analysis"),
+    "snapshot": i18n.text("Local copy"),
+    "decoded": i18n.text("Ready"),
+    "partial": i18n.text("With warnings"),
+    "error": i18n.text("Error"),
+    "empty": i18n.text("Empty"),
+    "duplicate": i18n.text("Duplicate"),
+    "cancelled": i18n.text("Cancelled"),
+    "completed": i18n.text("Import completed"),
 }
 NOTES = {
-    "incomplete_arming": "Armement inconnu sur certaines trames",
-    "missing_setpoint": "Consignes incomplètes",
-    "unknown_firmware": "Firmware non qualifié",
-    "invalid_clock": "Horloge invalide",
-    "gaps": "Lacunes temporelles",
-    "unknown_scale": "Échelle inconnue",
-    "damaged_stream": "Flux endommagé",
-    "missing_end_marker": "Fin du journal absente",
-    "unconfirmed_chirp": "CHIRP non confirmé",
+    "incomplete_arming": i18n.text("Unknown arming state in some frames"),
+    "missing_setpoint": i18n.text("Incomplete setpoints"),
+    "unknown_firmware": i18n.text("Firmware not qualified"),
+    "invalid_clock": i18n.text("Invalid clock"),
+    "gaps": i18n.text("Time gaps"),
+    "unknown_scale": i18n.text("Unknown scale"),
+    "damaged_stream": i18n.text("Damaged data stream"),
+    "missing_end_marker": i18n.text("Missing log end"),
+    "unconfirmed_chirp": i18n.text("CHIRP not confirmed"),
 }
 REASONS = {
-    None: "Acro libre",
-    "unknown_state": "État inconnu",
-    "disarmed": "Désarmé",
-    "failsafe_or_rx": "Sécurité ou réception",
-    "chirp_requested": "CHIRP demandé",
-    "ambiguous": "Mode ambigu",
-    "assisted": "Mode assisté",
-    "angle": "Angle",
+    None: i18n.text("Free Acro"),
+    "unknown_state": i18n.text("Unknown state"),
+    "disarmed": i18n.text("Disarmed"),
+    "failsafe_or_rx": i18n.text("Failsafe or receiver issue"),
+    "chirp_requested": i18n.text("CHIRP requested"),
+    "ambiguous": i18n.text("Ambiguous mode"),
+    "assisted": i18n.text("Assisted mode"),
+    "angle": i18n.text("Angle"),
     "horizon": "Horizon",
-    "invalid_clock": "Horloge invalide",
-    "unexpected_sample_rate": "Cadence inattendue",
+    "invalid_clock": i18n.text("Invalid clock"),
+    "unexpected_sample_rate": i18n.text("Unexpected sample rate"),
 }
 PARAMETERS = {
-    "present": "Présent",
-    "missing": "Absent",
-    "invalid": "Invalide",
-    "ambiguous": "Ambigu",
-    "disabled": "Désactivé",
-    "unsupported": "Non pris en charge",
-    "zero": "Zéro",
+    "present": i18n.text("Present"),
+    "missing": i18n.text("Absent"),
+    "invalid": i18n.text("Invalid"),
+    "ambiguous": i18n.text("Ambiguous"),
+    "disabled": i18n.text("Off"),
+    "unsupported": i18n.text("Not supported"),
+    "zero": i18n.text("Zero"),
 }
 
 
@@ -157,7 +160,7 @@ def fill(widget: QTableWidget, rows: list[tuple]):
 
 def write_report(target: Path, report: dict):
     if target.suffix.lower() != ".json":
-        raise ValueError("Choisissez un fichier .json")
+        raise ValueError(i18n.text("Choose a .json file"))
     with atomic_text(target) as out:
         json.dump(report, out, ensure_ascii=False, indent=2, allow_nan=False)
 
@@ -197,23 +200,23 @@ class Window(QMainWindow):
         self.mode_button = QPushButton()
         self.mode_button.setObjectName("mode")
         self.mode_button.clicked.connect(self.mode_action)
-        self.save = QPushButton("Exporter le rapport")
+        self.save = QPushButton(i18n.text("Export report"))
         self.save.clicked.connect(self.export)
         self.save.hide()
-        self.stop = QPushButton("Annuler")
+        self.stop = QPushButton(i18n.text("Cancel"))
         self.stop.clicked.connect(self.cancel)
         self.stop.hide()
-        self.open_button = QPushButton("Ouvrir des vols…")
+        self.open_button = QPushButton(i18n.text("Open flights..."))
         self.open_button.setObjectName("primary")
         self.open_key = QShortcut(QKeySequence.StandardKey.Open, self)
         self.open_key.activated.connect(self.open_button.click)
         self.open_button.clicked.connect(self.choose)
-        self.checks = QPushButton("Fiches…")
+        self.checks = QPushButton(i18n.text("Records…"))
         self.checks.clicked.connect(self.open_checks)
-        self.drones = QPushButton("Drones…")
+        self.drones = QPushButton(i18n.text("Drones..."))
         self.drones.clicked.connect(self.open_profiles)
         self.multi_dialog = None
-        self.compare = QPushButton("Comparer…")
+        self.compare = QPushButton(i18n.text("Compare..."))
         self.compare.setEnabled(False)
         self.compare.clicked.connect(self.compare_flights)
         for button in (
@@ -226,12 +229,14 @@ class Window(QMainWindow):
         ):
             button.setProperty("toolbar", True)
             bar.addWidget(button)
-        self.navigation = QPushButton("Accès · F1")
+        self.navigation = QPushButton(i18n.text("Shortcuts · F1"))
+        self.language = LanguageButton(cache)
+        bar.addWidget(self.language)
         bar.addWidget(self.mode_button)
         self.help_button = QPushButton(icon("help"), "")
         self.help_button.setObjectName("learn")
-        self.help_button.setAccessibleName("Aide sur cet écran")
-        self.help_button.setToolTip("Aide sur cet écran")
+        self.help_button.setAccessibleName(i18n.text("Help on this screen"))
+        self.help_button.setToolTip(i18n.text("Help on this screen"))
         self.help_button.clicked.connect(self.mode_action)
         bar.addWidget(self.help_button)
         bar.addWidget(self.navigation)
@@ -255,23 +260,23 @@ class Window(QMainWindow):
         self.sessions = QListWidget()
         self.sessions.setMinimumWidth(210)
         split.setChildrenCollapsible(False)
-        self.sessions.setAccessibleName("Sessions du dernier import")
+        self.sessions.setAccessibleName(i18n.text("Last import sessions"))
         self.sessions.currentRowChanged.connect(self.select)
         split.addWidget(self.sessions)
         details = QWidget()
         right = QVBoxLayout(details)
         right.setContentsMargins(18, 8, 0, 0)
         right.setSpacing(7)
-        self.title = label("Importer un journal de vol", "title")
+        self.title = label(i18n.text("Import a flight log"), "title")
         self.subtitle = label(
-            "Déposez des fichiers .BBL ou .BFL ici, ou utilisez Ctrl+O."
+            i18n.text("Place .BBL or .BFL files here, or use Ctrl+O.")
         )
         self.subtitle.setWordWrap(True)
         self.heading = GuidedHeading(self)
         right.addWidget(self.heading)
         right.addWidget(self.title)
         right.addWidget(self.subtitle)
-        self.retry = QPushButton("Choisir un autre journal")
+        self.retry = QPushButton(i18n.text("Choose another log"))
         self.retry.setObjectName("primary")
         self.retry.clicked.connect(self.open_button.click)
         right.addWidget(self.retry, 0, Qt.AlignmentFlag.AlignLeft)
@@ -287,7 +292,12 @@ class Window(QMainWindow):
         section.setSpacing(6)
         cards = QHBoxLayout()
         self.stats = []
-        for name in ("Durée", "Cadence", "Trames", "CHIRP"):
+        for name in (
+            i18n.text("Duration"),
+            i18n.text("Sample rate"),
+            i18n.text("Frames"),
+            "CHIRP",
+        ):
             box = QFrame()
             box.setObjectName("card")
             stack = QVBoxLayout(box)
@@ -305,32 +315,46 @@ class Window(QMainWindow):
         self.overview.setFixedHeight(75)
         section.addWidget(self.overview)
         self.settings = QStackedWidget()
-        self.raw_settings = table("Réglage", "Valeur brute", "Unité", "État")
+        self.raw_settings = table(
+            i18n.text("Setting"),
+            i18n.text("Raw value"),
+            i18n.text("Unit"),
+            i18n.text("State"),
+        )
         self.settings.addWidget(self.raw_settings)
-        self.segments = table("Début (trame)", "Fin exclue", "Mode", "Sélection")
-        self.signals = table("Champ", "Unité", "Facteur")
-        self.tabs.addTab(summary, "Tableau de bord")
+        self.segments = table(
+            i18n.text("Start (frame)"),
+            i18n.text("Excluded end"),
+            i18n.text("Mode"),
+            i18n.text("Selection"),
+        )
+        self.signals = table(
+            i18n.text("Field"),
+            i18n.text("Unit"),
+            i18n.text("Factor"),
+        )
+        self.tabs.addTab(summary, i18n.text("Dashboard"))
         self.explorer = Explorer(cache)
         self.explorer.exported.connect(self.export_finished)
         self.overview.selected.connect(self.open_frames)
         self.segments.cellActivated.connect(self.open_segment)
         self.segments.setToolTip(
-            "Double-cliquez sur un segment pour le cadrer dans Courbes"
+            i18n.text("Double-click a segment to frame it in Curves")
         )
         self.explorer.plot.changed.connect(self.sync_range)
-        self.tabs.addTab(self.explorer, "Courbes")
+        self.tabs.addTab(self.explorer, i18n.text("Curves"))
         self.pid = TrackingPanel(self.explorer)
         self.pid.open_explorer.connect(
             lambda: self.tabs.setCurrentWidget(self.explorer)
         )
         self.pid.finished.connect(self.task_finished)
-        self.tabs.addTab(self.pid, "Suivi PID")
+        self.tabs.addTab(self.pid, i18n.text("PID tracking"))
         self.noise = NoisePanel(self.explorer)
         self.noise.open_explorer.connect(
             lambda: self.tabs.setCurrentWidget(self.explorer)
         )
         self.noise.finished.connect(self.task_finished)
-        self.tabs.addTab(self.noise, "Filtres et bruit")
+        self.tabs.addTab(self.noise, i18n.text("Filters and noise"))
         self.events_panel = EventsPanel(self.explorer)
         self.events_panel.sessions = self.entries
         self.events_panel.select_session.connect(self.select_witness_session)
@@ -338,7 +362,7 @@ class Window(QMainWindow):
             lambda: self.tabs.setCurrentWidget(self.explorer)
         )
         self.events_panel.finished.connect(self.task_finished)
-        self.tabs.addTab(self.events_panel, "Événements")
+        self.tabs.addTab(self.events_panel, i18n.text("Events"))
         self.diagnostics = DiagnosticsPanel(self.explorer)
         self.diagnostics.sessions = self.entries
         self.diagnostics.grid.horizontalHeader().setMinimumSectionSize(112)
@@ -351,15 +375,15 @@ class Window(QMainWindow):
         self.events_panel.reviewed.connect(self.diagnostics.invalidate)
         self.diagnostics.finished.connect(self.task_finished)
         self.diagnostics.finished.connect(self.update_routes)
-        self.tabs.addTab(self.diagnostics, "Diagnostics")
-        self.tabs.addTab(self.segments, "Segments")
-        self.tabs.addTab(self.settings, "Réglages")
-        self.tabs.addTab(self.signals, "Signaux")
+        self.tabs.addTab(self.diagnostics, i18n.text("Diagnostics", context="expert"))
+        self.tabs.addTab(self.segments, i18n.text("Segments"))
+        self.tabs.addTab(self.settings, i18n.text("Settings"))
+        self.tabs.addTab(self.signals, i18n.text("Signals"))
         self.before_after = BeforeAfter(self)
         self.events_panel.reviewed.connect(self.before_after.reset)
         self.events_panel.pairs_changed.connect(self.before_after.reset)
         self.diagnostics.pairs_changed.connect(self.before_after.reset)
-        self.tabs.addTab(self.before_after, "Avant / Après")
+        self.tabs.addTab(self.before_after, i18n.text("Before / After"))
         self.sidebar = Sidebar(self)
         self.guide_button = self.sidebar.guide
         shell.insertWidget(0, self.sidebar)
@@ -376,15 +400,17 @@ class Window(QMainWindow):
         self.tabs.currentChanged.connect(self.tab_changed)
         menu = QMenu(self.navigation)
         self.navigation.setMenu(menu)
-        self.export_action = menu.addAction("Exporter le rapport…")
+        self.export_action = menu.addAction(i18n.text("Export the report..."))
         self.export_action.triggered.connect(self.save.click)
-        self.html_action = menu.addAction("Exporter le bilan du vol en HTML…")
+        self.html_action = menu.addAction(
+            i18n.text("Export the flight record in HTML...")
+        )
         self.html_action.triggered.connect(self.export_html)
         self.dashboard.updated.connect(self.update_html_action)
         self.help_key = QShortcut(QKeySequence("F1"), self)
         self.help_key.activated.connect(self.navigation.showMenu)
         self.guide: Guide | None = None
-        self.guide_action = menu.addAction("Guide et exemples")
+        self.guide_action = menu.addAction(i18n.text("Guide and examples"))
         self.guide_action.setShortcut(QKeySequence("F2"))
         self.guide_action.triggered.connect(self.open_guide)
         self.addAction(self.guide_action)
@@ -398,8 +424,8 @@ class Window(QMainWindow):
             self.routes.append(action)
         for name, button in (
             ("Tuning Advisor", self.diagnostics.advisor),
-            ("Comparer", self.compare),
-            ("Drones", self.drones),
+            (i18n.text("Compare"), self.compare),
+            (i18n.text("Drones"), self.drones),
         ):
             action = menu.addAction(name)
             if button is self.diagnostics.advisor:
@@ -411,14 +437,14 @@ class Window(QMainWindow):
             action.setShortcut(QKeySequence(f"Alt+{i}"))
             self.addAction(action)
         menu.addSeparator()
-        self.back = menu.addAction("Retour")
+        self.back = menu.addAction(i18n.text("Return"))
         self.back.setShortcut(QKeySequence("Alt+Left"))
         self.back.triggered.connect(self.go_back)
         self.addAction(self.back)
         self.steps = []
         for step, name, key in (
-            (-1, "Événement précédent", "Shift+F3"),
-            (1, "Événement suivant", "F3"),
+            (-1, i18n.text("Previous event"), "Shift+F3"),
+            (1, i18n.text("Next event"), "F3"),
         ):
             action = menu.addAction(name)
             action.setShortcut(QKeySequence(key))
@@ -446,12 +472,12 @@ class Window(QMainWindow):
         split.setSizes([280, 800])
         split.setStretchFactor(1, 1)
         self.position_warning = label(
-            "Position non enregistrée · conservée en mémoire jusqu’au prochain essai"
+            i18n.text("Unrecorded position · stored in memory until next test")
         )
         self.position_warning.hide()
         self.explorer.positions_pending.connect(self.position_warning.setVisible)
         layout.addWidget(self.position_warning)
-        self.status = label("Analyse locale   ·   BBL / BFL")
+        self.status = label(i18n.text("Local analysis · BBL / BFL"))
         layout.addWidget(self.status)
         self.set_guided(True)
         self.update_routes()
@@ -487,9 +513,13 @@ class Window(QMainWindow):
         )
         for button in (self.drones, self.compare, self.checks, self.open_button):
             button.setVisible(not guided)
-        self.mode_button.setText("Mode guidé" if guided else "Revenir au mode guidé")
+        self.mode_button.setText(
+            i18n.text("Guided mode") if guided else i18n.text("Back to the guided mode")
+        )
         self.mode_button.setToolTip(
-            "Découvrir le mode guidé" if guided else "Revenir au mode guidé"
+            i18n.text("Discover Guided Mode")
+            if guided
+            else i18n.text("Back to the guided mode")
         )
         if guided and self.tabs.currentWidget() not in self.sidebar.links:
             self.expert_page = self.tabs.currentWidget()
@@ -550,7 +580,9 @@ class Window(QMainWindow):
             self.guide = Guide(self)
             self.guide.running.connect(
                 lambda active: self.navigation.setText(
-                    "Preuve · F8" if active else "Accès · F1"
+                    i18n.text("Evidence · F8")
+                    if active
+                    else i18n.text("Shortcuts · F1")
                 )
             )
         self.guide.show()
@@ -625,7 +657,9 @@ class Window(QMainWindow):
         try:
             flights = live_flights(self.cache, sessions)
         except (OSError, ValueError, sqlite3.Error) as exc:
-            self.status.setText(f"Bibliothèque indisponible · {exc}")
+            self.status.setText(
+                i18n.text("Library not available · {0}").format(f"{exc}")
+            )
             return
         active = next(
             (i for i, s in enumerate(sessions) if s is self.explorer.session), 0
@@ -651,7 +685,9 @@ class Window(QMainWindow):
         try:
             dialog = ProfilesDialog(self, self.cache, self.explorer.session)
         except (ValueError, OSError, sqlite3.Error) as exc:
-            self.status.setText(f"Bibliothèque indisponible · {exc}")
+            self.status.setText(
+                i18n.text("Library not available · {0}").format(f"{exc}")
+            )
             return
         dialog.exec()
         dialog.deleteLater()
@@ -661,7 +697,9 @@ class Window(QMainWindow):
         try:
             view = rpm_view(self.cache, ex.session)
         except (ValueError, OSError, sqlite3.Error) as exc:
-            self.status.setText(f"Bibliothèque indisponible · {exc}")
+            self.status.setText(
+                i18n.text("Library not available · {0}").format(f"{exc}")
+            )
             return
         self.before_after.bind()
         self.dashboard.profile()
@@ -681,9 +719,9 @@ class Window(QMainWindow):
     def choose(self):
         paths, _ = QFileDialog.getOpenFileNames(
             self,
-            "Ouvrir des vols",
+            i18n.text("Open flights"),
             "",
-            "Blackbox (*.bbl *.BBL *.bfl *.BFL);;Tous les fichiers (*)",
+            i18n.text("Blackbox (*.bbl *.BBL *.bfl *.BFL);;All files (*)"),
         )
         if paths:
             self.load([Path(p) for p in paths])
@@ -736,7 +774,7 @@ class Window(QMainWindow):
         if self.worker and not self.worker.isInterruptionRequested():
             if event.get("header"):
                 self.preview.setText(
-                    f"{event['file']} · Session {event['session']} · {event['header']}"
+                    f"{event['file']} · {i18n.text('Session')} {event['session']} · {event['header']}"
                 )
                 self.preview.show()
             elif event["status"] == "snapshot":
@@ -752,8 +790,8 @@ class Window(QMainWindow):
         if self.worker:
             self.worker.requestInterruption()
             self.stop.setEnabled(False)
-            self.status.setText("Annulation en cours…")
-            self.welcome.headline.setText("Annulation en cours…")
+            self.status.setText(i18n.text("Cancellation in progress..."))
+            self.welcome.headline.setText(i18n.text("Cancellation in progress..."))
 
     def export_finished(self):
         if not self.explorer.isVisible():
@@ -796,8 +834,10 @@ class Window(QMainWindow):
                 not self.explorer.remember()
                 and QMessageBox.warning(
                     self,
-                    "Positions non enregistrées",
-                    "Impossible d’écrire explorer.ini. Quitter et perdre les dernières positions ?",
+                    i18n.text("Unrecorded positions"),
+                    i18n.text(
+                        "Can’t write explore.ini. Leave and lose the last positions?"
+                    ),
                     QMessageBox.StandardButton.Discard
                     | QMessageBox.StandardButton.Cancel,
                     QMessageBox.StandardButton.Cancel,
@@ -824,21 +864,33 @@ class Window(QMainWindow):
         self.context.setVisible(bool(s) and not self.guided)
         if s:
             plot = self.explorer.plot
-            span = "Vol entier"
+            span = i18n.text("Whole flight")
             if plot.traces:
                 if plot.traces.by_time:
                     origin = int(plot.traces.x[0])
-                    span = f"{(plot.start - origin) / 1e6:.3f} à {(plot.end - origin) / 1e6:.3f} s"
+                    span = i18n.text("{0} at {1} s").format(
+                        f"{(plot.start - origin) / 1000000.0:.3f}",
+                        f"{(plot.end - origin) / 1000000.0:.3f}",
+                    )
                 else:
-                    span = f"Trames {plot.start} à {plot.end - 1}"
-            view = f"Courbes · {self.explorer.axis.currentText()} · {span}"
+                    span = i18n.text("Frames {0} to {1}").format(
+                        f"{plot.start}", f"{plot.end - 1}"
+                    )
+            view = i18n.text("Curves · {0} · {1}").format(
+                f"{self.explorer.axis.currentText()}", f"{span}"
+            )
             row = self.events_panel.grid.currentRow()
             if self.tabs.currentWidget() is self.events_panel and 0 <= row < len(
                 self.events_panel.rows
             ):
                 event = self.events_panel.rows[row]
-                view = f"Événement · {NAMES[event.axis]} · {(event.at_us - s['first_us']) / 1e6:.6f} s"
-            self.context.setText(f"{s['file']} · Session {s['index']} · {view}")
+                view = i18n.text("Event · {0} · {1} s").format(
+                    f"{NAMES[event.axis]}",
+                    f"{(event.at_us - s['first_us']) / 1000000.0:.6f}",
+                )
+            self.context.setText(
+                f"{s['file']} · {i18n.text('Session')} {s['index']} · {view}"
+            )
         self.overview.selection = self.explorer.strip.selection
         self.overview.update()
 
@@ -873,7 +925,7 @@ class Window(QMainWindow):
                     name = file["file"]
                     if "sessions" in file:
                         name += f"   ·   {s['index']}"
-                    suffix = "   ·   Cache" if s.get("cached") else ""
+                    suffix = i18n.text("   · Cache") if s.get("cached") else ""
                     self.sessions.addItem(f"{name}\n{STATES[s['status']]}{suffix}")
             # Keep import order within each quality level.
             selected = max(
@@ -892,25 +944,33 @@ class Window(QMainWindow):
             usable = sum(bool(entry.get("frames")) for entry in self.entries)
             discarded = len(self.entries) - usable
             summary = (
-                "Import partiel"
+                i18n.text("Partial import")
                 if usable and self.report["status"] == "error"
                 else STATES[self.report["status"]]
             )
-            message = f"{summary}   ·   {count} fichier{'s' if count > 1 else ''}   ·   {usable} session{'s' if usable > 1 else ''} avec données"
+            message = i18n.text("{0}   ·   {1} {2}   ·   {3} {4} with data").format(
+                f"{summary}",
+                f"{count}",
+                i18n.counted(count, "file", "files"),
+                f"{usable}",
+                i18n.counted(usable, "session", "sessions"),
+            )
             if discarded:
-                message += f"   ·   {discarded} sans données"
+                message += i18n.text("   ·   {0} without data").format(f"{discarded}")
             if len(self.entries) > 1:
                 message += (
-                    "   ·   Détails dans Mes vols"
+                    i18n.text("   · Details in My Flights")
                     if self.guided
-                    else "   ·   Voir la liste des sessions"
+                    else i18n.text("   · See the list of sessions")
                 )
             self.status.setText(message)
             try:
                 register(self.cache, self.entries)
             except (ValueError, OSError, sqlite3.Error) as exc:
                 self.status.setText(
-                    f"Import conservé · bibliothèque indisponible · {exc}"
+                    i18n.text("Import retained · library unavailable · {0}").format(
+                        f"{exc}"
+                    )
                 )
         if self.multi_dialog:
             self.multi_dialog.deleteLater()
@@ -952,14 +1012,14 @@ class Window(QMainWindow):
             self.title.setText(STATES[s["status"]])
             self.subtitle.setText(
                 (
-                    "Choisissez un fichier Blackbox au format BBL ou BFL."
+                    i18n.text("Choose a Blackbox file in BBL or BFL format.")
                     if s.get("error") == "expected .BBL or .BFL"
                     else s.get("error", "")
                 )
                 or (
-                    f"Identique au fichier {s['duplicate_of']}"
+                    (i18n.text("Same as file {0}").format(f"{s['duplicate_of']}"))
                     if "duplicate_of" in s
-                    else "Aucune trame disponible."
+                    else i18n.text("No frame available.")
                 )
             )
             return
@@ -976,17 +1036,21 @@ class Window(QMainWindow):
         duration = s["duration_s"]
         hz = s["measured_hz"]
         values = [
-            f"{duration:.1f} s".replace(".", ",") if duration is not None else "—",
+            (i18n.decimal(f"{duration:.1f} s")) if duration is not None else "—",
             f"{hz:.0f} Hz" if hz else "—",
             f"{s['frames']:,}".replace(",", " "),
             len(s["chirp"]) if s["chirp"] is not None else "—",
         ]
         for widget, value in zip(self.stats, values, strict=True):
             widget.setText(str(value))
-        share = f"{100 * s['free_flight_frames'] / s['frames']:.1f}".replace(".", ",")
+        share = i18n.decimal(f"{100 * s['free_flight_frames'] / s['frames']:.1f}")
         gaps = len(s["interruptions"])
         self.coverage.setText(
-            f"VOL LIBRE    {share} % des trames    ·    {gaps} interruption{'s' if gaps > 1 else ''}"
+            i18n.text("FREE FLIGHT    {0} % of frames ·    {1} {2}").format(
+                f"{share}",
+                f"{gaps}",
+                i18n.counted(gaps, "interruption", "interruptions"),
+            )
         )
         self.overview.session = s
         self.overview.update()
@@ -1008,7 +1072,7 @@ class Window(QMainWindow):
                     seg["start"],
                     seg["end"],
                     seg["mode"].capitalize(),
-                    "CHIRP confirmé"
+                    i18n.text("CHIRP confirmed")
                     if seg["chirp_confirmed"]
                     else REASONS.get(seg["excluded"], seg["excluded"]),
                 )
@@ -1032,23 +1096,26 @@ class Window(QMainWindow):
             document = render(self)
             path, _ = QFileDialog.getSaveFileName(
                 self,
-                "Exporter le bilan du vol",
-                "bilan-vol.html",
+                i18n.text("Export flight record"),
+                i18n.text("flight-report.html"),
                 "HTML (*.html *.htm)",
             )
             if path:
                 write_html(Path(path), document)
-                self.status.setText("Bilan HTML enregistré · " + Path(path).name)
+                self.status.setText(i18n.text("HTML report saved · ") + Path(path).name)
         except (OSError, ValueError) as exc:
-            QMessageBox.warning(self, "Export impossible", str(exc))
+            QMessageBox.warning(self, i18n.text("Export failed"), str(exc))
 
     def export(self):
         report = self.report
         path, _ = QFileDialog.getSaveFileName(
-            self, "Exporter le rapport", "rapport.json", "JSON (*.json)"
+            self,
+            i18n.text("Export report"),
+            i18n.text("report.json"),
+            "JSON (*.json)",
         )
         if path:
             try:
                 write_report(Path(path), report)
             except (OSError, ValueError) as exc:
-                QMessageBox.warning(self, "Export impossible", str(exc))
+                QMessageBox.warning(self, i18n.text("Export failed"), str(exc))

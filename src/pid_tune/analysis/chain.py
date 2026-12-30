@@ -4,6 +4,8 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from pid_tune import i18n
+
 
 @dataclass(frozen=True)
 class Layout:
@@ -57,9 +59,9 @@ class Stage:
     def transfer(self, hz: np.ndarray) -> np.ndarray:
         """Nominal discrete response of a single static cascade, zero initial state."""
         if not self.modeled or self.rate is None or self.cutoff is None:
-            raise ValueError("Étage non modélisé")
+            raise ValueError(i18n.text("Unmodelled stage"))
         if not np.all((hz >= 0) & (hz <= self.rate / 2)):
-            raise ValueError("Fréquence hors bande")
+            raise ValueError(i18n.text("Off-band frequency"))
         k = 2 * np.pi * self.cutoff * PT_CORRECTION[self.kind] / self.rate
         return (k / (1 + k - np.exp(-2j * np.pi * hz / self.rate))) ** int(
             self.kind[-1]
@@ -122,7 +124,15 @@ def chain(session: dict) -> Chain:
             elif count and count <= 3 and bidir and weights:
                 active = any(weights[str(i)] > 0 for i in range(1, count + 1))
             setting = f"{count} harm. · min. {minimum} Hz" if count and minimum else "—"
-            return Stage(key, "RPM", "Adaptatif", active, setting, keys, rate)
+            return Stage(
+                key,
+                "RPM",
+                i18n.text("Adaptive"),
+                active,
+                setting,
+                keys,
+                rate,
+            )
         if key == "dyn_notch":
             keys = (
                 "dyn_notch_count",
@@ -135,8 +145,8 @@ def chain(session: dict) -> Chain:
             active = False if n == 0 else True if n and valid else None
             return Stage(
                 key,
-                "Notch dynamique",
-                "Adaptatif",
+                i18n.text("Dynamic Notch"),
+                i18n.text("Adaptive"),
                 active,
                 f"{n} × {low}–{high} Hz" if valid and n else "—",
                 keys,
@@ -157,10 +167,14 @@ def chain(session: dict) -> Chain:
                 if center and edge and edge < center
                 else None
             )
-            setting = f"{center} Hz · coupure {edge} Hz" if active else "—"
+            setting = (
+                (i18n.text("{0} Hz · cutoff {1} Hz").format(f"{center}", f"{edge}"))
+                if active
+                else "—"
+            )
             return Stage(
                 key,
-                "Notch " + key[-1] if gyro else "Notch D",
+                "Notch " + key[-1] if gyro else i18n.text("D notch"),
                 "Biquad",
                 active,
                 setting,
@@ -173,7 +187,7 @@ def chain(session: dict) -> Chain:
         kind = (
             layout.types[code]
             if code is not None and 0 <= code < len(layout.types)
-            else "Inconnu"
+            else i18n.text("Unknown")
         )
         name = "LPF " + key[-1]
         if modern and key.endswith("1"):
@@ -186,17 +200,25 @@ def chain(session: dict) -> Chain:
                     key,
                     name,
                     kind,
-                    True if kind != "Inconnu" else None,
-                    f"{dyn['min']}–{dyn['max']} Hz · gaz",
+                    True if kind != i18n.text("Unknown") else None,
+                    (
+                        i18n.text("{0}–{1} Hz throttle").format(
+                            f"{dyn['min']}", f"{dyn['max']}"
+                        )
+                    ),
                     keys,
                     rate,
                 )
         active = (
-            False if cutoff == 0 else True if cutoff and kind != "Inconnu" else None
+            False
+            if cutoff == 0
+            else True
+            if cutoff and kind != i18n.text("Unknown")
+            else None
         )
         setting = f"{cutoff} Hz" if cutoff else "—"
         if key == "gyro_lpf2" and active is False:
-            setting = "Moyenne des échantillons"
+            setting = i18n.text("Average of samples")
         if not modern and cutoff and cutoff > 255 and kind == "PT1":
             active = None
         return Stage(key, name, kind, active, setting, keys, rate, cutoff)

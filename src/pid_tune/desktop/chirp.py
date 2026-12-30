@@ -12,6 +12,8 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
 )
 
+from pid_tune import i18n
+
 from ..analysis.chirp import analyze_session, combine
 from ..analysis.confrontation import prepare
 from ..blackbox.settings import AXES
@@ -21,27 +23,27 @@ from .maneuvers import number, table
 from .response import REASONS, label
 
 REJECTIONS = {
-    "firmware": "Révision non vérifiée",
-    "debug": "Debug CHIRP absent",
-    "phase": "Phase absente ou incohérente",
-    "axis": "Axe ambigu ou excitation non confirmée",
-    "clock": "Horloge invalide",
-    "break": "Interruption",
-    "mode": "Mode ou réception incompatible",
-    "settings": "Paramètres de balayage ou Nyquist incompatibles",
-    "duration": "Balayage incomplet",
-    "channels": "Signaux ou unités absents",
-    "missing": "Échantillons manquants",
-    "few_windows": "Fenêtres insuffisantes",
-    "empty": "Aucune raie qualifiée",
+    "firmware": i18n.text("Unverified firmware revision"),
+    "debug": i18n.text("Missing CHIRP debug"),
+    "phase": i18n.text("Excluded or inconsistent phase"),
+    "axis": i18n.text("Ambiguous axis or unconfirmed excitation"),
+    "clock": i18n.text("Invalid clock"),
+    "break": i18n.text("Interruption"),
+    "mode": i18n.text("Incompatible mode or reception"),
+    "settings": i18n.text("Scanning settings or Nyquist incompatible"),
+    "duration": i18n.text("Incomplete scan"),
+    "channels": i18n.text("Signals or units absent"),
+    "missing": i18n.text("Missing samples"),
+    "few_windows": i18n.text("Insufficient windows"),
+    "empty": i18n.text("No qualified bin"),
 }
 BINS = {
     **REASONS,
-    "outside": "Hors balayage utile",
-    "null": "Gain nul",
-    "intersection": "Hors intersection",
-    "dispersion": "Écart > 15 %",
-    "": "Retenue",
+    "outside": i18n.text("Without useful scanning"),
+    "null": i18n.text("Zero gain"),
+    "intersection": i18n.text("Outside intersection"),
+    "dispersion": i18n.text("Difference > 15 %"),
+    "": i18n.text("Retained"),
 }
 
 
@@ -70,7 +72,7 @@ class SweepThread(QThread):
                     self.isInterruptionRequested,
                 )
         except InterruptedError:
-            self.error = "Analyse annulée"
+            self.error = i18n.text("Analysis canceled")
         except (ValueError, KeyError, OSError) as exc:
             self.error = str(exc)
 
@@ -78,7 +80,7 @@ class SweepThread(QThread):
 class ChirpDialog(QDialog):
     def __init__(self, parent, explorer, labels, analysis=None) -> None:
         super().__init__(parent)
-        self.setWindowTitle("CHIRP · Répétitions et réponse fréquentielle")
+        self.setWindowTitle(i18n.text("CHIRP · Repetition and frequency response"))
         self.resize(1020, 760)
         self.target = None
         self.labels = labels
@@ -88,10 +90,18 @@ class ChirpDialog(QDialog):
         layout = QVBoxLayout(self)
         self.heading = label()
         self.heading.setObjectName("eyebrow")
-        self.heading.setText("Recherche des balayages dans la session entière…")
+        self.heading.setText(i18n.text("Searching for scans in the entire session..."))
         layout.addWidget(self.heading)
         self.sweeps = table(
-            ["Axe inféré", "Rép.", "Début s", "Durée s", "Plage Hz", "Fenêtres", "État"]
+            [
+                i18n.text("Inferred axis"),
+                i18n.text("Rep."),
+                i18n.text("Start"),
+                i18n.text("Duration s"),
+                i18n.text("Range Hz"),
+                i18n.text("Windows"),
+                i18n.text("State"),
+            ]
         )
         self.sweeps.horizontalHeader().setStretchLastSection(True)
         self.sweeps.currentCellChanged.connect(self.choose)
@@ -99,17 +109,22 @@ class ChirpDialog(QDialog):
         row = QHBoxLayout()
         layout.addLayout(row)
         self.mode = QComboBox()
-        self.mode.addItems(["Répétition sélectionnée", "Référence répétable de l’axe"])
+        self.mode.addItems(
+            [
+                i18n.text("Selected repeat"),
+                i18n.text("Repeatable reference of the axis"),
+            ]
+        )
         row.addWidget(self.mode)
         self.mode.currentIndexChanged.connect(self.refresh)
-        self.exclude = QPushButton("Exclure de la référence")
+        self.exclude = QPushButton(i18n.text("Exclude from reference"))
         self.exclude.clicked.connect(self.toggle)
         row.addWidget(self.exclude)
         row.addStretch()
-        self.jump = QPushButton("Ouvrir le balayage")
+        self.jump = QPushButton(i18n.text("Open analysis"))
         self.jump.clicked.connect(self.open_sweep)
         row.addWidget(self.jump)
-        self.window_button = QPushButton("Ouvrir la fenêtre dominante")
+        self.window_button = QPushButton(i18n.text("Open the dominant window"))
         self.window_button.clicked.connect(self.open_window)
         row.addWidget(self.window_button)
         for w in (self.mode, self.exclude, self.jump, self.window_button):
@@ -121,20 +136,20 @@ class ChirpDialog(QDialog):
         self.freq = table(
             [
                 "Hz",
-                "Gain dB",
-                "Phase °",
-                "Cohérence",
-                "Retard ms",
-                "Écart %",
-                "Qualification",
+                i18n.text("Gain dB"),
+                i18n.text("Phase °"),
+                i18n.text("Coherence"),
+                i18n.text("Delay ms"),
+                i18n.text("Difference%"),
+                i18n.text("Qualification"),
             ]
         )
         self.tabs.addTab(self.plot, "Bode · CHIRP")
-        self.tabs.addTab(self.freq, "Fréquences")
+        self.tabs.addTab(self.freq, i18n.text("Frequency"))
         self.options: dict = {}
         self.contexts: dict = {}
         self.overlay = Overlay(analysis, BINS)
-        self.tabs.addTab(self.overlay, "CHIRP et vol libre")
+        self.tabs.addTab(self.overlay, i18n.text("CHIRP and free flight"))
         self.overlay.selection.currentIndexChanged.connect(self.refresh)
         self.freq.currentCellChanged.connect(self.select_bin)
         self.tabs.currentChanged.connect(self.select_bin)
@@ -142,7 +157,9 @@ class ChirpDialog(QDialog):
         note = label()
         note.setObjectName("muted")
         note.setText(
-            "Consigne PID enregistrée → gyro filtré · injection avant le calcul de l’erreur. Le feedforward radio suit une autre voie. Référence expérimentale sans compensation de F ni estimation des marges."
+            i18n.text(
+                "Registered PID setpoint → filtered gyro · injection before the error calculation. The radio feedforward follows another path. Experimental reference without compensation of F or margin estimate."
+            )
         )
         layout.addWidget(note)
         self.cancelled = False
@@ -154,7 +171,7 @@ class ChirpDialog(QDialog):
         if self.worker:
             self.cancelled = True
             self.worker.requestInterruption()
-            self.heading.setText("Annulation…")
+            self.heading.setText(i18n.text("Cancellation..."))
             return
         super().reject()
 
@@ -169,13 +186,17 @@ class ChirpDialog(QDialog):
         self.results = job.results
         if not self.results:
             self.heading.setText(
-                job.error or "Aucun balayage CHIRP détecté dans cette session."
+                job.error or i18n.text("No CHIRP scans detected in this session.")
             )
-            self.plot.display(None, "Aucune référence disponible")
+            self.plot.display(None, i18n.text("No reference available"))
             return
         self.heading.setText(
             job.error
-            or f"Session entière · {len(self.results)} passages · axe inféré par la consigne et vérifié par la phase debug · exclusions locales"
+            or (
+                i18n.text(
+                    "Full session · {0} · axis inferred by the setpoint and verified by the debug phase · local exclusions"
+                ).format(f"{len(self.results)}")
+            )
         )
         self.sweeps.setRowCount(len(self.results))
         for i, s in enumerate(self.results):
@@ -183,13 +204,13 @@ class ChirpDialog(QDialog):
             span = f"{s.bounds[0]:.1f}–{s.bounds[1]:.1f}" if s.bounds else "—"
             for j, text in enumerate(
                 (
-                    self.labels.get(s.axis, "Incertain"),
+                    self.labels.get(s.axis, i18n.text("Uncertain")),
                     str(count) if s.axis else "—",
                     number(s.start_us / 1e6, 3),
                     number(s.duration, 3),
                     span,
                     str(len(s.starts)) if s.starts is not None else "—",
-                    REJECTIONS.get(s.reason, "Incluse"),
+                    REJECTIONS.get(s.reason, i18n.text("Included")),
                 )
             ):
                 item = QTableWidgetItem(text)
@@ -210,7 +231,11 @@ class ChirpDialog(QDialog):
         row = self.sweeps.currentRow()
         self.excluded.symmetric_difference_update({row})
         item = self.sweeps.item(row, 6)
-        item.setText("Exclue" if row in self.excluded else "Incluse")
+        item.setText(
+            i18n.text("Excluded", context="chirp")
+            if row in self.excluded
+            else i18n.text("Included")
+        )
         item.setToolTip(item.text())
         self.refresh()
 
@@ -219,9 +244,9 @@ class ChirpDialog(QDialog):
         if not s:
             return
         self.exclude.setText(
-            "Réintégrer"
+            i18n.text("Reintegrate")
             if self.sweeps.currentRow() in self.excluded
-            else "Exclure de la référence"
+            else i18n.text("Exclude from reference")
         )
         chosen = [
             q
@@ -232,7 +257,8 @@ class ChirpDialog(QDialog):
         combined = self.mode.currentIndex() == 1
         curve = ref.curve if combined and ref else None if combined else s.curve
         message = REJECTIONS.get(
-            s.reason, "Deux répétitions compatibles sont nécessaires"
+            s.reason,
+            i18n.text("Two compatible repeats are required"),
         )
         if s.reason:
             curve = None
@@ -242,7 +268,8 @@ class ChirpDialog(QDialog):
         self.freq.setRowCount(0)
         self.window_button.setEnabled(False)
         self.plot.display(
-            curve, message if curve is None else "Aucune fréquence commune répétable"
+            curve,
+            message if curve is None else i18n.text("No common repeatable frequency"),
         )
         if not curve:
             self.info.setText(message)
@@ -250,17 +277,34 @@ class ChirpDialog(QDialog):
         spread = ref.disagreement if ref else np.full(len(curve.frequency), np.nan)
         valid = spread[np.isfinite(spread)]
         delta = (
-            f"écart médian {100 * np.median(valid):.1f} %"
+            (
+                i18n.text("median deviation {0} %").format(
+                    f"{100 * np.median(valid):.1f}"
+                )
+            )
             if len(valid)
-            else "dispersion indisponible"
+            else i18n.text("dispersal not available")
         )
         coverage = np.isfinite(curve.transfer).sum()
         self.info.setText(
-            f"{len(chosen)} répétitions incluses · {delta} · {coverage}/{len(curve.frequency) - 1} raies retenues · "
+            (
+                i18n.text(
+                    "{0} Repeats included · {1} · {2}/{3} lines retained · "
+                ).format(
+                    f"{len(chosen)}",
+                    f"{delta}",
+                    f"{coverage}",
+                    f"{len(curve.frequency) - 1}",
+                )
+            )
             + (
-                "cohérence minimale des répétitions"
+                i18n.text("minimum coherence of repetitions")
                 if combined
-                else f"{s.rejected} rejets d’horloge sur ce passage"
+                else (
+                    i18n.text(
+                        "{0} windows rejected for timing errors on this passage"
+                    ).format(f"{s.rejected}")
+                )
             )
         )
         self.freq.setRowCount(len(curve.frequency) - 1)
@@ -298,7 +342,9 @@ class ChirpDialog(QDialog):
             k = int(weights.argmax())
             self.window_button.setEnabled(True)
             self.window_button.setToolTip(
-                f"Trame {s.starts[k]} · {weights[k] / weights.sum():.1%} de la puissance d’entrée"
+                i18n.text("Frame {0} · {1} of input power").format(
+                    f"{s.starts[k]}", f"{weights[k] / weights.sum():.1%}"
+                )
             )
 
     def open_sweep(self):

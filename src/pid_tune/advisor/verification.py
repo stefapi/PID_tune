@@ -5,6 +5,8 @@ import json
 from copy import deepcopy
 from dataclasses import asdict
 
+from pid_tune import i18n
+
 from ..analysis import configuration, multiflight, witness_ranking, witnesses
 from ..blackbox.settings import AXES, DICTIONARY_VERSION
 from ..storage.annotations import excluded_endpoints, history, pair_exclusions
@@ -23,11 +25,11 @@ GAIN_RULES = {
         (template,),
         gains.TARGET[name],
         "margin_percent",
-        "Comparer des gestes Acro similaires sur le même appareil.",
-        "Vérifier la baisse de la cible et la plage de gain figée sur A.",
-        "Un changement de régime peut modifier le résultat.",
-        "Mesurer la variation réellement enregistrée.",
-        "Surveiller rebond, suivi, puissance D et marge moteur.",
+        i18n.text("Compare similar Acro maneuvers on the same device."),
+        i18n.text("Check the decrease of the target and the gain range fixed on A."),
+        i18n.text("A change in regime may change the result."),
+        i18n.text("Measure the change actually recorded."),
+        i18n.text("Monitor bounce, track, power D and motor margin."),
     )
     for name, template in gains.KEYS.items()
 }
@@ -175,7 +177,7 @@ def freeze(
         or direction not in (-1, 1)
         or parameter not in [k.format(axis=axis) for k in rule.parameters]
     ):
-        raise ValueError("Critères incompatibles avec la règle.")
+        raise ValueError(i18n.text("Criteria incompatible with the rule."))
     criteria = {
         "rule": rule_id,
         "axis": axis,
@@ -191,10 +193,11 @@ def freeze(
     }
     a, _ = snapshot(cache, f, criteria, cancelled)
     if rule_id in GAIN_RULES and (not a["proposal"] or direction != -1):
-        raise ValueError("Aucune plage qualifiée pour ce gain et cette cible.")
+        raise ValueError(i18n.text("No qualifying range for this gain and target."))
     if a["card"]["status"] not in ("review", "no_deviation"):
         raise ValueError(
-            "A ne fournit pas de contrôle évaluable · " + a["card"]["reason"]
+            i18n.text("A does not provide any evaluable control · ")
+            + a["card"]["reason"]
         )
     return {"criteria": criteria, "version": version(rule), "a": a}
 
@@ -210,14 +213,14 @@ def expected(criteria, key):
 def indicator(key, unit, a, b, direction, compatible=True):
     delta = b - a if compatible and a is not None and b is not None else None
     tol = TOLERANCES.get(key)
-    state = "indéterminé"
+    state = i18n.text("Indeterminate")
     if delta is not None:
         if not direction or tol is None:
-            state = "descriptif"
+            state = i18n.text("descriptive")
         elif abs(delta) <= tol:
-            state = "écart non discernable"
+            state = i18n.text("Non- discernible deviation")
         else:
-            state = "favorable" if delta * direction > 0 else "défavorable"
+            state = "favorable" if delta * direction > 0 else i18n.text("unfavourable")
     return {
         "key": key,
         "unit": unit,
@@ -258,25 +261,25 @@ def summarize(data):
             )
         trial = {"state": state, "delta": delta}
         if state != "inside":
-            blocks.append("Essai hors plage ou non vérifié")
+            blocks.append(i18n.text("Off-range or unverified test"))
     if not a["uid"] or a["uid"] != b["uid"]:
-        blocks.append("Machine différente ou non confirmée")
+        blocks.append(i18n.text("Different machine or not confirmed"))
     if not a["log"]["firmware"] or a["log"]["firmware"] != b["log"]["firmware"]:
-        blocks.append("Firmware différent ou inconnu")
+        blocks.append(i18n.text("Different or unknown Firmware"))
     if c["parameter"] not in changed:
-        blocks.append("Modification du réglage non vérifiée")
+        blocks.append(i18n.text("Change in unverified setting"))
     if set(changed) - {c["parameter"]}:
-        blocks.append("Autres changements observés")
+        blocks.append(i18n.text("Other changes observed"))
     if not data.get("common"):
-        blocks.append("Conditions communes non établies")
+        blocks.append(i18n.text("Common conditions not established"))
     if data.get("match", {}).get("plateau"):
-        blocks.append("Pic plafonné · durée ambiguë")
+        blocks.append(i18n.text("Capped peak · ambiguous duration"))
     if c["rule"] in STOP_RULES and not data.get("match"):
-        blocks.append("Aucun arrêt témoin qualifié")
+        blocks.append(i18n.text("No qualified reference arrest"))
     if any(s["card"]["status"] == "insufficient" for s in (a, b)):
-        blocks.append("Contrôle insuffisamment documenté")
+        blocks.append(i18n.text("Insufficiently documented control"))
     if c["rule"] not in STOP_RULES:
-        blocks.append("Preuves représentatives sans appariement individuel")
+        blocks.append(i18n.text("Representative evidence without individual matching"))
     values = [{p["key"]: p for p in side["proofs"]} for side in (a, b)]
     rows = []
     for key in dict.fromkeys([c["target"], c["guard"], *values[0], *values[1]]):
@@ -287,9 +290,9 @@ def summarize(data):
         )
         if c["rule"] == "motors.low" and a["motors"] != b["motors"]:
             compatible = False
-            blocks.append("Groupes de moteurs différents")
+            blocks.append(i18n.text("Different motor groups"))
         if x and y and not compatible:
-            blocks.append("Méthodes ou unités incompatibles")
+            blocks.append(i18n.text("Incompatible methods or units"))
         rows.append(
             indicator(
                 key,
@@ -310,26 +313,28 @@ def summarize(data):
                 )
                 or x.get("basis") != y.get("basis")
             ):
-                row.update(state="indéterminé", delta=None)
-                blocks.append("Mesures incomplètes ou non comparables")
+                row.update(state=i18n.text("Indeterminate"), delta=None)
+                blocks.append(i18n.text("Incomplete or non-comparable measures"))
             elif key == c["target"]:
                 minimum = planned["minimum_effect"]
                 row["state"] = (
-                    "cible atteinte" if -change >= minimum else "cible non atteinte"
+                    i18n.text("Target achieved")
+                    if -change >= minimum
+                    else i18n.text("Target not achieved")
                 )
             elif key in planned["tolerances"]:
                 tol = planned["tolerances"][key]
                 row.update(
                     tolerance=tol,
-                    state="défavorable"
+                    state=i18n.text("unfavourable")
                     if change * direction < -tol
-                    else "dans la tolérance"
+                    else i18n.text("within tolerance")
                     if abs(change) <= tol
                     else "favorable",
                 )
     rows.extend(data.get("secondary", []))
     if any(r["tolerance"] is None for r in rows if r["direction"]):
-        blocks.append("Tolérance non qualifiée")
+        blocks.append(i18n.text("Unqualified tolerance"))
 
     def trend(r):
         delta = r["delta"] or 0
@@ -337,7 +342,11 @@ def summarize(data):
             return 0
         return delta * r["direction"]
 
-    improved = rows[0]["state"] == "cible atteinte" if planned else trend(rows[0]) > 0
+    improved = (
+        rows[0]["state"] == i18n.text("Target achieved")
+        if planned
+        else trend(rows[0]) > 0
+    )
     tradeoff = improved and any(trend(r) < 0 for r in rows[1:])
     return {
         "trial": trial,
@@ -390,15 +399,15 @@ def match_stop(cache, data, fa, fb, stops, cancelled):
 def evaluate(cache, original, fa, fb, cancelled=lambda: False):
     if fa.key == fb.key or list(fa.key) != original["a"]["key"]:
         raise ValueError(
-            "Choisir deux sessions distinctes avec la référence d’origine."
+            i18n.text("Choose two separate sessions with the original reference.")
         )
     c = original["criteria"]
     rule = RULE[c["rule"]]
     if (rule.target_metric, rule.guard_metric) != (c["target"], c["guard"]):
-        raise ValueError("Les critères ont changé. Créer une nouvelle fiche.")
+        raise ValueError(i18n.text("The criteria have changed. Create a new record."))
     a = original["a"]
     if original["version"] != version(rule) or a["signature"] != signature(cache, fa):
-        raise ValueError("A est obsolète. Réévaluer A avant de choisir B.")
+        raise ValueError(i18n.text("A is obsolete. Re-evaluate A before choosing B."))
     b, stops = snapshot(cache, fb, c, cancelled)
     b.pop("proposal", None)
     data = {"a": a, "b": b, "criteria": c, "version": version(rule)}

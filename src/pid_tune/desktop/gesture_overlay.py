@@ -5,6 +5,8 @@ from PySide6.QtCore import QPointF, Qt
 from PySide6.QtGui import QColor, QPen
 from PySide6.QtWidgets import QComboBox, QDialog, QHBoxLayout, QPushButton, QVBoxLayout
 
+from pid_tune import i18n
+
 from ..analysis.release import release
 from ..analysis.witness_inputs import GRID_US
 from ..analysis.witnesses import LIMITS, compare
@@ -18,7 +20,7 @@ COLORS = ("#ffba62", "#5de0cb")
 
 
 def fmt(value, digits=1):
-    return "—" if value is None else f"{value:.{digits}f}".replace(".", ",")
+    return "—" if value is None else (i18n.decimal(f"{value:.{digits}f}"))
 
 
 def profile(detail):
@@ -66,13 +68,18 @@ class CommandPlot(Curves):
                     ),
                 )
             ]
-        self.display(lines, ("Consigne °/s", "Gaz %"), "ms", "Consignes incomplètes")
+        self.display(
+            lines,
+            (i18n.text("Setpoint °/s"), i18n.text("Throttle %")),
+            "ms",
+            i18n.text("Incomplete setpoints"),
+        )
 
 
 class GestureOverlay(QDialog):
     def __init__(self, parent, row, selected):
         super().__init__(parent)
-        self.setWindowTitle("Comparer les gestes")
+        self.setWindowTitle(i18n.text("Compare maneuvers"))
         self.resize(1010, 680)
         self.selected = selected
         self.others = [d for d in row.details if d.side != selected.side]
@@ -80,26 +87,46 @@ class GestureOverlay(QDialog):
         layout.setContentsMargins(22, 20, 22, 20)
         layout.setSpacing(14)
         layout.addWidget(
-            caption("CALIBRATION PERSONNELLE   /   COMPARER LES GESTES", "step")
+            caption(
+                i18n.text("PERSONAL CALIBRATION   /   COMPARE MANEUVERS"),
+                "step",
+            )
         )
         top = QHBoxLayout()
         top.addWidget(
             caption(
-                f"{AXIS_NAMES[row.axis]} · Vol {selected.side + 1} à {fmt(selected.seconds, 3)} s",
+                (
+                    i18n.text("{0} · Flight {1} at {2} s").format(
+                        f"{AXIS_NAMES[row.axis]}",
+                        f"{selected.side + 1}",
+                        f"{fmt(selected.seconds, 3)}",
+                    )
+                ),
                 "cardTitle",
             )
         )
         top.addStretch()
-        top.addWidget(caption(f"Comparer avec le vol {2 - selected.side}", "muted"))
+        top.addWidget(
+            caption(
+                (
+                    i18n.text("Compare with the flight {0}").format(
+                        f"{2 - selected.side}"
+                    )
+                ),
+                "muted",
+            )
+        )
         self.choice = QComboBox()
-        self.choice.setAccessibleName("Arrêt de l’autre vol")
+        self.choice.setAccessibleName(i18n.text("Stop from the other flight"))
         self.choice.addItem(
-            "Choisir un arrêt" if self.others else "Aucun arrêt sur cet axe"
+            i18n.text("Choose a stop")
+            if self.others
+            else i18n.text("No stop on this axis")
         )
         for i, d in enumerate(self.others, 1):
             label = f"{fmt(d.seconds, 3)} s · {fmt(d.peak)} °/s"
             if d.seconds == selected.partner:
-                label += " · Paire retenue"
+                label += i18n.text(" · Pair selected")
                 self.choice.addItem(label)
                 self.choice.setCurrentIndex(i)
             else:
@@ -114,7 +141,7 @@ class GestureOverlay(QDialog):
         layout.addWidget(self.status)
         body = QHBoxLayout()
         layout.addLayout(body, 1)
-        graph = card(body, "Commandes avant l’arrêt", 3)
+        graph = card(body, i18n.text("Inputs before the stop"), 3)
         legend = QHBoxLayout()
         self.labels = []
         for color in COLORS:
@@ -125,12 +152,14 @@ class GestureOverlay(QDialog):
         graph.addLayout(legend)
         self.plot = CommandPlot()
         self.plot.setAccessibleName(
-            "Consigne signée et gaz des 150 dernières millisecondes"
+            i18n.text("Signed setpoint and throttle last 150 milliseconds")
         )
         graph.addWidget(self.plot, 1)
         graph.addWidget(
             paragraph(
-                "Les cercles marquent 50 % du pic. Le temps zéro correspond à l’entrée de la consigne dans la zone neutre."
+                i18n.text(
+                    "The circles mark 50% of the peak. The zero time corresponds to the entry of the set into neutral zone."
+                )
             )
         )
         self.timing = paragraph("")
@@ -138,14 +167,14 @@ class GestureOverlay(QDialog):
             "background:#0d1521; border-radius:8px; padding:10px; color:#e4edfa"
         )
         graph.addWidget(self.timing)
-        right = card(body, "Écarts entre les gestes", 2)
+        right = card(body, i18n.text("Differences in maneuvers"), 2)
         self.values = []
         for name in (
-            "Pic de consigne",
-            "Durée",
-            "Gaz moyens",
-            "Régime de gaz",
-            "Écart RMS des consignes",
+            i18n.text("Setpoint peak"),
+            i18n.text("Duration"),
+            i18n.text("Mean throttle"),
+            i18n.text("Throttle range"),
+            i18n.text("Setpoint RMS difference"),
         ):
             right.addWidget(caption(name, "muted"))
             value = paragraph("")
@@ -156,7 +185,7 @@ class GestureOverlay(QDialog):
         right.addWidget(self.reason)
         actions = QHBoxLayout()
         actions.addStretch()
-        close = QPushButton("Retour aux gestes")
+        close = QPushButton(i18n.text("Back to maneuvers"))
         close.setObjectName("primary")
         close.clicked.connect(self.accept)
         actions.addWidget(close)
@@ -176,30 +205,40 @@ class GestureOverlay(QDialog):
                 continue
             line = profile(d)
             mark = "━━" if d.side == 0 else "┄┄"
-            label = f"{mark} Vol {d.side + 1} · {fmt(d.seconds, 3)} s"
+            label = i18n.text("{0} Flight {1} · {2} s").format(
+                f"{mark}", f"{d.side + 1}", f"{fmt(d.seconds, 3)}"
+            )
             if line is None:
-                label += " · indisponible"
+                label += i18n.text(" · not available")
             else:
                 lines.append(line)
             self.labels[d.side].setText(label)
         self.show_timing(lines, origin, other)
         if other is None:
             self.status.setText(
-                "Arrêt seul · Choisissez un geste de l’autre vol pour visualiser les écarts."
+                i18n.text(
+                    "Stop alone · Choose a maneuver from the other flight to view the deviations."
+                )
                 if self.others
-                else "Aucun arrêt à comparer dans l’autre vol sur cet axe."
+                else i18n.text("No stops to compare in the other flight on this axis.")
             )
             for label in self.values:
                 label.setText("—")
             self.reason.setText(
-                "Les courbes représentent les commandes du pilote. Le gyroscope ne participe pas à cette vue."
+                i18n.text(
+                    "The curves represent the pilot’s controls. The gyro does not participate in this view."
+                )
             )
             return
         retained = origin.partner == other.seconds and other.partner == origin.seconds
         self.status.setText(
-            "Paire retenue · Ces deux arrêts comptent pour une seule correspondance."
+            i18n.text(
+                "Pair selected · These two stops count for a single correspondence."
+            )
             if retained
-            else "Comparaison manuelle · Ces deux arrêts ne sont pas appariés ensemble. La sélection ne modifie pas le bilan."
+            else i18n.text(
+                "Manual comparison · These two stops are not matched together. The selection does not change the summary."
+            )
         )
         a, b = (
             (origin.stop, other.stop) if origin.side == 0 else (other.stop, origin.stop)
@@ -213,9 +252,13 @@ class GestureOverlay(QDialog):
             strict=True,
         ):
             label.setText(
-                f"{fmt(delta)} {unit}   /   limite {limit:g} {unit}"
+                (
+                    i18n.text("{0} {1}   /   limit {2} {3}").format(
+                        f"{fmt(delta)}", f"{unit}", f"{limit:g}", f"{unit}"
+                    )
+                )
                 if delta is not None
-                else "Indisponible"
+                else i18n.text("Not available")
             )
             label.setStyleSheet(
                 "color:#ffc067"
@@ -223,22 +266,28 @@ class GestureOverlay(QDialog):
                 else "color:#71dcbe"
             )
         self.values[3].setText(
-            f"Vol 1 · {REGIMES[a.gas_state]}   /   Vol 2 · {REGIMES[b.gas_state]}"
+            i18n.text("Flight 1 · {0}   /   Flight 2 · {1}").format(
+                f"{REGIMES[a.gas_state]}", f"{REGIMES[b.gas_state]}"
+            )
         )
         if len(lines) == 2:
             delta = lines[0].rows[0] - lines[1].rows[0]
             rms = float(np.sqrt(np.mean(delta**2)))
-            self.values[4].setText(f"{fmt(rms)} °/s sur 150 ms · indicatif")
+            self.values[4].setText(
+                i18n.text("{0} °/s over 150 ms · indicative").format(f"{fmt(rms)}")
+            )
         else:
-            self.values[4].setText("Indisponible")
+            self.values[4].setText(i18n.text("Not available"))
         if result.refusals:
             reason = " · ".join(REASONS[k] for k in result.refusals)
         elif not a.inputs.series or not b.inputs.series:
-            reason = "Consignes incomplètes."
+            reason = i18n.text("Incomplete setpoints.")
         elif retained:
-            reason = "Sens, pic, durée et gaz compatibles."
+            reason = i18n.text("Sens, peak, duration and compatible throttle.")
         else:
-            reason = "Critères affichés compatibles. Les exclusions de paires, les fenêtres de réponse et les autres correspondances restent à vérifier."
+            reason = i18n.text(
+                "Criteria displayed compatible. Pair exclusions, response windows and other matches remain to be checked."
+            )
         self.reason.setText(reason)
 
     def show_timing(self, lines, origin, other):
@@ -261,18 +310,28 @@ class GestureOverlay(QDialog):
                 else "—"
             )
             text.append(
-                f"Vol {detail.side + 1}   ·   50 % à {half}   ·   Durée de 80 à 20 %  {duration}"
+                i18n.text(
+                    "Flight {0}   · 50% at {1}   · Duration from 80 to 20%  {2}"
+                ).format(f"{detail.side + 1}", f"{half}", f"{duration}")
             )
         self.plot.show_profiles(lines, markers)
         if len(times) == 2 and origin.peak * other.peak > 0:
             delta = times[1] - times[0]
             if abs(delta) < 1:
-                text.append("Passages à 50 % espacés de moins de 1 ms.")
+                text.append(
+                    i18n.text("The two 50% crossings are less than 1 ms apart.")
+                )
             else:
                 earlier = 1 if delta > 0 else 2
                 text.append(
-                    f"Le vol {earlier} passe à 50 % environ {fmt(abs(delta))} ms plus tôt par rapport au neutre."
+                    i18n.text(
+                        "Flight {0} reaches 50% about {1} ms earlier relative to neutral."
+                    ).format(f"{earlier}", f"{fmt(abs(delta))}")
                 )
         if any("—" in line for line in text):
-            text.append("Tiret · Passage absent, ambigu ou données incomplètes.")
+            text.append(
+                i18n.text(
+                    "Dash · Missing crossing, ambiguous timing or incomplete data."
+                )
+            )
         self.timing.setText("\n".join(text))

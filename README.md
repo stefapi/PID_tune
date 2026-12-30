@@ -8,6 +8,10 @@ PID Tune importe des journaux Blackbox Betaflight dans une application de bureau
 
 Lancez `./run.sh` ou `./run.sh --gui data/blackbox/chirp/8.bbl`. Le **mode guidé** démarre par défaut. Importez un fichier avec **Ctrl+O** ou par glisser-déposer. **Mes vols** permet de choisir une autre session du dernier import, y compris un fichier en erreur. La barre latérale se réduit aux icônes sous 1 050 pixels de largeur.
 
+**Langue de l’interface** — PID Tune propose le français (`fr`), l’anglais (`en`), l’allemand (`de`), l’espagnol (`es`), le portugais du Brésil (`pt-BR`), le russe (`ru`), le polonais (`pl`), l’italien (`it`), le chinois simplifié (`zh-CN`), le japonais (`ja`) et le coréen (`ko`). Au premier lancement, l’application suit la langue du système. Elle utilise le portugais brésilien pour toutes les variantes du portugais, le chinois simplifié pour toutes les variantes du chinois et l’anglais pour les langues non prises en charge. Cliquez sur le code de langue dans la barre supérieure, choisissez votre langue puis relancez l’application. Le choix est enregistré dans `language.ini` dans le dossier du cache. Le guide et les rapports HTML suivent la langue de l’interface.
+
+Pour une seule session, utilisez `./run.sh --gui --lang de` ou `./run.sh --gui --lang es`. Les exécutables acceptent la même option, par exemple `PIDTune.exe --lang pt-BR`. En ligne de commande, utilisez `./run.sh --lang fr --advisor fichier.bbl` pour obtenir les explications du Tuning Advisor en français. Les clés JSON restent inchangées.
+
 | Étape | Fonction disponible |
 |---|---|
 | Vue générale | Lire le bilan du vol et ouvrir le premier contrôle à examiner. |
@@ -572,7 +576,7 @@ Installer [uv](https://docs.astral.sh/uv/), puis exécuter depuis la racine du d
 ./run.sh
 ./run.sh --gui data/blackbox/chirp/8.bbl
 ./run.sh data/blackbox/chirp/8.bbl > rapport.json
-./run.sh data/blackbox/chirp/*.bbl good_tune.BBL stock_tune.BFL > corpus.json
+./run.sh data/blackbox/chirp/*.bbl data/blackbox/good_tune.bbl data/blackbox/stock_tune.bfl > corpus.json
 ```
 
 Sans argument, le script ouvre la fenêtre Qt. Avec des fichiers seuls, il conserve la sortie JSON de la CLI. Utiliser `./run.sh --help` pour voir les options. Au premier lancement, uv prépare CPython 3.14 et les dépendances fixées dans [uv.lock](uv.lock). Les chemins relatifs sont résolus depuis le répertoire d’appel. La sortie standard contient le rapport, les journaux originaux restent intacts.

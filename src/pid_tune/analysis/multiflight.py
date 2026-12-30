@@ -4,6 +4,8 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from pid_tune import i18n
+
 from .bode import free_bode
 from .confrontation import sample
 from .explorer import Traces
@@ -63,22 +65,24 @@ def windows(data, selection, axis, cancelled):
     s = selection.session
     rate = s.get("measured_hz")
     if not data.by_time or not s["capabilities"]["clock_valid"] or not rate:
-        raise ValueError("Horloge ou cadence indisponible")
+        raise ValueError(i18n.text("Clock or sample rate unavailable"))
     gyro = f"gyroADC[{axis}]"
     target = f"setpoint[{axis}]"
     gas = "setpoint[3]"
     for k, u in ((gyro, "deg/s"), (target, "deg/s"), (gas, "%")):
         if k not in data.channels or data.channels[k].unit != u:
-            raise ValueError(f"{k} absent ou unité incompatible")
+            raise ValueError(
+                i18n.text("{0} absent or incompatible unit").format(f"{k}")
+            )
     if not s["capabilities"]["mixer_throttle"]:
-        raise ValueError("Gaz du mélangeur non qualifiés")
+        raise ValueError(i18n.text("Mixer throttle unavailable", context="multiflight"))
     if (
         not 0
         <= selection.start_us
         < selection.stop_us
         <= int(data.time[-1]) - int(data.time[0]) + 1
     ):
-        raise ValueError("Plage temporelle invalide")
+        raise ValueError(i18n.text("Invalid time range"))
     first, stop = data.interval(
         int(data.time[0]) + selection.start_us, int(data.time[0]) + selection.stop_us
     )
@@ -87,7 +91,7 @@ def windows(data, selection, axis, cancelled):
         cuts = data.cuts[(data.cuts > a) & (data.cuts < b)]
         ranges.extend(zip([a, *cuts], [*cuts, b], strict=True))
     if not ranges:
-        raise ValueError("Aucune plage en Acro libre")
+        raise ValueError(i18n.text("No free Acro range", context="multiflight"))
     n = spectra(data.time, data.values[gyro], rate, ranges, first, stop, cancelled)
     g = data.values[gas]
     valid = np.isfinite(g) & (g >= 0) & (g <= 100) & np.isfinite(data.values[target])
@@ -95,7 +99,9 @@ def windows(data, selection, axis, cancelled):
     ok = missing[n.starts + n.size] == missing[n.starts]
     starts = n.starts[ok]
     if not len(starts):
-        raise ValueError("Aucune fenêtre continue de 250 ms avec gaz, gyro et consigne")
+        raise ValueError(
+            i18n.text("No continuous 250 ms window with throttle, gyro and setpoint")
+        )
     sums = np.r_[0.0, np.cumsum(np.where(valid, g, 0.0), dtype=float)]
     means = (sums[starts + n.size] - sums[starts]) / n.size
     classes = np.clip(means // 10, 0, 9).astype(int)
@@ -154,20 +160,20 @@ def measure(data, axis, w, gas, edges, cancelled):
 
 def common_grid(windows_by_flight, low, high):
     if len({w.method for w in windows_by_flight}) != 1:
-        raise ValueError("Méthodes spectrales incompatibles")
+        raise ValueError(i18n.text("Incompatible spectral methods"))
     gas = tuple(sorted(set.intersection(*(set(w.density) for w in windows_by_flight))))
     if not gas:
-        raise ValueError("Aucune classe de gaz commune aux sélections")
+        raise ValueError(i18n.text("No throttle class common to selections"))
     spacing = max(w.rate / w.size for w in windows_by_flight)
     high = min(high, min(w.rate / 2 for w in windows_by_flight))
     if not 0 < low < high or high - low < spacing:
-        raise ValueError("Bande commune insuffisante sous Nyquist")
+        raise ValueError(i18n.text("Inadequate communal band under Nyquist"))
     return gas, np.linspace(low, high, 1 + int((high - low) / spacing))
 
 
 def common_response(results):
     if len({r.response.method for r in results}) != 1:
-        raise ValueError("Méthodes de réponse incompatibles")
+        raise ValueError(i18n.text("Incompatible response methods"))
     spectra = [r.response.spectrum for r in results]
     coarse = max(spectra, key=lambda s: s.frequency[1])
     limit = min(100.0, *(s.frequency[-1] for s in spectra))
@@ -181,9 +187,9 @@ def compare(cache, selections, axis, low=20.0, high=500.0, cancelled=lambda: Fal
     if not 2 <= len(selections) <= 4 or len({s.key for s in selections}) != len(
         selections
     ):
-        raise ValueError("Sélectionner deux à quatre sessions distinctes")
+        raise ValueError(i18n.text("Select two to four separate sessions"))
     if axis not in (0, 1, 2):
-        raise ValueError("Axe invalide")
+        raise ValueError(i18n.text("Invalid axis"))
 
     def run(selection, fn, *args):
         if cancelled():

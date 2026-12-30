@@ -7,7 +7,7 @@
     "fields": "loopIteration,time,axisP[0],axisP[1],axisP[2],axisI[0],axisI[1],axisI[2],axisD[0],axisD[1],axisF[0],axisF[1],axisF[2],setpoint[0],setpoint[1],setpoint[2],setpoint[3],gyroADC[0],gyroADC[1],gyroADC[2],gyroUnfilt[0],gyroUnfilt[1],gyroUnfilt[2],accSmooth[0],accSmooth[1],accSmooth[2],debug[0],debug[1],debug[2],debug[3],debug[4],debug[5],debug[6],debug[7],motor[0],motor[1],motor[2],motor[3],eRPM[0],eRPM[1],eRPM[2],eRPM[3],flightModeFlags,stateFlags,failsafePhase,rxSignalReceived,rxFlightChannelsValid",
     "sha256": "db14ca118aca6f7dfc3d8d1cdb997dcd3e595246ca15fc78bd74a8bd87010aa0"
   },
-  "good_tune.BBL": {
+  "good_tune.bbl": {
     "source": "1abcef28d9a7eddbb2eae32f36229972493e6bcffc3be7a4e3af9db94b54dc00",
     "frames": 256,
     "rejected": 0,

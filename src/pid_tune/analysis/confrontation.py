@@ -4,6 +4,8 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from pid_tune import i18n
+
 from .bode import Bode, free_bode
 from .explorer import Traces
 from .navigation import Selection
@@ -155,7 +157,12 @@ def prepare(cache, session, sweeps, analysis=None, cancelled=lambda: False):
     data = Traces(cache / session["arrow"], session, names)
     if analysis is None:
         ref = Selection(
-            int(data.x[0]), int(data.x[-1]) + 1, (), 0, "Suivi PID", ("gyroADC[0]",)
+            int(data.x[0]),
+            int(data.x[-1]) + 1,
+            (),
+            0,
+            i18n.text("PID tracking"),
+            ("gyroADC[0]",),
         ).encode(data)
         analysis = tracking(cache, session, ref, cancelled=cancelled)
     else:

@@ -10,9 +10,9 @@ from pid_tune.storage.annotations import Identity, Review, history, save, unmatc
 def test_rename_isolation_conflict_restore_and_migration(tmp_path):
     s = {"sha256": "abc", "offset": 42, "file": "original"}
     k = Identity("v1", "stop", "roll", 50000, 41, -1)
-    save(tmp_path, s, k, 0, Review("confirmed", note="Témoin"))
+    save(tmp_path, s, k, 0, Review("confirmed", note="Reference"))
     save(tmp_path, s, k, 1, Review("excluded", note="À écarter"))
-    with pytest.raises(ValueError, match="ailleurs"):
+    with pytest.raises(ValueError, match="elsewhere"):
         save(tmp_path, s, k, 1, Review())
     assert not history(tmp_path, dict(s, offset=0))
     assert not history(tmp_path, dict(s, sha256="def"))
@@ -21,7 +21,9 @@ def test_rename_isolation_conflict_restore_and_migration(tmp_path):
     assert versions[0].date and versions[0].blocked
     save(tmp_path, s, k, 2, versions[1])
     restored = history(tmp_path, s)[k][0]
-    assert restored.revision == 3 and restored.note == "Témoin" and not restored.blocked
+    assert (
+        restored.revision == 3 and restored.note == "Reference" and not restored.blocked
+    )
     current = replace(k, method="v2")
     assert unmatched(history(tmp_path, s), {current}) == {k: restored}
     save(tmp_path, s, current, 0, replace(restored, source=k))

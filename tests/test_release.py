@@ -51,10 +51,10 @@ def test_acceptance_rejects_bad_export(release, tmp_path):
     valid = header + "".join(f"{i + 50},{i},3\n" for i in range(256))
     csv.write_text(valid)
     assert release.verify_export(tmp_path, "rc", "abc") == {}
-    with pytest.raises(ValueError, match="Rapport"):
+    with pytest.raises(ValueError, match="Invalid report"):
         release.verify_export(tmp_path, "rc", "modified")
     csv.write_text(valid.replace("51,1,3", "51,0,3"))
-    with pytest.raises(ValueError, match="Horloges"):
+    with pytest.raises(ValueError, match="CSV clocks"):
         release.verify_export(tmp_path, "rc", "abc")
 
 

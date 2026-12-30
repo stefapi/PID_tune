@@ -11,23 +11,25 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
 )
 
+from pid_tune import i18n
+
 from .maneuvers import number, table
 from .response import label
 from .series import COLORS, Curves, Series
 
 ENDS = {
-    "command": "nouvelle consigne",
-    "segment": "fin de segment",
-    "break": "coupure",
-    "end": "fin de session",
-    "missing": "échantillons manquants",
-    "horizon": "horizon complet",
+    "command": i18n.text("new directive"),
+    "segment": i18n.text("end of segment"),
+    "break": i18n.text("cutoff"),
+    "end": i18n.text("end of session"),
+    "missing": i18n.text("missing samples"),
+    "horizon": i18n.text("complete horizon"),
 }
 REFUSALS = {
-    "nyquist": "Cadence insuffisante ou inconnue",
-    "missing": "Signal manquant",
-    "short": "Contexte trop court",
-    "clock": "Horloge irrégulière",
+    "nyquist": i18n.text("Lack of or unknown attendance"),
+    "missing": i18n.text("Missing signal"),
+    "short": i18n.text("Context too short"),
+    "clock": i18n.text("Irregular clock"),
 }
 
 
@@ -35,12 +37,12 @@ def status(e):
     if e.kind == "stop":
         r = e.response
         if not r:
-            return "Indisponible"
-        return ("Complète" if r.complete else "Partielle") + (
-            " · pic ≥ 10 ms" if r.inverse_held else ""
+            return i18n.text("Not available")
+        return (i18n.text("Complete") if r.complete else i18n.text("Partial")) + (
+            i18n.text(" · peak ≥ 10 ms") if r.inverse_held else ""
         )
     if e.bands:
-        return f"{sum(not b.reason for b in e.bands)}/3 axes"
+        return f"{sum(not b.reason for b in e.bands)}/3 {i18n.text('axes')}"
     return "—"
 
 
@@ -78,12 +80,21 @@ class ResponseDialog(QDialog):
     def __init__(self, parent, e, names):
         super().__init__(parent)
         self.resize(970, 695 if e.response else 350)
-        self.setWindowTitle("Réponse après arrêt" if e.response else "Variation de gaz")
+        self.setWindowTitle(
+            i18n.text("Response after cessation")
+            if e.response
+            else i18n.text("Change in throttle")
+        )
         layout = QVBoxLayout(self)
         title = label()
         title.setObjectName("eyebrow")
         title.setText(
-            f"{names[e.axis]} · t₀ {e.at_us / 1e6:.6f} s · trame {e.anchor} · passage {e.passage}"
+            i18n.text("{0} · t₀ {1} s · frame {2} · passage {3}").format(
+                f"{names[e.axis]}",
+                f"{e.at_us / 1000000.0:.6f}",
+                f"{e.anchor}",
+                f"{e.passage}",
+            )
         )
         layout.addWidget(title)
         self.summary = label()
@@ -94,10 +105,10 @@ class ResponseDialog(QDialog):
             self.throttle(layout, e, names)
         row = QHBoxLayout()
         row.addStretch()
-        self.open_button = QPushButton("Ouvrir dans Courbes")
+        self.open_button = QPushButton(i18n.text("Open in Curves"))
         self.open_button.clicked.connect(self.accept)
         row.addWidget(self.open_button)
-        close = QPushButton("Fermer")
+        close = QPushButton(i18n.text("Close"))
         close.clicked.connect(self.reject)
         row.addWidget(close)
         layout.addLayout(row)
@@ -110,32 +121,61 @@ class ResponseDialog(QDialog):
         stable = (
             number(r.settled_ms) + " ms"
             if r.settled_ms is not None
-            else ("non observée à 250 ms" if r.complete else "observation interrompue")
+            else (
+                i18n.text("not observed at 250 ms")
+                if r.complete
+                else i18n.text("missed observation")
+            )
         )
         inverse = f"{r.inverse_dps:.1f} °/s"
         if r.inverse_ms is not None:
-            inverse += (
-                f" à {r.inverse_ms:.1f} ms · consigne {r.target_at_peak:+.1f} °/s"
+            inverse += i18n.text(" at {0} ms · setpoint {1} °/s").format(
+                f"{r.inverse_ms:.1f}", f"{r.target_at_peak:+.1f}"
             )
-        verdict = "rebond candidat" if r.rebound else "critère de rebond non atteint"
+        verdict = (
+            i18n.text("candidate bounce")
+            if r.rebound
+            else i18n.text("bouncing criterion not met")
+        )
         if r.opposing_input and r.inverse_held:
-            verdict = "consigne déjà inversée · rebond non isolé"
+            verdict = i18n.text("already reversed · rebound not isolated")
         self.summary.setText(
-            f"{'Mesure complète' if r.complete else 'Mesure partielle'} · 0 à {r.duration_ms:.1f} ms · {reason} · erreur RMS {r.rms:.1f} °/s\n"
-            f"Rotation résiduelle {r.maximum_deg:.2f}° à {r.maximum_ms:.1f} ms · retour {r.return_deg:.2f}° · dépassement intégré {r.overshoot_deg:.2f}°\n"
-            f"Pic inverse {inverse} · stabilisation {stable} · " + verdict
+            (
+                i18n.text(
+                    "{0} · 0 to {1} ms · {2} · RMS error {3} °/s\nResidual rotation {4}° at {5} ms · return {6}° · integrated exceedance {7}°\nInverse peak {8} · stabilization {9} · "
+                ).format(
+                    f"{(i18n.text('Full measure') if r.complete else i18n.text('Partial measure'))}",
+                    f"{r.duration_ms:.1f}",
+                    f"{reason}",
+                    f"{r.rms:.1f}",
+                    f"{r.maximum_deg:.2f}",
+                    f"{r.maximum_ms:.1f}",
+                    f"{r.return_deg:.2f}",
+                    f"{r.overshoot_deg:.2f}",
+                    f"{inverse}",
+                    f"{stable}",
+                )
+            )
+            + verdict
         )
         tools = QHBoxLayout()
         key = label()
         key.setText(
-            "Consigne en turquoise · gyro en orange · fond bleu sur la mesure · temps relatif à t₀"
+            i18n.text(
+                "Turquoise setpoint · gyro in orange · blue background on measurement · time relative to t0"
+            )
         )
         tools.addWidget(key, 1)
         self.zoom = QComboBox()
-        self.zoom.addItems(["Contexte entier", "Mesure seule"])
+        self.zoom.addItems(
+            [
+                i18n.text("Whole context"),
+                i18n.text("Measure alone"),
+            ]
+        )
         tools.addWidget(self.zoom)
         self.motor = QComboBox()
-        self.motor.addItem("Tous les moteurs")
+        self.motor.addItem(i18n.text("All motors"))
         for motor in r.trace.motors:
             self.motor.addItem(motor, motor)
         tools.addWidget(self.motor)
@@ -147,30 +187,37 @@ class ResponseDialog(QDialog):
         self.draw()
         note = label()
         margin = (
-            f"Marge minimale {r.margin:.2f} %"
+            (i18n.text("Minimum margin {0} %").format(f"{r.margin:.2f}"))
             if r.margin is not None
-            else "Marge moteur inconnue"
+            else i18n.text("Unknown motor margin")
         )
         note.setText(
             margin
             + " · "
             + (
-                "bornes simultanées"
+                i18n.text("simultaneous limits")
                 if r.simultaneous
                 else f"{len(r.contacts)} contact(s) ≥ 10 ms"
             )
-            + " · la commande moteur ne mesure pas la poussée."
+            + i18n.text(" · Motor control does not measure thrust.")
         )
         layout.addWidget(note)
         self.grid = table(
-            ["Moteur", "Borne", "Début ms", "Fin ms", "Durée ms", "Marge %"]
+            [
+                i18n.text("Motor"),
+                i18n.text("Limit"),
+                i18n.text("Start ms"),
+                i18n.text("End ms"),
+                i18n.text("Duration ms"),
+                i18n.text("Margin%"),
+            ]
         )
         fill(
             self.grid,
             [
                 (
                     c.motor,
-                    "Basse" if c.side == "low" else "Haute",
+                    i18n.text("Low") if c.side == "low" else i18n.text("High"),
                     number(c.start_ms),
                     number(c.end_ms),
                     number(c.end_ms - c.start_ms),
@@ -220,21 +267,31 @@ class ResponseDialog(QDialog):
                 )
             )
         self.plot.display(
-            lines, ("Axe °/s", "Erreur °/s", "Intégrale °", "Moteurs %"), "ms", ""
+            lines,
+            (
+                i18n.text("Axis °/s"),
+                i18n.text("Error °/s"),
+                i18n.text("Total °"),
+                i18n.text("Motors%"),
+            ),
+            "ms",
+            "",
         )
 
     def throttle(self, layout, e, names):
         self.summary.setText(
-            f"Variation de {e.direction * e.amplitude:+.1f} points · puissance 20–90 Hz en (°/s)² · fenêtres de 250 ms de part et d’autre de t₀"
+            i18n.text(
+                "Change in {0} points · power 20–90 Hz in (°/s)² · windows of 250 ms on either side of t0"
+            ).format(f"{e.direction * e.amplitude:+.1f}")
         )
         self.grid = table(
             [
-                "Axe",
-                "Gyro avant",
-                "Gyro après",
-                "Consigne avant",
-                "Consigne après",
-                "Observation",
+                i18n.text("Axis"),
+                i18n.text("Gyro before"),
+                i18n.text("Gyro after"),
+                i18n.text("Setpoint before"),
+                i18n.text("Setpoint after"),
+                i18n.text("Observation"),
             ]
         )
         rows = []
@@ -248,13 +305,17 @@ class ResponseDialog(QDialog):
                     (
                         names[band.axis],
                         *(number(v, 2) for v in (*band.gyro, *band.target)),
-                        "Hausse gyro" if band.gyro[1] > band.gyro[0] else "Sans hausse",
+                        i18n.text("Gyro up")
+                        if band.gyro[1] > band.gyro[0]
+                        else i18n.text("No increase"),
                     )
                 )
         fill(self.grid, rows)
         layout.addWidget(self.grid, 1)
         note = label()
         note.setText(
-            "Une hausse peut accompagner une commande du pilote. Elle ne suffit pas à identifier du propwash."
+            i18n.text(
+                "An increase can accompany a pilot’s command. It is not enough to identify propwash."
+            )
         )
         layout.addWidget(note)

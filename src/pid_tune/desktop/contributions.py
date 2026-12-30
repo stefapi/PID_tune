@@ -12,20 +12,22 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
 )
 
+from pid_tune import i18n
+
 from ..analysis.contributions import Span
 from ..analysis.tracking import Tracking
 
 STATES = {
-    "zero": "Nul mesuré",
-    "active": "Actif",
-    "invalid": "Sans paire valide",
-    "absent": "Absent",
+    "zero": i18n.text("None measured"),
+    "active": i18n.text("Active"),
+    "invalid": i18n.text("Without valid pair"),
+    "absent": i18n.text("Absent"),
 }
 KINDS = {
-    "attack": "Attaques",
-    "stop": "Arrêts",
-    "drift": "Erreurs persistantes",
-    "coupling": "Couplage",
+    "attack": i18n.text("Onsets"),
+    "stop": i18n.text("Stops"),
+    "drift": i18n.text("Persistent errors"),
+    "coupling": i18n.text("Coupling"),
 }
 
 
@@ -40,7 +42,7 @@ class ContributionsDialog(QDialog):
         self.labels = labels
         self.target: tuple[int, int, int] | None = None
         self.spans: list[Span] = []
-        self.setWindowTitle("Contributions PID et couplage")
+        self.setWindowTitle(i18n.text("PID contributions and coupling"))
         self.resize(930, 640)
         layout = QVBoxLayout(self)
         self.axis = QComboBox()
@@ -61,10 +63,10 @@ class ContributionsDialog(QDialog):
         self.events = self.table()
         layout.addWidget(self.events, 1)
         buttons = QHBoxLayout()
-        self.open_button = QPushButton("Ouvrir la plage dans Courbes")
+        self.open_button = QPushButton(i18n.text("Open the range in Curves"))
         self.open_button.clicked.connect(self.jump)
         buttons.addWidget(self.open_button)
-        close = QPushButton("Fermer")
+        close = QPushButton(i18n.text("Close"))
         close.clicked.connect(self.reject)
         buttons.addWidget(close)
         layout.addLayout(buttons)
@@ -104,12 +106,20 @@ class ContributionsDialog(QDialog):
         self.note.clear()
         if d is None:
             self.summary.setText(
-                "Suivi indisponible sur cet axe. Voir le motif dans Suivi PID."
+                i18n.text(
+                    "Tracking not available on this axis. See the pattern in PID Tracking."
+                )
             )
             return
         self.fill(
             self.terms,
-            ["Terme", "Signal", "Durée (s)", "RMS brute", "Pic signé brut"],
+            [
+                i18n.text("Term"),
+                i18n.text("Signal"),
+                i18n.text("Duration (s)"),
+                i18n.text("Raw RMS"),
+                i18n.text("Raw signed peak"),
+            ],
             [
                 [
                     t.name,
@@ -122,23 +132,40 @@ class ContributionsDialog(QDialog):
             ],
         )
         ff = (
-            "inconnu"
+            i18n.text("unknown")
             if d.ff_weight is None
-            else ("0 (désactivé)" if d.ff_weight == 0 else str(d.ff_weight))
+            else (
+                i18n.text("0 (deactivated)") if d.ff_weight == 0 else str(d.ff_weight)
+            )
         )
         limit = (
-            "limite I inconnue"
+            i18n.text("limit I unknown")
             if not d.i_limit
-            else f"≥ 95 % de ±{d.i_limit} pendant {number(d.near_limit_us / 1000 if d.near_limit_us is not None else None)} ms"
+            else (
+                i18n.text("≥ 95% ±{0} during {1} ms").format(
+                    f"{d.i_limit}",
+                    f"{number(d.near_limit_us / 1000 if d.near_limit_us is not None else None)}",
+                )
+            )
         )
         opposition = number(None if d.opposition is None else 100 * d.opposition)
         self.summary.setText(
-            f"Poids F configuré · {ff}    |    I · {limit}\n"
-            f"D opposé à l’accélération · {opposition} % du temps où le gyro varie    |    Puissance D 100–400 Hz · {number(d.band_power)} unités² ({d.windows} fenêtres)\n"
-            "— mesure indisponible. Le filtrage peut décaler D. Ces associations ne démontrent aucun effet causal."
+            i18n.text(
+                "Weight F configured · {0}    |    I · {1}\nD vs. acceleration · {2} % of time with gyro movement    |    D power 100–400 Hz · {3} units² ({4} windows)\n— measure not available. Filtering can shift D. These associations show no causal effect."
+            ).format(
+                f"{ff}",
+                f"{limit}",
+                f"{opposition}",
+                f"{number(d.band_power)}",
+                f"{d.windows}",
+            )
         )
         kind = list(KINDS)[self.kind.currentIndex()]
-        headers = ["Début (s)", "Plage (ms)", "Trames incluses"]
+        headers = [
+            i18n.text("Start(s)"),
+            i18n.text("Range (ms)"),
+            i18n.text("Included frames"),
+        ]
         rows = []
 
         def add(span, *values):
@@ -154,22 +181,21 @@ class ContributionsDialog(QDialog):
 
         if kind == "coupling":
             headers += [
-                "Axe",
-                "Consigne RMS",
-                "Gyro principal",
-                "Gyro secondaire",
-                "Rapport (%)",
+                i18n.text("Axis"),
+                i18n.text("Setpoint RMS"),
+                i18n.text("Main Gyro"),
+                i18n.text("Secondary Gyro"),
+                i18n.text("Ratio (%)"),
             ]
-            note = (
-                "Consigne ≥ 100 °/s pendant 50 ms, autres axes ≤ 20 %. RMS en °/s. Rapport masqué sous 50 °/s de gyro principal. "
-                f"Commandes simultanées exclues · {d.simultaneous_us / 1e6:.3f} s."
-            )
+            note = i18n.text(
+                "Setpoint ≥ 100 °/s for 50 ms, other axes ≤ 20% RMS in °/s. Masked ratio under 50 °/s of main gyro. Simultaneous commands excluded · {0} s."
+            ).format(f"{d.simultaneous_us / 1000000.0:.3f}")
             if not d.isolation_available:
-                note = (
-                    "Les consignes et gyros qualifiés des trois axes sont nécessaires."
+                note = i18n.text(
+                    "The setpoint and qualified gyros of the three axes are necessary."
                 )
             elif not d.transverse:
-                note += " Aucun mouvement isolé exploitable."
+                note += i18n.text(" No isolated movement exploitable.")
             for t in d.transverse:
                 add(
                     t.span,
@@ -180,18 +206,29 @@ class ContributionsDialog(QDialog):
                 )
                 rows[-1].insert(3, self.labels[t.axis])
         else:
-            headers += ["Geste (ms)", "Δ consigne (°/s)", "Erreur moy. (°/s)"]
+            headers += [
+                i18n.text("Maneuver (ms)"),
+                i18n.text("Δ statement (°/s)"),
+                i18n.text("Mean error (°/s)"),
+            ]
             gestures = [g for g in d.gestures if g.kind == kind]
             if kind == "attack":
-                headers += ["Pic F brut"]
+                headers += [i18n.text("Raw F peak")]
                 active = sum(g.f_peak is not None and g.f_peak != 0 for g in gestures)
                 zero = sum(g.f_peak == 0 for g in gestures)
-                note = f"De ≤ 20 à ≥ 100 °/s en 60 ms maximum. F actif sur {active} attaques, nul sur {zero}, indisponible sur {len(gestures) - active - zero}."
+                note = i18n.text(
+                    "From ≤ 20 to ≥ 100 °/s in maximum 60 ms. {0} attacks, zero on {1}, unavailable on {2}."
+                ).format(f"{active}", f"{zero}", f"{len(gestures) - active - zero}")
                 for g in gestures:
                     add(g.span, g.transition_us / 1000, g.delta, g.error_mean, g.f_peak)
             elif kind == "stop":
-                headers += ["Pic D brut", "Rebond (°/s)"]
-                note = "De ≥ 100 à ≤ 20 °/s en 60 ms maximum. Pic D et erreur sur la transition. Rebond inverse maximal pendant les 50 ms au neutre qui suivent."
+                headers += [
+                    i18n.text("Raw D peak"),
+                    i18n.text("Rebound (°/s)"),
+                ]
+                note = i18n.text(
+                    "From ≥ 100 to ≤ 20 °/s in 60 ms maximum. D-pick and transition error. Maximum inverse rebound during the next 50 ms to neutral."
+                )
                 for g in gestures:
                     add(
                         g.span,
@@ -202,8 +239,13 @@ class ContributionsDialog(QDialog):
                         g.rebound,
                     )
             else:
-                headers += ["Δ I brut", "Écart I à +100 ms"]
-                note = "Erreur de même signe ≥ 5 °/s en valeur absolue pendant au moins 50 ms. Les deux écarts de I sont relatifs au début. La plage inclut les 100 ms de suivi si disponibles."
+                headers += [
+                    i18n.text("Raw ΔI"),
+                    i18n.text("Distance I to +100 ms"),
+                ]
+                note = i18n.text(
+                    "Error of the same sign ≥ 5 °/s in absolute value for at least 50 ms. The two deviations of I are relative to the beginning. The range includes the 100 ms tracking if available."
+                )
                 for g in gestures:
                     add(
                         g.span,
@@ -213,7 +255,7 @@ class ContributionsDialog(QDialog):
                         g.i_delta,
                         g.i_residual,
                     )
-        self.note.setText(f"{len(rows)} observations · {note}")
+        self.note.setText(f"{len(rows)} {i18n.text('observations')} · {note}")
         self.fill(self.events, headers, rows)
         self.open_button.setEnabled(bool(rows))
 

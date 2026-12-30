@@ -3,6 +3,8 @@
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QHeaderView, QVBoxLayout, QWidget
 
+from pid_tune import i18n
+
 from ..advisor.filters import STAGES, envelope
 from ..advisor.gains import KEYS
 from ..advisor.multivol import audit
@@ -13,17 +15,17 @@ from .stop_response import fill
 from .welcome import paragraph
 
 STATUS = {
-    "active": "Vol actif · hors essais",
-    "duplicate": "Fichier déjà utilisé",
-    "hardware": "Matériel différent ou inconnu",
-    "firmware": "Firmware, carte ou cadence",
-    "missing": "Valeur absente ou inactive",
-    "multiple": "Autres réglages modifiés",
-    "incomplete": "Configuration non comparable",
-    "dynamic": "Filtre non modélisable",
-    "outside": "Hors limites de simulation",
-    "isolated": "Un seul changement relevé",
-    "repeat": "Réglages enregistrés identiques",
+    "active": i18n.text("Active flight · not tested"),
+    "duplicate": i18n.text("File already used"),
+    "hardware": i18n.text("Different or unknown equipment"),
+    "firmware": i18n.text("Firmware, board or sample rate"),
+    "missing": i18n.text("Absence or inactive"),
+    "multiple": i18n.text("Other modified settings"),
+    "incomplete": i18n.text("Uncomparable configuration"),
+    "dynamic": i18n.text("Unsupported filter"),
+    "outside": i18n.text("Outside simulation limits"),
+    "isolated": i18n.text("Only one change noted"),
+    "repeat": i18n.text("Identical recorded settings"),
 }
 
 
@@ -45,7 +47,13 @@ class RangePanel(QWidget):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         self.grid = table(
-            ["Vol · Session", "Valeur", "Écart", "Gestes", "Comparaison au vol actif"]
+            [
+                i18n.text("Flight · Session"),
+                i18n.text("Value"),
+                i18n.text("Difference"),
+                i18n.text("Maneuvers"),
+                i18n.text("Comparison to active flight"),
+            ]
         )
         self.grid.setShowGrid(False)
         self.grid.horizontalHeader().setDefaultAlignment(
@@ -55,7 +63,9 @@ class RangePanel(QWidget):
             "QTableWidget {selection-background-color:#1b2c45;} QTableWidget::item {border-bottom:1px solid #273547; padding:6px;}"
         )
         self.grid.horizontalHeader().setMinimumSectionSize(96)
-        self.grid.setAccessibleName("Qualification multivol des valeurs enregistrées")
+        self.grid.setAccessibleName(
+            i18n.text("Multivolt qualification of recorded values")
+        )
         self.grid.verticalHeader().setDefaultSectionSize(42)
         for col in (1, 2, 3):
             self.grid.horizontalHeader().setSectionResizeMode(
@@ -102,10 +112,14 @@ class RangePanel(QWidget):
         if repeated:
             spread = [*repeated, paired[self.active].metrics[0]]
             notes.append(
-                f"Rebond médian à réglages constants · {number(min(spread))} à {number(max(spread))} % sur {len(spread)} fichiers."
+                i18n.text(
+                    "Median rebound with constant settings · {0} to {1} % on {2} files."
+                ).format(
+                    f"{number(min(spread))}", f"{number(max(spread))}", f"{len(spread)}"
+                )
             )
         else:
-            notes.append("Aucune répétition comparable à réglages constants.")
+            notes.append(i18n.text("No repetition comparable to constant settings."))
         if self.key in STAGES:
             stage = next(
                 (s for s in chain(self.view.session).stages if s.key == self.key), None
@@ -113,25 +127,33 @@ class RangePanel(QWidget):
             if stage and stage.modeled:
                 sim = envelope(stage)
                 notes.append(
-                    f"Simulation seule · {sim['lower']} à {sim['upper']} Hz. Une cible exige des essais validés sur les trois axes."
+                    i18n.text(
+                        "Simulation alone · {0} to {1} Hz. A target requires validated testing on all three axes."
+                    ).format(f"{sim['lower']}", f"{sim['upper']}")
                 )
             else:
                 notes.append(
-                    "Aucune simulation pour cette coupure dynamique, inactive ou inconnue."
+                    i18n.text(
+                        "Simulation unavailable for a dynamic, inactive or unknown cutoff."
+                    )
                 )
         notes.append(
-            "Chaque valeur exige au minimum deux paires A/B indépendantes, une pour la calibration et une pour la validation. Le vol actif est exclu de ces essais."
+            i18n.text(
+                "Each value requires at least two independent A/B pairs, one for calibration and one for validation. Active flight is excluded from these tests."
+            )
         )
         self.note.setText(" ".join(notes))
         row = self.view.rows[self.view.grid.currentRow()]
         target = (
-            "Aucune cible validée"
+            i18n.text("No targets validated")
             if row.target == "—"
-            else f"Cible validée · {row.target}"
+            else (i18n.text("Validated target · {0}").format(f"{row.target}"))
         )
         observed = (
             ", ".join(str(v) for v in sorted(candidates)) + unit
             if candidates
-            else "aucune"
+            else i18n.text("none")
         )
-        return f"{target}   ·   {self.parameter}\nValeurs testées sans autre changement enregistré · {observed}. Seuls les gestes communs sont retenus."
+        return i18n.text(
+            "{0}   ·   {1}\nValues tested with no other recorded change · {2}. Only common maneuvers are included."
+        ).format(f"{target}", f"{self.parameter}", f"{observed}")

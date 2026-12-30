@@ -18,16 +18,16 @@ def test_paired_medians_keep_the_same_support():
     assert r.count == 2
     assert r.metrics == ((4, 4), (None, None), (6, 5), (None, None))
     np.testing.assert_array_equal(r.curves[0], ab.GRID)
-    with pytest.raises(ValueError, match="Aucun arrêt"):
+    with pytest.raises(ValueError, match="No comparable stop"):
         ab.aggregate([])
 
 
 @pytest.mark.parametrize(
     ("keys", "uids", "confirmed", "message"),
     [
-        (("a", "a"), ("m", "m"), True, "distinctes"),
-        (("a", "b"), ("m", "n"), True, "Profils différents"),
-        (("a", "b"), (None, "m"), False, "Confirmez"),
+        (("a", "a"), ("m", "m"), True, "separate"),
+        (("a", "b"), ("m", "n"), True, "Different profiles"),
+        (("a", "b"), (None, "m"), False, "Confirm"),
     ],
 )
 def test_machine_guard_before_reading_traces(

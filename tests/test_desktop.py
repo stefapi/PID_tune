@@ -8,7 +8,7 @@ import pytest
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 widgets = pytest.importorskip("PySide6.QtWidgets")
-from PySide6.QtCore import QEventLoop, QTimer
+from PySide6.QtCore import QEventLoop, QLocale, QTimer
 
 from pid_tune.desktop.window import Window
 
@@ -16,6 +16,72 @@ from pid_tune.desktop.window import Window
 @pytest.fixture(scope="module")
 def app():
     return widgets.QApplication.instance() or widgets.QApplication([])
+
+
+def test_language_menu_persists_for_next_launch(app, tmp_path, monkeypatch):
+    from pid_tune.desktop.language import preferred
+
+    notices = []
+    monkeypatch.setattr(
+        widgets.QMessageBox, "information", lambda *args: notices.append(args[-1])
+    )
+    window = Window(tmp_path)
+    button = window.language
+    assert button.text() == "EN"
+    actions = {action.data(): action for action in button.menu().actions()}
+    assert {code: a.text() for code, a in actions.items()} == {
+        "fr": "Français",
+        "en": "English",
+        "de": "Deutsch",
+        "es": "Español",
+        "pt-BR": "Português (Brasil)",
+        "ru": "Русский",
+        "pl": "Polski",
+        "it": "Italiano",
+        "zh-CN": "简体中文",
+        "ja": "日本語",
+        "ko": "한국어",
+    }
+    for code, action in actions.items():
+        if code == "en":
+            continue
+        action.trigger()
+        assert preferred(tmp_path) == code
+        if code == "fr":
+            assert "prochain démarrage" in notices[-1]
+        if code in {"ja", "ko"}:
+            assert action.text() in notices[-1]
+        button.refresh()
+        assert [a.data() for a in button.menu().actions() if a.isChecked()] == [code]
+    actions["en"].trigger()
+    assert preferred(tmp_path) == "en"
+    window.close()
+
+
+@pytest.mark.parametrize(
+    ("locale", "code"),
+    [
+        ("fr_CA", "fr"),
+        ("en_US", "en"),
+        ("de_AT", "de"),
+        ("es_MX", "es"),
+        ("pt_BR", "pt-BR"),
+        ("pt_PT", "pt-BR"),
+        ("ru_RU", "ru"),
+        ("pl_PL", "pl"),
+        ("it_CH", "it"),
+        ("zh_CN", "zh-CN"),
+        ("zh_SG", "zh-CN"),
+        ("zh_TW", "zh-CN"),
+        ("ja_JP", "ja"),
+        ("ko_KR", "ko"),
+        ("nl_NL", "en"),
+    ],
+)
+def test_system_language(locale, code):
+    from pid_tune.desktop.language import system_language
+
+    assert system_language(QLocale(locale)) == code
 
 
 def wait_import(window, paths):
@@ -52,9 +118,9 @@ def test_desktop_session_selection_and_export(app, tmp_path, monkeypatch):
     } == SETTINGS.keys()
     assert not window.overview.grab().isNull()
     window.sessions.setCurrentRow(0)
-    assert not window.tabs.isVisible() and window.title.text() == "Erreur"
+    assert not window.tabs.isVisible() and window.title.text() == "Error"
     window.sessions.setCurrentRow(2)
-    assert window.title.text() == "Doublon"
+    assert window.title.text() == "Duplicate"
     report = tmp_path / "rapport.json"
     monkeypatch.setattr(
         widgets.QFileDialog, "getSaveFileName", lambda *args: (str(report), "")
@@ -74,7 +140,7 @@ def test_explorer_native_selection_and_session_change(app, tmp_path, monkeypatch
     paths = []
     for src, size in [
         (root / "data/blackbox/chirp/8.bbl", 15063),
-        (root / "good_tune.BBL", 10036),
+        (root / "data/blackbox/good_tune.bbl", 10036),
     ]:
         path = tmp_path / src.name
         with src.open("rb") as f:
@@ -159,7 +225,9 @@ def test_custom_view_survives_restart_with_missing_signal(app, tmp_path):
     window = Window(tmp_path)
     window.show()
     log = tmp_path / "legacy.bbl"
-    with (Path(__file__).resolve().parents[1] / "good_tune.BBL").open("rb") as f:
+    with (Path(__file__).resolve().parents[1] / "data/blackbox/good_tune.bbl").open(
+        "rb"
+    ) as f:
         log.write_bytes(f.read(10036) + b"E\xffEnd of log\x00")
     wait_import(window, [log])
     window.tabs.setCurrentWidget(window.explorer)
@@ -178,7 +246,7 @@ def test_model_lifecycle_styles_and_incomplete_log(app, tmp_path, monkeypatch):
     paths = []
     for src, size in [
         (root / "data/blackbox/chirp/8.bbl", 15063),
-        (root / "good_tune.BBL", 10036),
+        (root / "data/blackbox/good_tune.bbl", 10036),
     ]:
         path = tmp_path / src.name
         with src.open("rb") as f:
@@ -201,7 +269,7 @@ def test_model_lifecycle_styles_and_incomplete_log(app, tmp_path, monkeypatch):
     ex.change_model("save", "B")
     ex.change_model("rename", "réglage / a")
     assert ex.view.currentData() == "B"
-    ex.change_model("rename", "Courbes")
+    ex.change_model("rename", "Curves")
 
     def edit():
         d = app.activeModalWidget()
@@ -221,7 +289,7 @@ def test_model_lifecycle_styles_and_incomplete_log(app, tmp_path, monkeypatch):
     QTimer.singleShot(0, edit)
     ex.choose()
     assert ex.selection() == ["gyroADC[0]", "setpoint[0]"]
-    assert ex.views["Courbes"][1] == Track(
+    assert ex.views["Curves"][1] == Track(
         "setpoint[0]", "#112233", False, True, -10, 10
     )
     assert ex.views["Réglage / A"][0].low is None
@@ -231,11 +299,11 @@ def test_model_lifecycle_styles_and_incomplete_log(app, tmp_path, monkeypatch):
     window.sessions.setCurrentRow(1)
     assert "setpoint[0]" in ex.message.text()
     assert list(ex.plot.traces.channels) == ["gyroADC[0]"]
-    assert ex.plot.styles["gyroADC[0]"].color == ex.views["Courbes"][0].color
+    assert ex.plot.styles["gyroADC[0]"].color == ex.views["Curves"][0].color
     window.close()
     reopened = Explorer(cache)
     assert reopened.views == ex.views
-    reopened.view.setCurrentIndex(reopened.view.findData("Courbes"))
+    reopened.view.setCurrentIndex(reopened.view.findData("Curves"))
     reopened.change_model("delete")
     assert set(Explorer(cache).views) == {"", "Réglage / A"}
     reopened.close()
@@ -334,7 +402,7 @@ def test_segment_navigation_reference_and_restart(app, tmp_path):
     paths = []
     for src, size in [
         (root / "data/blackbox/chirp/8.bbl", 15063),
-        (root / "good_tune.BBL", 10036),
+        (root / "data/blackbox/good_tune.bbl", 10036),
     ]:
         path = tmp_path / src.name
         with src.open("rb") as f:
@@ -362,7 +430,7 @@ def test_segment_navigation_reference_and_restart(app, tmp_path):
         == (ex.strip.frame(30), ex.strip.frame(200) + 1)
     )
     ex.axis.setCurrentIndex(1)
-    ex.change_model("save", "Essai")
+    ex.change_model("save", "Trial")
     ex.plot.pins = [20, 32]
     ex.pin_range()
     assert "B − A" in ex.readout.toolTip()
@@ -372,7 +440,7 @@ def test_segment_navigation_reference_and_restart(app, tmp_path):
     ex.change_model("delete")
     ex.plot.reset()
     ex.restore(copied)
-    assert ex.view.currentText() == "Référence"
+    assert ex.view.currentText() == "Reference"
     assert ex.plot.pins == [20, 32]
     assert ex.strip.selection == (20, 33)
     window.sessions.setCurrentRow(1)
@@ -450,7 +518,7 @@ def two_flights(app, tmp_path):
     flights = []
     for src, size in [
         (root / "data/blackbox/chirp/8.bbl", 15063),
-        (root / "good_tune.BBL", 10036),
+        (root / "data/blackbox/good_tune.bbl", 10036),
     ]:
         path = tmp_path / src.name
         with src.open("rb") as f:
@@ -489,7 +557,7 @@ def test_csv_keeps_confirmed_flight_and_interval(
     output = tmp_path / "confirmed.csv"
 
     def confirm(parent, title, preview):
-        assert "20 trames natives" in preview and "5 colonnes" in preview
+        assert "20 native frames" in preview and "5 columns" in preview
         if stage == "confirm":
             wait_import(window, [flights[1]])
         return widgets.QMessageBox.StandardButton.Yes
@@ -512,7 +580,7 @@ def test_locked_csv_keeps_previous_file_and_allows_retry(
 ):
     window, flights = two_flights
     ex = window.explorer
-    output = tmp_path / "vol.csv"
+    output = tmp_path / "flight.csv"
     output.write_bytes(b"old")
     monkeypatch.setattr(
         widgets.QMessageBox,
@@ -533,7 +601,7 @@ def test_locked_csv_keeps_previous_file_and_allows_retry(
             # POSIX allows replacing an open file. Reproduce the Windows error.
             patch.setattr(Path, "replace", denied)
         run_csv(ex)
-    assert "Écriture impossible" in ex.message.text()
+    assert "Unable to write" in ex.message.text()
     assert flights[0].name in ex.message.text()
     assert output.read_bytes() == b"old" and set(tmp_path.iterdir()) == before
     assert ex.csv.isEnabled()
@@ -587,7 +655,7 @@ def test_stale_dialog_cannot_edit_new_flight(two_flights, monkeypatch, operation
     assert ex.session["file"] == flights[1].name
     assert ex.views == views
     assert ex.strip.selection == (0, 256)
-    assert "opération annulée" in ex.message.text()
+    assert "operation cancelled" in ex.message.text()
 
 
 def test_json_snapshot_and_failed_write(two_flights, tmp_path, monkeypatch):
@@ -629,7 +697,7 @@ def test_settings_error_preserves_models_and_retries_positions(
 
     window, flights = two_flights
     ex = window.explorer
-    ex.change_model("save", "Avant")
+    ex.change_model("save", "Before")
     original = ex.views.copy()
     key = ex.position_key()
     reference = ex.reference()
@@ -647,7 +715,7 @@ def test_settings_error_preserves_models_and_retries_positions(
     with monkeypatch.context() as failure:
         failure.setattr(QSettings, "status", lambda _: QSettings.Status.AccessError)
         ex.choose()
-        assert "impossible" in ex.message.text()
+        assert "Unable to write" in ex.message.text()
         ex.change_model("delete")
         assert ex.views == original
         wait_import(window, [flights[1]])
@@ -778,7 +846,7 @@ def test_tracking_peak_filters_and_session_change(two_flights):
     wait_import(window, [flights[1]])
     run_tracking(panel)
     assert all(r.metrics is None for r in panel.result.axes)
-    assert "Champ absent" in panel.table.item(0, 1).text()
+    assert "Field absent" in panel.table.item(0, 1).text()
 
 
 def test_tracking_ignores_outdated_worker(two_flights, monkeypatch):
@@ -827,7 +895,7 @@ def test_response_dialog_and_native_window(two_flights, monkeypatch):
     run_tracking(panel)
     initial = panel.result
     dialog = ResponseDialog(panel, initial)
-    assert "Durée insuffisante" in dialog.info.text()
+    assert "Insufficient duration" in dialog.info.text()
     assert dialog.table.item(0, 2).text() == "—"
     assert not dialog.open_button.isEnabled()
     dialog.close()
@@ -843,7 +911,7 @@ def test_response_dialog_and_native_window(two_flights, monkeypatch):
     axis = replace(initial.axes[0], response=response)
     dialog = ResponseDialog(panel, replace(initial, axes=(axis, *initial.axes[1:])))
     dialog.show()
-    assert "montée" in dialog.info.text()
+    assert "rise time" in dialog.info.text()
     assert dialog.windows.count() == 116
     assert dialog.bode.plot.lines
     for i in range(4):
@@ -851,7 +919,7 @@ def test_response_dialog_and_native_window(two_flights, monkeypatch):
         assert not dialog.grab().isNull()
     dialog.axis.setCurrentIndex(1)
     assert not dialog.open_button.isEnabled() and dialog.windows.count() == 0
-    assert "montée" not in dialog.info.text()
+    assert "rise time" not in dialog.info.text()
     assert not dialog.bode.plot.lines
     dialog.close()
 
@@ -865,9 +933,11 @@ def test_response_dialog_and_native_window(two_flights, monkeypatch):
         overlay.tabs.setCurrentIndex(tab)
         assert not overlay.grab().isNull()
         if tab == 1:
-            assert "complexe" in overlay.info.text()
+            assert "Complex" in overlay.info.text()
     overlay.mode.setCurrentIndex(0)
-    assert len(overlay.step.lines) == 1 and "Durée insuffisante" in overlay.info.text()
+    assert (
+        len(overlay.step.lines) == 1 and "Insufficient duration" in overlay.info.text()
+    )
     overlay.close()
 
     # Inject synthetic 64-sample windows to verify navigation on a short fixture.
@@ -921,7 +991,7 @@ def test_contributions_dialog_returns_to_native_frames(two_flights, monkeypatch)
     )
 
     def inspect(dialog):
-        assert dialog.terms.item(3, 1).text() == "Actif"
+        assert dialog.terms.item(3, 1).text() == "Active"
         assert dialog.events.item(0, 2).text() == "9–10"
         assert not dialog.grab().isNull()
         for i in (1, 2, 3):
@@ -964,7 +1034,7 @@ def test_comparison_pin_filters_navigation_and_session(two_flights, monkeypatch)
         dialog.mode.setCurrentIndex(2)
         assert not dialog.step.lines
         dialog.tabs.setCurrentIndex(2)
-        assert "Durée insuffisante" in dialog.info.text()
+        assert "Insufficient duration" in dialog.info.text()
         dialog.open_peak.click()
         return dialog.result()
 
@@ -994,7 +1064,7 @@ def test_advisor_evidence_navigation_and_missing_radio(two_flights, monkeypatch)
             dialog.family.setCurrentIndex(i)
             dialog.axis.setCurrentIndex(i % 3)
             assert not dialog.grab().isNull()
-        assert "Commande RC absente" in dialog.limits.text()
+        assert "RC command absent" in dialog.limits.text()
         assert not dialog.open_button.isEnabled()
         dialog.family.setCurrentIndex(0)
         dialog.axis.setCurrentIndex(1)
@@ -1031,7 +1101,7 @@ def test_noise_short_selection(two_flights):
     panel = window.noise
     window.tabs.setCurrentWidget(panel)
     run_noise(panel)
-    assert "Aucune fenêtre complète" in panel.summary.text()
+    assert "No full window" in panel.summary.text()
     assert not panel.jump.isEnabled() and panel.result is None
 
 
@@ -1055,7 +1125,7 @@ def check_noise_navigation(ex):
         assert not panel.grab().isNull()
     area = panel.map.area()
     QTest.mouseClick(panel.map, Qt.MouseButton.LeftButton, pos=area.center())
-    assert "pixel sélectionné" in panel.legend.text()
+    assert "selected pixel" in panel.legend.text()
     panel.high.setValue(2000)
     assert not panel.jump.isEnabled() and "Nyquist" in panel.readout.text()
     panel.high.setValue(120)
@@ -1114,7 +1184,7 @@ def check_noise_navigation(ex):
             assert not dialog.grab().isNull()
         dialog.zoom.setCurrentIndex(1)
         dialog.bin.setValue(10)
-        assert "Régression" in dialog.readout.text()
+        assert "Regression" in dialog.readout.text()
         dialog.overlay.click()
         assert not dialog.response.markers
         dialog.bin.setValue(0)
@@ -1144,12 +1214,12 @@ def test_regime_dialog_local_poles_and_empty_cells(app):
 
     n = spectra(np.arange(1000) * 1000, np.zeros(1000), 1000, [(0, 1000)])
     c = Conditions(np.zeros(7), {"eRPM[5]": np.arange(1, 8) * 9000.0}, None)
-    d = RegimeDialog(None, n, c, "Roulis", "°/s", None)
+    d = RegimeDialog(None, n, c, "Roll", "°/s", None)
     d.show()
     assert not d.grab().isNull()
     assert not d.mode.model().item(1).isEnabled()
     QTest.mouseClick(d.chart, Qt.MouseButton.LeftButton, pos=d.chart.area().center())
-    assert not d.open_button.isEnabled() and "aucune fenêtre" in d.cell.text()
+    assert not d.open_button.isEnabled() and "no window" in d.cell.text()
     d.mode.setCurrentIndex(2)
     assert d.grid.mode == "electrical"
     d.poles.setValue(12)
@@ -1173,7 +1243,7 @@ def test_filter_dialog_weak_signal_and_unknown_config(app):
     n = spectra(np.arange(len(x)) * 1000, x, 1000, [(0, len(x))])
     d = FilterDialog(None, n, compare(n, x, x), {"family": "unknown"}, 1, (0, 2000000))
     d.show()
-    assert not d.overlay.isEnabled() and "insuffisante" in d.readout.text()
+    assert not d.overlay.isEnabled() and "Insufficient" in d.readout.text()
     for tab in range(3):
         d.tabs.setCurrentIndex(tab)
         assert not d.grab().isNull()
@@ -1193,7 +1263,7 @@ def test_chain_without_spectrum(two_flights):
     dialog.table.setCurrentCell(8, 0)
     assert dialog.plot.lines and "4000 Hz" in dialog.sources.text()
     unknown = ChainDialog(panel, dict(panel.ex.session, firmware=None))
-    assert "Ordre inconnu" in unknown.title.text()
+    assert "Unknown order" in unknown.title.text()
     assert "gyro_lpf2" in unknown.findChild(widgets.QPlainTextEdit).toPlainText()
 
 
@@ -1214,7 +1284,7 @@ def test_trial_read_only(two_flights):
     dialog = TrialDialog(
         chain_view, session, chain_view.result.stages[-1], window.explorer
     )
-    assert "Théorie seule" in dialog.status.text() and not dialog.run_button.isEnabled()
+    assert "Theory alone" in dialog.status.text() and not dialog.run_button.isEnabled()
     dialog.cutoff.setValue(110)
     dialog.kind.setCurrentText("PT2")
     assert dialog.test.variant.cutoff == 110 and dialog.test.variant.kind == "PT2"
@@ -1272,7 +1342,7 @@ def test_trial_arrow_replay(app, tmp_path):
         "frames": len(time),
     }
     traces = Traces(tmp_path / s["arrow"], s, ["gyroADC[0]"])
-    ref = Selection(0, int(time[-1]) + 1, (), 0, "Filtrage", ("gyroADC[0]",)).encode(
+    ref = Selection(0, int(time[-1]) + 1, (), 0, "Filtering", ("gyroADC[0]",)).encode(
         traces
     )
     ex = SimpleNamespace(
@@ -1286,7 +1356,7 @@ def test_trial_arrow_replay(app, tmp_path):
     dialog.run_button.click()
     assert dialog.worker.wait(5000)
     app.processEvents()
-    assert "D avant gain" in dialog.status.text()
+    assert "D before gain" in dialog.status.text()
     assert dialog.worker is None
 
 
@@ -1303,7 +1373,7 @@ def test_partial_response_regions(two_flights):
     window.tabs.setCurrentWidget(panel)
     run_tracking(panel)
     initial = panel.result
-    assert "suivi 3/3" in panel.status.text() and "Wiener 0/3" in panel.status.text()
+    assert "tracking 3/3" in panel.status.text() and "Wiener 0/3" in panel.status.text()
     x = np.random.default_rng(91).standard_normal(32768)
     s = welch(np.arange(len(x)) * 500, x, x, np.ones(len(x) - 1, bool), 2000)
     reasons = s.reasons.copy()
@@ -1319,13 +1389,13 @@ def test_partial_response_regions(two_flights):
     )
     axis = replace(initial.axes[0], response=reconstruct(s))
     dialog = ResponseDialog(panel, replace(initial, axes=(axis, *initial.axes[1:])))
-    assert "Suivi mesuré" in dialog.direct.text()
+    assert "Measured tracking" in dialog.direct.text()
     assert (
-        "Welch partiel" in dialog.coverage.text()
+        "Partial Welch" in dialog.coverage.text()
         and "3.91 Hz" in dialog.coverage.text()
     )
     assert "Wiener" in dialog.info.text() and not dialog.step.lines
-    assert dialog.regions.count() == 4 and "Raie" in dialog.regions.itemText(2)
+    assert dialog.regions.count() == 4 and "Bin at" in dialog.regions.itemText(2)
     assert (
         dialog.table.item(2, 4).text() == "1.0000"
         and dialog.table.item(2, 2).text() == "—"
@@ -1452,7 +1522,7 @@ def check_event_navigation(ex, app):
     assert panel.rows and all(not q.response.complete for q in panel.rows)
     event = panel.rows[0]
     d = ResponseDialog(panel, event, NAMES)
-    assert "nouvelle consigne" in d.summary.text()
+    assert "new directive" in d.summary.text()
     d.zoom.setCurrentIndex(1)
     assert d.plot.lines[0].x[0] == 0
     assert d.plot.lines[0].x[-1] < event.response.duration_ms
@@ -1518,7 +1588,7 @@ def check_diagnostics(ex, app):
     panel.hidden.setChecked(True)
     panel.grid.selectRow(panel.rows.index(card))
     assert panel.note.text() == "À revoir"
-    assert panel.toggle.text() == "Réafficher"
+    assert panel.toggle.text() == "Replay"
     panel.toggle.click()
     panel.hidden.setChecked(False)
     assert card in panel.rows
@@ -1629,13 +1699,13 @@ def test_witness_sessions_and_anchor(tmp_path, app, monkeypatch):
         diagnostics.grid.selectRow(row)
         for index, proof in enumerate(card.proofs):
             diagnostics.proofs.setCurrentIndex(index)
-            if "plus proche" in diagnostics.witness_status.text():
+            if "closest match" in diagnostics.witness_status.text():
                 break
         else:
             continue
         break
     else:
-        pytest.fail("Aucun témoin local trouvé")
+        pytest.fail("No local reference found")
     before = diagnostics.witness_status.text()
 
     def inspect_proof(d):
@@ -1682,7 +1752,7 @@ def test_witness_sessions_and_anchor(tmp_path, app, monkeypatch):
                 i for i, c in enumerate(d.rows) if c.candidate.identity.anchor == 78559
             )
         )
-        assert "plafonné" in d.detail.text()
+        assert "Capped" in d.detail.text()
         from pid_tune.desktop.configuration import ConfigurationDialog
 
         def verify_settings(dialog):
@@ -1698,10 +1768,10 @@ def test_witness_sessions_and_anchor(tmp_path, app, monkeypatch):
             patch.setattr(ConfigurationDialog, "exec", verify_settings)
             d.show_settings()
         assert [c.candidate.identity.anchor for c in d.rows] == [540200, 78559, 437103]
-        assert d.explain.isEnabled() and "hors calcul" in d.detail.text()
+        assert d.explain.isEnabled() and "excluded" in d.detail.text()
         details = DistanceDialog(d, d.origin, d.ranking.visible[1])
         assert details.grid.rowCount() == 8
-        assert details.grid.item(7, 3).text() == "Hors calcul"
+        assert details.grid.item(7, 3).text() == "Excluded"
         assert len(details.plot.lines) == 2
         assert not details.grab().isNull()
         details.close()
@@ -1737,7 +1807,7 @@ def test_witness_sessions_and_anchor(tmp_path, app, monkeypatch):
         app.processEvents()
         assert dialog.pair is not None
         if dialog.pair.refusals:
-            assert "Conditions différentes" in dialog.info.text()
+            assert "Different conditions" in dialog.info.text()
             assert not any(m.delta is not None for m in dialog.pair.metrics)
         else:
             assert dialog.pair.a.response.duration_ms == 250
@@ -1790,7 +1860,7 @@ def check_advisor(ex, app):
     select("yaw")
     assert (
         not d.compare.isEnabled()
-        and "Aucune réponse comparable" in d.witnesses.currentText()
+        and "No comparable response" in d.witnesses.currentText()
     )
     c = select("roll")
     assert d.sources.count() == 8 and d.witnesses.count() == 3
@@ -1803,7 +1873,7 @@ def check_advisor(ex, app):
     d.toggle.click()
     assert d.report == before
     d.witnesses.setCurrentIndex(
-        next(i for i in range(3) if "Contre-exemple" in d.witnesses.itemText(i))
+        next(i for i in range(3) if "Counter-example" in d.witnesses.itemText(i))
     )
     a, b = d.pair()
     assert not d.grab().isNull()
@@ -1865,14 +1935,14 @@ def test_profile_library(tmp_path, app):
     p = profiles.save(tmp_path, editor.hardware, photo)
     panel.reload(p.uid)
     panel.show()
-    assert "compatibles" in panel.info.text() and panel.flight.uid is None
+    assert "Compatible" in panel.info.text() and panel.flight.uid is None
     panel.link.click()
-    assert panel.flight.uid == p.uid and "contradictoires" in panel.info.text()
+    assert panel.flight.uid == p.uid and "conflicting" in panel.info.text()
     panel.poles.setText("16")
     panel.apply.click()
     assert profiles.session_poles(tmp_path, s) == (16, "correction")
     panel.archive.click()
-    assert panel.archive.text() == "Restaurer" and not panel.link.isEnabled()
+    assert panel.archive.text() == "Restore" and not panel.link.isEnabled()
     panel.archive.click()
     panel.only.click()
     for box, q in zip(panel.filters, ("BF", "2025", "motor_poles=12"), strict=True):
@@ -1915,7 +1985,7 @@ def test_configuration_dialog(app, tmp_path, monkeypatch):
     panel = ProfilesDialog(None, tmp_path, a)
 
     def inspect(dialog):
-        assert "Drones distincts" in dialog.warning.text()
+        assert "Separate drones" in dialog.warning.text()
         dialog.search.setText("dynThrPID")
         assert dialog.grid.rowCount() == 1 and dialog.grid.item(0, 5).text() == "+20"
         assert "dynThrPID" in dialog.detail.text()
@@ -1925,7 +1995,7 @@ def test_configuration_dialog(app, tmp_path, monkeypatch):
         dialog.mode.setCurrentIndex(2)
         assert dialog.grid.rowCount() > 0
         dialog.a.setCurrentIndex(dialog.b.currentIndex())
-        assert not dialog.grid.rowCount() and "Même session" in dialog.warning.text()
+        assert not dialog.grid.rowCount() and "Same session" in dialog.warning.text()
         dialog.close()
 
     monkeypatch.setattr(ConfigurationDialog, "exec", inspect)
@@ -1989,7 +2059,7 @@ def test_multiflight_gestures_and_targeted_rpm(tmp_path, app, monkeypatch):
     b = source_stop(diag.pool)
     assert b.inputs.series is a.inputs.series
     assert b.inputs.motor_hz == pytest.approx(a.inputs.motor_hz * 12 / 14)
-    assert profiles.session_poles(tmp_path, w.entries[1]) == (12, "journal")
+    assert profiles.session_poles(tmp_path, w.entries[1]) == (12, "log")
 
     profiles_a, profiles_b = [
         profiles.save(tmp_path, profiles.Hardware("AOS")) for _ in range(2)
@@ -2064,7 +2134,7 @@ def test_dashboard_ignores_late_results(two_flights, app, monkeypatch):
         w.sessions.setCurrentRow(1)
         panel.receive(old, "tracking", object())
         assert not panel.results and "Session 2" in panel.status.text()
-        assert "attente" in panel.grid.item(0, 1).text()
+        assert "Waiting" in panel.grid.item(0, 1).text()
     finally:
         release.set()
     assert panel.worker.wait(5000)
@@ -2073,16 +2143,14 @@ def test_dashboard_ignores_late_results(two_flights, app, monkeypatch):
     assert panel.worker.wait(5000)
     app.processEvents()
     assert calls == [1, 2] and set(panel.results) == {"events", "advisor"}
-    assert panel.grid.item(2, 1).text() == "Aucun arrêt"
+    assert panel.grid.item(2, 1).text() == "No stop"
     panel.invalidate()
     panel.run.click()
-    assert not panel.pending and "annulée" in panel.status.text()
+    assert not panel.pending and "canceled" in panel.status.text()
     w.entries[0]["free_flight_ranges"] = []
     w.sessions.setCurrentRow(0)
-    assert not panel.run.isEnabled() and "Aucune plage" in panel.status.text()
-    assert not panel.results and not panel.grid.item(0, 1).text().startswith(
-        "En attente"
-    )
+    assert not panel.run.isEnabled() and "No free Acro range" in panel.status.text()
+    assert not panel.results and not panel.grid.item(0, 1).text().startswith("Pending")
 
 
 @pytest.mark.skipif(not os.getenv("PIDCORE_CORPUS"), reason="requires local logs")
@@ -2105,8 +2173,8 @@ def test_dashboard_proofs_and_return(tmp_path, app, monkeypatch):
     app.processEvents()
     assert list(d.results) == ["events", "diagnostics", "tracking", "advisor"]
     assert d.grid.item(5, 1).text() == "33 / 52 / 26"
-    assert d.grid.item(2, 1).text() == "8 · 3 rebonds"
-    assert "64 gestes" in d.info.text()
+    assert d.grid.item(2, 1).text() == "8 · 3 rebounds"
+    assert "64 maneuvers" in d.info.text()
     d.open(5, 1)
     assert w.raw_settings.item(w.raw_settings.currentRow(), 0).text() == "rollPID"
     QTest.keyClick(w, Qt.Key.Key_Left, Qt.KeyboardModifier.AltModifier)
@@ -2123,7 +2191,7 @@ def test_dashboard_proofs_and_return(tmp_path, app, monkeypatch):
     d.open(1, 1)
     spec = d.results["diagnostics"][0].spectra["roll"]
     assert w.noise.result is spec.windows and w.noise.high.value() == 90
-    assert "Acro libre" in w.noise.summary.text()
+    assert "Free Acro" in w.noise.summary.text()
     w.tabs.setCurrentWidget(w.summary)
     d.open(2, 1)
     events = w.events_panel
@@ -2132,7 +2200,7 @@ def test_dashboard_proofs_and_return(tmp_path, app, monkeypatch):
     events.grid.selectRow(0)
     QTest.keyClick(w, Qt.Key.Key_F3)
     assert events.grid.currentRow() == 1
-    assert "Événement · Roulis" in w.context.text()
+    assert "Event · Roll" in w.context.text()
     QTest.keyClick(w, Qt.Key.Key_F3, Qt.KeyboardModifier.ShiftModifier)
     assert events.grid.currentRow() == 0
     assert not w.steps[0].isEnabled()
@@ -2160,7 +2228,7 @@ def test_dashboard_proofs_and_return(tmp_path, app, monkeypatch):
     dialog.show()
     assert dialog.pages.currentWidget() is dialog.overview
     assert dialog.priorities.rowCount() == 22
-    assert "Aucune plage" in dialog.verdict.text()
+    assert "No qualified range" in dialog.verdict.text()
     assert not dialog.gains.verify.isEnabled()
     tuning = dialog.advanced
     dialog.pages.setCurrentWidget(tuning)
@@ -2184,8 +2252,8 @@ def test_dashboard_proofs_and_return(tmp_path, app, monkeypatch):
     assert dialog.primary == identity(seen[0]) == "notches.rpm/roll"
     dialog.toggle.click()
     dialog.follow("pid.stop/roll")
-    assert "Bloquée" in dialog.detail.toPlainText()
-    assert "Puissance D" in dialog.detail.toPlainText()
+    assert "Blocked" in dialog.detail.toPlainText()
+    assert "D power" in dialog.detail.toPlainText()
     assert dialog.blockers.isEnabled()
     dialog.dependencies.actions()[0].trigger()
     assert dialog.hidden.isChecked()
@@ -2274,7 +2342,7 @@ def test_navigation_history_and_restart(two_flights, app):
     ex.plot.pins = [6, 12]
     before = ex.reference()
     assert "Session 1" in w.context.text()
-    assert "Roulis" in w.context.text()
+    assert "Roll" in w.context.text()
     assert "µs" in ex.begin.toolTip()
     assert ex.begin.value() == pytest.approx(
         (ex.plot.start - ex.session["first_us"]) / 1e6
@@ -2316,7 +2384,7 @@ def test_empty_routes_and_cancel_feedback(tmp_path, app):
     w.load([tmp_path / "absent.bbl"])
     assert not w.routes[8].isEnabled()
     w.cancel()
-    assert not w.stop.isEnabled() and "Annulation" in w.status.text()
+    assert not w.stop.isEnabled() and "Cancellation" in w.status.text()
     assert w.worker.wait(5000)
     app.processEvents()
     assert w.worker is None and not w.preview.isVisible()
@@ -2369,7 +2437,9 @@ def test_offline_guide_examples_and_shortcut(app, tmp_path, monkeypatch):
     QTest.keyClick(w, Qt.Key.Key_F2)
     g = w.guide
     assert g.isVisible() and g.picker.count() == 4
-    for i, expected in enumerate(("8 arrêts", "800 Hz", "84 composantes", "109,50")):
+    for i, expected in enumerate(
+        ("8 complete roll stops", "800 Hz", "84 identical components", "109.50")
+    ):
         g.picker.setCurrentIndex(i)
         assert expected not in g.instructions.toPlainText()
         g.help_button.click()
@@ -2389,7 +2459,7 @@ def test_offline_guide_examples_and_shortcut(app, tmp_path, monkeypatch):
     )
     (tmp_path / guide.EXAMPLES[0]).touch()
     g.examples.click()
-    assert len(paths) == 2 and "conservé" in g.info.text()
+    assert len(paths) == 2 and "kept" in g.info.text()
     assert not (tmp_path / "pilot-tests").exists()
     w.close()
 
@@ -2432,7 +2502,7 @@ def test_pilot_timing_modal_and_no_proof(app, tmp_path, monkeypatch):
     w.open_guide()
     g.help_button.click()
     g.stop.click()
-    g.notes.setPlainText("Référence introuvable")
+    g.notes.setPlainText("Reference not found")
     g.save.click()
     (second,) = set(folder.glob("*.json")) - {first}
     missing = json.loads(second.read_text())
@@ -2454,7 +2524,7 @@ def test_pilot_retry_and_close(tmp_path, app):
     folder = tmp_path / "pilot-tests"
     folder.touch()
     g.save.click()
-    assert "Échec" in g.info.text() and g.notes.toPlainText() == "Observation"
+    assert "failure" in g.info.text() and g.notes.toPlainText() == "Observation"
     g.discard.click()
     assert not g.notes.toPlainText()
     g.begin.click()
@@ -2514,11 +2584,11 @@ def test_guided_navigation_and_expert_return(app, tmp_path, monkeypatch):
     app.processEvents()
     assert w.sidebar.compact
     w.sidebar.links[w.diagnostics].click()
-    assert w.heading.heading.text() == "Diagnostic"
-    assert w.sidebar.links[w.diagnostics].accessibleName() == "Diagnostic"
+    assert w.heading.heading.text() == "Diagnostics"
+    assert w.sidebar.links[w.diagnostics].accessibleName() == "Diagnostics"
     w.resize(1440, 940)
     app.processEvents()
-    assert w.sidebar.links[w.diagnostics].text() == "Diagnostic"
+    assert w.sidebar.links[w.diagnostics].text() == "Diagnostics"
     wait_import(w, [tmp_path / "missing.bbl", path])
     w.sidebar.flight_menu()
     actions = w.sidebar.flights.menu().actions()
@@ -2543,10 +2613,10 @@ def test_welcome_and_retry(app, tmp_path, monkeypatch):
     home.highlight(False)
     monkeypatch.setattr(welcome, "example_folder", lambda: tmp_path)
     home.example.click()
-    assert "introuvable" in home.headline.text()
+    assert "not found" in home.headline.text()
     assert w.worker is None and home.browse.isEnabled()
     wait_import(w, [tmp_path / "wrong.txt"])
-    assert w.retry.isVisible() and "BBL ou BFL" in w.subtitle.text()
+    assert w.retry.isVisible() and "BBL or BFL" in w.subtitle.text()
     path = tmp_path / "journal.bfl"
     with (Path(__file__).resolve().parents[1] / "data/blackbox/chirp/8.bbl").open(
         "rb"
@@ -2561,12 +2631,12 @@ def test_welcome_and_retry(app, tmp_path, monkeypatch):
     assert not w.retry.isEnabled() and not home.example.isEnabled()
     assert w.worker.wait(10000)
     app.processEvents()
-    assert "Import partiel" in w.status.text() and "2 sans données" in w.status.text()
+    assert "Partial import" in w.status.text() and "2 without data" in w.status.text()
     assert w.sessions.currentRow() == 0 and not w.retry.isVisible()
     assert w.dashboard.pending
     w.explorer.session["free_flight_ranges"] = []
     w.dashboard.invalidate()
-    assert "Acro libre" in w.heading.hint.text()
+    assert "Free Acro" in w.heading.hint.text()
     w.close()
 
 
@@ -2589,7 +2659,7 @@ def test_welcome_automatic_example_analysis(app, tmp_path, monkeypatch):
     assert w.explorer.session["file"] == EXAMPLES[0]
     assert list(w.dashboard.results) == ["events", "diagnostics", "tracking", "advisor"]
     w.sidebar.links[w.summary].click()
-    assert "Analyse terminée" in w.heading.hint.text()
+    assert "Analysis completed" in w.heading.hint.text()
     health = w.dashboard.health
     assert health.first == "notches.rpm/roll"
     assert w.guided_settings.current.text() == "26"
@@ -2602,18 +2672,18 @@ def test_welcome_automatic_example_analysis(app, tmp_path, monkeypatch):
     assert [r.target for r in pid[:3]] == ["32", "50", "—"]
     assert pid[0].tone == "warn" and pid[0].blockers
     assert (
-        "Confiance faible"
+        "Low confidence"
         in setting_plan(w.explorer.session, "roll", 0, pid[0], None).decision
     )
     stages = list(filters(w.explorer.session, suggestions, "roll"))
     assert [r.target for r in stages[:4]] == ["—", "760 Hz", "—", "115 Hz"]
     assert "dB" in stages[3].why and stages[3].exploratory
     assert w.guided_settings.check == health.first
-    assert w.guided_settings.target.text() == "Non déterminée"
-    assert "3 rebonds possibles sur 8" in health.entries[0].detail.text()
-    assert health.entries[0].tag.text() == "À revoir ensuite"
-    assert health.entries[2].tag.text() == "À examiner"
-    assert health.entries[4].tag.text() == "Partiel"
+    assert w.guided_settings.target.text() == "Not determined"
+    assert "3 possible rebounds out of 8" in health.entries[0].detail.text()
+    assert health.entries[0].tag.text() == "Check prerequisites"
+    assert health.entries[2].tag.text() == "To be considered"
+    assert health.entries[4].tag.text() == "Partial"
     from pid_tune.desktop.advisor import AdvisorDialog
 
     focus = []
@@ -2628,16 +2698,16 @@ def test_welcome_automatic_example_analysis(app, tmp_path, monkeypatch):
     health.action.click()
     guided = w.guided_advisor
     assert guided.isVisible() and guided.picker.currentData() == health.first
-    assert guided.total.text() == "27 sur 34" and guided.plot.lines
+    assert guided.total.text() == "27 out of 34" and guided.plot.lines
     guided.proofs.click()
     assert focus[-1][0] is w.dashboard.by_id[health.first]
     w.sidebar.links[w.summary].click()
     health.entries[0].click()
     assert guided.picker.currentData() == "pid.stop/roll"
     assert guided.stops.count() == 8 and len(guided.plot.lines) == 2
-    assert guided.total.text() == "3 sur 8"
+    assert guided.total.text() == "3 out of 8"
     assert guided.plot.peak is not None
-    assert "11,3 %" in guided.median.text() and guided.reading.isVisible()
+    assert "11.3 %" in guided.median.text() and guided.reading.isVisible()
     ms, speed, _ = guided.plot.peak
     series = guided.plot.lines[0]
     assert series.rows[0][series.x.searchsorted(ms)] == pytest.approx(speed)
@@ -2651,15 +2721,15 @@ def test_welcome_automatic_example_analysis(app, tmp_path, monkeypatch):
     assert w.html_action.isEnabled()
     w.html_action.trigger()
     report = target.read_text(encoding="utf-8")
-    assert "11,3 %" in report and "3 sur 8" in report
+    assert "11.3 %" in report and "3 out of 8" in report
     assert "data:image/png;base64," in report
-    assert "Aucune comparaison terminée" in report
+    assert "No completed comparison" in report
     assert guided.plot.zoom.isChecked() and series.x[guided.plot.first] == 0
-    assert guided.value.text() == "Actuel · 33"
-    assert guided.goal.text() == "Confiance faible · 32 (-1) · non validé"
+    assert guided.value.text() == "Current · 33"
+    assert guided.goal.text() == "Low confidence · 32 (-1) · unvalidated"
     assert guided.parent_check.isVisible()
     guided.stops.setCurrentIndex(guided.strip.hits.index(False))
-    assert "ne présente pas" in guided.explanation.text()
+    assert "does not meet" in guided.explanation.text()
     assert guided.plot.peak is None and not guided.plot.zoom.isChecked()
     passage = guided.stops.currentData()
     guided.proofs.click()
@@ -2671,7 +2741,7 @@ def test_welcome_automatic_example_analysis(app, tmp_path, monkeypatch):
     assert guided.stops.currentData() == passage
     w.heading.next.click()
     assert w.raw_settings.item(w.raw_settings.currentRow(), 0).text() == "rollPID"
-    assert w.guided_settings.title.text() == "P · Réactivité"
+    assert w.guided_settings.title.text() == "P · Responsiveness"
     w.guided_settings.diagnostic.click()
     assert guided.picker.currentData() == "pid.stop/roll"
     guided.parent_check.click()
@@ -2718,7 +2788,7 @@ def test_guided_health_layout_and_recovery(app, tmp_path):
     health = panel.health
     assert health.isVisible() and not panel.grid.isVisible()
     health.action.click()
-    assert "Relancer" in health.action.text()
+    assert "Rerun" in health.action.text()
     assert not panel.pending
     assert all(row.target is None for row in health.rows)
     for width, height in [(1440, 940), (960, 640)]:
@@ -2735,7 +2805,7 @@ def test_guided_health_layout_and_recovery(app, tmp_path):
     assert health.isVisible() and not w.overview.isVisible()
     w.explorer.session["free_flight_ranges"] = []
     panel.invalidate()
-    assert "autre vol" in health.action.text()
+    assert "another flight" in health.action.text()
     assert not health.first and all(row.tone == "neutral" for row in health.rows)
     health.steps[2].click()
     assert w.tabs.currentWidget() is w.settings
@@ -2753,16 +2823,16 @@ def test_guided_targets_require_current_matching_qualified_gain(app):
         "proposal": {"first_trial": 34, "lower": 34, "upper": 35},
     }
     plan = {"gains": {"rows": [row]}}
-    assert "34 à 35" in target(plan, parameter, "confirm")
+    assert "34 to 35" in target(plan, parameter, "confirm")
     for status in ("blocked", "insufficient", "clear", "optional"):
-        assert target(plan, parameter, status) == "Aucune cible validée"
-    assert target(plan, dict(parameter, value=31), "confirm") == "Aucune cible validée"
+        assert target(plan, parameter, status) == "No targets validated"
+    assert target(plan, dict(parameter, value=31), "confirm") == "No targets validated"
     assert (
         target(plan, dict(parameter, state="invalid"), "confirm")
-        == "Aucune cible validée"
+        == "No targets validated"
     )
     row["reason"] = "no_calibration"
-    assert target(plan, parameter, "confirm") == "Aucune cible validée"
+    assert target(plan, parameter, "confirm") == "No targets validated"
 
 
 def test_settings_targets_are_bound_to_plan_axis_and_value(app):
@@ -2793,7 +2863,7 @@ def test_settings_targets_are_bound_to_plan_axis_and_value(app):
         plan = {"gains": {"rows": [dict(row, **changes)]}}
         return list(gains(session, plan, axis))[2]
 
-    assert damping().target == "27 à 28"
+    assert damping().target == "27 to 28"
     assert "(+1)" in damping().why
     assert damping("pitch").current == "—"
     assert damping("pitch").target == "—"
@@ -2825,12 +2895,11 @@ def test_settings_navigation_and_session_reset(two_flights, app, monkeypatch):
             for i, row in enumerate(g.rows):
                 g.grid.setCurrentCell(i, 0)
                 assert g.current.text() == row.current
-                assert g.target.text() == "Non déterminée"
+                assert g.target.text() == "Not determined"
                 assert g.role.text() and g.tip.text()
-                assert (
-                    g.grid.cellWidget(i, 3).layout().itemAt(0).widget().text()
-                    == row.decision
-                )
+                layout = g.grid.cellWidget(i, 3).layout()
+                assert layout.itemAt(0).widget().text() == row.decision
+                assert g.grid.item(i, 3).sizeHint().width() >= layout.sizeHint().width()
     g.focus("filters.attenuation/pitch")
     assert g.axis.currentData() == "pitch" and g.title.text() == "Gyro LPF 2"
     g.refresh()
@@ -2846,14 +2915,14 @@ def test_settings_navigation_and_session_reset(two_flights, app, monkeypatch):
 
     monkeypatch.setattr(FlightPlan, "exec", use_active)
     w.heading.next.click()
-    assert "Tangage" in plans[0].source and "Gyro LPF 2" in plans[0].source
-    assert "régimes moteur" in plans[0].during
-    assert "Conservez" in plans[0].decision
+    assert "Pitch" in plans[0].source and "Gyro LPF 2" in plans[0].source
+    assert "motor speeds" in plans[0].during
+    assert "Keep" in plans[0].decision
     assert w.before_after.tracked == (1, "gyro_lpf2")
     assert "Gyro LPF 2" in w.before_after.summaries[0].text()
     assert w.tabs.currentWidget() is w.before_after
     wait_import(w, [flights[1]])
-    assert g.axis.currentData() == "roll" and g.title.text() == "D · Amortissement"
+    assert g.axis.currentData() == "roll" and g.title.text() == "D · Damping"
     assert g.session is w.explorer.session and g.origin is None
     w.set_guided(False)
     assert w.settings.currentWidget() is w.raw_settings
@@ -2890,7 +2959,7 @@ def test_guided_comparison_rejects_late_results(two_flights, app, monkeypatch):
     assert p.tiles[0].delta.text() == "—"
     assert p.tiles[1].value.text() == "—"
     assert p.tiles[2].delta.text() == "-50 %"
-    assert "bruit" in p.warning.text()
+    assert "noise" in p.warning.text()
     monkeypatch.setattr(before_after.ConfigurationDialog, "exec", lambda self: 0)
     p.details()
     w.heading.next.click()
@@ -2902,7 +2971,7 @@ def test_guided_comparison_rejects_late_results(two_flights, app, monkeypatch):
 
     def open_form(dialog):
         assert p.flights[1]["file"] in dialog.plan.source
-        assert "tangage" in dialog.plan.during
+        assert "pitch" in dialog.plan.during
         dialog.checks.click()
         return dialog.result()
 
@@ -2935,14 +3004,14 @@ def test_guided_comparison_real_stops(tmp_path, app):
     from pid_tune.desktop.pilot_report import comparison
 
     section = comparison(w, w.explorer.session)
-    assert "4 arrêts comparables" in section and "0,45 %" in section
+    assert "4 comparable stops" in section and "0.45 %" in section
     assert "data:image/png;base64," in section
     unrelated = {"sha256": "other", "offset": 0}
-    assert "Aucune comparaison" in comparison(w, unrelated)
+    assert "No completed comparison" in comparison(w, unrelated)
     cards = [tile.value.text() for tile in p.tiles]
     for i, pair in enumerate(p.result.pairs, 1):
         p.pair.setCurrentIndex(i)
-        assert "cette paire" in p.note.text()
+        assert "this pair" in p.note.text()
         for line, sample in zip(p.plot.lines, pair, strict=True):
             assert line.rows[0] is sample.curve
             assert sample.relative_s > 0
@@ -2953,7 +3022,7 @@ def test_guided_comparison_real_stops(tmp_path, app):
     p.run.click()
     assert p.worker.wait(30000)
     app.processEvents()
-    assert not p.result and "Aucun arrêt comparable" in p.note.text()
+    assert not p.result and "No comparable stop" in p.note.text()
     assert not p.plot.lines and not p.pair.count()
     from pid_tune.analysis.witnesses import source
     from pid_tune.desktop.setting_history import SettingHistory
@@ -2980,7 +3049,7 @@ def test_guided_comparison_real_stops(tmp_path, app):
     roll, yaw = coverage(w.cache, w.entries, ("roll", "yaw"), 5)
     from pid_tune.analysis.release import release
 
-    assert roll.count == 4 and "4 gestes appariés sur 5" in roll.issue
+    assert roll.count == 4 and "4 matched maneuvers out of 5" in roll.issue
     for side in (0, 1):
         timings = [
             release(d.stop) for d in roll.details if d.side == side and not d.reasons
@@ -3004,23 +3073,23 @@ def test_guided_comparison_real_stops(tmp_path, app):
             for d in chosen
         )
     assert all(d.reasons for d in yaw.details)
-    assert yaw.count == 0 and "Aucun arrêt comparable" in yaw.issue
+    assert yaw.count == 0 and "No comparable stop" in yaw.issue
     assert "Ctrl+O" in assistant.message.text()
     from pid_tune.desktop.repeatability import Balance
 
     balance = Balance(assistant)
     assert not balance.choice.isEnabled()
-    assert "incomplet" in balance.verdict.text()
-    assert "deux vols" in balance.next_step.text()
+    assert "Incomplete" in balance.verdict.text()
+    assert "two flights" in balance.next_step.text()
     assert w.entries[0]["file"] in balance.plan.source
-    assert "12 fichiers" in balance.plan.before
+    assert "12 files" in balance.plan.before
     balance.tabs.setCurrentIndex(2)
     assert not balance.finder.use.isEnabled()
     assert balance.finder.grid.rowCount() == 2
-    assert "Il manque" in balance.finder.message.text()
-    assert "Répétition A/A" in balance.plan.decision
+    assert "Missing" in balance.finder.message.text()
+    assert "Repetition A/A" in balance.plan.decision
     balance.tabs.setCurrentIndex(1)
-    assert "Complétez" in balance.sensitivity.summary.text()
+    assert "Complete" in balance.sensitivity.summary.text()
     assert balance.sensitivity.grid.rowCount() == 0
     balance.close()
     assistant.close()
@@ -3031,12 +3100,12 @@ def test_guided_comparison_real_stops(tmp_path, app):
     assert dialog.mode.isEnabled() and dialog.grid.rowCount() == 2
     assert dialog.advice.selection() is None
     dialog.mode.setCurrentIndex(1)
-    assert "4 gestes communs" in dialog.advice.selection()[0].summary
+    assert "4 common maneuvers" in dialog.advice.selection()[0].summary
     assert [dialog.grid.item(i, 2).text() for i in range(2)] == ["4", "4"]
-    assert [dialog.grid.item(i, 3).text() for i in range(2)] == ["0,59 %", "0,45 %"]
+    assert [dialog.grid.item(i, 3).text() for i in range(2)] == ["0.59 %", "0.45 %"]
     dialog.mode.setCurrentIndex(2)
     assert dialog.ranges.grid.rowCount() == 2
-    assert "Aucune cible validée" in dialog.message.text()
+    assert "No targets validated" in dialog.message.text()
     assert dialog.ranges.steps[dialog.active].status == "active"
     dialog.mode.setCurrentIndex(0)
     assert dialog.ranges.isHidden() and not dialog.grid.isHidden()
@@ -3077,7 +3146,7 @@ def test_guided_comparison_real_stops(tmp_path, app):
     wash.advice.picker.setCurrentIndex(1)
     evidence, setting = wash.advice.selection()
     assert setting == (1, "dterm_lpf1") and evidence.axis == "pitch"
-    assert "210,83 s" in evidence.summary
+    assert "210.83 s" in evidence.summary
     wash.direction.setCurrentIndex(2)
     assert wash.rows and all(r.change < 0 for r in wash.rows)
     wash.close()
@@ -3091,7 +3160,7 @@ def test_guided_comparison_real_stops(tmp_path, app):
         evidence.summary in view.banner.text()
         and evidence.summary in view.current_plan().text()
     )
-    assert view.target.text() == "Non déterminée"
+    assert view.target.text() == "Not determined"
     view.axis.setCurrentIndex(0)
     assert evidence.summary not in view.banner.text() and not view.context
     w.close()
@@ -3110,7 +3179,7 @@ def test_guided_header_and_help(two_flights, app, monkeypatch):
     choices[1].trigger()
     assert w.sessions.currentRow() == 1
     assert files[1].name in header.filename
-    assert "non confirmé" in header.picker.toolTip()
+    assert "not confirmed" in header.picker.toolTip()
     assert w.export_action.isEnabled() and not w.save.isVisible()
     seen = []
 
@@ -3128,7 +3197,7 @@ def test_guided_header_and_help(two_flights, app, monkeypatch):
     w.help_button.click()
     assert w.tabs.currentWidget() is w.before_after
     assert w.before_after.axis.currentIndex() == 1
-    assert seen == ["Vue générale", "Diagnostic", "Réglages"]
+    assert seen == ["Overview", "Diagnostics", "Settings"]
     w.sidebar.expert.click()
     assert (
         not header.isVisible() and not w.help_button.isVisible() and w.save.isVisible()
@@ -3146,7 +3215,7 @@ def test_reference_persistence_and_profile_isolation(two_flights, app, monkeypat
         profiles.associate(w.cache, f, profile)
     w.dashboard.profile()
     w.refresh_shell()
-    assert w.flight_header.label == "Test & vol 3,5″"
+    assert w.flight_header.label == "Test & vol 3.5″"
     p = w.before_after
     p.bind()
     p.a.setCurrentIndex(0)
@@ -3197,7 +3266,7 @@ def test_guided_stop_readout_and_zoom(app):
     QTest.keyClick(plot, Qt.Key.Key_Left)
     assert plot.cursor_index == 2
     left, width = plot.x_geometry()
-    QTest.mouseMove(plot, QPoint(left + width - 1, 70))
+    QTest.mouseMove(plot.windowHandle(), QPoint(left + width - 1, 70))
     assert "150 ms" in plot.readout()
     assert not plot.grab().isNull()
     QTest.keyClick(plot, Qt.Key.Key_Escape)
@@ -3214,21 +3283,19 @@ def test_next_flight_plan_preserves_advisor_decisions(app, tmp_path, monkeypatch
     from pid_tune.desktop.setting_rows import Row
 
     session = {"file": "example.bbl", "index": 2}
-    row = Row(
-        "D", "D", "26", "", "Contrôle prioritaire.", "Comparer les arrêts.", "Bloqué"
-    )
+    row = Row("D", "D", "26", "", "Priority check.", "Compare stops.", "Blocked")
     plan = setting_plan(session, "roll", 0, row, "notches.rpm/roll")
     assert plan.rule == "notches.rpm"
-    assert "Conservez" in plan.decision
-    assert "26" in plan.source and "Roulis" in plan.source
-    assert "Aucune cible" in plan.before
+    assert "Keep" in plan.decision
+    assert "26" in plan.source and "Roll" in plan.source
+    assert "No numeric target" in plan.before
     trial = replace(
-        row, decision="À tester", target="27 à 28", why="Premier essai à 27 (+1)."
+        row, decision="To be tested", target="27 to 28", why="First trial at 27 (+1)."
     )
     plan = setting_plan(session, "roll", 0, trial, None)
-    assert plan.rule == "gain.D" and "27 à 28" in plan.decision
-    assert "Premier essai à 27" in plan.before
-    assert "Conservez" not in plan.text()
+    assert plan.rule == "gain.D" and "27 to 28" in plan.decision
+    assert "First trial at 27" in plan.before
+    assert "Keep" not in plan.text()
     host = Window(tmp_path)
     dialog = FlightPlan(host, plan)
     clipboard = []
@@ -3279,9 +3346,9 @@ def test_flight_plan_from_comparison_reports_tradeoff(app):
     plan = comparison_plan(
         {"file": "A.bbl", "index": 1}, "pitch", r, {"file": "B.bbl", "index": 3}, 2
     )
-    assert "4 paires" in plan.before and "Plusieurs réglages" in plan.before
-    assert "B.bbl" in plan.source and "tangage" in plan.during
-    assert "hausse du bruit" in plan.after
+    assert "4 pairs" in plan.before and "Several settings" in plan.before
+    assert "B.bbl" in plan.source and "pitch" in plan.during
+    assert "D-term noise increase" in plan.after
 
 
 def test_html_report_is_local_and_session_bound(app, tmp_path, monkeypatch):
@@ -3305,12 +3372,14 @@ def test_html_report_is_local_and_session_bound(app, tmp_path, monkeypatch):
     assert w.html_action.isEnabled()
     w.explorer.session["craft"] = '<script>alert("test")</script>'
     report = render(w)
+    assert '<html lang="en">' in report
+    assert "01 · Overview" in report and "04 · Comparison" in report
     assert "&lt;script&gt;" in report and "<script" not in report
     assert "vol été &amp; essai.bbl" in report and str(tmp_path) not in report
     assert "default-src 'none'" in report
     for anchor in ("vue", "diagnostic", "reglages", "comparaison"):
         assert f'id="{anchor}"' in report
-    assert "Aucun contrôle visible" in report and "Prochain vol" in report
+    assert "No visible checks" in report and "Next flight" in report
     original = flight.read_bytes()
     with pytest.raises(ValueError):
         write_html(flight, report)
@@ -3411,24 +3480,24 @@ def test_context_advice_routes_and_resets(two_flights, monkeypatch):
     dialog = Propwash(w.guided_advisor, w.cache, s, "roll")
     bar = dialog.advice
     episode = SimpleNamespace(status="pilot", seconds=5.5, gyro=(1, 42))
-    assert throttle_evidence("pitch", episode, "Commande simultanée") is None
+    assert throttle_evidence("pitch", episode, "Simultaneous command") is None
     episode.status = "persistent"
-    bar.update_evidence(throttle_evidence("pitch", episode, "Oscillation prolongée"))
+    bar.update_evidence(throttle_evidence("pitch", episode, "Prolonged oscillation"))
     assert bar.selection()[1] == (1, "rpm")
     episode.status = "transient"
-    bar.update_evidence(throttle_evidence("pitch", episode, "Oscillation transitoire"))
+    bar.update_evidence(throttle_evidence("pitch", episode, "Transitional oscillation"))
     bar.picker.setCurrentIndex(2)
     assert bar.selection()[1] == (2, "gravity")
     monkeypatch.setattr(Propwash, "run_analysis", lambda self: bar.selection())
     w.guided_advisor.propwash.click()
     assert w.tabs.currentWidget() is w.settings and v.axis.currentData() == "pitch"
     assert v.rows[v.grid.currentRow()].key == "gravity"
-    assert "5,5 s" in v.banner.text() and "5,5 s" in settings(w, s)
-    assert "Conservez" in v.current_plan().decision
+    assert "5.5 s" in v.banner.text() and "5.5 s" in settings(w, s)
+    assert "Keep" in v.current_plan().decision
     v.grid.setCurrentCell(0, 0)
-    assert not v.context and "5,5 s" not in v.banner.text()
+    assert not v.context and "5.5 s" not in v.banner.text()
     v.from_evidence(*bar.selection())
     w.sessions.setCurrentRow(1)
     assert bar.selection() is None
-    assert not v.context and "5,5 s" not in v.current_plan().text()
+    assert not v.context and "5.5 s" not in v.current_plan().text()
     dialog.close()

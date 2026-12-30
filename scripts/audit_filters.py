@@ -22,7 +22,7 @@ def audit(cache):
                 result = advisor.analyze_session(cache, session)
                 json.dumps(result, allow_nan=False)
                 if result["excluded_events"]:
-                    raise ValueError("Cache avec exclusions personnelles")
+                    raise ValueError("Cache contains personal exclusions")
                 f = result["plan"]["filters"]
                 prefix = [path.name, session["index"]]
                 if f["reason"]:

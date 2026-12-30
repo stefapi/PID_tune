@@ -18,6 +18,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from pid_tune import i18n
+
 from ..advisor.personal import parameter_key
 from .flight_plan import setting_plan, show_plan
 from .health import badge, card
@@ -26,7 +28,11 @@ from .navigation import caption
 from .setting_rows import GAINS, ROUTES, advanced, filters, gains
 from .welcome import paragraph
 
-AXES = {"roll": "Roulis (Roll)", "pitch": "Tangage (Pitch)", "yaw": "Lacet (Yaw)"}
+AXES = {
+    "roll": i18n.text("Roll", context="guided_settings"),
+    "pitch": i18n.text("Pitch", context="guided_settings"),
+    "yaw": i18n.text("Yaw", context="guided_settings"),
+}
 
 
 class GuidedSettings(QScrollArea):
@@ -55,7 +61,12 @@ class GuidedSettings(QScrollArea):
         left = card(self.columns, "", 3)
         left.itemAt(0).widget().hide()
         self.groups = QTabBar()
-        for title in ("PID et Feedforward", "Filtres et RPM", "Gaz et moteurs"):
+        self.groups.setStyleSheet("QTabBar::tab { padding: 12px 7px; }")
+        for title in (
+            i18n.text("PID and Feedforward"),
+            i18n.text("Filters and RPM"),
+            i18n.text("Throttle and motors"),
+        ):
             self.groups.addTab(title)
         left.addWidget(self.groups)
         line = QHBoxLayout()
@@ -67,7 +78,14 @@ class GuidedSettings(QScrollArea):
         self.source = caption("", "muted")
         line.addWidget(self.source)
         left.addLayout(line)
-        self.grid = table(["Réglage", "Actuel", "Cible", "Décision"])
+        self.grid = table(
+            [
+                i18n.text("Setting"),
+                i18n.text("Current"),
+                i18n.text("Target"),
+                i18n.text("Decision"),
+            ]
+        )
         self.grid.setShowGrid(False)
         self.grid.setMinimumHeight(300)
         self.grid.verticalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
@@ -75,7 +93,7 @@ class GuidedSettings(QScrollArea):
         self.grid.setStyleSheet(
             "QTableWidget {background:#131c29; border:0; selection-background-color:#1b2c45;} QTableWidget::item {border-bottom:1px solid #273547; padding:4px;}"
         )
-        for i in (1, 2):
+        for i in (1, 2, 3):
             self.grid.horizontalHeader().setSectionResizeMode(
                 i, QHeaderView.ResizeMode.ResizeToContents
             )
@@ -85,7 +103,9 @@ class GuidedSettings(QScrollArea):
         )
         left.addWidget(self.grid, 1)
         note = caption(
-            "Un tiret indique une valeur inconnue ou aucune proposition.\nSélectionnez une ligne pour comprendre son rôle.",
+            i18n.text(
+                "A dash indicates an unknown value or no proposal.\nSelect a row to learn about its role."
+            ),
             "muted",
         )
         note.setWordWrap(True)
@@ -109,8 +129,8 @@ class GuidedSettings(QScrollArea):
         self.current = caption("", "cardTitle")
         self.target = caption("", "entryTitle")
         for label, field in (
-            ("Valeur actuelle", self.current),
-            ("Valeur cible", self.target),
+            (i18n.text("Present value"), self.current),
+            (i18n.text("Target value"), self.target),
         ):
             column = QVBoxLayout()
             column.addWidget(caption(label, "muted"))
@@ -122,22 +142,22 @@ class GuidedSettings(QScrollArea):
         right.addWidget(self.reason)
         self.why = paragraph("")
         right.addWidget(self.why)
-        right.addWidget(caption("Prochaine étape", "entryTitle"))
+        right.addWidget(caption(i18n.text("Next step"), "entryTitle"))
         self.tip = paragraph("")
         right.addWidget(self.tip)
         right.addStretch()
-        self.history = QPushButton("Historique du réglage")
+        self.history = QPushButton(i18n.text("Setting history"))
         self.history.clicked.connect(self.open_history)
         tools = QHBoxLayout()
         tools.addWidget(self.history)
-        self.calibration = QPushButton("Calibration personnelle")
+        self.calibration = QPushButton(i18n.text("Personal calibration"))
         self.calibration.clicked.connect(self.open_calibration)
         tools.addWidget(self.calibration)
         right.addLayout(tools)
-        self.diagnostic = QPushButton("Voir le diagnostic associé")
+        self.diagnostic = QPushButton(i18n.text("See associated diagnosis"))
         self.diagnostic.clicked.connect(lambda: host.guided_check(self.check))
         right.addWidget(self.diagnostic)
-        self.compare = QPushButton("Comparer les vols A et B  →")
+        self.compare = QPushButton(i18n.text("Compare flights A and B →"))
         self.compare.setObjectName("primary")
         self.compare.clicked.connect(host.before_after.from_settings)
         right.addWidget(self.compare)
@@ -224,7 +244,7 @@ class GuidedSettings(QScrollArea):
             selected = "D"
         self.history.setEnabled(bool(session))
         session = session or {}
-        self.source.setText(f"Session {session.get('index', '—')}")
+        self.source.setText(f"{i18n.text('Session')} {session.get('index', '—')}")
         plan = d.results.get("advisor", ({},))[0].get("plan", {})
         group = self.groups.currentIndex()
         axis = self.axis.currentData()
@@ -232,15 +252,23 @@ class GuidedSettings(QScrollArea):
             selected = self.rows[self.grid.currentRow()].key
         self.rows = list((gains, filters, advanced)[group](session, plan, axis))
         if any(r.exploratory for r in self.rows):
-            message = "Confiance faible · Les valeurs orange sont des hypothèses non validées. Vérifiez les alertes, puis testez un seul changement à la fois."
+            message = i18n.text(
+                "Low confidence · Orange values are unvalidated suggestions. Check alerts and then test one change at a time."
+            )
         elif any(r.target != "—" for r in self.rows):
-            message = "Un essai est proposé sur cet axe. Vérifiez la plage et ne changez qu’un réglage à la fois."
+            message = i18n.text(
+                "A test is proposed on this axis. Check the range and change only one setting at a time."
+            )
         elif not plan and (
             d.pending or (d.worker and d.worker.generation == d.generation)
         ):
-            message = "Analyse en cours. Gardez vos réglages pendant la vérification des mesures."
+            message = i18n.text(
+                "Analysis in progress. Keep your settings while checking the measurements."
+            )
         else:
-            message = "Gardez vos réglages pour le moment. Aucune cible chiffrée n’est validée pour ce tableau."
+            message = i18n.text(
+                "Keep your settings for now. No numeric targets are validated for this table."
+            )
         self.default_message = message
         with QSignalBlocker(self.grid):
             for i in range(len(self.rows), self.grid.rowCount()):
@@ -266,6 +294,7 @@ class GuidedSettings(QScrollArea):
                         "QWidget#decisionCell { background:transparent; }"
                     )
                     line = QHBoxLayout(cell)
+                    line.setSpacing(3)
                     line.setContentsMargins(3, 0, 4, 0)
                     line.addWidget(
                         caption("", "healthTag"), 0, Qt.AlignmentFlag.AlignVCenter
@@ -273,7 +302,12 @@ class GuidedSettings(QScrollArea):
                     line.addStretch()
                     line.addWidget(caption("›", "muted"))
                     self.grid.setCellWidget(i, 3, cell)
-                badge(cell.layout().itemAt(0).widget(), r.decision, r.tone)
+                tag = cell.layout().itemAt(0).widget()
+                badge(tag, r.decision, r.tone)
+                # The table delegate reserves 4 px of padding on each side.
+                size = cell.layout().sizeHint()
+                size.setWidth(size.width() + 8)
+                self.grid.item(i, 3).setSizeHint(size)
                 self.grid.item(i, 3).setText("")
                 self.grid.item(i, 3).setData(
                     Qt.ItemDataRole.AccessibleTextRole, r.decision
@@ -305,23 +339,25 @@ class GuidedSettings(QScrollArea):
             + " "
             + evidence.follow_up
         )
-        self.scope.setText("AXE DE " + AXES[axis].split()[0].upper())
+        self.scope.setText(i18n.text("AXIS ") + AXES[axis].split()[0].upper())
         self.title.setText(
             f"{row.label} · {GAINS[row.key][0]}" if group == 0 else row.label
         )
         badge(self.tag, row.decision, row.tone)
         self.role.setText(row.role)
         self.current.setText(row.current)
-        self.target.setText(row.target if row.target != "—" else "Non déterminée")
+        self.target.setText(
+            row.target if row.target != "—" else i18n.text("Not determined")
+        )
         self.target.setStyleSheet(
             "color:#4cdeba" if row.tone == "good" else "color:#ffc174"
         )
         self.reason.setText(
-            "Pourquoi cette hypothèse ?"
+            i18n.text("Why this hypothesis?")
             if row.exploratory
-            else "Pourquoi cet essai ?"
+            else i18n.text("Why this trial?")
             if row.target != "—"
-            else "Pourquoi attendre ?"
+            else i18n.text("Why wait?")
         )
         self.why.setText(row.why)
         self.tip.setText(row.tip)
@@ -338,8 +374,8 @@ class GuidedSettings(QScrollArea):
             keys.insert(0, self.origin)
         self.check = next((k for k in keys if k in self.host.dashboard.checks), None)
         self.diagnostic.setText(
-            "Voir le contrôle prioritaire"
+            i18n.text("See priority control")
             if self.check in row.blockers
-            else "Voir le diagnostic associé"
+            else i18n.text("See associated diagnosis")
         )
         self.diagnostic.setVisible(bool(self.check))

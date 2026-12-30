@@ -5,6 +5,8 @@ from PySide6.QtCore import QSignalBlocker
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import QComboBox, QHBoxLayout, QPushButton, QTabBar, QVBoxLayout
 
+from pid_tune import i18n
+
 from ..analysis.propwash import analyze
 from ..blackbox.settings import AXES
 from .analysis_dialog import AnalysisDialog, Worker
@@ -18,36 +20,52 @@ from .witnesses import AXIS_NAMES
 
 LABELS = {
     "transient": (
-        "Oscillation transitoire",
-        "La vibration retombe après la variation de gaz. Ce passage est compatible avec du propwash, sans en établir la cause. Comparez plusieurs reprises avant de modifier les réglages.",
+        i18n.text("Transitional oscillation"),
+        i18n.text(
+            "Vibration falls after throttle variation. This passage is compatible with propwash, without establishing the cause. Compare several times before changing the settings."
+        ),
     ),
     "persistent": (
-        "Oscillation prolongée",
-        "La vibration reste élevée. Vérifiez si elle revient à gaz constants et examinez le bruit moteur avant d’attribuer cet écart au propwash.",
+        i18n.text("Prolonged oscillation"),
+        i18n.text(
+            "Vibration remains high. Check if it returns to constant throttle and examine the motor noise before assigning this deviation to propwash."
+        ),
     ),
     "pilot": (
-        "Commande simultanée",
-        "Le pilote sollicite aussi cet axe. Comparez une reprise avec les manches proches du neutre.",
+        i18n.text("Simultaneous command"),
+        i18n.text(
+            "The pilot also asks for this axis. Compare a cover with the sticks close to neutral."
+        ),
     ),
     "multiple": (
-        "Variations rapprochées",
-        "Plusieurs variations de gaz se chevauchent. Cherchez une variation isolée.",
+        i18n.text("Closer variations"),
+        i18n.text(
+            "Several throttle variations overlap. Look for an isolated variation."
+        ),
     ),
     "unmatched": (
-        "Témoins insuffisants",
-        "Il faut au moins huit fenêtres calmes à gaz similaires pour distinguer cette hausse du bruit habituel.",
+        i18n.text("Insufficient References"),
+        i18n.text(
+            "It takes at least eight quiet windows with similar throttle to distinguish this increase from the usual noise."
+        ),
     ),
     "short": (
-        "Suite indisponible",
-        "La dernière fenêtre est incomplète ou irrégulière. Impossible de vérifier si la vibration retombe.",
+        i18n.text("Next step unavailable"),
+        i18n.text(
+            "The last window is incomplete or irregular. It is impossible to check if the vibration falls."
+        ),
     ),
     "background": (
-        "Bruit de fond élevé",
-        "La hausse ne se distingue pas suffisamment du bruit mesuré à gaz similaires.",
+        i18n.text("High background noise"),
+        i18n.text(
+            "The increase is not sufficiently distinguished from the noise measured with similar throttle."
+        ),
     ),
     "stable": (
-        "Pas de hausse marquée",
-        "La puissance après la variation ne franchit pas le seuil de détection. Cela ne permet pas d’exclure le propwash.",
+        i18n.text("No significant increase"),
+        i18n.text(
+            "Power after variation does not pass the detection threshold. This does not exclude propwash."
+        ),
     ),
 }
 
@@ -66,20 +84,30 @@ class ThrottlePlot(Curves):
 class Propwash(AnalysisDialog):
     def __init__(self, parent, cache, session, axis):
         super().__init__(parent)
-        self.setWindowTitle("Propwash · Variations de gaz")
+        self.setWindowTitle(i18n.text("Propwash · Variations in throttle"))
         self.resize(1050, 760)
         self.worker = Worker(self, analyze, cache, session)
         self.worker.finished.connect(self.finished_analysis)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(22, 18, 22, 18)
         layout.setSpacing(10)
-        layout.addWidget(caption("DIAGNOSTIC   /   PROPWASH", "step"))
         layout.addWidget(
-            caption("Le drone oscille-t-il après une variation de gaz ?", "cardTitle")
+            caption(
+                i18n.text("DIAGNOSTICS   /   PROPWASH"),
+                "step",
+            )
+        )
+        layout.addWidget(
+            caption(
+                i18n.text("Does the drone oscillate after a throttle variation?"),
+                "cardTitle",
+            )
         )
         layout.addWidget(
             paragraph(
-                f"{session['file']} · Session {session['index']} · Puissance du gyroscope entre 20 et 90 Hz en (°/s)²"
+                i18n.text(
+                    "{0} · Session {1} · Power of the gyro between 20 and 90 Hz in (°/s)²"
+                ).format(f"{session['file']}", f"{session['index']}")
             )
         )
         self.mode = QTabBar()
@@ -89,7 +117,7 @@ class Propwash(AnalysisDialog):
         self.mode.setEnabled(False)
         layout.addWidget(self.mode)
         self.message = paragraph(
-            "Recherche des variations de gaz et des fenêtres témoins…"
+            i18n.text("Searching for throttle variations and control windows...")
         )
         self.message.setStyleSheet(
             "background:#192941; border:1px solid #2c486e; border-radius:10px; padding:12px; color:#e4edfa"
@@ -98,23 +126,32 @@ class Propwash(AnalysisDialog):
         line = QHBoxLayout()
         self.direction = QComboBox()
         self.direction.addItems(
-            ["Toutes les variations", "Reprises de gaz", "Baisses de gaz"]
+            [
+                i18n.text("All variations"),
+                i18n.text("Throttle rises"),
+                i18n.text("Throttle drops"),
+            ]
         )
-        self.direction.setAccessibleName("Sens de variation des gaz")
+        self.direction.setAccessibleName(i18n.text("Throttle direction"))
         self.direction.setEnabled(False)
         line.addWidget(self.direction)
         self.picker = QComboBox()
         self.picker.setSizeAdjustPolicy(
             QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
         )
-        self.picker.setAccessibleName("Passage à examiner")
+        self.picker.setAccessibleName(i18n.text("Passage to be considered"))
         line.addWidget(self.picker, 1)
         self.count = caption("", "muted")
         line.addWidget(self.count)
         layout.addLayout(line)
         cards = QHBoxLayout()
         self.fields = []
-        for title in ("Avant", "Après", "Suite", "Fond à gaz similaires"):
+        for title in (
+            i18n.text("Before"),
+            i18n.text("After"),
+            i18n.text("Next"),
+            i18n.text("Noise floor at similar throttle"),
+        ):
             box = card(cards, title, 1)
             value = caption("—", "title")
             detail = caption("", "muted")
@@ -124,7 +161,13 @@ class Propwash(AnalysisDialog):
         layout.addLayout(cards)
         self.legend = QHBoxLayout()
         for name, color in zip(
-            ("●  Consigne", "●  Gyroscope", "●  Gaz"), COLORS, strict=True
+            (
+                i18n.text("● Setpoint"),
+                i18n.text("● Gyro"),
+                i18n.text("● Throttle"),
+            ),
+            COLORS,
+            strict=True,
         ):
             legend = caption(name, "entryTitle")
             legend.setStyleSheet(f"color:{color}")
@@ -134,11 +177,13 @@ class Propwash(AnalysisDialog):
         self.legend.addWidget(self.level)
         layout.addLayout(self.legend)
         self.plot = ThrottlePlot()
-        self.plot.setAccessibleName("Consigne, gyroscope et gaz autour de la variation")
+        self.plot.setAccessibleName(
+            i18n.text("Setpoint, gyro and throttle around variation")
+        )
         layout.addWidget(self.plot, 1)
         self.note = paragraph("")
         layout.addWidget(self.note)
-        self.close_button = QPushButton("Annuler")
+        self.close_button = QPushButton(i18n.text("Cancel"))
         self.close_button.clicked.connect(self.reject)
         self.advice = AdviceBar(self, getattr(parent, "host", parent), session)
         layout.addLayout(self.advice)
@@ -152,14 +197,22 @@ class Propwash(AnalysisDialog):
         sign = (0, 1, -1)[self.direction.currentIndex()]
         self.rows = [r for r in self.worker.result[axis] if sign * r.change >= 0]
         hits = sum(r.status == "transient" for r in self.rows)
-        self.count.setText(f"Transitoires · {hits} / {len(self.rows)}")
+        self.count.setText(
+            i18n.text("Transits · {0} / {1}").format(f"{hits}", f"{len(self.rows)}")
+        )
         selected = self.picker.currentData()
         with QSignalBlocker(self.picker):
             self.picker.clear()
             for row in self.rows:
                 delta = ("+" if row.change > 0 else "") + number(row.change)
                 self.picker.addItem(
-                    f"{number(row.seconds)} s   ·   {delta} pts de gaz   ·   {LABELS[row.status][0]}",
+                    (
+                        i18n.text("{0} s   ·   {1} pts of throttle ·   {2}").format(
+                            f"{number(row.seconds)}",
+                            f"{delta}",
+                            f"{LABELS[row.status][0]}",
+                        )
+                    ),
                     row.seconds,
                 )
             index = next(
@@ -173,9 +226,11 @@ class Propwash(AnalysisDialog):
         if index < 0:
             self.advice.update_evidence(None)
             self.message.setText(
-                "Aucune variation exploitable pour cet axe et ce sens. Vérifiez les données, les exclusions et la durée des passages."
+                i18n.text(
+                    "No usable variation for this axis and direction. Check the data, exclusions and duration of passages."
+                )
             )
-            self.plot.display([], (), "", "Aucune courbe disponible")
+            self.plot.display([], (), "", i18n.text("No curve available"))
             self.note.clear()
             self.level.clear()
             for value, detail in self.fields:
@@ -191,16 +246,18 @@ class Propwash(AnalysisDialog):
             self.fields,
             (*r.gyro, r.late, r.background),
             (
-                "−250 à 0 ms",
-                "0 à 250 ms",
-                "250 à 500 ms",
-                f"{r.controls} fenêtres témoins",
+                i18n.text("-250 to 0 ms"),
+                i18n.text("0 to 250 ms"),
+                i18n.text("250 to 500 ms"),
+                (i18n.text("{0} tell-tale windows").format(f"{r.controls}")),
             ),
             strict=True,
         ):
             field.setText(number(n) if n is not None else "—")
             detail.setText(text)
-        self.level.setText(f"Gaz moyens après · {number(r.gas)} %")
+        self.level.setText(
+            i18n.text("Mean throttle after · {0} %").format(f"{number(r.gas)}")
+        )
         blank = np.full_like(r.time_ms, np.nan)
         self.plot.display(
             [
@@ -208,11 +265,13 @@ class Propwash(AnalysisDialog):
                 Series(r.time_ms, (r.measured, blank), COLORS[1]),
                 Series(r.time_ms, (blank, r.throttle), COLORS[2]),
             ],
-            ("Axe °/s", "Gaz %"),
+            (i18n.text("Axis °/s"), i18n.text("Throttle %")),
             "ms",
             "",
             bounds=(-250, 500 if r.late is not None else 250),
         )
         self.note.setText(
-            f"À 0 ms, les gaz ont varié d’au moins 20 points en 200 ms. Puissance de la consigne avant et après · {number(r.command[0])} → {number(r.command[1])} (°/s)². Le fond correspond au 75ᵉ percentile des fenêtres calmes à ±10 points de gaz."
+            i18n.text(
+                "At 0 ms, the throttle varied by at least 20 points in 200 ms. Setpoint power before and after · {0} → {1} (°/s)². The baseline is the 75th percentile of the quiet windows at ±10 points of throttle."
+            ).format(f"{number(r.command[0])}", f"{number(r.command[1])}")
         )

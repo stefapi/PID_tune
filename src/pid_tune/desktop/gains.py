@@ -9,6 +9,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from pid_tune import i18n
+
 from ..advisor.gains import GUARDS, TARGET
 from .events import NAMES
 from .evidence import LIMITS, METRICS
@@ -17,26 +19,35 @@ from .response import label
 from .stop_response import fill
 
 REASONS = {
-    "conflict": "Conflit de réglages",
-    "unsupported_firmware": "Firmware hors périmètre",
-    "invalid_clock": "Horloge invalide",
-    "no_free_flight": "Acro libre absent",
-    "unknown_gain": "Valeur inconnue",
-    "inactive": "Valeur nulle",
-    "blocked": "Contrôle prioritaire",
-    "missing_term": "Terme ou geste incomplet",
-    "missing_guard": "Mesures incomplètes",
-    "no_calibration": "Calibration manquante",
-    "outside_domain": "Plage non confirmée",
-    "qualified": "Validé dans ce contexte",
+    "conflict": i18n.text("Conflict of settings"),
+    "unsupported_firmware": i18n.text("Unsupported firmware"),
+    "invalid_clock": i18n.text("Invalid clock"),
+    "no_free_flight": i18n.text("No free Acro"),
+    "unknown_gain": i18n.text("Unknown value"),
+    "inactive": i18n.text("Zero value"),
+    "blocked": i18n.text("Priority check"),
+    "missing_term": i18n.text("Incomplete term or maneuver"),
+    "missing_guard": i18n.text("Incomplete measures"),
+    "no_calibration": i18n.text("Missing calibration"),
+    "outside_domain": i18n.text("Range not confirmed"),
+    "qualified": i18n.text("Validated in this context"),
 }
-METRIC_NAMES = {**METRICS, "margin_percent": "Marge moteur minimale aux arrêts"}
+METRIC_NAMES = {
+    **METRICS,
+    "margin_percent": i18n.text("Minimum motor margin at stops"),
+}
 GUIDE = {
-    "P": "Comparer l’erreur de suivi et les rebonds sur plusieurs arrêts similaires.",
-    "I": "Relever plusieurs dérives à commande stable et le retour du terme I.",
-    "D": "Comparer les rebonds à la puissance D et à la marge moteur sur les arrêts.",
-    "D Max": "Vérifier l’activation du D dynamique. Le pic D seul ne permet pas de l’isoler.",
-    "Feedforward": "Comparer les pics F et l’erreur en attaque sur des fronts de consigne similaires.",
+    "P": i18n.text("Compare tracking error and rebounds on several similar stops."),
+    "I": i18n.text(
+        "Find repeated drift under steady stick input and inspect the I term."
+    ),
+    "D": i18n.text("Compare rebound, D-term power and motor headroom across stops."),
+    "D Max": i18n.text(
+        "Check whether dynamic D is active. The D peak alone cannot establish this."
+    ),
+    "Feedforward": i18n.text(
+        "Compare F peaks and initial tracking error for similar setpoint changes."
+    ),
 }
 
 
@@ -50,21 +61,27 @@ def cells(row):
     if not p and (h := row.get("hypothesis")):
         return [
             *values,
-            "Baisse",
+            i18n.text("Decrease"),
             "—",
             str(h["delta"]),
             str(h["value"]),
-            "Confiance faible",
+            i18n.text("Low confidence"),
         ]
     if not p:
         return [*values, "—", "—", "—", "—", REASONS[row["reason"]]]
 
     def interval(low, high, fmt):
-        return format(low, fmt) if low == high else f"{low:{fmt}} à {high:{fmt}}"
+        return (
+            format(low, fmt)
+            if low == high
+            else (i18n.text("{0} to {1}").format(f"{low:{fmt}}", f"{high:{fmt}}"))
+        )
 
     return [
         *values,
-        "Hausse" if p["direction"] == "increase" else "Baisse",
+        i18n.text("Increase")
+        if p["direction"] == "increase"
+        else i18n.text("Decrease"),
         interval(p["lower"], p["upper"], "d"),
         interval(p["delta_lower"], p["delta_upper"], "+d"),
         str(p["first_trial"]),
@@ -81,15 +98,15 @@ class GainsPanel(QWidget):
         layout.addWidget(self.title)
         self.grid = table(
             [
-                "Axe",
-                "Gain",
-                "Actuel",
-                "Sens",
-                "Plage",
-                "Variation",
-                "1er essai",
-                "Décision",
-                "Mesure observée",
+                i18n.text("Axis"),
+                i18n.text("Gain"),
+                i18n.text("Current"),
+                i18n.text("Direction"),
+                i18n.text("Range"),
+                i18n.text("Change"),
+                i18n.text("First trial"),
+                i18n.text("Decision"),
+                i18n.text("Measure observed"),
             ]
         )
         header = self.grid.horizontalHeader()
@@ -104,13 +121,13 @@ class GainsPanel(QWidget):
         layout.addLayout(row)
         self.proofs = QComboBox()
         row.addWidget(self.proofs, 1)
-        self.open = QPushButton("Voir les trames")
+        self.open = QPushButton(i18n.text("See the frames"))
         self.open.clicked.connect(lambda: advisor.jump(self.proofs.currentData()))
         row.addWidget(self.open)
-        self.check = QPushButton("Voir le contrôle")
+        self.check = QPushButton(i18n.text("See Control"))
         self.check.clicked.connect(lambda: advisor.follow(self.control))
         row.addWidget(self.check)
-        self.verify = QPushButton("Figer la plage A/B…")
+        self.verify = QPushButton(i18n.text("Freeze A/B range…"))
         self.verify.clicked.connect(self.freeze)
         row.addWidget(self.verify)
         self.clear()
@@ -139,11 +156,21 @@ class GainsPanel(QWidget):
         count = sum(bool(r["proposal"]) for r in self.rows)
         low = sum("hypothesis" in r for r in self.rows)
         self.title.setText(
-            f"{count} proposition(s) validée(s) · {low} hypothèse(s) de confiance faible. Vérifiez les alertes avant tout essai."
+            (
+                i18n.text(
+                    "Validated suggestions · {0}   Low-confidence suggestions · {1}. Review warnings before testing."
+                ).format(f"{count}", f"{low}")
+            )
             if low
-            else f"{count} proposition(s) · Tester un seul changement à la fois."
+            else (
+                i18n.text("Suggestions · {0}. Test one change at a time.").format(
+                    f"{count}"
+                )
+            )
             if count
-            else "Aucune plage validée · Sélectionnez un gain pour examiner les mesures et les prérequis."
+            else i18n.text(
+                "No validated range · Select a gain to examine measurements and prerequisites."
+            )
         )
         lines = []
         for row in self.rows:
@@ -183,7 +210,9 @@ class GainsPanel(QWidget):
         details = [row["parameter"], REASONS[row["reason"]], GUIDE[gain]]
         if h := row.get("hypothesis"):
             details.append(
-                f"Confiance faible · {h['current']} → {h['value']} ({h['delta']:+d}). Hypothèse non validée, à examiner après les contrôles prioritaires."
+                i18n.text(
+                    "Low confidence · {0} → {1} ({2}). Unvalidated hypothesis. Review priority checks first."
+                ).format(f"{h['current']}", f"{h['value']}", f"{h['delta']:+d}")
             )
         self.control = next(
             (k for k in row["blocked_by"] if k in self.advisor.by_id), None
@@ -192,10 +221,10 @@ class GainsPanel(QWidget):
         if self.control:
             details.append(self.advisor.describe(self.control))
         elif row["blocked_by"]:
-            details.append("Examiner le pic mécanique de cet axe.")
+            details.append(i18n.text("Examine the mechanical peak of this axis."))
         elif row["reason"] == "missing_guard":
             details.append(
-                "À compléter · "
+                i18n.text("To be completed · ")
                 + ", ".join(
                     METRIC_NAMES[k]
                     for k in (TARGET[gain], *GUARDS)
@@ -205,13 +234,28 @@ class GainsPanel(QWidget):
         elif row["reason"] == "missing_term":
             details.extend(LIMITS[k] for k in row["limits"] if k in LIMITS)
         elif row["reason"] == "no_calibration":
-            details.append("Il manque des vols comparables où seul ce gain varie.")
+            details.append(
+                i18n.text("Comparable flights are missing where only this gain varies.")
+            )
         elif p := row["proposal"]:
             details.append(
-                f"Effet minimal étudié · baisse de {p['minimum_effect']:g} {data[p['target']]['unit']} sur {METRIC_NAMES[p['target']]} · {len(p['evidence'])} paires A/B."
+                i18n.text(
+                    "Minimum effect studied · decrease in {0} {1} out of {2} · {3} A/B pairs."
+                ).format(
+                    f"{p['minimum_effect']:g}",
+                    f"{data[p['target']]['unit']}",
+                    f"{METRIC_NAMES[p['target']]}",
+                    f"{len(p['evidence'])}",
+                )
             )
             details.append(
-                f"Calibration {p['calibration']} · contrôler {METRIC_NAMES[p['target']]} et revenir à {p['current']} si un indicateur secondaire se dégrade."
+                i18n.text(
+                    "Calibration {0} · control {1} and return to {2} if a secondary indicator degrades."
+                ).format(
+                    f"{p['calibration']}",
+                    f"{METRIC_NAMES[p['target']]}",
+                    f"{p['current']}",
+                )
             )
         if row["calibration"] is None and row["reason"] in (
             "blocked",
@@ -219,6 +263,6 @@ class GainsPanel(QWidget):
             "missing_term",
         ):
             details.append(
-                "Aucune calibration indépendante disponible pour ce réglage."
+                i18n.text("No independent calibration available for this setting.")
             )
         self.detail.setText(" · ".join(details))

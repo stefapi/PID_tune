@@ -4,6 +4,8 @@ from dataclasses import dataclass, replace
 
 import numpy as np
 
+from pid_tune import i18n
+
 from ..blackbox.settings import AXES
 from . import events
 from .explorer import Traces
@@ -97,20 +99,20 @@ def _limit(side, us):
         horizon_us=us,
     )
     if r is None or round(r.duration_ms * 1000) != us:
-        raise ValueError("Durées incompatibles pour la comparaison.")
+        raise ValueError(i18n.text("Incompatible durations for comparison."))
     return replace(side, response=r)
 
 
 def align(a, b, refusals=()):
     if HARD_REFUSALS.intersection(refusals):
-        raise ValueError("Paire exclue ou incompatible.")
+        raise ValueError(i18n.text("Pair excluded or incompatible."))
     if a.stop.source == b.stop.source and (
         a.stop.identity == b.stop.identity
         or max(a.stop.view[0], b.stop.view[0]) < min(a.stop.view[1], b.stop.view[1])
     ):
-        raise ValueError("Arrêts identiques ou fenêtres recouvrantes.")
+        raise ValueError(i18n.text("Identical stops or covering windows."))
     if a.stop.blocked or b.stop.blocked or a.response.method != b.response.method:
-        raise ValueError("Arrêt exclu ou méthode incompatible.")
+        raise ValueError(i18n.text("Exclusion or incompatible method."))
     us = round(min(a.duration_ms, b.duration_ms) * 1000)
     return Pair(_limit(a, us), _limit(b, us), refusals)
 
@@ -123,12 +125,12 @@ def read_side(cache, session, stop):
         or key.kind != "stop"
         or not session["capabilities"]["clock_valid"]
     ):
-        raise ValueError("Référence d’arrêt incompatible avec la session.")
+        raise ValueError(i18n.text("Stop reference incompatible with the session."))
     a, b = stop.view
     if not any(
         lo <= a <= key.anchor < b <= hi for lo, hi in session["free_flight_ranges"]
     ):
-        raise ValueError("Arrêt hors plage Acro continue.")
+        raise ValueError(i18n.text("Stop off the range Acro continues."))
     i = AXES.index(key.axis)
     target, gyro = f"setpoint[{i}]", f"gyroADC[{i}]"
     motors = [
@@ -141,7 +143,9 @@ def read_side(cache, session, stop):
         k not in data.channels or data.channels[k].unit != "deg/s"
         for k in (target, gyro)
     ):
-        raise ValueError("Consigne ou gyro absent ou sans unité compatible.")
+        raise ValueError(
+            i18n.text("Setpoint or gyro absent or without compatible unit.")
+        )
     if any(data.channels[k].unit != "%" for k in motors):
         motors = []
     if (
@@ -149,7 +153,7 @@ def read_side(cache, session, stop):
         or np.any(np.diff(data.time[a:b].astype(np.int64)) <= 0)
         or np.any((a < data.cuts) & (data.cuts < b))
     ):
-        raise ValueError("Ancre ou continuité du journal incompatible.")
+        raise ValueError(i18n.text("Anchor or continuity of the incompatible log."))
     boundary = (
         "end"
         if b == len(data.time)
@@ -170,7 +174,7 @@ def read_side(cache, session, stop):
         boundary,
     )
     if response is None:
-        raise ValueError("Réponse gyro indisponible à cet arrêt.")
+        raise ValueError(i18n.text("Gyro response unavailable at this stop."))
     return Side(
         stop,
         session["file"],

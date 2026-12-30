@@ -17,6 +17,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from pid_tune import i18n
+
 from ..advisor import inspect_session
 from ..advisor.plan import identity
 from ..analysis.chain import chain
@@ -32,99 +34,105 @@ from .response import label
 from .stop_response import fill
 
 RULE_NAMES = {
-    "pid.stop": "Rebond candidat",
-    "motors.low": "Moteurs à gaz bas",
-    "notches.rpm": "Harmonique moteur",
-    "filters.gyro": "Retard gyro",
-    "filters.attenuation": "Atténuation gyro",
-    "transients.relax": "Reprise des gaz",
-    "feedforward.attack": "Avance en attaque",
-    "yaw.feel": "Ressenti du lacet",
+    "pid.stop": i18n.text("Rebound candidate"),
+    "motors.low": i18n.text("Low throttle motors"),
+    "notches.rpm": i18n.text("Motor harmonic"),
+    "filters.gyro": i18n.text("Gyro delay"),
+    "filters.attenuation": i18n.text("Gyro attenuation"),
+    "transients.relax": i18n.text("Throttle increase"),
+    "feedforward.attack": i18n.text("Feedforward at onset"),
+    "yaw.feel": i18n.text("Yaw feel"),
 }
 STATES = {
-    "recommended": "Recommandée",
-    "confirm": "À confirmer",
-    "blocked": "Bloquée",
-    "optional": "Optionnelle",
-    "clear": "Sans écart observé",
-    "pending": "Calcul en cours",
-    "insufficient": "Données insuffisantes",
+    "recommended": i18n.text("Recommended"),
+    "confirm": i18n.text("To be confirmed"),
+    "blocked": i18n.text("Blocked", context="advisor"),
+    "optional": i18n.text("Optional", context="advisor"),
+    "clear": i18n.text("No deviation observed"),
+    "pending": i18n.text("Calculation in progress"),
+    "insufficient": i18n.text("Insufficient data"),
 }
 FAMILIES = {
-    "notches": "Mécanique et RPM",
-    "motors": "Moteurs",
-    "filters": "Filtres",
+    "notches": i18n.text("Mechanics and RPM"),
+    "motors": i18n.text("Motors"),
+    "filters": i18n.text("Filters"),
     "pid": "PID",
-    "feedforward": "Avance et radio",
-    "transients": "Transitoires",
-    "yaw": "Ressenti",
+    "feedforward": i18n.text("Feedforward and RC"),
+    "transients": i18n.text("Transitions"),
+    "yaw": i18n.text("Feel"),
 }
 REGIMES = {
-    "rpm": "Régime moteur",
-    "mixed": "Mixte",
-    "low": "Gaz bas",
-    "rise": "Reprise",
+    "rpm": i18n.text("Motor speed"),
+    "mixed": i18n.text("Mixed"),
+    "low": i18n.text("Low throttle"),
+    "rise": i18n.text("Recovery"),
 }
 PRIORITIES = {
-    "recommended": "En premier",
-    "confirm": "Ensuite",
-    "blocked": "En attente",
-    "insufficient": "En attente",
-    "optional": "Préférences",
-    "clear": "Sans écart",
-    "pending": "En attente",
+    "recommended": i18n.text("First"),
+    "confirm": i18n.text("Next", context="advisor"),
+    "blocked": i18n.text("Pending"),
+    "insufficient": i18n.text("Pending"),
+    "optional": i18n.text("Preferences"),
+    "clear": i18n.text("No issues detected"),
+    "pending": i18n.text("Pending"),
 }
 ABSENT = {
-    "no_source": "Aucun arrêt évaluable",
-    "not_applicable": "Appariement réservé aux arrêts",
-    "source_unavailable": "Arrêt source indisponible",
-    "no_qualified_response": "Aucune réponse comparable parmi les cinq premiers candidats",
-    "no_eligible_input": "Aucun témoin admissible dans cette session",
+    "no_source": i18n.text("No evaluable stop"),
+    "not_applicable": i18n.text("Matching only to stops"),
+    "source_unavailable": i18n.text("Source stop not available"),
+    "no_qualified_response": i18n.text(
+        "No comparable response among the top five candidates"
+    ),
+    "no_eligible_input": i18n.text("No admissible references in this session"),
 }
 
 
 METRICS = {
-    "prominence_db": "Relief",
-    "width_hz": "Largeur",
-    "contact_ms": "Contact",
-    "margin_percent": "Marge",
-    "delay_ms": "Retard",
-    "coherence": "Cohérence",
-    "frequency": "Fréquence",
-    "attenuation_db": "Atténuation",
-    "inverse_dps": "Pic inverse",
-    "error_rms": "Erreur RMS",
-    "f_peak": "Pic F",
-    "attack_error": "Erreur en attaque",
-    "i_delta": "Variation I",
-    "gyro_power": "Puissance gyro",
-    "rc_p95": "Intervalle RC P95",
+    "prominence_db": i18n.text("Prominence"),
+    "width_hz": i18n.text("Width"),
+    "contact_ms": i18n.text("Contact"),
+    "margin_percent": i18n.text("Margin", context="advisor"),
+    "delay_ms": i18n.text("Delay"),
+    "coherence": i18n.text("Coherence"),
+    "frequency": i18n.text("Frequency", context="advisor"),
+    "attenuation_db": i18n.text("Attenuation"),
+    "inverse_dps": i18n.text("Inverse peak"),
+    "error_rms": i18n.text("RMS error"),
+    "f_peak": i18n.text("F peak"),
+    "attack_error": i18n.text("Attack error"),
+    "i_delta": i18n.text("Change I"),
+    "gyro_power": i18n.text("Power gyro"),
+    "rc_p95": i18n.text("Range RC P95"),
 }
 
 
 REASONS = {
-    "inspect_evidence": "Vérifier les preuves",
-    "no_deviation_in_scope": "Aucun écart sur les cas évaluables",
-    "unsupported_firmware": "Version de firmware hors périmètre",
-    "unknown_firmware": "Version de firmware inconnue",
-    "invalid_clock": "Horloge invalide",
-    "no_free_flight": "Aucune plage Acro libre",
-    "pilot_objective_required": "Choisir un objectif de lacet",
-    "few_stops": "Trop peu d’arrêts complets",
-    "no_low_stop_with_motors": "Aucun arrêt complet à gaz bas avec mesures moteur",
-    "no_complete_stop": "Aucun arrêt complet",
-    "missing_gyro_pair": "Paire de signaux gyro indisponible",
-    "no_coherent_delay": "Retard non mesurable",
-    "no_excited_coherent_bin": "Aucune raie suffisamment excitée et cohérente",
-    "no_persistent_h1": "Aucune harmonique persistante",
-    "missing_erpm": "Télémétrie moteur indisponible",
-    "no_qualified_rise": "Aucune reprise qualifiée",
-    "missing_i_term": "Terme I absent",
-    "incomplete_i_term": "Terme I incomplet",
-    "missing_tracking": "Suivi indisponible",
-    "missing_rc_changes": "Variations RC insuffisantes",
-    "missing_active_f_or_attack": "Avance ou front de commande indisponible",
-    "no_active_f_at_attack": "Avance inactive sur le front",
+    "inspect_evidence": i18n.text("Check the evidence"),
+    "no_deviation_in_scope": i18n.text("No deviation on assessable cases"),
+    "unsupported_firmware": i18n.text("Version of firmware outside perimeter"),
+    "unknown_firmware": i18n.text("Unknown firmware version"),
+    "invalid_clock": i18n.text("Invalid clock"),
+    "no_free_flight": i18n.text("No free Acro range"),
+    "pilot_objective_required": i18n.text("Choosing a yaw objective"),
+    "few_stops": i18n.text("Too few complete stops"),
+    "no_low_stop_with_motors": i18n.text(
+        "No complete low throttle stop with motor measurements"
+    ),
+    "no_complete_stop": i18n.text("No complete stop"),
+    "missing_gyro_pair": i18n.text("Pair of gyro signals unavailable"),
+    "no_coherent_delay": i18n.text("Unmeasurable delay"),
+    "no_excited_coherent_bin": i18n.text("No coherent bin with sufficient excitation"),
+    "no_persistent_h1": i18n.text("No persistent harmonics"),
+    "missing_erpm": i18n.text("Motor telemetry unavailable"),
+    "no_qualified_rise": i18n.text("No qualifying throttle increase"),
+    "missing_i_term": i18n.text("Term I absent"),
+    "incomplete_i_term": i18n.text("Incomplete term I"),
+    "missing_tracking": i18n.text("Tracking unavailable"),
+    "missing_rc_changes": i18n.text("Insufficient RC variations"),
+    "missing_active_f_or_attack": i18n.text(
+        "Feedforward or setpoint transition unavailable"
+    ),
+    "no_active_f_at_attack": i18n.text("Inactive advance on the front"),
 }
 
 
@@ -132,13 +140,13 @@ def reason(code):
     state, _, field = code.partition(":")
     if field:
         title = {
-            "disabled": "désactivé",
+            "disabled": i18n.text("deactivated"),
             "missing": "absent",
-            "invalid": "invalide",
+            "invalid": i18n.text("invalid"),
             "ambiguous": "ambigu",
-            "zero": "nul",
+            "zero": i18n.text("zero", context="advisor"),
         }.get(state, state)
-        return f"Paramètre {field} {title}"
+        return i18n.text("Parameter {0} {1}").format(f"{field}", f"{title}")
     return REASONS.get(code, code)
 
 
@@ -148,10 +156,10 @@ def measures(rows):
 
 def parameter_text(p):
     units = {
-        "raw": "brut",
-        "count": "nombre",
-        "bool": "booléen",
-        "poles": "pôles",
+        "raw": i18n.text("raw"),
+        "count": i18n.text("count"),
+        "bool": i18n.text("Boolean"),
+        "poles": i18n.text("poles"),
         "enum": "mode",
     }
     if p["value"] is None:
@@ -170,7 +178,9 @@ class AdvisorDialog(QDialog):
         self.resume = None
         self.worker = None
         self.setWindowTitle(
-            f"Tuning Advisor · {self.session.get('file', '')} · Session {self.session.get('index', 1)} · Acro libre"
+            i18n.text("Tuning Advisor · {0} · Session {1} · Free Acro").format(
+                f"{self.session.get('file', '')}", f"{self.session.get('index', 1)}"
+            )
         )
         self.resize(1130, 790)
         self.stage = next(
@@ -190,25 +200,31 @@ class AdvisorDialog(QDialog):
         self.pages = QTabWidget()
         layout.addWidget(self.pages, 1)
         self.gains = GainsPanel(self)
-        self.pages.addTab(self.gains, "PID et feedforward")
+        self.pages.addTab(self.gains, i18n.text("PID and feedforward"))
         controls = QWidget()
-        self.pages.addTab(controls, "Contrôles")
+        self.pages.addTab(controls, i18n.text("Checks"))
         self.filter_panel = FilterPanel(self)
-        self.pages.addTab(self.filter_panel, "Filtres et RPM")
+        self.pages.addTab(self.filter_panel, i18n.text("Filters and RPM"))
         self.advanced = AdvancedPanel(self)
-        self.pages.addTab(self.advanced, "Gaz, I et radio")
+        self.pages.addTab(self.advanced, i18n.text("Throttle, I and RC"))
         self.overview = QWidget()
-        self.pages.addTab(self.overview, "Synthèse")
+        self.pages.addTab(self.overview, i18n.text("Summary"))
         overview = QVBoxLayout(self.overview)
         self.verdict = label()
         self.verdict.setWordWrap(True)
         overview.addWidget(self.verdict)
-        self.priorities = table(["Contrôle", "Décision", "Prérequis"])
+        self.priorities = table(
+            [
+                i18n.text("Check"),
+                i18n.text("Decision"),
+                i18n.text("Prerequisite"),
+            ]
+        )
         overview.addWidget(self.priorities, 1)
         self.priorities.cellDoubleClicked.connect(
             lambda i, _: self.follow(self.plan["order"][i])
         )
-        self.inspect_button = QPushButton("Examiner le contrôle sélectionné")
+        self.inspect_button = QPushButton(i18n.text("Inspect selected check"))
         self.inspect_button.clicked.connect(
             lambda: self.follow(self.plan["order"][self.priorities.currentRow()])
         )
@@ -221,48 +237,58 @@ class AdvisorDialog(QDialog):
         layout.addLayout(filters)
         self.filters = []
         for title, items in (
-            ("Toutes familles", FAMILIES),
-            ("Tous axes", {a: NAMES[a] for a in AXES}),
-            ("Tous régimes", REGIMES),
-            ("Toutes priorités", {p: p for p in PRIORITIES.values()}),
-            ("Tous états", STATES),
+            (i18n.text("All families", context="advisor"), FAMILIES),
+            (i18n.text("All axes"), {a: NAMES[a] for a in AXES}),
+            (i18n.text("All RPM ranges"), REGIMES),
+            (
+                i18n.text("All priorities"),
+                {p: p for p in PRIORITIES.values()},
+            ),
+            (i18n.text("All states"), STATES),
         ):
             box = QComboBox()
             box.setAccessibleName(title)
             box.addItem(title, None)
             for value, name in items.items():
                 box.addItem(name, value)
-            (shared if title == "Tous axes" else filters).addWidget(box)
+            (shared if title == i18n.text("All axes") else filters).addWidget(box)
             self.filters.append(box)
         self.objective = QComboBox()
-        self.objective.addItem("Lacet · sans objectif", None)
+        self.objective.addItem(i18n.text("Yaw · No objective"), None)
         for key, name in (
-            ("preserve", "Conserver"),
-            ("progressive", "Plus progressif"),
-            ("responsive", "Plus réactif"),
+            ("preserve", i18n.text("Keep")),
+            ("progressive", i18n.text("More progressive")),
+            ("responsive", i18n.text("More reactive")),
         ):
             self.objective.addItem(name, key)
         filters.addWidget(self.objective)
         scope = QHBoxLayout()
         layout.addLayout(scope)
         self.selection = QComboBox()
-        self.selection.addItem("Session entière · Acro libre", None)
+        self.selection.addItem(i18n.text("Full session · Free Acro"), None)
         if self.explorer.plot.traces and self.explorer.strip.selection:
             a, b = self.explorer.strip.selection
-            self.selection.addItem(f"Courbes · trames [{a}, {b}[ · Acro libre", (a, b))
+            self.selection.addItem(
+                (
+                    i18n.text("Curves · frames [{0}, {1}[ · Free Acro").format(
+                        f"{a}", f"{b}"
+                    )
+                ),
+                (a, b),
+            )
             if selected and (a, b) != (0, self.session["frames"]):
                 self.selection.setCurrentIndex(1)
         if selected:
             self.filters[1].setCurrentIndex(1 + self.explorer.axis.currentIndex())
         shared.addWidget(self.selection, 1)
-        self.blockers = QPushButton("Prérequis et liens")
+        self.blockers = QPushButton(i18n.text("Prerequisites and links"))
         self.dependencies = QMenu(self.blockers)
         self.blockers.setMenu(self.dependencies)
         scope.addWidget(self.blockers)
-        self.trial = QPushButton("Essai statique · LPF 2 gyro…")
+        self.trial = QPushButton(i18n.text("Static test · LPF 2 gyro..."))
         self.trial.clicked.connect(self.open_trial)
         scope.addWidget(self.trial)
-        self.first = QPushButton("Premier contrôle")
+        self.first = QPushButton(i18n.text("First check"))
         self.first.clicked.connect(self.open_first)
         scope.addWidget(self.first)
         for box in self.filters:
@@ -274,24 +300,24 @@ class AdvisorDialog(QDialog):
         layout.addLayout(top)
         self.status = label()
         top.addWidget(self.status, 1)
-        self.hidden = QCheckBox("Inclure masqués")
+        self.hidden = QCheckBox(i18n.text("Include masked"))
         self.hidden.toggled.connect(self.refresh)
         top.addWidget(self.hidden)
-        self.check = QPushButton("Avant/après…")
+        self.check = QPushButton(i18n.text("Before/after..."))
         self.check.clicked.connect(self.open_check)
         top.addWidget(self.check)
-        self.toggle = QPushButton("Masquer")
+        self.toggle = QPushButton(i18n.text("Hide"))
         self.toggle.clicked.connect(self.mask)
         top.addWidget(self.toggle)
         self.grid = table(
             [
-                "Priorité",
-                "Contrôle",
-                "Axe",
-                "Régime",
-                "État",
-                "Cas / évaluables",
-                "Contre-exemples¹",
+                i18n.text("Priority"),
+                i18n.text("Check"),
+                i18n.text("Axis"),
+                i18n.text("RPM"),
+                i18n.text("State"),
+                i18n.text("Case/evaluable"),
+                i18n.text("Counterexamples¹"),
             ]
         )
         self.grid.currentCellChanged.connect(self.select)
@@ -315,16 +341,20 @@ class AdvisorDialog(QDialog):
         for key, title, action in (
             (
                 "open_source",
-                "Courbes source",
+                i18n.text("Source curves"),
                 lambda: self.open_reference(self.sources),
             ),
             (
                 "open_witness",
-                "Courbes témoin",
+                i18n.text("Test curves"),
                 lambda: self.open_reference(self.witnesses),
             ),
-            ("compare", "Comparer A/B…", self.compare_pair),
-            ("exclude", "Écarter la paire", self.exclude_selected),
+            ("compare", i18n.text("Compare A/B..."), self.compare_pair),
+            (
+                "exclude",
+                i18n.text("Spread Pair"),
+                self.exclude_selected,
+            ),
         ):
             button = QPushButton(title)
             button.clicked.connect(action)
@@ -332,7 +362,9 @@ class AdvisorDialog(QDialog):
             setattr(self, key, button)
         note = label()
         note.setText(
-            "¹ Liens vers un geste comparable sans le phénomène observé. Un geste peut servir plusieurs fois. Contrôles exploratoires en Acro libre. Voir les propositions dans PID et feedforward."
+            i18n.text(
+                "¹ Links to a comparable maneuver without the observed phenomenon. A maneuver can serve several times. Exploratory Controls in Free Acro. See the proposals in PID and feedforward."
+            )
         )
         layout.addWidget(note)
         if prepared:
@@ -351,12 +383,27 @@ class AdvisorDialog(QDialog):
         self.show_tables()
         result = self.plan["synthesis"]
         lines = [
-            f"{key} · {p['current']} → {p['lower']} à {p['upper']} {p['unit']} · Δ {p['delta_lower']:+} à {p['delta_upper']:+} · premier essai {p['first_trial']}"
+            (
+                i18n.text(
+                    "{0} · {1} → {2} to {3} {4} · Δ {5} to {6} · first test {7}"
+                ).format(
+                    f"{key}",
+                    f"{p['current']}",
+                    f"{p['lower']}",
+                    f"{p['upper']}",
+                    f"{p['unit']}",
+                    f"{p['delta_lower']:+}",
+                    f"{p['delta_upper']:+}",
+                    f"{p['first_trial']}",
+                )
+            )
             for key, p in result["proposals"].items()
         ]
         if not lines:
             lines.append(
-                "Aucune plage qualifiée pour ce vol. Les simulations de filtres et de TPA restent théoriques."
+                i18n.text(
+                    "No qualified range for this flight. The simulations of filters and TPAs remain theoretical."
+                )
             )
         hints = [
             row["hypothesis"]
@@ -365,16 +412,20 @@ class AdvisorDialog(QDialog):
         ]
         if hints:
             lines.append(
-                "Confiance faible · Hypothèses indépendantes à examiner après les contrôles prioritaires"
+                i18n.text(
+                    "Low confidence · Review priority checks before testing these suggestions individually"
+                )
             )
             lines.extend(
                 f"{h['parameter']} · {h['current']} → {h['value']} {h['unit'] if h['unit'] == 'Hz' else ''} ({h['delta']:+d})"
                 for h in hints
             )
         if result["conflicts"]:
-            lines.append("Conflits · " + ", ".join(result["conflicts"]))
+            lines.append(i18n.text("Conflicts · ") + ", ".join(result["conflicts"]))
         lines.append(
-            "Tous les axes et contrôles, y compris les contrôles masqués. Une inspection recommandée ne prescrit aucun changement."
+            i18n.text(
+                "All axes and controls, including masked controls. A recommended inspection does not require any change."
+            )
         )
         self.verdict.setText("\n".join(lines))
         fill(
@@ -406,13 +457,13 @@ class AdvisorDialog(QDialog):
         self.report = None
         self.priorities.setRowCount(0)
         self.inspect_button.setEnabled(False)
-        self.verdict.setText("Calcul des preuves de la session…")
+        self.verdict.setText(i18n.text("Analyzing session evidence…"))
         self.gains.clear()
-        self.advanced.clear("Calcul des preuves de la session…")
-        self.filter_panel.clear("Calcul des preuves de la session…")
-        self.gains.title.setText("Calcul des preuves de la session…")
+        self.advanced.clear(i18n.text("Analyzing session evidence…"))
+        self.filter_panel.clear(i18n.text("Analyzing session evidence…"))
+        self.gains.title.setText(i18n.text("Analyzing session evidence…"))
         self.refresh()
-        self.status.setText("Calcul des preuves de la session…")
+        self.status.setText(i18n.text("Analyzing session evidence…"))
         self.worker = EventWorker(
             self.explorer,
             partial(
@@ -435,11 +486,11 @@ class AdvisorDialog(QDialog):
         elif job.result:
             self.present(job.result)
         else:
-            self.advanced.clear(job.error or "Analyse indisponible")
-            self.filter_panel.clear(job.error or "Analyse indisponible")
-            self.verdict.setText(job.error or "Analyse indisponible")
-            self.gains.title.setText(job.error or "Analyse indisponible")
-            self.status.setText(job.error or "Analyse indisponible")
+            self.advanced.clear(job.error or i18n.text("Analysis not available"))
+            self.filter_panel.clear(job.error or i18n.text("Analysis not available"))
+            self.verdict.setText(job.error or i18n.text("Analysis not available"))
+            self.gains.title.setText(job.error or i18n.text("Analysis not available"))
+            self.status.setText(job.error or i18n.text("Analysis not available"))
 
     def done(self, result):
         if self.worker:
@@ -459,7 +510,7 @@ class AdvisorDialog(QDialog):
         self.settings.sync()
         self.refresh()
         if self.settings.status() != QSettings.Status.NoError:
-            self.status.setText("Impossible de conserver le masquage.")
+            self.status.setText(i18n.text("Couldn’t keep the mask."))
 
     def refresh(self):
         previous = self.grid.currentRow()
@@ -505,9 +556,13 @@ class AdvisorDialog(QDialog):
                     RULE_NAMES[c["rule_id"]],
                     NAMES[c["scope"]["axis"]],
                     REGIMES[regime],
-                    ("Masqué · " if masked else "") + STATES[status],
+                    (i18n.text("Masked · ") if masked else "") + STATES[status],
                     f"{c['count']} / {c['eligible']}",
-                    str(sum(links)) if links else "Sans témoin" if ids else "—",
+                    str(sum(links))
+                    if links
+                    else i18n.text("No reference")
+                    if ids
+                    else "—",
                 ]
             )
         self.primary = next(
@@ -521,16 +576,23 @@ class AdvisorDialog(QDialog):
         self.first.setEnabled(bool(self.primary))
         states = [v["status"] for v in self.plan["checks"].values()]
         title = (
-            "À vérifier · " + self.describe(self.primary)
+            i18n.text("To be checked · ") + self.describe(self.primary)
             if self.primary
             else (
-                "Aucun changement justifié sur les conditions analysées"
+                i18n.text("No justified change in the conditions analysed")
                 if self.plan["all_clear"]
-                else "Aucun contrôle visible exploitable"
+                else i18n.text("No visible control usable")
             )
         )
         self.summary.setText(
-            f"{title}  ·  {states.count('clear')} sans écart  ·  {states.count('blocked')} bloqués  ·  {states.count('insufficient')} insuffisants"
+            i18n.text(
+                "{0}  ·  {1} with no deviation ·  {2} Blocked ·  {3} insufficient"
+            ).format(
+                f"{title}",
+                f"{states.count('clear')}",
+                f"{states.count('blocked')}",
+                f"{states.count('insufficient')}",
+            )
         )
         fill(self.grid, lines)
         if lines:
@@ -545,12 +607,16 @@ class AdvisorDialog(QDialog):
                         break
                 self.resume = None
         self.status.setText(
-            f"{len(lines)} / {len(self.report['cards'])} cartes · {len(self.plan['controls'])} contrôles distincts avant filtrage"
+            i18n.text("{0} / {1} maps · {2} separate checks before filtering").format(
+                f"{len(lines)}",
+                f"{len(self.report['cards'])}",
+                f"{len(self.plan['controls'])}",
+            )
         )
 
     def describe(self, key):
         name, axis = key.split("/")
-        return f"{RULE_NAMES.get(name, 'Pic mécanique')} · {NAMES[axis]}"
+        return f"{RULE_NAMES.get(name, i18n.text('Mechanical peak'))} · {NAMES[axis]}"
 
     def open_first(self):
         self.follow(self.primary)
@@ -602,7 +668,7 @@ class AdvisorDialog(QDialog):
             and self.rows[row]["status"] in ("review", "no_deviation")
         )
         self.check.setToolTip(
-            "Les fiches avant/après exigent la session entière en Acro libre."
+            i18n.text("Before/after cards require the entire session in Free Acro.")
         )
         self.trial.setEnabled(False)
         self.blockers.setEnabled(False)
@@ -615,15 +681,17 @@ class AdvisorDialog(QDialog):
             return
         c = self.rows[row]
         rule = self.rules[c["rule_id"]]
-        self.toggle.setText("Réafficher" if self.masked(c) else "Masquer")
+        self.toggle.setText(
+            i18n.text("Replay") if self.masked(c) else i18n.text("Hide")
+        )
         key = identity(c)
         axis = c["scope"]["axis"]
         decision = self.plan["checks"][key]
         self.trial.setEnabled(bool(self.stage and c["rule_id"].startswith("filters.")))
         self.trial.setToolTip(
-            "Variante locale sur la preuve choisie"
+            i18n.text("Local variation on the selected evidence")
             if self.stage
-            else "LPF 2 gyro non modélisable"
+            else i18n.text("LPF 2 gyro not modelable")
         )
         lines = [
             f"{rule['check']} {rule['alternative']}",
@@ -633,7 +701,7 @@ class AdvisorDialog(QDialog):
         if blockers:
             lines.insert(
                 0,
-                "Bloquée · vérifier d’abord "
+                i18n.text("Blocked · check first ")
                 + ", ".join(self.describe(k) for k in blockers),
             )
             for parent in blockers:
@@ -643,7 +711,7 @@ class AdvisorDialog(QDialog):
                     )
         related = decision.get("related", [])
         if related:
-            self.dependencies.addSection("Même réglage")
+            self.dependencies.addSection(i18n.text("Same setting"))
             for link in related:
                 self.dependencies.addAction(
                     self.describe(link), partial(self.follow, link)
@@ -651,26 +719,35 @@ class AdvisorDialog(QDialog):
         params = " · ".join(parameter_text(p) for p in c["parameters"])
         lines.append(params)
         if decision["status"] == "recommended":
-            lines.insert(0, "Vérification recommandée · aucune modification qualifiée")
+            lines.insert(
+                0,
+                i18n.text("Recommended verification · no qualified modification"),
+            )
         if len(decision["axes"]) > 1:
             lines.append(
-                "Réglage commun · roulis, tangage et lacet · un seul contrôle du paramètre"
+                i18n.text(
+                    "Common setting · roll, pitch and yaw · single parameter control"
+                )
             )
         lines.extend(
             [
-                f"Prérequis · {rule['required']}",
-                f"Intérêt · {rule['benefit']} Contrepartie · {rule['tradeoff']}",
-                "Confiance dans la mesure "
+                (i18n.text("Prerequisites {0}").format(f"{rule['required']}")),
+                (
+                    i18n.text("Interest · {0} Counterparty · {1}").format(
+                        f"{rule['benefit']}", f"{rule['tradeoff']}"
+                    )
+                ),
+                i18n.text("Measurement confidence ")
                 + (
-                    "limitée"
+                    i18n.text("limited")
                     if c["observation_confidence"] == "limited"
-                    else "insuffisante"
+                    else i18n.text("insufficient")
                 )
                 + " · "
                 + (
-                    "Contrôle exploratoire"
+                    i18n.text("Exploratory control")
                     if decision["action"]
-                    else "Aucune action proposée"
+                    else i18n.text("No action proposed")
                 )
                 + " · Betaflight "
                 + self.report["firmware_scope"],
@@ -678,16 +755,21 @@ class AdvisorDialog(QDialog):
         )
         if rpm := c.get("rpm_context"):
             lines.append(
-                f"Régime mécanique calculé avec {rpm['poles']} pôles ({rpm['source']})"
+                i18n.text("Mechanical speed calculated with {0} ({1})").format(
+                    f"{rpm['poles']}", f"{rpm['source']}"
+                )
             )
         context = self.report["context"].get(axis, {})
         if c["rule_id"] == "pid.stop":
             if power := context.get("d_power"):
                 lines.append(
-                    f"Puissance D 100–400 Hz · {power['value']:.3g} unités² · {power['windows']} fenêtres · seuil non qualifié"
+                    i18n.text(
+                        "D power 100–400 Hz · {0} units² · {1} windows · unqualified threshold"
+                    ).format(f"{power['value']:.3g}", f"{power['windows']}")
                 )
                 self.dependencies.addAction(
-                    "D · première fenêtre", partial(self.jump, power["reference"])
+                    i18n.text("D · first window"),
+                    partial(self.jump, power["reference"]),
                 )
             for peak in context.get("peaks", []):
                 self.dependencies.addAction(
@@ -697,19 +779,24 @@ class AdvisorDialog(QDialog):
         self.detail.setPlainText("\n".join(lines))
         for key in c["passage_ids"]:
             p = self.report["passages"][key]
-            state = "présent" if p["hit"] else "absent"
+            state = i18n.text("Present", context="advisor") if p["hit"] else "absent"
             self.sources.addItem(
-                f"Source · {self.time(p)} · critère {state} · {measures(p['measures'])}",
+                (
+                    i18n.text("Source: {0} · criterion {1} · {2}").format(
+                        f"{self.time(p)}", f"{state}", f"{measures(p['measures'])}"
+                    )
+                ),
                 p["reference"],
             )
         if not c["passage_ids"]:
             for key in c["evidence_ids"]:
                 proof = self.report["evidence"][key]
                 self.sources.addItem(
-                    "Source · " + measures([proof]), proof["reference"]
+                    i18n.text("Source: ") + measures([proof]),
+                    proof["reference"],
                 )
             if not c["evidence_ids"]:
-                self.sources.addItem("Aucune mesure disponible")
+                self.sources.addItem(i18n.text("No measures available"))
 
     def time(self, p):
         return f"{(p['at_us'] - self.session['first_us']) / 1e6:.3f} s"
@@ -731,9 +818,21 @@ class AdvisorDialog(QDialog):
             self.witnesses.addItem(ABSENT[p["witness_status"]])
         for w in p["witnesses"]:
             b = self.report["passages"][w["passage_id"]]
-            title = "Contre-exemple" if w["counterexample"] else "Témoin"
+            title = (
+                i18n.text("Counter-example")
+                if w["counterexample"]
+                else i18n.text("Reference")
+            )
             self.witnesses.addItem(
-                f"{title} · rang {w['rank']} · {self.time(b)} · distance {w['distance']:.5f} · {measures(b['measures'])}",
+                (
+                    i18n.text("{0} · rank {1} · {2} · distance {3} · {4}").format(
+                        f"{title}",
+                        f"{w['rank']}",
+                        f"{self.time(b)}",
+                        f"{w['distance']:.5f}",
+                        f"{measures(b['measures'])}",
+                    )
+                ),
                 b["reference"],
             )
 

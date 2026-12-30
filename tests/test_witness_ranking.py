@@ -325,30 +325,31 @@ def test_gesture_overlay_selection_and_signed_profiles(monkeypatch):
     dialog = GestureOverlay(None, row, row.details[0])
     dialog.show()
     app.processEvents()
-    assert dialog.choice.currentIndex() == 1 and "Paire retenue" in dialog.status.text()
-    assert "0,0 °/s" in dialog.values[4].text()
+    assert dialog.choice.currentIndex() == 1 and "Pair selected" in dialog.status.text()
+    assert "0.0 °/s" in dialog.values[4].text()
     assert len(dialog.plot.lines) == 2
     assert len(dialog.plot.markers) == 2
-    assert "moins de 1 ms" in dialog.timing.text()
+    assert "less than 1 ms" in dialog.timing.text()
     assert list(dialog.plot.lines[0].x[[0, -1]]) == [-150, 0]
     dialog.choice.setCurrentIndex(2)
-    assert "manuelle" in dialog.status.text()
+    assert "Manual" in dialog.status.text()
     assert (
-        "Sens opposé" in dialog.reason.text() and "Écart de gaz" in dialog.reason.text()
+        "Opposite direction" in dialog.reason.text()
+        and "Throttle deviation" in dialog.reason.text()
     )
-    assert "plus tôt" not in dialog.timing.text()
-    assert "moins de 1 ms" not in dialog.timing.text()
+    assert "earlier" not in dialog.timing.text()
+    assert "less than 1 ms" not in dialog.timing.text()
     assert dialog.plot.markers[1][1] == -250
     assert dialog.plot.lines[1].rows[0][0] == -500
     assert dialog.plot.lines[1].rows[1][0] == 25
     dialog.choice.setCurrentIndex(3)
-    assert len(dialog.plot.lines) == 1 and "incomplètes" in dialog.reason.text()
-    assert len(dialog.plot.markers) == 1 and "Tiret" in dialog.timing.text()
+    assert len(dialog.plot.lines) == 1 and "Incomplete" in dialog.reason.text()
+    assert len(dialog.plot.markers) == 1 and "Dash" in dialog.timing.text()
     dialog.choice.setCurrentIndex(0)
     assert all(v.text() == "—" for v in dialog.values)
     dialog.close()
     reverse = GestureOverlay(None, row, row.details[1])
-    assert "Paire retenue" in reverse.status.text()
+    assert "Pair selected" in reverse.status.text()
     reverse.close()
     solo = GestureOverlay(None, replace(row, details=(row.details[0],)), row.details[0])
     assert not solo.choice.isEnabled() and len(solo.plot.lines) == 1

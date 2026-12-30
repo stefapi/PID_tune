@@ -14,6 +14,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from pid_tune import i18n
+
 from ..advisor import inspect_session
 from ..advisor.plan import identity
 from ..analysis.dashboard import BANDS, summarize
@@ -30,12 +32,12 @@ from .maneuvers import table
 from .response import reason
 
 ROWS = (
-    "Suivi RMS · °/s",
+    i18n.text("Tracking RMS · °/s"),
     "Gyro RMS · °/s",
-    "Arrêts complets",
-    "Diagnostics",
+    i18n.text("Full stops"),
+    i18n.text("Diagnostics", context="expert"),
     "Tuning Advisor",
-    "Réglages P / I / D",
+    i18n.text("P / I / D settings"),
 )
 
 
@@ -104,20 +106,27 @@ class Dashboard(QWidget):
         self.status.setWordWrap(True)
         row.addWidget(self.status, 1)
         self.band = QComboBox()
-        self.band.setAccessibleName("Bande gyro commune aux trois axes")
+        self.band.setAccessibleName(i18n.text("Gyro band common to the three axes"))
         for low, high in BANDS:
             self.band.addItem(f"Gyro · {low}–{high} Hz")
         self.band.currentIndexChanged.connect(self.draw)
         row.addWidget(self.band)
-        self.run = QPushButton("Analyser")
+        self.run = QPushButton(i18n.text("Analyze"))
         self.run.setMinimumWidth(127)
         self.run.clicked.connect(self.toggle)
         row.addWidget(self.run)
-        self.grid = table(["Acro libre · session", "Roulis", "Tangage", "Lacet"])
+        self.grid = table(
+            [
+                i18n.text("Free Acro · session"),
+                i18n.text("Roll"),
+                i18n.text("Pitch"),
+                i18n.text("Yaw"),
+            ]
+        )
         self.grid.setRowCount(len(ROWS))
         self.grid.verticalHeader().moveSection(5, 0)
         self.grid.verticalHeader().setDefaultSectionSize(28)
-        self.grid.setAccessibleName("Tableau de bord · Entrée pour consulter la preuve")
+        self.grid.setAccessibleName(i18n.text("Dashboard · Enter to view evidence"))
         self.grid.setSelectionBehavior(self.grid.SelectionBehavior.SelectItems)
         self.grid.cellClicked.connect(self.open)
         self.grid.cellActivated.connect(self.open)
@@ -157,18 +166,30 @@ class Dashboard(QWidget):
         if not session:
             return ""
         if not session["capabilities"]["clock_valid"]:
-            return "La cadence du journal est invalide. Choisissez un autre vol pour évaluer le suivi."
+            return i18n.text(
+                "The rate of the log is invalid. Choose another flight to evaluate the tracking."
+            )
         if not session["free_flight_ranges"]:
-            return "Aucun passage en mode Acro libre hors CHIRP. Choisissez un autre vol pour analyser les mouvements."
+            return i18n.text(
+                "No passage in Free Acro mode outside CHIRP. Choose another flight to analyze the movements."
+            )
         if self.pending:
-            return "Le journal est prêt. L’analyse va démarrer automatiquement."
+            return i18n.text("The log is ready. The analysis will start automatically.")
         if self.worker and self.worker.generation == self.generation:
-            return f"Analyse en cours · Étapes terminées {len(self.results)} / 4. Vous pouvez changer de page."
+            return i18n.text(
+                "Analysis in progress · Completed steps {0} / 4. You can switch pages."
+            ).format(f"{len(self.results)}")
         if "advisor" not in self.results:
-            return "Analyse incomplète. Relancez le calcul avec le bouton situé au-dessus du tableau."
+            return i18n.text(
+                "Incomplete analysis. Re-launch the calculation with the button above the table."
+            )
         if session["status"] == "partial":
-            return "Analyse terminée avec réserves. Consultez les avertissements du journal avant d’interpréter les mesures."
-        return "Analyse terminée. Consultez le diagnostic avant d’envisager une modification."
+            return i18n.text(
+                "Analysis completed with reservations. Consult the log’s warnings before interpreting the measurements."
+            )
+        return i18n.text(
+            "Analysis completed. Consult the diagnosis before considering a modification."
+        )
 
     def invalidate(self):
         self.cancel()
@@ -186,16 +207,16 @@ class Dashboard(QWidget):
         )
         self.band.setEnabled(self.pending)
         self.run.setEnabled(self.pending)
-        self.run.setText("Annuler")
+        self.run.setText(i18n.text("Cancel"))
         self.message = (
-            "Analyse en attente"
+            i18n.text("Pending analysis")
             if self.pending
-            else "Horloge invalide"
+            else i18n.text("Invalid clock")
             if not s["capabilities"]["clock_valid"]
-            else "Aucune plage Acro libre"
+            else i18n.text("No free Acro range")
         )
         if not self.pending:
-            self.run.setText("Indisponible")
+            self.run.setText(i18n.text("Not available"))
         self.draw()
         self.schedule()
 
@@ -208,20 +229,22 @@ class Dashboard(QWidget):
             text = (
                 f"{f.snapshot.name} · {f.uid[:8]}"
                 if f.snapshot and f.uid
-                else "Profil non confirmé"
+                else i18n.text("Unconfirmed profile")
             )
         except OSError, ValueError, sqlite3.Error:
-            text = "Bibliothèque indisponible"
+            text = i18n.text("Library unavailable")
         state = (
-            "Décodage partiel" if s.get("status") == "partial" else "Décodage terminé"
+            i18n.text("Partial decoding")
+            if s.get("status") == "partial"
+            else i18n.text("Decoding completed")
         )
-        self.context = f"Session {s['index']} · {text} · {state}"
+        self.context = f"{i18n.text('Session')} {s['index']} · {text} · {state}"
 
     def toggle(self):
         if self.pending or (self.worker and self.worker.generation == self.generation):
             self.cancel()
-            self.message = "Analyse annulée"
-            self.run.setText("Relancer")
+            self.message = i18n.text("Analysis canceled")
+            self.run.setText(i18n.text("Rerun"))
             self.draw()
         else:
             self.invalidate()
@@ -232,7 +255,7 @@ class Dashboard(QWidget):
         if not self.pending or self.worker:
             return
         self.pending = False
-        self.message = "Détection des gestes…"
+        self.message = i18n.text("Detection of maneuvers...")
         self.worker = SummaryThread(
             self.host.cache, self.host.explorer.session, self.generation
         )
@@ -251,10 +274,10 @@ class Dashboard(QWidget):
                 panel.pool = Pool(self.host.explorer.session, tuple(result[1].values()))
                 panel.update_witness()
         self.message = {
-            "events": "Analyse des spectres…",
-            "diagnostics": "Calcul du suivi…",
-            "tracking": "Contrôles Advisor…",
-            "advisor": "Analyse terminée",
+            "events": i18n.text("Spectrum analysis..."),
+            "diagnostics": i18n.text("Computing tracking…"),
+            "tracking": i18n.text("Advisor checks…"),
+            "advisor": i18n.text("Analysis completed"),
         }[key]
         self.draw()
 
@@ -264,8 +287,8 @@ class Dashboard(QWidget):
         job.deleteLater()
         if job.generation == self.generation:
             if job.error:
-                self.message = "Analyse interrompue · " + job.error
-            self.run.setText("Actualiser")
+                self.message = i18n.text("Analysis interrupted · ") + job.error
+            self.run.setText(i18n.text("Refresh"))
             self.draw()
         else:
             self.schedule(50)
@@ -305,7 +328,10 @@ class Dashboard(QWidget):
             self.cell(row, 0, name)
             for col in range(1, 4):
                 self.cell(
-                    row, col, "En attente…" if waiting else "Non évalué", self.message
+                    row,
+                    col,
+                    i18n.text("Waiting...") if waiting else i18n.text("Not assessed"),
+                    self.message,
                 )
         h = self.host
         for i, axis in enumerate(AXES):
@@ -316,14 +342,21 @@ class Dashboard(QWidget):
             caps = s["capabilities"]["axes"][axis]
             signals = ", ".join(
                 k
-                for k, ok in (("Gyro", caps["gyro"]), ("Consigne", caps["setpoint"]))
+                for k, ok in (
+                    (i18n.text("Gyro"), caps["gyro"]),
+                    (i18n.text("Setpoint"), caps["setpoint"]),
+                )
                 if ok
             )
-            tip = f"En-tête · {param} · {signals} · termes enregistrés {' '.join(caps['contributions']) or 'absents'}"
+            tip = i18n.text("Header · {0} · {1} · recorded terms {2}").format(
+                f"{param}",
+                f"{signals}",
+                f"{' '.join(caps['contributions']) or 'absents'}",
+            )
             text = (
                 " / ".join(str(pid.get(k, "—")) for k in "PID")
                 if isinstance(pid, dict) and entry["state"] in ("present", "zero")
-                else "Non renseigné"
+                else i18n.text("Not provided", context="dashboard")
             )
             self.cell(5, col, text, tip, ("settings", param))
             if t := stages.get("tracking"):
@@ -332,10 +365,14 @@ class Dashboard(QWidget):
                 text = (
                     f"{m.rms:.2f} · {m.duration_us / 1e6:.1f} s"
                     if m
-                    else "Indisponible"
+                    else i18n.text("Not available")
                 )
                 tip = (
-                    f"{t.method} · P95 {m.p95_abs:.2f} °/s · {m.runs} plages"
+                    (
+                        i18n.text("{0} · P95 {1} °/s · {2} ranges").format(
+                            f"{t.method}", f"{m.p95_abs:.2f}", f"{m.runs}"
+                        )
+                    )
                     if m
                     else " · ".join(map(reason, a.blockers))
                 )
@@ -344,15 +381,25 @@ class Dashboard(QWidget):
                 timeline, counts, _ = stages["events"]
                 e = counts[axis]
                 text = (
-                    f"{e.complete} · {e.rebounds} rebond{'s' if e.rebounds > 1 else ''}"
+                    (
+                        i18n.text("{0} · {1} {2}").format(
+                            f"{e.complete}",
+                            f"{e.rebounds}",
+                            i18n.counted(e.rebounds, "rebound", "rebounds"),
+                        )
+                    )
                     if e.complete
-                    else "Non mesurable"
+                    else i18n.text("Not measurable")
                     if e.total
-                    else "Aucun arrêt"
+                    else i18n.text("No stop")
                     if axis not in timeline.missing
-                    else "Consigne absente"
+                    else i18n.text("Missing setpoint")
                 )
-                tip = f"{timeline.method} · {e.total} arrêts éligibles · {e.complete - e.rebounds} complets sans rebond candidat"
+                tip = i18n.text(
+                    "{0} · {1} eligible stops · {2} complete without bounce candidate"
+                ).format(
+                    f"{timeline.method}", f"{e.total}", f"{e.complete - e.rebounds}"
+                )
                 self.cell(2, col, text, tip, ("events", axis), bool(e.rebounds))
             if "diagnostics" in stages:
                 report, bands = stages["diagnostics"]
@@ -363,15 +410,19 @@ class Dashboard(QWidget):
                         1,
                         col,
                         f"{rms:.2f} · {low}–{high} Hz",
-                        f"{spec.source} · Hann · {len(spec.windows.starts)} fenêtres · moyenne en puissance",
+                        (
+                            i18n.text(
+                                "{0} · Hann · {1} windows · average in power"
+                            ).format(f"{spec.source}", f"{len(spec.windows.starts)}")
+                        ),
                         ("noise", axis),
                     )
                 else:
                     self.cell(
                         1,
                         col,
-                        "Non mesurable",
-                        "Bande hors plage ou sans raie"
+                        i18n.text("Not measurable"),
+                        i18n.text("Band out of range or empty")
                         if axis in report.spectra
                         else report.coverage["mechanical", axis],
                         ("coverage", axis),
@@ -386,10 +437,12 @@ class Dashboard(QWidget):
                     col,
                     f"{len(cards)} · {RULES[cards[0].rule]}"
                     if cards
-                    else "Voir couverture",
-                    "Constats visibles · Acro libre · seuils expérimentaux"
+                    else i18n.text("See cover"),
+                    i18n.text("Visible findings · Free Acro · experimental thresholds")
                     if cards
-                    else "Aucun constat visible · vérifier la couverture de chaque contrôle",
+                    else i18n.text(
+                        "No visible findings · check the coverage of each check"
+                    ),
                     ("diagnostics", axis) if cards else ("coverage", axis),
                     bool(cards),
                 )
@@ -409,24 +462,35 @@ class Dashboard(QWidget):
                 text = (
                     RULE_NAMES[first["rule_id"]]
                     if active
-                    else "Prérequis bloquants"
+                    else i18n.text("Prerequisite blockers")
                     if blocked
-                    else "Données insuffisantes"
+                    else i18n.text("Insufficient data")
                     if missing
-                    else "Sans écart observé"
+                    else i18n.text("No deviation observed")
                     if visible
-                    else "Tous masqués"
+                    else i18n.text("All masked")
                 )
-                tip = f"{report['profile']} · {len(active)} à examiner · {len(blocked)} bloqués · {len(missing)} insuffisants"
+                tip = i18n.text(
+                    "{0} · {1} to be examined · {2} Blocked · {3} insufficient"
+                ).format(
+                    f"{report['profile']}",
+                    f"{len(active)}",
+                    f"{len(blocked)}",
+                    f"{len(missing)}",
+                )
                 if first:
                     tip += "\n" + advisor_reason(first["reason"])
                 self.cell(
                     4, col, text, tip, ("advisor", first), bool(active or blocked)
                 )
-        note = "Cliquer sur une mesure pour voir sa source · Alt+← pour revenir."
+        note = i18n.text("Click on a measure to see its source · Alt+← to return.")
         if "events" in stages:
             timeline, _, excluded = stages["events"]
-            note = f"{len(timeline.events)} gestes · {excluded} exclus · " + note
+            note = (
+                i18n.text("{0} maneuvers · {1} excluded · ").format(
+                    f"{len(timeline.events)}", f"{excluded}"
+                )
+            ) + note
         self.info.setText(note)
         self.health.refresh()
         self.updated.emit()
@@ -459,7 +523,9 @@ class Dashboard(QWidget):
         )
         if panel.worker:
             self.info.setText(
-                "Calcul en cours dans la vue source. Réessayer à la fin du calcul."
+                i18n.text(
+                    "Calculation in progress in the source view. Retry at the end of the calculation."
+                )
             )
             return
         if kind == "advisor":
@@ -479,7 +545,7 @@ class Dashboard(QWidget):
                     t.end_us,
                     (),
                     value,
-                    "Suivi PID",
+                    i18n.text("PID tracking"),
                     (f"setpoint[{value}]", f"gyroADC[{value}]"),
                 )
                 h.explorer.restore(ref.encode(data))

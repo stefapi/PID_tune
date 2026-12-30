@@ -16,6 +16,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from pid_tune import i18n
+
 from ..analysis.before_after import GRID, compare
 from ..analysis.configuration import settings
 from ..analysis.witnesses import source
@@ -33,16 +35,22 @@ from .witnesses import AXIS_NAMES
 
 ERRORS = (ValueError, KeyError, OSError, sqlite3.Error)
 METRICS = (
-    ("Rebond médian", " %"),
-    ("Stabilisation", " ms"),
-    ("Erreur de suivi", " °/s"),
-    ("Bruit du terme D", ""),
+    (i18n.text("Median rebound"), " %"),
+    (i18n.text("Stabilization"), " ms"),
+    (i18n.text("Tracking error"), " °/s"),
+    (i18n.text("D-term noise", context="before_after"), ""),
 )
 HELP = (
-    "Pic de vitesse inverse en pourcentage du pic de consigne.",
-    "Retour à ±20 °/s pendant au moins 40 ms. Indisponible si un arrêt reste instable.",
-    "Erreur quadratique moyenne sur les 150 ms après le retour au neutre.",
-    "Indice RMS brut de 100 à 400 Hz, de −100 à +150 ms. Ce n’est pas une température.",
+    i18n.text("Peak reverse rotation rate as a percentage of the peak setpoint."),
+    i18n.text(
+        "Return to ±20 °/s for at least 40 ms. Unavailable if a stop remains unstable."
+    ),
+    i18n.text(
+        "Root mean square error over the first 150 ms after returning to neutral."
+    ),
+    i18n.text(
+        "Raw RMS from 100 to 400 Hz, measured from −100 to +150 ms. This metric does not measure temperature."
+    ),
 )
 
 
@@ -64,7 +72,7 @@ class Worker(QThread):
 
 
 def number(value):
-    return f"{value:.2f}".rstrip("0").rstrip(".").replace(".", ",")
+    return i18n.decimal(f"{value:.2f}".rstrip("0").rstrip("."))
 
 
 class Tile(QFrame):
@@ -88,7 +96,7 @@ class Tile(QFrame):
     def display(self, a=None, b=None):
         self.value.setText("—" if b is None else number(b) + self.unit)
         self.previous.setText(
-            "Avant   " + ("—" if a is None else number(a) + self.unit)
+            i18n.text("Before   ") + ("—" if a is None else number(a) + self.unit)
         )
         if a is None or b is None or not a:
             badge(self.delta, "—", "neutral")
@@ -126,8 +134,8 @@ class BeforeAfter(QScrollArea):
         self.a, self.b = QComboBox(), QComboBox()
         self.summaries = []
         for picker, letter, title, tone in (
-            (self.a, "A", "Avant", "warn"),
-            (self.b, "B", "Après", "good"),
+            (self.a, "A", i18n.text("Before"), "warn"),
+            (self.b, "B", i18n.text("After"), "good"),
         ):
             if picker is self.b:
                 row.addWidget(caption("→", "cardTitle"))
@@ -154,7 +162,7 @@ class BeforeAfter(QScrollArea):
         self.reference = caption("", "muted")
         self.reference.setWordWrap(True)
         reference.addWidget(self.reference, 1)
-        self.forget = QPushButton("Oublier la référence")
+        self.forget = QPushButton(i18n.text("Forget the reference"))
         self.forget.setObjectName("learn")
         self.forget.clicked.connect(self.clear_reference)
         reference.addWidget(self.forget)
@@ -164,20 +172,20 @@ class BeforeAfter(QScrollArea):
         controls = QHBoxLayout()
         layout.addLayout(controls)
         self.axis = QComboBox()
-        self.axis.setAccessibleName("Axe de comparaison")
+        self.axis.setAccessibleName(i18n.text("Comparison axis"))
         for key, label in AXIS_NAMES.items():
             self.axis.addItem(label, key)
         self.axis.currentIndexChanged.connect(self.reset)
         controls.addWidget(self.axis)
-        self.confirm = QCheckBox("Je confirme le même drone")
+        self.confirm = QCheckBox(i18n.text("I confirm the same drone"))
         self.confirm.toggled.connect(self.reset)
         controls.addWidget(self.confirm)
         controls.addStretch()
-        self.run = QPushButton("Comparer A et B")
+        self.run = QPushButton(i18n.text("Compare A and B"))
         self.run.setObjectName("primary")
         self.run.clicked.connect(self.start)
         controls.addWidget(self.run)
-        self.compare = QPushButton("Mode avancé…")
+        self.compare = QPushButton(i18n.text("Advanced mode..."))
         self.compare.clicked.connect(host.compare.click)
         controls.addWidget(self.compare)
         self.grid = QGridLayout()
@@ -187,10 +195,19 @@ class BeforeAfter(QScrollArea):
         self.columns = QHBoxLayout()
         self.columns.setSpacing(16)
         layout.addLayout(self.columns, 1)
-        left = card(self.columns, "Réponse des deux vols", 5)
+        left = card(
+            self.columns,
+            i18n.text("Response of both flights"),
+            5,
+        )
         legend = QHBoxLayout()
         for text, color in zip(
-            ("━  A · Avant", "━  B · Après"), COLORS[1::-1], strict=True
+            (
+                i18n.text("A · Before"),
+                i18n.text("B · After"),
+            ),
+            COLORS[1::-1],
+            strict=True,
         ):
             tag = caption(text, "entryTitle")
             tag.setStyleSheet(f"color:{color}")
@@ -200,7 +217,7 @@ class BeforeAfter(QScrollArea):
         self.plot = StopPlot()
         legend.addWidget(self.plot.zoom)
         self.pair = QComboBox()
-        self.pair.setAccessibleName("Courbes médianes ou paire d’arrêts")
+        self.pair.setAccessibleName(i18n.text("Median curves or pair of stops"))
         self.pair.setSizeAdjustPolicy(
             QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
         )
@@ -209,7 +226,12 @@ class BeforeAfter(QScrollArea):
         left.addWidget(self.pair)
         self.plot.setMinimumHeight(216)
         left.addWidget(self.plot, 1)
-        left.addWidget(caption("Temps depuis le retour au neutre (ms)", "muted"))
+        left.addWidget(
+            caption(
+                i18n.text("Time since return to neutral (ms)"),
+                "muted",
+            )
+        )
         right = card(self.columns, "", 3)
         right.setSpacing(12)
         self.title = right.itemAt(0).widget()
@@ -220,7 +242,7 @@ class BeforeAfter(QScrollArea):
         self.warning.setStyleSheet("color:#ffc174")
         right.addWidget(self.warning)
         right.addStretch()
-        self.checks = QPushButton("Préparer un vol de contrôle →")
+        self.checks = QPushButton(i18n.text("Prepare a control flight →"))
         self.checks.setObjectName("primary")
         self.checks.clicked.connect(self.prepare)
         right.addWidget(self.checks)
@@ -325,7 +347,7 @@ class BeforeAfter(QScrollArea):
                 for f in self.flights:
                     picker.addItem(f"{f['file']} · {f['index']}")
             self.a.setCurrentIndex(reference)
-            self.b.setPlaceholderText("Choisir le vol B")
+            self.b.setPlaceholderText(i18n.text("Choose Flight B"))
             self.b.setCurrentIndex(other)
         self.changed()
 
@@ -333,7 +355,9 @@ class BeforeAfter(QScrollArea):
         saved = self.a.currentIndex() in self.saved
         self.forget.setVisible(saved)
         self.reference.setVisible(saved or bool(message))
-        self.reference.setText(message or "Référence A mémorisée sur cet ordinateur.")
+        self.reference.setText(
+            message or i18n.text("Reference Memorized on this computer.")
+        )
 
     def store_reference(self, index, value):
         if not self.scopes or index < 0:
@@ -348,7 +372,7 @@ class BeforeAfter(QScrollArea):
             self.show_reference()
         else:
             self.show_reference(
-                "Impossible d’oublier cette référence. Vérifiez le dossier de données."
+                i18n.text("Could not forget this reference. Check the data folder.")
             )
 
     def selected(self):
@@ -370,24 +394,31 @@ class BeforeAfter(QScrollArea):
 
     def hint(self):
         if not self.result:
-            return "Comparez des vols du même drone dans des conditions similaires."
+            return i18n.text(
+                "Compare flights from the same drone under similar conditions."
+            )
         n = self.result.count
-        suffix = "arrêt comparable" if n == 1 else "arrêts comparables"
-        return f"{self.axis.currentText()} · {n} {suffix} par vol"
+        suffix = i18n.counted(n, "comparable stop", "comparable stops")
+        return i18n.text("{0} · {1} {2} per flight").format(
+            f"{self.axis.currentText()}", f"{n}", f"{suffix}"
+        )
 
     def reset(self):
         if self.worker:
             self.worker.discarded = True
             self.worker.requestInterruption()
         for picker, label, title in zip(
-            (self.a, self.b), self.summaries, ("Avant", "Après"), strict=True
+            (self.a, self.b),
+            self.summaries,
+            (i18n.text("Before"), i18n.text("After")),
+            strict=True,
         ):
             label.setText(title)
             picker.setToolTip(picker.currentText())
             if picker.currentIndex() >= 0:
                 flight = self.flights[picker.currentIndex()]
                 minutes, seconds = divmod(round(flight.get("duration_s") or 0), 60)
-                craft = flight.get("craft") or "Drone inconnu"
+                craft = flight.get("craft") or i18n.text("Unknown drone")
                 label.setText(
                     f"{title} · {craft} · {minutes} min {seconds:02d} s\n{self.tracked_value(flight)}"
                 )
@@ -400,22 +431,31 @@ class BeforeAfter(QScrollArea):
             tile.display()
         self.pair.clear()
         self.pair.hide()
-        self.plot.display([], (), "", "En attente de deux vols comparables")
+        self.plot.display(
+            [],
+            (),
+            "",
+            i18n.text("Waiting for two comparable flights"),
+        )
         self.changes.setText("")
         self.changes.setToolTip("")
         self.warning.clear()
         self.confirm.hide()
         self.run.setEnabled(False)
         self.host.heading.refresh()
-        self.title.setText("Préparer une référence")
+        self.title.setText(i18n.text("Preparing a reference"))
         sessions = self.selected()
         if len(self.flights) < 2:
             self.note.setText(
-                "Enregistrez le vol A dans une fiche. Pour comparer ensuite, importez A et B ensemble avec Ctrl+O."
+                i18n.text(
+                    "Save flight A as a reference. To compare, import A and B together with Ctrl+O."
+                )
             )
             return
         if len(sessions) != 2 or self.a.currentIndex() == self.b.currentIndex():
-            self.note.setText("Choisissez deux sessions distinctes du même drone.")
+            self.note.setText(
+                i18n.text("Choose two separate sessions from the same drone.")
+            )
             return
         try:
             a, b = live_flights(self.host.cache, sessions)
@@ -424,7 +464,7 @@ class BeforeAfter(QScrollArea):
             return
         if a.uid and b.uid and a.uid != b.uid:
             self.note.setText(
-                "Profils différents. Vérifiez les associations dans Mes drones."
+                i18n.text("Different profiles. Check the associations in My drones.")
             )
             return
         self.profiles = [a, b]
@@ -436,24 +476,28 @@ class BeforeAfter(QScrollArea):
         ]
         details = [f"{r.key}   {r.a.value} → {r.b.value}" for r in changes]
         self.changes.setText(
-            "1 écart détecté ›"
+            i18n.text("1 deviation detected ›")
             if len(details) == 1
-            else f"{len(details)} écarts détectés ›"
+            else (i18n.text("{0} deviations detected ›").format(f"{len(details)}"))
             if details
-            else "Aucun écart détecté"
+            else i18n.text("No deviation detected")
         )
         self.change_count = len(details)
         self.changes.setToolTip("\n".join(details))
-        self.title.setText("Comparer les arrêts")
+        self.title.setText(i18n.text("Compare Stops"))
         if not (a.uid and b.uid):
             self.confirm.show()
             if not self.confirm.isChecked():
                 self.note.setText(
-                    "Vérifiez les deux journaux puis confirmez qu’ils proviennent du même drone."
+                    i18n.text(
+                        "Check both logs and confirm that they came from the same drone."
+                    )
                 )
                 return
         self.note.setText(
-            "Le rapprochement utilise les commandes et les gaz avant l’arrêt. Chaque geste ne sert qu’une fois."
+            i18n.text(
+                "Matching uses stick inputs and throttle before each stop. Each maneuver is used once."
+            )
         )
         self.run.setEnabled(not self.worker and self.host.open_button.isEnabled())
 
@@ -464,7 +508,7 @@ class BeforeAfter(QScrollArea):
         if not self.run.isEnabled():
             return
         self.run.setEnabled(False)
-        self.title.setText("Recherche des arrêts…")
+        self.title.setText(i18n.text("Searching for stops..."))
         self.worker = Worker(
             self.host.cache,
             self.selected(),
@@ -484,41 +528,45 @@ class BeforeAfter(QScrollArea):
         if worker.discarded:
             return
         if not worker.result:
-            self.title.setText("Comparaison indisponible")
+            self.title.setText(i18n.text("Comparison unavailable"))
             self.note.setText(worker.error)
             return
         self.result = r = worker.result
         for tile, values in zip(self.tiles, r.metrics, strict=True):
             tile.display(*values)
         with QSignalBlocker(self.pair):
-            self.pair.addItem("Courbes médianes · toutes les paires")
+            self.pair.addItem(i18n.text("Median curves · all pairs"))
             for i, (left, right) in enumerate(r.pairs, 1):
                 self.pair.addItem(
-                    f"Paire {i}    ·    A à {left.relative_s:.3f} s    ·    B à {right.relative_s:.3f} s".replace(
-                        ".", ","
+                    i18n.decimal(
+                        i18n.text("Pair {0}    · A at {1} s · B at {2} s").format(
+                            f"{i}", f"{left.relative_s:.3f}", f"{right.relative_s:.3f}"
+                        )
                     )
                 )
         self.pair.setVisible(bool(r.pairs))
         self.draw_pair(0)
         a, b = r.metrics[0]
         self.title.setText(
-            "Le rebond a diminué"
+            i18n.text("The rebound has decreased")
             if b < a
-            else "Le rebond a augmenté"
+            else i18n.text("The rebound has increased")
             if b > a
-            else "Rebond inchangé"
+            else i18n.text("Rebound unchanged")
         )
         x, y = r.metrics[3]
         warnings = []
         if self.change_count > 1:
-            warnings.append("Plusieurs réglages diffèrent entre les vols.")
+            warnings.append(i18n.text("Several settings differ between flights."))
         if x is not None and y > x:
             warnings.append(
-                "Le bruit du terme D augmente. Cet indice ne mesure pas la température des moteurs."
+                i18n.text(
+                    "D-term noise increased. This index does not measure the motor temperature."
+                )
             )
         if r.count < 5:
             warnings.append(
-                "Peu d’arrêts comparables. Vérifiez la tendance sur un autre vol."
+                i18n.text("Few comparable stops. Check the trend on another flight.")
             )
         self.warning.setText(" ".join(warnings))
         self.host.heading.refresh()
@@ -540,11 +588,15 @@ class BeforeAfter(QScrollArea):
         )
         self.note.setText(
             (
-                "Les courbes montrent la vitesse médiane, orientée dans le sens du geste."
+                i18n.text(
+                    "The curves show the median speed, oriented in the direction of the maneuver."
+                )
                 if not index
-                else "Seules les courbes montrent cette paire. Les indicateurs et le bilan portent sur toutes les paires."
+                else i18n.text(
+                    "Only the curves show this pair. The indicators and the summary cover all pairs."
+                )
             )
-            + " L’écart entre ces deux vols ne suffit pas à en établir la cause."
+            + i18n.text(" The difference between flights does not establish a cause.")
         )
 
     def promote(self):
@@ -557,7 +609,9 @@ class BeforeAfter(QScrollArea):
             self.changed()
             if not stored:
                 self.show_reference(
-                    "Référence changée pour cette comparaison uniquement. Enregistrement local impossible."
+                    i18n.text(
+                        "Reference changed for this comparison only. Local registration impossible."
+                    )
                 )
 
     def prepare(self):

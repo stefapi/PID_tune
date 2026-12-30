@@ -3,6 +3,8 @@
 from dataclasses import dataclass
 from math import isfinite
 
+from pid_tune import i18n
+
 from ..analysis.evidence import Parameter
 from ..blackbox.settings import AXES, SETTINGS
 
@@ -33,11 +35,11 @@ RULES = (
         ("rpm_filter_harmonics", "motor_poles", "dshot_bidir"),
         "prominence_db",
         "width_hz",
-        "Piste H1 persistante, régime mécanique connu et télémétrie active.",
-        "Comparer le relief et la largeur du pic aux autres moteurs et axes.",
-        "Des régimes voisins peuvent produire la même piste.",
-        "Distinguer une excitation moteur d’un pic fixe.",
-        "Une piste commune ne localise pas le moteur.",
+        i18n.text("Persistent H1 track with known motor RPM and active telemetry."),
+        i18n.text("Compare peak prominence and width across motors and axes."),
+        i18n.text("Motors spinning at similar speeds can produce the same track."),
+        i18n.text("Distinguish motor excitation from a fixed-frequency peak."),
+        i18n.text("A shared track cannot identify a single motor."),
     ),
     Rule(
         "motors.low",
@@ -45,11 +47,13 @@ RULES = (
         ("motor_output_limit",),
         "contact_ms",
         "margin_percent",
-        "Arrêt complet à gaz bas avec commande moteur normalisée.",
-        "Comparer les bornes, les eRPM et la tension pendant le contact.",
-        "Une borne basse peut être normale à gaz coupés.",
-        "Isoler un manque de marge reproductible.",
-        "Une commande moteur ne mesure pas la poussée.",
+        i18n.text("Complete low-throttle stop with normalized motor commands."),
+        i18n.text(
+            "Compare output limits, eRPM and battery voltage while the motor is at its limit."
+        ),
+        i18n.text("Reaching the lower limit can be normal at zero throttle."),
+        i18n.text("Check whether the lack of motor headroom is repeatable."),
+        i18n.text("Motor commands do not measure thrust."),
     ),
     Rule(
         "filters.gyro",
@@ -57,11 +61,17 @@ RULES = (
         ("gyro_lpf2_static_hz",),
         "delay_ms",
         "coherence",
-        "Paire gyro qualifiée et pente sur cinq raies voisines entre 20 et 90 Hz pour la raie centrale.",
-        "Confronter le retard apparent au bruit et aux étages de filtrage actifs.",
-        "Le décalage des voies peut contribuer au retard.",
-        "Repérer la bande à examiner.",
-        "Le transfert global ne sépare pas les étages.",
+        i18n.text(
+            "Valid gyro signal pair with a slope estimated over five adjacent bins centered between 20 and 90 Hz."
+        ),
+        i18n.text(
+            "Compare the apparent delay with noise levels and active filter stages."
+        ),
+        i18n.text("Channel timing differences can contribute to the delay."),
+        i18n.text("Identify the frequency band to examine."),
+        i18n.text(
+            "The overall transfer function cannot isolate individual filter stages."
+        ),
     ),
     Rule(
         "filters.attenuation",
@@ -69,11 +79,11 @@ RULES = (
         ("gyro_lpf2_static_hz",),
         "attenuation_db",
         "coherence",
-        "Raie cohérente et suffisamment excitée entre 100 et 400 Hz.",
-        "Confronter la faible atténuation aux spectres avant et après filtrage.",
-        "Une raie isolée peut refléter une excitation ponctuelle.",
-        "Localiser les fréquences transmises au gyro filtré.",
-        "L’atténuation mesurée ne peut être attribuée au seul LPF2.",
+        i18n.text("Coherent bin with sufficient excitation between 100 and 400 Hz."),
+        i18n.text("Check the spectra before and after filtering for weak attenuation."),
+        i18n.text("An isolated peak may reflect brief excitation."),
+        i18n.text("Identify frequencies that reach the filtered gyro signal."),
+        i18n.text("The measured attenuation cannot be attributed to LPF2 alone."),
     ),
     Rule(
         "pid.stop",
@@ -81,11 +91,13 @@ RULES = (
         ("{axis}PID.P",),
         "inverse_dps",
         "error_rms",
-        "Deux arrêts complets du même axe et gain P actif.",
-        "Comparer les pics inverses aux consignes, au D et aux marges moteur.",
-        "Une sollicitation transverse ou une saturation peut contribuer au rebond.",
-        "Identifier les arrêts à comparer.",
-        "Le pic ne permet pas d’isoler le gain P.",
+        i18n.text("Two complete stops on the same axis with active P gain."),
+        i18n.text(
+            "Compare reverse peaks with the setpoint, D term and motor headroom."
+        ),
+        i18n.text("Cross-axis inputs or saturation can contribute to rebound."),
+        i18n.text("Identify stops to compare."),
+        i18n.text("A peak alone cannot isolate the effect of P gain."),
         2,
     ),
     Rule(
@@ -94,11 +106,13 @@ RULES = (
         ("ff_weight.{axis}",),
         "f_peak",
         "attack_error",
-        "Front de consigne avec F actif mesuré et erreur simultanée.",
-        "Confronter F et erreur de suivi aux fronts de la commande radio.",
-        "Le lissage radio peut modifier la forme du front.",
-        "Séparer avance et réponse de la boucle.",
-        "La commande enregistrée ne décrit pas les paquets radio.",
+        i18n.text(
+            "Setpoint transition with an active F term and a simultaneous error measurement."
+        ),
+        i18n.text("Compare F and tracking error at RC input transitions."),
+        i18n.text("RC smoothing can change the shape of the transition."),
+        i18n.text("Separate feedforward from the closed-loop response."),
+        i18n.text("Logged commands do not describe individual radio packets."),
     ),
     Rule(
         "transients.relax",
@@ -106,11 +120,11 @@ RULES = (
         ("iterm_relax",),
         "i_delta",
         "gyro_power",
-        "Reprise de gaz avec énergie gyro atypique et terme I enregistré.",
-        "Comparer la variation de I et les commandes simultanées à régime comparable.",
-        "Une vibration ou une perturbation aérodynamique peut dominer.",
-        "Vérifier le rôle éventuel de l’intégrale.",
-        "Une variation de I ne prouve pas son accumulation.",
+        i18n.text("Throttle increase with unusual gyro energy and a logged I term."),
+        i18n.text("Compare I-term changes and simultaneous commands at similar RPM."),
+        i18n.text("Vibration or aerodynamic disturbances may dominate."),
+        i18n.text("Check whether the integral term contributes."),
+        i18n.text("A change in the I term does not prove integral buildup."),
     ),
     Rule(
         "yaw.feel",
@@ -118,11 +132,13 @@ RULES = (
         ("rates.yaw", "rc_expo.yaw"),
         "rc_p95",
         "error_rms",
-        "Objectif pilote explicite, changements RC et suivi du lacet.",
-        "Comparer commande, consigne et gyro au ressenti recherché.",
-        "Le suivi peut modifier la sensation indépendamment de la courbe radio.",
-        "Séparer préférence et erreur de suivi.",
-        "Les intervalles RC ne donnent pas la cadence du récepteur.",
+        i18n.text("Explicit pilot preference, RC input changes and yaw tracking."),
+        i18n.text(
+            "Compare RC input, setpoint and gyro response with the desired feel."
+        ),
+        i18n.text("Tracking can affect feel independently of the rates curve."),
+        i18n.text("Separate pilot preference from tracking error."),
+        i18n.text("Logged RC intervals do not establish the receiver update rate."),
     ),
 )
 
@@ -173,18 +189,18 @@ class Card:
 
     def __post_init__(self):
         if self.direction is not None or self.action not in (None, "inspect"):
-            raise ValueError("Validation en lecture seule")
+            raise ValueError(i18n.text("Read-only validation"))
         if self.status not in ("pending", "insufficient", "review", "no_deviation") or (
             self.action == "inspect"
         ) != (self.status == "review"):
-            raise ValueError("État incompatible")
+            raise ValueError(i18n.text("Incompatibility State"))
         if self.status in ("review", "no_deviation") and (
             not self.evidence_ids
             or not self.eligible
             or not 0 <= self.count <= self.eligible
             or (self.status == "review" and not self.count)
         ):
-            raise ValueError("Preuve manquante")
+            raise ValueError(i18n.text("Missing evidence"))
 
 
 def parameter(settings, key):
@@ -238,7 +254,7 @@ def evaluate(rule, axis, family, settings, observation, objective=None):
         or (rule.rule_id == "yaw.feel" and axis != "yaw")
         or rule not in RULES
     ):
-        raise ValueError("Règle ou axe incompatible")
+        raise ValueError(i18n.text("Incompatibility Rule or Axis"))
     params = tuple(parameter(settings, k.format(axis=axis)) for k in rule.parameters)
     o = observation or Observation()
     keys = {p.key for p in o.proofs}
@@ -254,7 +270,7 @@ def evaluate(rule, axis, family, settings, observation, objective=None):
             for p in o.proofs
         )
     ):
-        raise ValueError("Preuve invalide")
+        raise ValueError(i18n.text("Invalid evidence"))
     status = "insufficient"
     invalid = next(
         (

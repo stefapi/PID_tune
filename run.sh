@@ -3,7 +3,7 @@ set -euo pipefail
 
 root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
 if ! command -v uv >/dev/null 2>&1; then
-    echo "pid_tune nécessite uv. Voir $root/README.md" >&2
+    echo "pid_tune requires uv. See $root/README.md" >&2
     exit 127
 fi
 

@@ -12,6 +12,8 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
 )
 
+from pid_tune import i18n
+
 from ..analysis.witnesses import source
 from ..storage.profiles import setting_history
 from .configuration import ConfigurationDialog
@@ -35,7 +37,7 @@ def recorded(log):
 class SettingHistory(QDialog):
     def __init__(self, view, flights):
         super().__init__(view)
-        self.setWindowTitle("Historique du réglage")
+        self.setWindowTitle(i18n.text("Setting history"))
         self.resize(930, 510)
         self.view = view
         self.live = {source(s): i for i, s in enumerate(view.host.before_after.flights)}
@@ -47,7 +49,7 @@ class SettingHistory(QDialog):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(22, 22, 22, 22)
         layout.setSpacing(14)
-        layout.addWidget(caption("RÉGLAGES   /   HISTORIQUE", "step"))
+        layout.addWidget(caption(i18n.text("SETTINGS   /   HISTORY"), "step"))
         layout.addWidget(
             caption(f"{row.label} · {view.axis.currentText()}", "cardTitle")
         )
@@ -55,13 +57,24 @@ class SettingHistory(QDialog):
         layout.addWidget(intro)
         if not self.active:
             intro.setText(
-                "Associez ce vol et les autres journaux du même drone à un profil dans Mes drones. Un nom identique dans deux fichiers ne suffit pas."
+                i18n.text(
+                    "Match this flight and the other logs of the same drone to a profile in My drones. An identical name in two files is not enough."
+                )
             )
         else:
             intro.setText(
-                f"Vol actif · {row.current}   —   Valeurs enregistrées sur ce profil, de la date déclarée la plus récente à la plus ancienne. Les vols sans date sont regroupés à la fin. Un tiret indique une valeur inconnue."
+                i18n.text(
+                    "Active flight · {0}   — Values recorded on this profile, from the most recent date declared to the oldest. Flights without date are grouped at the end. A dash indicates an unknown value."
+                ).format(f"{row.current}")
             )
-        self.grid = table(["Date du journal", "Fichier · Session", "Valeur", "Source"])
+        self.grid = table(
+            [
+                i18n.text("Log date"),
+                i18n.text("File · Session"),
+                i18n.text("Value"),
+                i18n.text("Source"),
+            ]
+        )
         self.grid.setShowGrid(False)
         self.grid.horizontalHeader().setDefaultAlignment(
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
@@ -69,7 +82,7 @@ class SettingHistory(QDialog):
         self.grid.setStyleSheet(
             "QTableWidget {selection-background-color:#1b2c45;} QTableWidget::item {border-bottom:1px solid #273547; padding:6px;}"
         )
-        self.grid.setAccessibleName("Historique du réglage par vol")
+        self.grid.setAccessibleName(i18n.text("History of the flight adjustment"))
         self.grid.verticalHeader().setDefaultSectionSize(42)
         for col in (0, 3):
             self.grid.horizontalHeader().setSectionResizeMode(
@@ -79,15 +92,15 @@ class SettingHistory(QDialog):
         for f in self.flights:
             value = next(r.current for r in build(f.log, {}, axis) if r.key == row.key)
             state = (
-                "Vol actif"
+                i18n.text("Active flight")
                 if f is self.active
-                else "Import actuel"
+                else i18n.text("Current import")
                 if f.key in self.live
-                else "Bibliothèque"
+                else i18n.text("Library")
             )
             rows.append(
                 (
-                    recorded(f.log) or "Sans date",
+                    recorded(f.log) or i18n.text("No date"),
                     f"{f.log['file']} · {f.log['index']}",
                     value,
                     state,
@@ -100,23 +113,25 @@ class SettingHistory(QDialog):
         layout.addWidget(self.tip)
         buttons = QHBoxLayout()
         layout.addLayout(buttons)
-        self.manage = QPushButton("Mes drones")
+        self.manage = QPushButton(i18n.text("My drones"))
         self.manage.clicked.connect(lambda: self.done(2))
         buttons.addWidget(self.manage)
-        self.trends = QPushButton("Tendances multivols")
+        self.trends = QPushButton(i18n.text("Multi-flight trends"))
         self.trends.setEnabled(sum(f.key in self.live for f in flights) >= 2)
         self.trends.setToolTip(
-            "Importez ensemble au moins deux vols associés au même profil."
+            i18n.text(
+                "Import together at least two flights associated with the same profile."
+            )
         )
         self.trends.clicked.connect(self.show_trends)
         buttons.addWidget(self.trends)
         buttons.addStretch()
-        self.details = QPushButton("Comparer les réglages")
+        self.details = QPushButton(i18n.text("Compare settings"))
         self.details.clicked.connect(self.inspect)
-        self.compare = QPushButton("Avant / Après  →")
+        self.compare = QPushButton(i18n.text("Before / After →"))
         self.compare.setObjectName("primary")
         self.compare.clicked.connect(self.accept)
-        close = QPushButton("Fermer")
+        close = QPushButton(i18n.text("Close"))
         close.clicked.connect(self.reject)
         for button in (self.details, self.compare, close):
             buttons.addWidget(button)
@@ -140,16 +155,24 @@ class SettingHistory(QDialog):
         if not self.active:
             message = ""
         elif len(self.flights) == 1:
-            message = "Seul ce vol est associé au profil. Ajoutez un autre vol depuis Mes drones."
+            message = i18n.text(
+                "Only this flight is associated with the profile. Add another flight from My drones."
+            )
         elif not pair:
-            message = "Choisissez un autre vol comme référence A."
+            message = i18n.text("Choose another flight as reference A.")
         elif not self.compare.isEnabled():
-            message = "Les réglages restent consultables. Pour comparer les gestes, importez les deux journaux ensemble avec Ctrl+O."
+            message = i18n.text(
+                "The settings remain searchable. To compare maneuvers, import both logs together with Ctrl+O."
+            )
         else:
             a, b = recorded(self.selected.log), recorded(self.active.log)
-            message = "A · Ligne sélectionnée     B · Vol actif. Vérifiez le matériel et les autres réglages avant d’interpréter les écarts."
+            message = i18n.text(
+                "A · Selected line B · Active flight. Check equipment and other settings before interpreting deviations."
+            )
             if a and b and a.endswith("UTC") == b.endswith("UTC") and a > b:
-                message = "Le vol A sélectionné est plus récent que le vol actif B. Vérifiez l’ordre des vols avant la comparaison."
+                message = i18n.text(
+                    "The selected Flight A is more recent than the active Flight B. Check the order of flights before the comparison."
+                )
         self.tip.setText(message)
 
     def show_trends(self):
@@ -171,7 +194,7 @@ def show_history(view):
     try:
         flights = setting_history(host.cache, source(view.session))
     except (sqlite3.Error, OSError, ValueError) as exc:
-        host.status.setText(f"Bibliothèque indisponible · {exc}")
+        host.status.setText(i18n.text("Library not available · {0}").format(f"{exc}"))
         return
     dialog = SettingHistory(view, flights)
     result = dialog.exec()

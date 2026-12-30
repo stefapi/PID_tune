@@ -121,7 +121,12 @@ def rows(cache):
                 s.update(file=path.name, sha256=record["sha256"])
                 t = Traces(cache / s["arrow"], s, ["gyroADC[0]"])
                 ref = Selection(
-                    int(t.x[0]), int(t.x[-1]) + 1, (), 0, "Suivi PID", ("gyroADC[0]",)
+                    int(t.x[0]),
+                    int(t.x[-1]) + 1,
+                    (),
+                    0,
+                    "PID tracking",
+                    ("gyroADC[0]",),
                 ).encode(t)
                 axes = tracking(cache, s, ref).axes
                 rate = s["measured_hz"]

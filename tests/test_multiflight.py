@@ -67,7 +67,7 @@ def test_four_native_clocks_and_common_band(tmp_path):
         assert r.band_rms**2 == pytest.approx(r.density @ np.diff(result.edges))
     assert result.results[1].metrics.duration_us < result.results[0].metrics.duration_us
     a, b = result.results[:2]
-    with pytest.raises(ValueError, match="incompatibles"):
+    with pytest.raises(ValueError, match="Incompatible"):
         common_response([a, replace(b, response=replace(b.response, method="other"))])
     assert delta(0, 3) == (3, None)
     assert delta(None, 2) == (None, None)
@@ -83,18 +83,18 @@ def test_common_gas_cuts_and_refusals(tmp_path):
     assert x.metrics.runs == 2 and x.excluded and x.metrics.duration_us < 15000000
     s = x.response.spectrum
     assert not np.any((s.starts < 15000) & (s.starts + s.size > 15000))
-    with pytest.raises(ValueError, match="classe de gaz"):
+    with pytest.raises(ValueError, match="throttle class"):
         compare(tmp_path, [a, flight(tmp_path, 2, gas=65)], 0)
     with pytest.raises(ValueError, match="Nyquist"):
         compare(tmp_path, [a, b], 0, 1100, 1200)
-    with pytest.raises(ValueError, match="distinctes"):
+    with pytest.raises(ValueError, match="separate"):
         compare(tmp_path, [a, a], 0)
-    with pytest.raises(ValueError, match="fenêtre"):
+    with pytest.raises(ValueError, match="window"):
         compare(tmp_path, [replace(a, stop_us=5000), b], 0)
     with pytest.raises(InterruptedError):
         compare(tmp_path, [a, b], 0, cancelled=lambda: True)
     b.session["fields"]["gyroADC[0]"]["unit"] = "raw"
-    with pytest.raises(ValueError, match="unité"):
+    with pytest.raises(ValueError, match="unit"):
         compare(tmp_path, [a, b], 0)
 
 
@@ -120,11 +120,11 @@ def test_multiflight_dialog(tmp_path, monkeypatch):
     revised = [replace(f, correction=14, revision=1, uid="one") for f in flights]
     d.refresh_profiles(revised)
     assert d.result is before and d.flights[0].correction == 14
-    assert "Même profil confirmé" in d.warning.text()
+    assert "Same profile confirmed" in d.warning.text()
     colors = d.palette.copy()
     d.reference.setCurrentIndex(3)
     assert d.result is before and d.palette == colors
-    assert d.grid.horizontalHeaderItem(4).text() == "Vol 4 · A"
+    assert d.grid.horizontalHeaderItem(4).text() == "Flight 4 · A"
     d.tabs.setCurrentIndex(1)
     d.common.click()
     assert len(d.transfer.lines) == 4 and not d.grab().isNull()

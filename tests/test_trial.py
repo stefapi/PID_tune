@@ -81,30 +81,30 @@ def test_identity_gaps_and_clock():
     assert replay(d, 0, 0, len(d.time), test).windows < r.windows
     with pytest.raises(InterruptedError):
         replay(d, 0, 0, len(d.time), test, lambda: True)
-    with pytest.raises(ValueError, match="alignée"):
+    with pytest.raises(ValueError, match="aligned"):
         replay(d, 0, 8500, 9500, test)
     d.time *= 2
-    with pytest.raises(ValueError, match="alignée"):
+    with pytest.raises(ValueError, match="aligned"):
         replay(d, 0, 0, len(d.time), test)
 
 
 def test_refuse_decimation_and_wrong_stage_input():
     d = sample()
     gyro = trial(d.session, "gyro_lpf2", "PT3", 120, 0, 500)
-    with pytest.raises(ValueError, match="Cadence"):
+    with pytest.raises(ValueError, match="Sample rate"):
         inlet(d.session, gyro.reference, 0)
     d = sample(pid_process_denom="1")
     d.session.update(measured_hz=8000, nominal_hz=8000)
-    with pytest.raises(ValueError, match="Entrée absente"):
+    with pytest.raises(ValueError, match="Missing input"):
         inlet(d.session, gyro.reference, 0)
     d.session["fields"]["gyroUnfilt[0]"] = {"unit": "deg/s"}
     assert inlet(d.session, gyro.reference, 0) == "gyroUnfilt[0]"
     d = sample(dterm_lpf1_dyn_hz="90,180")
-    with pytest.raises(ValueError, match="intermédiaire"):
+    with pytest.raises(ValueError, match="Intermediate"):
         inlet(
             d.session, trial(d.session, "dterm_lpf2", "PT2", 150, 0, 500).reference, 0
         )
-    with pytest.raises(ValueError, match="modélisé"):
+    with pytest.raises(ValueError, match="modelled"):
         trial(d.session, "dterm_lpf1", "PT1", 90, 0, 500)
 
 

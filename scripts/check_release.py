@@ -41,13 +41,13 @@ def install(work, version, lock):
     archive = ROOT / "dist" / (name + ".tar.gz")
     require(
         digest(archive) == Path(str(archive) + ".sha256").read_text().split()[0],
-        "Archive modifiée",
+        "Archive modified",
     )
     with tarfile.open(archive) as tar:
         for member in tar:
             require(
                 member.isfile() and Path(member.name).parent == Path(name),
-                "Entrée inattendue",
+                "Unexpected entry",
             )
         tar.extractall(work, filter="data")
     folder = work / name
@@ -55,15 +55,15 @@ def install(work, version, lock):
     require(
         manifest["version"] == version
         and manifest["build"]["source"] == lock["source"],
-        "Gel incompatible",
+        "Incompatible release snapshot",
     )
     for path in folder.iterdir():
         if path.name != "manifest.json":
-            require(digest(path) == manifest["sha256"][path.name], "Fichier modifié")
+            require(digest(path) == manifest["sha256"][path.name], "File modified")
     binary = folder / "PIDTune"
     require(
         digest(binary) == manifest["build"]["sha256"] and os.access(binary, os.X_OK),
-        "Exécutable invalide",
+        "Invalid executable",
     )
     return binary
 
@@ -176,7 +176,7 @@ def seed_beta(work, cache, lock):
     source = work / "source"
     with tarfile.open(archive) as tar:
         tar.extractall(source, filter="data")
-    require(fingerprint(source) == lock["source"], "Sources bêta incompatibles")
+    require(fingerprint(source) == lock["source"], "Incompatible beta sources")
     sys.path.insert(0, str(source / "src"))
     from PySide6.QtCore import QSettings
 
@@ -186,7 +186,7 @@ def seed_beta(work, cache, lock):
     from pid_tune.desktop.views import save_views, tracks
     from pid_tune.storage import annotations, checks, profiles
 
-    require(__version__ == BETA, "Code de préparation différent de la bêta")
+    require(__version__ == BETA, "Preparation code differs from the beta")
     with closing(sqlite3.connect(cache / "index.sqlite")) as db:
         sha, payload = db.execute(
             "SELECT source_sha256,report FROM sessions"
@@ -206,7 +206,7 @@ def seed_beta(work, cache, lock):
     settings = QSettings(str(cache / "explorer.ini"), QSettings.Format.IniFormat)
     require(
         save_views(settings, {"Modèle bêta": tracks(["gyroADC[0]", "setpoint[0]"])}),
-        "Modèle absent",
+        "Missing template",
     )
     return drone.uid, checks.records(cache)[0].uid
 
@@ -217,7 +217,7 @@ def verify_export(folder, version, sha):
         report["versions"]["core"] == version
         and report["status"] == "completed"
         and report["files"][0]["sha256"] == sha,
-        "Rapport incorrect",
+        "Invalid report",
     )
     with (folder / "samples.csv").open(encoding="utf-8", newline="") as stream:
         header, *rows = csv.reader(stream)
@@ -225,7 +225,7 @@ def verify_export(folder, version, sha):
         len(rows) == 256
         and header[:2] == ["time [us]", "relative_time [us]"]
         and len(header) > 2,
-        "CSV incomplet",
+        "Incomplete CSV",
     )
     start = int(rows[0][0])
     previous = start - 1
@@ -233,7 +233,7 @@ def verify_export(folder, version, sha):
         t = int(row[0])
         require(
             len(row) == len(header) and t > previous and t - start == int(row[1]),
-            "Horloges CSV incohérentes",
+            "Inconsistent CSV clocks",
         )
         previous = t
     return read(folder / "result.json")
@@ -262,7 +262,7 @@ def main():
     rc = read(ROOT / "doc/1.0.0rc2-candidates.json")
     version = rc["version"]
     sha = beta["development"][FLIGHT.name]
-    require(digest(FLIGHT) == sha, "Source différente")
+    require(digest(FLIGHT) == sha, "Source mismatch")
     libs = runtime()
     with tempfile.TemporaryDirectory(dir=ROOT / "build") as directory:
         work = Path(directory)
@@ -303,7 +303,7 @@ def main():
                     "annotations": int(migrated),
                     "pins": [2, 20] if migrated else [],
                 }
-                require(result == expected, f"Écart {name}/{output} · {result}")
+                require(result == expected, f"Mismatch {name}/{output} · {result}")
                 if migrated:
                     for original in (
                         "annotations.sqlite",
@@ -313,7 +313,7 @@ def main():
                         require(
                             snapshot(base / "cache" / original)
                             == snapshot(dest / "cache" / original),
-                            f"Données utilisateur modifiées dans {original}",
+                            f"User data changed in {original}",
                         )
                 summary["runs"][name + "/" + output] = {
                     k: v for k, v in result.items() if k not in ("profile", "checks")
@@ -324,7 +324,7 @@ def main():
                         reference_revision=1,
                         user_data_verified=True,
                     )
-        require(digest(FLIGHT) == sha, "Original modifié")
+        require(digest(FLIGHT) == sha, "Original modified")
         print(json.dumps(summary, indent=2))
 
 

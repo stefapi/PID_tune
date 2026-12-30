@@ -7,6 +7,8 @@ from pathlib import Path
 
 import numpy as np
 
+from pid_tune import i18n
+
 from ..blackbox.settings import AXES
 from .contributions import Contributions, contributions
 from .evidence import Evidence, FrequencyEvidence, evidence, frequency_evidence
@@ -25,14 +27,14 @@ class Filters:
 
     def __post_init__(self):
         if not 0 <= self.amplitude_min <= self.amplitude_max:
-            raise ValueError("Vérifiez les bornes d’amplitude.")
+            raise ValueError(i18n.text("Check the amplitude limits."))
         if (
             self.throttle is not None
             and not 0 <= self.throttle[0] <= self.throttle[1] <= 100
         ):
-            raise ValueError("Vérifiez les bornes de gaz.")
+            raise ValueError(i18n.text("Check the throttle limits."))
         if self.direction not in ("all", "positive", "negative", "zero"):
-            raise ValueError("Sens de consigne inconnu.")
+            raise ValueError(i18n.text("Unknown movement direction."))
 
 
 @dataclass(frozen=True)

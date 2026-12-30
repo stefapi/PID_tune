@@ -32,7 +32,7 @@ def package(dist: Path, platform: str, locked: dict):
         or receipt.get("smoke_frames") != 256
         or receipt.get("sha256") != digest(binary)
     ):
-        raise ValueError("Binaire différent du test ou des sources gelées")
+        raise ValueError("Binary differs from the tested build or frozen sources")
     name = f"PIDTune-{locked['version']}-{'windows' if windows else 'linux'}-x64"
     output = dist / (name + (".zip" if windows else ".tar.gz"))
     with tempfile.TemporaryDirectory(dir=dist) as directory:

@@ -55,7 +55,7 @@
     "fields": "loopIteration,time,axisP[0],axisP[1],axisP[2],axisI[0],axisI[1],axisI[2],axisD[0],axisD[1],axisF[0],axisF[1],axisF[2],setpoint[0],setpoint[1],setpoint[2],setpoint[3],gyroADC[0],gyroADC[1],gyroADC[2],gyroUnfilt[0],gyroUnfilt[1],gyroUnfilt[2],accSmooth[0],accSmooth[1],accSmooth[2],debug[0],debug[1],debug[2],debug[3],debug[4],debug[5],debug[6],debug[7],motor[0],motor[1],motor[2],motor[3],eRPM[0],eRPM[1],eRPM[2],eRPM[3],flightModeFlags,stateFlags,failsafePhase,rxSignalReceived,rxFlightChannelsValid",
     "sha256": "c0cf323f76daf044fd8616625a07c57c42b6e8f236facba94c97a904ad12b82c"
   },
-  "good_tune.BBL": {
+  "good_tune.bbl": {
     "source": "a1a8e906f58c23d3f65acc31961c89249318300f38ea10e153e03f3d839de69f",
     "frames": 154317,
     "rejected": 0,
@@ -63,7 +63,7 @@
     "fields": "loopIteration,time,axisP[0],axisP[1],axisP[2],axisI[0],axisI[1],axisI[2],axisD[0],axisD[1],axisD[2],rcCommand[0],rcCommand[1],rcCommand[2],rcCommand[3],vbatLatest,gyroADC[0],gyroADC[1],gyroADC[2],accSmooth[0],accSmooth[1],accSmooth[2],debug[0],debug[1],debug[2],debug[3],motor[0],motor[1],motor[2],motor[3],flightModeFlags,stateFlags,failsafePhase,rxSignalReceived,rxFlightChannelsValid",
     "sha256": "4933c5998858f83668601b6629f813475023eb57f0d5d80c254ca011721343c2"
   },
-  "stock_tune.BFL": {
+  "stock_tune.bfl": {
     "source": "2fd5ca81701c040bfbf82917589b3dc95e5f4307f87f7c9995d94b3650830fc0",
     "frames": 520342,
     "rejected": 0,

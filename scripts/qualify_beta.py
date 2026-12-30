@@ -42,8 +42,8 @@ def digest(path):
 def corpus():
     return [
         *sorted((ROOT / "data/blackbox/chirp").glob("*.bbl")),
-        ROOT / "good_tune.BBL",
-        ROOT / "stock_tune.BFL",
+        ROOT / "data/blackbox/good_tune.bbl",
+        ROOT / "data/blackbox/stock_tune.bfl",
     ]
 
 
@@ -93,7 +93,9 @@ def manifest():
 def verify():
     locked = json.loads(LOCK.read_text(encoding="utf-8"))
     if locked != manifest():
-        raise ValueError("Écart au gel des candidats, du protocole ou du corpus.")
+        raise ValueError(
+            "Candidates, protocol or corpus differ from the frozen version."
+        )
     return locked
 
 
@@ -102,7 +104,7 @@ def coverage(cache):
     if any(
         (cache / name).exists() for name in ("profiles.sqlite", "annotations.sqlite")
     ):
-        raise ValueError("Cache personnel interdit pour le relevé")
+        raise ValueError("Personal caches cannot be used for this assessment")
     counts = Counter()
     for kind in ("stop", "reverse", "throttle"):
         for axis in ("gas",) if kind == "throttle" else AXES:
@@ -131,16 +133,14 @@ def coverage(cache):
                     ] += 1
                 report = advisor.analyze_session(cache, s, "preserve")
                 if report["excluded_events"]:
-                    raise ValueError("Cache avec exclusions personnelles")
+                    raise ValueError("Cache contains personal exclusions")
                 if report["plan"]["synthesis"]["proposals"] or any(
                     row["proposal"] for row in report["plan"]["gains"]["rows"]
                 ):
-                    raise ValueError(
-                        "Proposition non attendue sur le corpus de développement"
-                    )
+                    raise ValueError("Unexpected proposal on the development corpus")
                 for c in report["cards"]:
                     if c["direction"] is not None:
-                        raise ValueError("Direction non qualifiée")
+                        raise ValueError("Unverified direction")
                     counts[
                         "advisor",
                         c["rule_id"],
@@ -174,20 +174,22 @@ def write_coverage(stream, counts):
 
 def prepare_plan(locked, blank, time, documents, machine, tolerance, minimum):
     if blank["sha256"] in locked["development"].values():
-        raise ValueError("Journal du corpus de développement")
+        raise ValueError("Log belongs to the development corpus")
     if (
         not isinstance(machine, str)
         or not machine.strip()
         or type(minimum) not in (int, float)
         or not 0 < minimum <= 1
     ):
-        raise ValueError("Machine hors calibration et rappel minimal requis")
+        raise ValueError(
+            "A drone outside the calibration set and a minimum recall are required"
+        )
     first, second, reference = [review.read(d, blank, time) for d in documents]
     if (
         len(documents) != 3
         or len({d["reviewer"].strip().casefold() for d in documents}) != 3
     ):
-        raise ValueError("Deux lecteurs et un arbitre distincts sont requis")
+        raise ValueError("Two reviewers and a separate adjudicator are required")
     agreement = review.compare(first, second, tolerance)
     return {
         "freeze": locked["source"],
@@ -218,7 +220,7 @@ def evaluate(args, locked):
         None,
     )
     if not s or not s["capabilities"]["clock_valid"]:
-        raise ValueError("Session ou horloge invalide")
+        raise ValueError("Invalid session or clock")
     time = Traces(args.cache / s["arrow"], s, []).time
     blank = review.template(record["sha256"], s, time)
     docs = [json.loads(path.read_text(encoding="utf-8")) for path in args.reviews]
@@ -245,10 +247,10 @@ def evaluate(args, locked):
         saved["minimum_stop_recall"],
     )
     if saved != plan or digest(args.plan) != args.plan_sha256:
-        raise ValueError("Plan ou annotations modifiés depuis le gel")
+        raise ValueError("Plan or annotations changed since the freeze")
     timeline = events.analyze_session(args.cache, s)
     if timeline.missing or timeline.status not in ("ok", "empty"):
-        raise ValueError("Signaux requis indisponibles")
+        raise ValueError("Required signals unavailable")
     predictions = review.predictions(timeline, blank["sections"])
     tolerance = plan["tolerance_us"]
     result = review.compare(reference, predictions, tolerance, scoring=True)

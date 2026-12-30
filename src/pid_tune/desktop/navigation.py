@@ -13,6 +13,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from pid_tune import i18n
+
 PATHS = {
     "help": "M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0 M9 9a3 3 0 1 1 4 2.8Q12 12 12 14 M12 17v.1",
     "undo": "M3 11a9 9 0 1 1 2 7M3 5v6h6",
@@ -97,16 +99,20 @@ class Sidebar(QFrame):
             layout.addWidget(button)
             return button
 
-        self.importer = add("plus", "Importer un vol", host.open_button.click)
+        self.importer = add(
+            "plus",
+            i18n.text("Import a flight"),
+            host.open_button.click,
+        )
         self.importer.setObjectName("importFlight")
-        self.importer.setToolTip("Ouvrir des fichiers BBL ou BFL (Ctrl+O)")
-        layout.addWidget(caption("MON PARCOURS", "category"))
+        self.importer.setToolTip(i18n.text("Open BBL or BFL files (Ctrl+O)"))
+        layout.addWidget(caption(i18n.text("MY WORKFLOW"), "category"))
         self.links = {}
         for page, key, text in (
-            (host.summary, "home", "Vue générale"),
-            (host.diagnostics, "pulse", "Diagnostic"),
-            (host.settings, "tune", "Réglages"),
-            (host.before_after, "swap", "Avant / Après"),
+            (host.summary, "home", i18n.text("Overview")),
+            (host.diagnostics, "pulse", i18n.text("Diagnostics")),
+            (host.settings, "tune", i18n.text("Settings")),
+            (host.before_after, "swap", i18n.text("Before / After")),
         ):
             button = add(
                 key, text, lambda checked=False, p=page: host.tabs.setCurrentWidget(p)
@@ -114,15 +120,19 @@ class Sidebar(QFrame):
             button.setCheckable(True)
             button.setAutoExclusive(True)
             self.links[page] = button
-        layout.addWidget(caption("BIBLIOTHÈQUE", "category"))
-        self.drones = add("drone", "Mes drones", host.drones.click)
-        self.flights = add("file", "Mes vols")
+        layout.addWidget(caption(i18n.text("LIBRARY"), "category"))
+        self.drones = add("drone", i18n.text("My drones"), host.drones.click)
+        self.flights = add("file", i18n.text("My flights"))
         menu = QMenu(self.flights)
         self.flights.setMenu(menu)
         menu.aboutToShow.connect(self.flight_menu)
         layout.addStretch()
-        self.guide = add("book", "Guide du pilote", host.open_guide)
-        self.expert = add("wave", "Mode expert", lambda: host.set_guided(False))
+        self.guide = add("book", i18n.text("Pilot’s Guide"), host.open_guide)
+        self.expert = add(
+            "wave",
+            i18n.text("Expert mode"),
+            lambda: host.set_guided(False),
+        )
 
         self.adapt(host.width())
 
@@ -171,11 +181,11 @@ class GuidedHeading(QWidget):
         self.next.setObjectName("primary")
         self.next.clicked.connect(self.advance)
         layout.addWidget(self.next)
-        self.quality = QPushButton(icon("bar"), "Données du vol")
+        self.quality = QPushButton(icon("bar"), i18n.text("Flight data"))
         self.quality.setObjectName("learn")
         self.quality.clicked.connect(lambda: host.dashboard.health.navigate(0))
         layout.addWidget(self.quality)
-        self.refresh_button = QPushButton("Actualiser")
+        self.refresh_button = QPushButton(i18n.text("Refresh"))
         self.refresh_button.clicked.connect(lambda: host.dashboard.run.click())
         layout.addWidget(self.refresh_button)
 
@@ -199,19 +209,21 @@ class GuidedHeading(QWidget):
         hint, action = {
             w.summary: (
                 w.dashboard.guidance(),
-                "Voir le diagnostic →",
+                i18n.text("View diagnostics →"),
             ),
             w.diagnostics: (
-                "Tuning Advisor · Contrôles classés par priorité sur le vol libre.",
-                "Voir les réglages concernés →",
+                i18n.text("Tuning Advisor · Free-flight checks in priority order."),
+                i18n.text("See relevant settings →"),
             ),
             w.settings: (
-                "Valeurs enregistrées dans le journal Betaflight du vol sélectionné.",
-                "Préparer le prochain vol →",
+                i18n.text(
+                    "Values recorded in the Betaflight log of the selected flight."
+                ),
+                i18n.text("Prepare the next flight →"),
             ),
             w.before_after: (
                 w.before_after.hint(),
-                "Prendre B comme référence ✓" if w.before_after.result else "",
+                i18n.text("Take B as reference ✓") if w.before_after.result else "",
             ),
         }[page]
         self.heading.setText(w.sidebar.links[page].accessibleName())
@@ -226,14 +238,14 @@ class GuidedHeading(QWidget):
             if s.get("duration_s") is not None:
                 minutes, seconds = divmod(round(s["duration_s"]), 60)
                 self.hint.setText(
-                    f"Session {s['index']} · {minutes} min {seconds:02d} s   ·   {hint}"
+                    f"{i18n.text('Session')} {s['index']} · {minutes} min {seconds:02d} s   ·   {hint}"
                 )
             self.quality.setText(
-                "Données limitées"
+                i18n.text("Limited data")
                 if not w.dashboard.run.isEnabled()
-                else "Données avec réserves"
+                else i18n.text("Data with warnings")
                 if s["status"] == "partial"
-                else "Données exploitables"
+                else i18n.text("Usable data")
             )
         self.next.setText(action)
         self.next.setEnabled(w.open_button.isEnabled())

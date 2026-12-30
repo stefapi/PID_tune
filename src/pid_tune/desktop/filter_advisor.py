@@ -14,6 +14,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from pid_tune import i18n
+
 from ..advisor.filters import DEFAULT_DELAY_MS, DEFAULT_LOSS_DB, envelope
 from ..analysis.chain import chain
 from ..blackbox.settings import AXES
@@ -23,25 +25,25 @@ from .response import label
 from .stop_response import fill
 
 TEXT = {
-    "unsupported_firmware": "Révision de firmware non modélisée",
-    "invalid_clock": "Horloge invalide",
-    "no_free_flight": "Aucun segment Acro libre",
-    "disabled": "Désactivé",
-    "unknown_rate": "Cadence inconnue",
-    "dynamic": "Coupure dynamique",
-    "unsupported_stage": "Étage non modélisé",
-    "no_spectrum": "Spectre absent",
-    "no_telemetry": "eRPM ou pôles manquants",
-    "no_throttle": "Classes de gaz insuffisantes",
-    "no_track": "Aucune piste retenue",
-    "in_band": "Dans la plage",
-    "outside_band": "Hors plage",
-    "unknown": "Réglage incomplet",
-    "uncovered_rank": "Rang non couvert",
-    "fade": "Zone progressive",
-    "above_max": "Au-dessus du plafond",
-    "below_min": "Sous le minimum",
-    "configured_rank": "Rang configuré",
+    "unsupported_firmware": i18n.text("Unsupported firmware revision"),
+    "invalid_clock": i18n.text("Invalid clock"),
+    "no_free_flight": i18n.text("No free Acro segment"),
+    "disabled": i18n.text("Off"),
+    "unknown_rate": i18n.text("Unknown sample rate"),
+    "dynamic": i18n.text("Dynamic cutoff"),
+    "unsupported_stage": i18n.text("Unmodelled stage"),
+    "no_spectrum": i18n.text("Missing spectrum"),
+    "no_telemetry": i18n.text("Missing eRPM or pole count"),
+    "no_throttle": i18n.text("Insufficient throttle classes"),
+    "no_track": i18n.text("No track selected"),
+    "in_band": i18n.text("In the range"),
+    "outside_band": i18n.text("Outside range"),
+    "unknown": i18n.text("Incomplete adjustment"),
+    "uncovered_rank": i18n.text("Uncovered"),
+    "fade": i18n.text("Progressive zone"),
+    "above_max": i18n.text("Above the ceiling"),
+    "below_min": i18n.text("Under minimum"),
+    "configured_rank": i18n.text("Rang configured"),
 }
 LABELS = {
     "gyro_lpf1": "Gyro LPF 1",
@@ -75,20 +77,28 @@ class FilterPanel(QWidget):
             budgets.addWidget(box)
             return box
 
-        self.delay = spin("Retard supplémentaire à 0 Hz", DEFAULT_DELAY_MS, " ms")
-        self.loss = spin("Perte maximale d’atténuation", DEFAULT_LOSS_DB, " dB")
+        self.delay = spin(
+            i18n.text("Additional delay at 0 Hz"),
+            DEFAULT_DELAY_MS,
+            " ms",
+        )
+        self.loss = spin(
+            i18n.text("Maximum loss of attenuation"),
+            DEFAULT_LOSS_DB,
+            " dB",
+        )
         self.objective = QComboBox()
-        self.objective.setAccessibleName("Objectif de simulation")
+        self.objective.setAccessibleName(i18n.text("Simulation objective"))
         self.objective.addItems(
             [
-                "Explorer les deux sens",
-                "Atténuer le pic sélectionné de",
-                "Réduire le retard à 0 Hz de",
+                i18n.text("Explore both directions"),
+                i18n.text("Reduce the selected peak of"),
+                i18n.text("Reduce the delay to 0 Hz of"),
             ]
         )
         budgets.addWidget(self.objective)
         self.amount = QDoubleSpinBox()
-        self.amount.setAccessibleName("Effet minimal simulé")
+        self.amount.setAccessibleName(i18n.text("Simulated minimum effect"))
         self.amount.setDecimals(3)
         self.amount.setMinimum(0.001)
         self.amount.hide()
@@ -97,13 +107,13 @@ class FilterPanel(QWidget):
         budgets.addWidget(self.amount)
         self.grid = table(
             [
-                "Étage",
-                "Type",
-                "Cadence",
-                "Actuel",
-                "Plage simulée",
-                "Écart en Hz",
-                "Entrée",
+                i18n.text("Stage"),
+                i18n.text("Type"),
+                i18n.text("Sample rate"),
+                i18n.text("Current"),
+                i18n.text("Simulated range"),
+                i18n.text("Difference in Hz"),
+                i18n.text("Entry"),
             ]
         )
         self.grid.currentCellChanged.connect(self.choose)
@@ -113,25 +123,25 @@ class FilterPanel(QWidget):
         self.detail = label()
         variant.addWidget(self.detail, 1)
         self.cutoff = QSpinBox()
-        self.cutoff.setAccessibleName("Coupure à simuler")
+        self.cutoff.setAccessibleName(i18n.text("Cutoff to simulate"))
         self.cutoff.setSuffix(" Hz")
         self.cutoff.valueChanged.connect(self.preview)
         variant.addWidget(self.cutoff)
-        self.trial = QPushButton("Simuler la variante…")
+        self.trial = QPushButton(i18n.text("Simulate variant..."))
         self.trial.clicked.connect(self.open_trial)
         variant.addWidget(self.trial)
         layout.addWidget(
-            QLabel("Pistes persistantes · comparaison avec le réglage enregistré")
+            QLabel(i18n.text("Persistent paths · comparison with recorded setting"))
         )
         self.tracks = table(
             [
-                "Filtre",
-                "Axe",
-                "Réglage",
-                "Piste",
-                "Pic en Hz",
-                "Classes",
-                "Vérification",
+                i18n.text("Filter"),
+                i18n.text("Axis"),
+                i18n.text("Setting"),
+                i18n.text("Suggestion"),
+                i18n.text("Peak in Hz"),
+                i18n.text("Classes"),
+                i18n.text("Verification"),
             ]
         )
         self.tracks.currentCellChanged.connect(self.track_changed)
@@ -140,7 +150,7 @@ class FilterPanel(QWidget):
         layout.addLayout(bottom)
         self.info = label()
         bottom.addWidget(self.info, 1)
-        self.jump = QPushButton("Voir les trames")
+        self.jump = QPushButton(i18n.text("See the frames"))
         self.jump.clicked.connect(
             lambda: advisor.jump(self.peaks[self.tracks.currentRow()]["reference"])
         )
@@ -163,7 +173,9 @@ class FilterPanel(QWidget):
             self.title.setText(TEXT[data["reason"]])
             return
         self.title.setText(
-            "Simulation des étages isolés · Limites d’essai modifiables, communes aux trois axes. Ces plages ne sont pas validées en vol."
+            i18n.text(
+                "Simulation of insulated stages · Modifiable test limits, common to all three axes. These ranges are not validated in flight."
+            )
         )
         self.context = report["context"]
         self.axes = []
@@ -180,7 +192,9 @@ class FilterPanel(QWidget):
                         LABELS[r["stage"]],
                         NAMES[r["axis"]],
                         r["setting"],
-                        (p["rule"].upper() if p["motor"] else "Fixe") if p else "—",
+                        (p["rule"].upper() if p["motor"] else i18n.text("Fixed"))
+                        if p
+                        else "—",
                         f"{p['frequency_hz']:.1f}" if p else "—",
                         f"{p['classes']}/{p['eligible']}" if p else "—",
                         TEXT[p["coverage"] if p else r["reason"]],
@@ -232,7 +246,14 @@ class FilterPanel(QWidget):
                     i = self.tracks.currentRow()
                     peak = self.peaks[i] if i >= 0 else None
                     if not peak or peak["frequency_hz"] >= s.rate / 2:
-                        lines.append([*entry, "Pic indisponible", "—", "—"])
+                        lines.append(
+                            [
+                                *entry,
+                                i18n.text("Peak unavailable"),
+                                "—",
+                                "—",
+                            ]
+                        )
                         self.ranges.append(None)
                         continue
                     options = {
@@ -243,14 +264,18 @@ class FilterPanel(QWidget):
                     options = {"advance_ms": self.amount.value()}
                 sim = envelope(s, self.delay.value(), self.loss.value(), **options)
                 if sim is None:
-                    lines.append([*entry, "Aucun cran", "—", "—"])
+                    lines.append([*entry, i18n.text("No notch"), "—", "—"])
                     self.ranges.append(None)
                     continue
                 entry.extend(
                     [
                         f"{sim['lower']}–{sim['upper']} Hz",
-                        f"{sim['delta_lower']:+} à {sim['delta_upper']:+}",
-                        "Théorie seule"
+                        (
+                            i18n.text("{0} to {1}").format(
+                                f"{sim['delta_lower']:+}", f"{sim['delta_upper']:+}"
+                            )
+                        ),
+                        i18n.text("Theory alone")
                         if not self.reference or not r["replay"][self.axis]["field"]
                         else NAMES[self.axis],
                     ]
@@ -276,7 +301,7 @@ class FilterPanel(QWidget):
         self.trial.setEnabled(bool(sim))
         if not sim and index >= 0 and self.rows[index]["simulation"]:
             self.detail.setText(
-                "Objectif inaccessible dans les limites choisies ou pic absent."
+                i18n.text("Target inaccessible within selected limits or absent peak.")
             )
         if sim:
             row = self.rows[index]
@@ -286,12 +311,24 @@ class FilterPanel(QWidget):
             entry = row["replay"][self.axis]
             replay = entry["reason"] or entry["field"]
             if not self.reference:
-                replay = "Aucune fenêtre de rejeu sur cet axe"
+                replay = i18n.text("No replay window on this axis")
             suggestion = ""
             if h := row.get("hypothesis"):
-                suggestion = f"Confiance faible · {h['current']} → {h['value']} Hz ({h['delta']:+d} Hz), pic à {h['evidence']['frequency_hz']:.0f} Hz. "
+                suggestion = i18n.text(
+                    "Low confidence · {0} → {1} Hz ({2} Hz), peak at {3} Hz. "
+                ).format(
+                    f"{h['current']}",
+                    f"{h['value']}",
+                    f"{h['delta']:+d}",
+                    f"{h['evidence']['frequency_hz']:.0f}",
+                )
             self.detail.setText(
-                f"{suggestion}{NAMES[self.axis]} · {replay} · Retard initial à 0 Hz {sim['baseline_delay_ms']:.3f} ms"
+                i18n.text("{0}{1} · {2} · Initial delay at 0 Hz {3} ms").format(
+                    f"{suggestion}",
+                    f"{NAMES[self.axis]}",
+                    f"{replay}",
+                    f"{sim['baseline_delay_ms']:.3f}",
+                )
             )
         self.preview()
 
@@ -309,7 +346,9 @@ class FilterPanel(QWidget):
             f = np.array([hz])
             b = replace(stage, cutoff=self.cutoff.value())
             delta = 20 * np.log10(abs(b.transfer(f)[0] / stage.transfer(f)[0]))
-            text += f" · Variation théorique du gain de {LABELS[stage.key]} à cette fréquence {delta:+.2f} dB"
+            text += i18n.text(
+                " · Theoretical change in gain of {0} at this frequency {1} dB"
+            ).format(f"{LABELS[stage.key]}", f"{delta:+.2f}")
         self.info.setText(text)
 
     def open_trial(self):
@@ -317,10 +356,12 @@ class FilterPanel(QWidget):
 
         d = TrialDialog(self, self.advisor.session, self.stage, self.advisor.explorer)
         d.reference = self.reference or ""
-        d.replay_label = "Rejouer le plus long segment Acro"
+        d.replay_label = i18n.text("Replay the longest Acro segment")
         d.run_button.setText(d.replay_label)
         d.run_button.setToolTip(
-            "Uniquement dans la sélection active, sur le plus long intervalle Acro continu."
+            i18n.text(
+                "Only in active selection, over the longest continuous Acro interval."
+            )
         )
         d.axis.setCurrentIndex(AXES.index(self.axis))
         d.cutoff.setValue(self.cutoff.value())

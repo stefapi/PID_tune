@@ -61,7 +61,7 @@ def rows(batch):
 if __name__ == "__main__":
     data = list(rows(json.load(sys.stdin)))
     if not data:
-        raise SystemExit("Deux sessions au minimum")
+        raise SystemExit("At least two sessions are required")
     writer = csv.DictWriter(sys.stdout, fieldnames=list(data[0]), lineterminator="\n")
     writer.writeheader()
     writer.writerows(data)

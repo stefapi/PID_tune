@@ -6,6 +6,8 @@ from pathlib import Path
 from PySide6.QtCore import QBuffer, QIODevice
 from PySide6.QtGui import QImage, QPainter
 
+from pid_tune import i18n
+
 from .. import __version__
 from ..analysis.witnesses import source
 from ..blackbox.settings import AXES
@@ -115,7 +117,7 @@ def graph(plot, title, legend):
     buffer = QBuffer()
     buffer.open(QIODevice.OpenModeFlag.WriteOnly)
     if not image.save(buffer, "PNG"):
-        raise ValueError("Impossible de produire le graphique.")
+        raise ValueError(i18n.text("Cannot produce graph."))
     data = bytes(buffer.data().toBase64()).decode("ascii")
     return f'<figure><strong>{escape(title)}</strong><img alt="{escape(title)}" src="data:image/png;base64,{data}"><figcaption>{escape(legend)}</figcaption></figure>'
 
@@ -123,19 +125,30 @@ def graph(plot, title, legend):
 def overview(w, s):
     h = w.dashboard.health
     rows = table(
-        ("Bilan du vol", "Observation", "État"),
+        (
+            i18n.text("Flight review"),
+            i18n.text("Observation"),
+            i18n.text("State"),
+        ),
         ((escape(r.title), escape(r.detail), tag(r.status, r.tone)) for r in h.rows),
     )
     warning = escape(w.notes.text())
     stats = "".join(
         f"<article>{label}<strong>{escape(widget.text())}</strong></article>"
         for label, widget in zip(
-            ("Durée", "Cadence", "Trames", "CHIRP"), w.stats, strict=True
+            (
+                i18n.text("Duration"),
+                i18n.text("Sample rate"),
+                i18n.text("Frames"),
+                "CHIRP",
+            ),
+            w.stats,
+            strict=True,
         )
     )
-    return f"""<section id="vue"><small>01 · Vue générale</small>
-<h1>{escape(s.get("craft") or "Drone non identifié")}</h1>
-<p>{escape(s["file"])} · Session {int(s["index"])} · {escape(s.get("firmware") or "Firmware inconnu")}</p>
+    return f"""<section id="vue"><small>{i18n.text("01 · Overview")}</small>
+<h1>{escape(s.get("craft") or i18n.text("Unidentified drone"))}</h1>
+<p>{escape(s["file"])} · {i18n.text("Session")} {int(s["index"])} · {escape(s.get("firmware") or i18n.text("Firmware unknown"))}</p>
 <div class="tiles">{stats}</div><p>{escape(w.coverage.text())}</p><p>{escape(w.dashboard.guidance())}</p>
 <p class="notice">{warning}</p>
 <article class="hero"><small>{escape(h.kicker.text())}</small><h2>{escape(h.title.text())}</h2><p>{escape(h.description.text())}</p></article>
@@ -147,9 +160,11 @@ def diagnostic(w):
     g = w.guided_advisor
     key = g.picker.currentData()
     if key not in d.checks:
-        return "<p>Aucun contrôle visible sur ce vol.</p>"
+        return i18n.text("<p>No visible checks on this flight.</p>")
     legend = (
-        "Orange · drone   /   Bleu · consigne. Temps depuis le retour au neutre en ms."
+        i18n.text(
+            "Orange · drone / Blue · setpoint. Time since return to neutral in ms."
+        )
         if g.plot.names
         else g.legend.text()
     )
@@ -164,7 +179,7 @@ def diagnostic(w):
 
     rules = dict.fromkeys(k.partition("/")[0] for k in d.checks)
     rows = table(
-        ("Contrôle", *(NAMES[a] for a in AXES)),
+        (i18n.text("Check"), *(NAMES[a] for a in AXES)),
         (
             (escape(RULE_NAMES[rule]), *(axis_state(rule, a) for a in AXES))
             for rule in rules
@@ -174,9 +189,9 @@ def diagnostic(w):
 <p>{escape(g.explanation.text() if chart else g.requirement.text())}</p></article></div>
 <article>{tag(state, tone)}<h2>{escape(g.total.text())}</h2><p>{escape(g.basis.text())}</p>
 <p>{selected}</p><p>{escape(g.metrics.text())}</p><p>{median}</p><p>{escape(g.confidence.text())}</p>
-<h3>Prochaine étape</h3><p>{escape(g.advice.text())}</p>
-<h3>Autre explication possible</h3><p>{escape(g.risk.text())}</p></article></div>
-<h3>Contrôles visibles · {len(d.checks)}</h3>{rows}"""
+<h3>{i18n.text("Next step")}</h3><p>{escape(g.advice.text())}</p>
+<h3>{i18n.text("Other possible explanation")}</h3><p>{escape(g.risk.text())}</p></article></div>
+<h3>{i18n.text("Visible checks ·")} {len(d.checks)}</h3>{rows}"""
 
 
 def settings(w, s):
@@ -185,13 +200,18 @@ def settings(w, s):
     plan = w.dashboard.results.get("advisor", ({},))[0].get("plan", {})
     sections = []
     for title, build in (
-        ("PID et Feedforward", gains),
-        ("Filtres et RPM", filters),
-        ("Gaz et moteurs", advanced),
+        (i18n.text("PID and Feedforward"), gains),
+        (i18n.text("Filters and RPM"), filters),
+        (i18n.text("Throttle and motors"), advanced),
     ):
         data = build(s, plan, axis)
         rows = table(
-            ("Réglage", "Actuel", "Cible", "Décision"),
+            (
+                i18n.text("Setting"),
+                i18n.text("Current"),
+                i18n.text("Target"),
+                i18n.text("Decision"),
+            ),
             (
                 (
                     escape(row.label),
@@ -210,21 +230,23 @@ def settings(w, s):
             f"<h3>{title}</h3><p>{escape(body)}</p>" for title, body in prep.steps
         )
         sections.append(
-            f'<article class="hero"><small>Prochain vol</small><p>{escape(prep.source)}</p><h3>{escape(prep.decision)}</h3>{steps}</article>'
+            f"""<article class="hero"><small>{i18n.text("Next flight")}</small><p>{escape(prep.source)}</p><h3>{escape(prep.decision)}</h3>{steps}</article>"""
         )
-    return f"""<h2>Réglages · {escape(NAMES[axis])}</h2>
-<p>Les pistes de confiance faible sont des hypothèses non validées. Vérifiez les alertes et ne changez qu’un réglage à la fois. Un tiret indique une valeur inconnue ou aucune proposition.</p>{"".join(sections)}"""
+    return f"""<h2>{i18n.text("Settings ·")} {escape(NAMES[axis])}</h2>
+<p>{i18n.text("Low-confidence suggestions have not been validated. Check alerts and change only one setting at a time. A dash indicates an unknown value or no proposal.")}</p>{"".join(sections)}"""
 
 
 def comparison(w, s):
     panel = w.before_after
     sessions = panel.selected()
     if not panel.result or len(sessions) != 2 or source(s) not in map(source, sessions):
-        return "<p>Aucune comparaison terminée impliquant ce vol. Importez deux journaux du même drone et comparez des gestes similaires.</p>"
+        return i18n.text(
+            "<p>No completed comparison involving this flight. Import two logs of the same drone and compare similar maneuvers.</p>"
+        )
     labels = []
     for letter, flight in zip("AB", sessions, strict=True):
         labels.append(
-            f"<p>{letter} · {escape(flight['file'])} · Session {int(flight['index'])} · {escape(panel.tracked_value(flight))}</p>"
+            f"<p>{letter} · {escape(flight['file'])} · {i18n.text('Session')} {int(flight['index'])} · {escape(panel.tracked_value(flight))}</p>"
         )
     changes = escape(panel.changes.toolTip())
     tiles = []
@@ -234,8 +256,10 @@ def comparison(w, s):
         )
     chart = graph(
         panel.plot,
-        panel.pair.currentText() or "Réponse des deux vols",
-        "Orange · A   /   Vert · B. Vitesse de rotation en °/s, temps depuis le retour au neutre en ms.",
+        panel.pair.currentText() or i18n.text("Response of both flights"),
+        i18n.text(
+            "Orange · A / Green · B. Rotation speed in °/s, time since return to neutral in ms."
+        ),
     )
     return f"""<p>{escape(panel.hint())}</p><article>{"".join(labels)}<p>{escape(panel.changes.text().rstrip(" ›"))}</p><p>{changes}</p></article>
 <div class="tiles">{"".join(tiles)}</div><div class="grid">{chart}<article><h3>{escape(panel.title.text())}</h3>
@@ -245,22 +269,22 @@ def comparison(w, s):
 def render(w):
     s = w.explorer.session
     if not s or w.worker or w.dashboard.pending or w.dashboard.worker:
-        raise ValueError("Sélectionnez un vol et attendez la fin de son analyse.")
+        raise ValueError(i18n.text("Select a flight and wait for analysis to finish."))
     return f"""<!doctype html>
-<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<html lang="{i18n.code}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
-<title>PID Tune · {escape(s["file"])}</title><style>{STYLE}</style></head>
+<title>{i18n.text("PID Tune ·")} {escape(s["file"])}</title><style>{STYLE}</style></head>
 <body><header><nav><strong>PID <span>Tune</span></strong>
-<a href="#vue">Vue générale</a><a href="#diagnostic">Diagnostic</a><a href="#reglages">Réglages</a><a href="#comparaison">Avant / Après</a></nav></header>
+<a href="#vue">{i18n.text("Overview")}</a><a href="#diagnostic">{i18n.text("Diagnostics")}</a><a href="#reglages">{i18n.text("Settings")}</a><a href="#comparaison">{i18n.text("Before / After")}</a></nav></header>
 <main>{overview(w, s)}
-<section id="diagnostic"><small>02 · Tuning Advisor</small><h2>Diagnostic</h2>{diagnostic(w)}</section>
-<section id="reglages"><small>03 · Betaflight</small>{settings(w, s)}</section>
-<section id="comparaison"><small>04 · Comparaison</small><h2>Avant / Après</h2>{comparison(w, s)}</section>
-<footer>PID Tune {escape(__version__)} · Analyse locale du vol libre hors CHIRP. Aucune commande envoyée au drone.</footer></main></body></html>"""
+<section id="diagnostic"><small>{i18n.text("02 · Tuning Advisor")}</small><h2>{i18n.text("Diagnostics")}</h2>{diagnostic(w)}</section>
+<section id="reglages"><small>{i18n.text("03 · Betaflight")}</small>{settings(w, s)}</section>
+<section id="comparaison"><small>{i18n.text("04 · Comparison")}</small><h2>{i18n.text("Before / After")}</h2>{comparison(w, s)}</section>
+<footer>PID Tune {escape(__version__)} · {i18n.text("Local analysis of free flight outside CHIRP. No commands are sent to the drone.")}</footer></main></body></html>"""
 
 
 def write_html(target: Path, document: str):
     if target.suffix.lower() not in (".html", ".htm"):
-        raise ValueError("Choisissez un fichier .html ou .htm.")
+        raise ValueError(i18n.text("Choose a .html or .htm file."))
     with atomic_text(target) as stream:
         stream.write(document)

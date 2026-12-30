@@ -14,6 +14,7 @@ def fingerprint(root: Path) -> str:
         root / "pyproject.toml",
         root / "scripts/desktop_entry.py",
         *sorted((root / "src/pid_tune").rglob("*.py")),
+        *sorted((root / "src/pid_tune/locales").glob("*.json")),
         root / "src/pid_tune/desktop/pidtune.ico",
         *sorted((root / "src/pid_tune/desktop").glob("*.svg")),
     ]
@@ -45,6 +46,8 @@ if __name__ == "__main__":
             "--noupx",
             "--add-data",
             f"{icon}:pid_tune/desktop",
+            "--add-data",
+            f"{icon.parent.parent / 'locales'}:pid_tune/locales",
             "--add-data",
             f"{icon.with_name('drone.svg')}:pid_tune/desktop",
             *(["--icon", str(icon)] if sys.platform == "win32" else []),

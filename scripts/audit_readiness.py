@@ -57,7 +57,7 @@ def audit():
                 s = dict(raw, file=file["file"], sha256=file["sha256"])
                 result = advisor.analyze_session(library.cache.path, s)
                 if result["excluded_events"]:
-                    raise ValueError("Cache avec exclusions personnelles")
+                    raise ValueError("Cache contains personal exclusions")
                 plan = result["plan"]
                 flights.append(
                     Flight((s["sha256"], s["offset"]), s, None, None, None, 0)

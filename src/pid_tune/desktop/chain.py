@@ -13,6 +13,8 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
 )
 
+from pid_tune import i18n
+
 from ..analysis.chain import LEGACY, chain
 from .response import label
 from .series import Curves, Series
@@ -24,7 +26,7 @@ class ChainDialog(QDialog):
         self.session = session
         self.explorer = explorer
         super().__init__(parent)
-        self.setWindowTitle("Chaîne de filtrage · Configuration enregistrée")
+        self.setWindowTitle(i18n.text("Filter Chain · Registered Configuration"))
         self.resize(960, 730)
         self.params = session.get("parameters", {})
         self.result = chain(session)
@@ -32,21 +34,25 @@ class ChainDialog(QDialog):
         self.title = label()
         self.title.setObjectName("eyebrow")
         layout.addWidget(self.title)
-        firmware = session.get("firmware") or "Firmware inconnu"
+        firmware = session.get("firmware") or i18n.text("Firmware unknown")
         model = self.result.layout
         if not model:
             self.title.setText(
-                f"{firmware} · Ordre inconnu · Réglages bruts sans interprétation"
+                i18n.text(
+                    "{0} · Unknown order · Raw settings without interpretation"
+                ).format(f"{firmware}")
             )
             raw = QPlainTextEdit()
             raw.setReadOnly(True)
             raw.setPlainText(
-                "\n".join(self.result.raw) or "Aucun réglage de filtre reconnu."
+                "\n".join(self.result.raw) or i18n.text("No recognized filter setting.")
             )
             layout.addWidget(raw)
             return
         self.title.setText(
-            f"{firmware} · Ordre vérifié dans le code · Activation selon l’en-tête"
+            i18n.text(
+                "{0} · Order checked in code · Activation according to header"
+            ).format(f"{firmware}")
         )
         split = len(model.gyro)
         stages = self.result.stages
@@ -54,14 +60,27 @@ class ChainDialog(QDialog):
         gyro = " → ".join(s.name for s in stages[:split])
         dterm = " → ".join(s.name for s in stages[split:])
         if model is LEGACY:
-            branch = f"D (roulis et tangage)   Consigne pondérée − gyro → dérivée → gain D et TPA → {dterm}"
+            branch = i18n.text(
+                "D (roll and pitch) Weighted setpoint - gyro → derived → gain D and TPA → {0}"
+            ).format(f"{dterm}")
         else:
-            branch = f"D   Gyro filtré → {dterm} → dérivée inversée → gain D"
-        path.setText(f"Gyro   {gyro} → gyro filtré\n{branch}")
+            branch = i18n.text(
+                "D Gyro filtered → {0} → Reverse derivative → D gain"
+            ).format(f"{dterm}")
+        path.setText(
+            i18n.text("Gyro   {0} → filtered gyro\n{1}").format(f"{gyro}", f"{branch}")
+        )
         layout.addWidget(path)
         table = self.table = QTableWidget(len(stages), 6)
         table.setHorizontalHeaderLabels(
-            ["Branche", "Étage", "Type", "État", "Réglage", "Théorie"]
+            [
+                i18n.text("Branch"),
+                i18n.text("Stage"),
+                i18n.text("Type"),
+                i18n.text("State"),
+                i18n.text("Setting"),
+                i18n.text("Theory"),
+            ]
         )
         table.verticalHeader().hide()
         table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
@@ -72,10 +91,27 @@ class ChainDialog(QDialog):
         )
         table.horizontalHeader().setSectionResizeMode(4, QHeaderView.ResizeMode.Stretch)
         for i, s in enumerate(stages):
-            state = {True: "Activé", False: "Désactivé", None: "Inconnu"}[s.enabled]
-            theory = "Courbe" if s.modeled else "Non modélisé" if s.enabled else "—"
+            state = {
+                True: i18n.text("Enabled"),
+                False: i18n.text("Off"),
+                None: i18n.text("Unknown"),
+            }[s.enabled]
+            theory = (
+                i18n.text("Curve")
+                if s.modeled
+                else i18n.text("Unmodelled")
+                if s.enabled
+                else "—"
+            )
             for j, text in enumerate(
-                ("Gyro" if i < split else "D", s.name, s.kind, state, s.setting, theory)
+                (
+                    i18n.text("Gyro") if i < split else "D",
+                    s.name,
+                    s.kind,
+                    state,
+                    s.setting,
+                    theory,
+                )
             ):
                 item = QTableWidgetItem(text)
                 if j == 3:
@@ -95,10 +131,12 @@ class ChainDialog(QDialog):
         note = label()
         note.setObjectName("muted")
         note.setText(
-            "La courbe décrit uniquement l’étage sélectionné à sa cadence nominale. « Gyro avant / après » mesure la chaîne complète sur les fenêtres communes."
+            i18n.text(
+                "The curve describes only the selected stage at its nominal rate. Gyro before/after measures the complete chain on common windows."
+            )
         )
         layout.addWidget(note)
-        self.try_button = QPushButton("Essayer une variante…")
+        self.try_button = QPushButton(i18n.text("Try a variant..."))
         self.try_button.setObjectName("primary")
         self.try_button.clicked.connect(self.open_trial)
         layout.addWidget(self.try_button)
@@ -123,17 +161,21 @@ class ChainDialog(QDialog):
             source = p.get("source") or key
             values.append(f"{source} = {raw if raw is not None else 'absent'}")
             for alias, v in p.get("conflict", {}).items():
-                values.append(f"{alias} = {v} (conflit)")
-        rate = f"{s.rate:g} Hz" if s.rate else "cadence inconnue"
+                values.append(
+                    i18n.text("{0} = {1} (conflict)").format(f"{alias}", f"{v}")
+                )
+        rate = f"{s.rate:g} Hz" if s.rate else i18n.text("unknown rate")
         self.sources.setText(f"{s.name} · {rate}    " + "  ·  ".join(values))
         if not s.modeled:
             reason = {
-                False: "Étage désactivé",
-                None: "Configuration inconnue ou incohérente",
-                True: "Étage non modélisé à cette cadence",
+                False: i18n.text("Stage disabled"),
+                None: i18n.text("Unknown or inconsistent configuration"),
+                True: i18n.text("Stage not modelled at this rate"),
             }[s.enabled]
-            if s.enabled and (s.kind == "Adaptatif" or "gaz" in s.setting):
-                reason = "Filtre adaptatif · aucune réponse fixe"
+            if s.enabled and (
+                s.kind == i18n.text("Adaptive") or i18n.text("throttle") in s.setting
+            ):
+                reason = i18n.text("Adaptive filter · no fixed response")
             self.plot.display([], (), "", reason)
             return
         hz = np.linspace(0, min(s.rate / 2, 4 * s.cutoff), 513)
@@ -141,5 +183,8 @@ class ChainDialog(QDialog):
         attenuation = np.maximum(0, -20 * np.log10(abs(h)))
         phase = np.rad2deg(np.unwrap(np.angle(h)))
         self.plot.display(
-            [Series(hz, (attenuation, phase))], ("Attén. dB", "Phase °"), "Hz", ""
+            [Series(hz, (attenuation, phase))],
+            (i18n.text("Atten. dB"), i18n.text("Phase °")),
+            "Hz",
+            "",
         )

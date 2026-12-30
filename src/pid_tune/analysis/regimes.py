@@ -6,6 +6,8 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from pid_tune import i18n
+
 from .capabilities import ERPM_SCALE, pole_pairs
 from .noise import Noise
 
@@ -29,7 +31,7 @@ class Map:
 
     def harmonic(self, rank: int, nyquist: float) -> np.ndarray:
         if rank < 1:
-            raise ValueError("Rang invalide")
+            raise ValueError(i18n.text("Invalid", context="regimes"))
         hz = self.rotation * rank
         return np.where(hz <= nyquist, hz, np.nan)
 
@@ -70,10 +72,10 @@ def conditions(
         if not throttle and (
             not scale or session["fields"][name]["unit"] != "raw_eRPM"
         ):
-            reason = "Échelle eRPM inconnue pour cette source."
+            reason = i18n.text("Unknown ERPM scale for this source.")
             continue
         if not throttle and params.get("dshot_bidir", {}).get("value") == 0:
-            reason = "DShot bidirectionnel désactivé dans le journal."
+            reason = i18n.text("Two-way DShot disabled in the log.")
             continue
         averaged = np.full(len(n.starts), np.nan)
         for start in range(0, len(n.starts), 128):
@@ -93,7 +95,7 @@ def conditions(
         else:
             motors[name] = averaged
     if not motors and not reason:
-        reason = "Aucun champ eRPM enregistré."
+        reason = i18n.text("No registered ERPM field.")
     return Conditions(gas, motors, poles, reason)
 
 
@@ -114,23 +116,23 @@ def regime_map(
     if mode == "gas":
         values = source.throttle
         if values is None:
-            raise ValueError("Gaz du mélangeur absents.")
+            raise ValueError(i18n.text("Mixer throttle unavailable."))
         edges = np.linspace(0, 100, 41)
     elif mode in ("rpm", "electrical"):
         if electrical is None:
-            raise ValueError(source.reason or "Moteur indisponible")
+            raise ValueError(source.reason or i18n.text("Motor not available"))
         values = rpm if mode == "rpm" else electrical
         if values is None:
-            raise ValueError("Nombre de pôles inconnu.")
+            raise ValueError(i18n.text("Number of poles unknown."))
         if not np.isfinite(values).any():
-            raise ValueError("Aucune fenêtre de télémétrie valide.")
+            raise ValueError(i18n.text("No valid telemetry window."))
         base = 1000 if mode == "rpm" else 5000
         step = base * max(1, int(np.ceil(np.nanmax(values) / (60 * base))))
         edges = np.arange(0, np.ceil(np.nanmax(values) / step) + 1) * step
     else:
-        raise ValueError("Mode inconnu")
+        raise ValueError(i18n.text("Unknown mode"))
     if not np.isfinite(values).any():
-        raise ValueError("Aucune fenêtre valide pour cette carte.")
+        raise ValueError(i18n.text("No valid window for this card."))
     groups = len(edges) - 1
     ids = np.minimum(edges.searchsorted(values, side="right") - 1, groups - 1)
     ids[~np.isfinite(values)] = -1

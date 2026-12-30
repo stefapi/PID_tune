@@ -50,15 +50,15 @@ def test_reject_contamination_and_partial_reviews(beta):
     def plan():
         beta.prepare_plan(lock, blank, time, docs, "new", 1000, 0.8)
 
-    with pytest.raises(ValueError, match="développement"):
+    with pytest.raises(ValueError, match="development"):
         plan()
     lock["development"].clear()
     docs[1]["reviewer"] = " ONE "
-    with pytest.raises(ValueError, match="distincts"):
+    with pytest.raises(ValueError, match="separate"):
         plan()
     docs[1]["reviewer"] = "two"
     docs[1]["sections"][1]["reviewed"] = False
-    with pytest.raises(ValueError, match="incomplète"):
+    with pytest.raises(ValueError, match="incomplete"):
         plan()
 
 
@@ -101,7 +101,7 @@ def test_prespecified_scoring(beta, tmp_path, monkeypatch, capsys):
         beta.evaluate(args, lock)
     args.command = "score"
     args.plan_sha256 = "changed"
-    with pytest.raises(ValueError, match="modifiés"):
+    with pytest.raises(ValueError, match="changed"):
         beta.evaluate(args, lock)
     args.plan_sha256 = stamp
 
@@ -128,7 +128,7 @@ def test_prespecified_scoring(beta, tmp_path, monkeypatch, capsys):
     assert stops["precision"]["wilson95"][0] < 0.5 < stops["precision"]["wilson95"][1]
     assert result["by_family"]["reverse"]["precision"] is None
     paths[2].write_text(json.dumps(docs[2] | {"reviewer": "another"}))
-    with pytest.raises(ValueError, match="modifiés"):
+    with pytest.raises(ValueError, match="changed"):
         beta.evaluate(args, lock)
 
 

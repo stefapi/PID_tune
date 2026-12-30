@@ -6,6 +6,8 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from pid_tune import i18n
+
 from .noise import Noise
 from .response import estimate_transfer
 
@@ -53,7 +55,7 @@ def markers(session: dict) -> tuple[Marker, ...]:
 
     dynamic = value("gyro_lpf1_dyn_hz") or {}
     if dynamic.get("min"):
-        add("LPF1 dynamique", dynamic["min"], dynamic["max"])
+        add(i18n.text("Dynamic LPF1"), dynamic["min"], dynamic["max"])
     else:
         add("LPF1", value("gyro_lpf1_static_hz"))
     add("LPF2", value("gyro_lpf2_static_hz"))
@@ -62,9 +64,16 @@ def markers(session: dict) -> tuple[Marker, ...]:
             add(f"Notch {number} centre", center)
             cutoff = (value("gyro_notch_cutoff") or {}).get(number)
             if cutoff and cutoff < center:
-                add(f"Notch {number} coupure", cutoff)
+                add(
+                    (i18n.text("Notch {0} cutoff").format(f"{number}")),
+                    cutoff,
+                )
     if value("dyn_notch_count") and value("dyn_notch_max_hz"):
-        add("Notch dynamique", value("dyn_notch_min_hz"), value("dyn_notch_max_hz"))
+        add(
+            i18n.text("Dynamic Notch"),
+            value("dyn_notch_min_hz"),
+            value("dyn_notch_max_hz"),
+        )
     if value("rpm_filter_harmonics"):
         add("RPM min.", value("rpm_filter_min_hz"))
     return tuple(result)
@@ -111,7 +120,7 @@ def compare(
         or before.shape != after.shape
         or (len(n.starts) and n.starts[-1] + n.size > len(before))
     ):
-        raise ValueError("Gyros non alignés sur les trames natives")
+        raise ValueError(i18n.text("Gyros unaligned on native frames"))
     taper = np.hanning(n.size)
     bins = np.arange(n.size)
     xx = np.zeros_like(n.frequency)

@@ -24,13 +24,34 @@ def main():
         env.pop("PYTHONPATH", None)
         if sys.platform == "linux":
             env.setdefault("QT_QPA_PLATFORM", "offscreen")
-        subprocess.run(
-            [binary, "--smoke-test", "--cache", work / "cache", flight],
-            cwd=work,
-            env=env,
-            timeout=120,
-            check=True,
-        )
+        for language in (
+            "fr",
+            "en",
+            "de",
+            "es",
+            "pt-BR",
+            "ru",
+            "pl",
+            "it",
+            "zh-CN",
+            "ja",
+            "ko",
+        ):
+            subprocess.run(
+                [
+                    binary,
+                    "--lang",
+                    language,
+                    "--smoke-test",
+                    "--cache",
+                    work / "cache",
+                    flight,
+                ],
+                cwd=work,
+                env=env,
+                timeout=120,
+                check=True,
+            )
         with closing(sqlite3.connect(work / "cache/index.sqlite")) as db:
             (row,) = db.execute("SELECT report FROM sessions").fetchall()
         report = json.loads(row[0])
@@ -52,7 +73,7 @@ def main():
             receipt["smoke_frames"] = report["frames"]
             stamp.write_text(json.dumps(receipt), encoding="utf-8")
         print(
-            f"{binary.name}: OK (256 frames, offline guide, navigation, reimport, PID tracking, peak traces, Advisor evidence, contributions and short PID and noise window rejection)"
+            f"{binary.name}: OK (FR, EN, DE, ES, PT-BR, RU, PL, IT, ZH-CN, JA, KO, 256 frames, offline guide, navigation, reimport, PID tracking, peak traces, Advisor evidence, contributions and short PID and noise window rejection)"
         )
 
 

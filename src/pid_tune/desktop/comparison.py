@@ -18,31 +18,48 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
 )
 
+from pid_tune import i18n
+
 from ..analysis.response import common_transfer
 from ..analysis.tracking import Tracking
 from .response import REASONS, ResponseDialog, label, plot_responses
 from .series import COLORS, Curves, Series
 
-AXES = ("Roulis", "Tangage", "Lacet")
+AXES = (i18n.text("Roll"), i18n.text("Pitch"), i18n.text("Yaw"))
 
 
 def conditions(result: Tracking) -> str:
     f = result.filters
     direction = {
-        "all": "tous sens",
+        "all": i18n.text("All senses"),
         "positive": "positive",
-        "negative": "négative",
-        "zero": "nulle",
+        "negative": i18n.text("negative"),
+        "zero": i18n.text("zero"),
     }[f.direction]
-    gas = "tous gaz" if not f.throttle else f"gaz {f.throttle[0]:g}–{f.throttle[1]:g} %"
+    gas = (
+        i18n.text("All throttle", context="comparison")
+        if not f.throttle
+        else (
+            i18n.text("throttle {0}–{1} %").format(
+                f"{f.throttle[0]:g}", f"{f.throttle[1]:g}"
+            )
+        )
+    )
     high = "∞" if isinf(f.amplitude_max) else f"{f.amplitude_max:g}"
-    return f"{result.start_us / 1e6:.6f}–{result.end_us / 1e6:.6f} s · {gas} · consigne {direction} · amplitude {f.amplitude_min:g}–{high} °/s"
+    return i18n.text("{0}–{1} s · {2} · setpoint {3} · amplitude {4}–{5} °/s").format(
+        f"{result.start_us / 1000000.0:.6f}",
+        f"{result.end_us / 1000000.0:.6f}",
+        f"{gas}",
+        f"{direction}",
+        f"{f.amplitude_min:g}",
+        f"{high}",
+    )
 
 
 class ComparisonDialog(QDialog):
     def __init__(self, parent, current: Tracking, baseline: Tracking | None):
         super().__init__(parent)
-        self.setWindowTitle("Superposition · Acro libre")
+        self.setWindowTitle(i18n.text("Overlay · Free Acro"))
         self.resize(990, 680)
         self.peak_frame: int | None = None
         self.current = current
@@ -50,9 +67,14 @@ class ComparisonDialog(QDialog):
         self.target: tuple[int, int, int] | None = None
         layout = QVBoxLayout(self)
         self.mode = QComboBox()
-        self.mode.addItem("Trois axes · analyse actuelle")
+        self.mode.addItem(i18n.text("Three axes · current analysis"))
         if baseline is not None and baseline is not current:
-            self.mode.addItems([f"{name} · référence A et analyse B" for name in AXES])
+            self.mode.addItems(
+                [
+                    (i18n.text("{0} · reference A and analysis B").format(f"{name}"))
+                    for name in AXES
+                ]
+            )
             self.mode.setCurrentIndex(1)
         layout.addWidget(self.mode)
         self.context = label()
@@ -68,26 +90,26 @@ class ComparisonDialog(QDialog):
         self.measured = Curves()
         self.transfer = Curves()
         self.step = Curves()
-        self.tabs.addTab(self.measured, "Pics mesurés · °/s")
-        self.tabs.addTab(self.transfer, "Transfert de Welch")
-        self.tabs.addTab(self.step, "Échelons reconstruits")
+        self.tabs.addTab(self.measured, i18n.text("Measured peaks · °/s"))
+        self.tabs.addTab(self.transfer, i18n.text("Welch transfer function"))
+        self.tabs.addTab(self.step, i18n.text("Reconstructed"))
         layout.addWidget(self.tabs, 1)
         self.info = label()
         layout.addWidget(self.info)
         row = QHBoxLayout()
         self.source = QComboBox()
-        row.addWidget(QLabel("Source"))
+        row.addWidget(QLabel(i18n.text("Source")))
         row.addWidget(self.source, 1)
-        self.solo = QCheckBox("Isoler la source")
+        self.solo = QCheckBox(i18n.text("Isolate the source"))
         self.solo.toggled.connect(self.redraw)
         row.addWidget(self.solo)
-        self.open_peak = QPushButton("Ouvrir le pic dans Courbes")
+        self.open_peak = QPushButton(i18n.text("Open the peak in Curves"))
         self.open_peak.clicked.connect(self.jump)
         row.addWidget(self.open_peak)
-        self.inspect = QPushButton("Détail Welch et Wiener…")
+        self.inspect = QPushButton(i18n.text("Detail Welch and Wiener..."))
         self.inspect.clicked.connect(self.details)
         row.addWidget(self.inspect)
-        close = QPushButton("Fermer")
+        close = QPushButton(i18n.text("Close"))
         close.clicked.connect(self.reject)
         row.addWidget(close)
         layout.addLayout(row)
@@ -111,14 +133,14 @@ class ComparisonDialog(QDialog):
             self.context.setText(conditions(self.current))
         self.source.clear()
         headers = [
-            "Source",
-            "Durée (s)",
+            i18n.text("Source"),
+            i18n.text("Duration (s)"),
             "RMS (°/s)",
-            "Pic à (s)",
-            "Fenêtres",
-            "Fréq. retenues",
-            "Montée (ms)",
-            "Dép. (%)",
+            i18n.text("Peak at (s)"),
+            i18n.text("Windows"),
+            i18n.text("Retained frequencies"),
+            i18n.text("Rise (ms)"),
+            i18n.text("Dec. (%)"),
             "Stab. (ms)",
         ]
         self.table.setColumnCount(len(headers))
@@ -143,7 +165,7 @@ class ComparisonDialog(QDialog):
                 ]
                 if r.step:
                     cells[6:] = [
-                        "Non observée" if v is None else f"{v:.2f}"
+                        i18n.text("Not observed") if v is None else f"{v:.2f}"
                         for v in (
                             r.step.rise_ms,
                             r.step.overshoot_pct,
@@ -185,9 +207,13 @@ class ComparisonDialog(QDialog):
                 )
         self.measured.display(
             traces,
-            ("Consigne", "Gyro", "Erreur"),
+            (
+                i18n.text("Setpoint"),
+                i18n.text("Gyro"),
+                i18n.text("Error"),
+            ),
             "ms",
-            "Aucun pic mesuré",
+            i18n.text("No peaks measured"),
             bounds=(-100, 100),
         )
         plot_responses(self.transfer, self.step, responses)
@@ -198,7 +224,9 @@ class ComparisonDialog(QDialog):
         notes = []
         if tab == 0:
             notes.append(
-                "Chaque série est centrée sur son propre maximum d’erreur absolue. Trames natives à ±100 ms dans la plage continue retenue. Les pics peuvent correspondre à des gestes différents."
+                i18n.text(
+                    "Each series is centered on its own absolute maximum error. Native tracks at ±100 ms in the retained continuous range. The peaks can correspond to different maneuvers."
+                )
             )
         elif tab == 1:
             spectra = [
@@ -209,40 +237,64 @@ class ComparisonDialog(QDialog):
             if len(spectra) == len(self.shown_entries) and len(spectra) > 1:
                 freq, h = common_transfer(*spectra)
                 notes.append(
-                    f"Seule fréquence commune · {freq[0]:.3f} Hz."
+                    (
+                        i18n.text("Only common frequency · {0} Hz.").format(
+                            f"{freq[0]:.3f}"
+                        )
+                    )
                     if len(freq) == 1
-                    else f"{len(freq)} fréquences qualifiées communes, sans interpolation."
+                    else (
+                        i18n.text(
+                            "{0} shared frequencies passed validation without interpolation."
+                        ).format(f"{len(freq)}")
+                    )
                 )
                 if len(freq) > 1 and len(h) == 2:
                     distance = np.sqrt(np.mean(abs(h[1] - h[0]) ** 2))
                     notes.append(
-                        f"Écart RMS complexe |Hᵦ − Hₐ| sur ces fréquences · {distance:.4g}."
+                        i18n.text(
+                            "Complex RMS difference |Hᵦ − Hₐ| across these frequencies · {0}."
+                        ).format(f"{distance:.4g}")
                     )
             notes.append(
-                "Les fréquences rejetées restent vides. Les gaz sont ceux du mélangeur."
+                i18n.text(
+                    "Rejected frequencies appear as gaps. Throttle values come from the mixer."
+                )
             )
         else:
             notes.append(
-                "Wiener · échelon unitaire expérimental. Les zones colorées couvrent les extrema de quatre blocs temporels."
+                i18n.text(
+                    "Wiener · experimental unitary step. Coloured areas cover the extrema of four temporal blocks."
+                )
             )
         for name, a, i in self.shown_entries:
             axis = a.axes[i]
             r = axis.response
             if not axis.metrics:
-                notes.append(f"{name} · aucun suivi exploitable")
+                notes.append(
+                    i18n.text("{0} · no exploitable tracking").format(f"{name}")
+                )
             elif tab and not r:
-                notes.append(f"{name} · cadence indisponible")
+                notes.append(i18n.text("{0} · rate unavailable").format(f"{name}"))
             elif tab == 1 and r:
                 spectrum = r.spectrum
                 notes.append(
-                    f"{name} · {int(spectrum.accepted.sum())} raies retenues · {spectrum.covered_seconds:.2f} s couvertes"
+                    (
+                        i18n.text("{0} · {1} lines retained · {2} s covered").format(
+                            f"{name}",
+                            f"{int(spectrum.accepted.sum())}",
+                            f"{spectrum.covered_seconds:.2f}",
+                        )
+                    )
                     if spectrum.accepted.any()
-                    else f"{name} · aucune fréquence qualifiée"
+                    else (i18n.text("{0} · no qualified frequency").format(f"{name}"))
                 )
             elif tab == 2 and r:
                 if r.step and r.blocks is not None:
                     notes.append(
-                        f"{name} · dispersion maximale {np.ptp(r.blocks, axis=0).max():.3f}"
+                        i18n.text("{0} · maximum dispersion {1}").format(
+                            f"{name}", f"{np.ptp(r.blocks, axis=0).max():.3f}"
+                        )
                     )
                 else:
                     notes.append(f"{name} · {REASONS[r.refusal]}")

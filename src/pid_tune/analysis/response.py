@@ -7,6 +7,8 @@ from math import ceil, log2
 
 import numpy as np
 
+from pid_tune import i18n
+
 MIN_WINDOWS = 12
 HORIZON_S = 0.1
 MIN_BAND_HZ = 80
@@ -113,14 +115,14 @@ def welch(
 ) -> Spectrum:
     """Hann, 50% overlap. A false pair forbids crossing that sample boundary."""
     if not np.isfinite(rate) or not 1 <= rate <= 100000:
-        raise ValueError("Cadence spectrale invalide")
+        raise ValueError(i18n.text("Invalid spectral sample rate"))
     if (
         target.ndim != 1
         or time.shape != target.shape
         or gyro.shape != target.shape
         or pairs.shape != (len(time) - 1,)
     ):
-        raise ValueError("Dimensions incompatibles")
+        raise ValueError(i18n.text("Incompatible dimensions"))
     n = max(8, 2 ** ceil(log2(rate / 2)))
     valid = np.isfinite(target) & np.isfinite(gyro)
     edges = np.flatnonzero(
@@ -236,12 +238,12 @@ def wiener(
         or not np.isfinite(regularization)
         or regularization <= 0
     ):
-        raise ValueError("Spectre ou régularisation invalide")
+        raise ValueError(i18n.text("Invalid spectrum or regularization"))
     if (
         not np.all(np.isfinite(power) & np.isfinite(cross) & (power >= 0))
         or power.max() <= 0
     ):
-        raise ValueError("Spectre inexploitable")
+        raise ValueError(i18n.text("Untapped spectrum"))
     impulse = np.fft.irfft(cross / (power + regularization * power.max()))
     return np.cumsum(impulse[: len(impulse) // 2])
 
@@ -321,7 +323,7 @@ def reconstruct(s: Spectrum) -> Response:
 def common_transfer(*spectra: Spectrum) -> tuple[np.ndarray, np.ndarray]:
     """Return exact common frequencies and complex H per input, without interpolation."""
     if not spectra:
-        raise ValueError("Aucun spectre à comparer")
+        raise ValueError(i18n.text("No spectrum to compare"))
     common = spectra[0].frequency
     for s in spectra:
         valid = s.accepted & np.isfinite(s.transfer)

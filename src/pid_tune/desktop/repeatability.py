@@ -11,6 +11,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from pid_tune import i18n
+
 from ..advisor.multivol import recorded_step
 from ..advisor.personal import ROLES
 from ..advisor.repeatability import follow_up, review, sensitivity
@@ -24,31 +26,37 @@ from .welcome import paragraph
 from .witnesses import AXIS_NAMES
 
 METRICS = {
-    "rebound": "Rebond °/s ↓",
-    "error_rms": "Erreur RMS °/s ↓",
-    "d_power": "Puissance D ↓",
-    "margin_percent": "Marge moteur pts ↑",
+    "rebound": i18n.text("Rebound °/s ▼"),
+    "error_rms": i18n.text("Error RMS °/s ▼"),
+    "d_power": i18n.text("D power"),
+    "margin_percent": i18n.text("Motor margin pts ↑"),
 }
 LABELS = {
-    "missing": "À compléter",
-    "adverse": "Dégradation",
-    "repeated": "Gain reproduit",
-    "within": "Dans la variation A/A",
-    "mixed": "Gain irrégulier",
+    "missing": i18n.text("To be completed"),
+    "adverse": i18n.text("Degradation"),
+    "repeated": i18n.text("Reproduced gain"),
+    "within": i18n.text("Within A/A variation"),
+    "mixed": i18n.text("Irregular gain"),
 }
 ADVICE = {
-    "adverse": "Dégradation observée. Examinez les lignes en orange avant de poursuivre.",
-    "missing": "Bilan incomplet. Gardez vos réglages actuels.",
-    "repeated": "Gain reproduit sur le critère principal. Aucune cible automatique.",
-    "uncertain": "Gain non reproduit sur tous les essais et axes. Gardez vos réglages actuels.",
+    "adverse": i18n.text(
+        "Observed degradation. Examine orange lines before proceeding."
+    ),
+    "missing": i18n.text("Incomplete summary. Keep your current settings."),
+    "repeated": i18n.text(
+        "Gain reproduced on the main criterion. No automatic target."
+    ),
+    "uncertain": i18n.text(
+        "Gain not reproduced on all tests and axes. Keep your current settings."
+    ),
 }
 
 
 def interval(values):
     if not values:
         return "—"
-    return " à ".join(
-        f"{d:+.4g}".replace(".", ",") for d in sorted({min(values), max(values)})
+    return i18n.text(" to ").join(
+        (i18n.decimal(f"{d:+.4g}")) for d in sorted({min(values), max(values)})
     )
 
 
@@ -60,26 +68,29 @@ class Balance(QDialog):
         self.selection = None
         self.scope = assistant.scope.text()
         self.minimum = self.book.minimum or assistant.minimum.value()
-        self.setWindowTitle("Bilan de calibration")
+        self.setWindowTitle(i18n.text("Calibration summary"))
         self.resize(1060, 740)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(22, 20, 22, 20)
         layout.setSpacing(12)
         layout.addWidget(
-            caption("RÉGLAGES   /   CALIBRATION PERSONNELLE   /   BILAN", "step")
+            caption(
+                i18n.text("SETTINGS / PERSONAL CALIBRATION / SUMMARY"),
+                "step",
+            )
         )
         line = QHBoxLayout()
         line.addWidget(caption(assistant.scope.text(), "cardTitle"))
         line.addStretch()
-        line.addWidget(caption("Valeur B observée", "muted"))
+        line.addWidget(caption(i18n.text("Observed value B"), "muted"))
         self.choice = QComboBox()
-        self.choice.setAccessibleName("Valeur B observée")
+        self.choice.setAccessibleName(i18n.text("Observed value B"))
         for value in sorted(
             self.book.values("calibration") | self.book.values("validation")
         ):
             self.choice.addItem(str(value), value)
         if not self.choice.count():
-            self.choice.addItem("Aucune")
+            self.choice.addItem(i18n.text("None"))
             self.choice.setEnabled(False)
         line.addWidget(self.choice)
         layout.addLayout(line)
@@ -94,33 +105,38 @@ class Balance(QDialog):
         layout.addWidget(self.tabs, 1)
         measures = QWidget()
         content = QVBoxLayout(measures)
-        self.tabs.addTab(measures, "Écarts par mesure")
+        self.tabs.addTab(measures, i18n.text("Measurement deviations"))
         self.sensitivity = Sensitivity()
-        self.tabs.addTab(self.sensitivity, "Influence des vols")
+        self.tabs.addTab(self.sensitivity, i18n.text("Influence of flights"))
         self.finder = PlanFlights(self)
-        self.tabs.addTab(self.finder, "Trouver les vols du plan")
+        self.tabs.addTab(
+            self.finder,
+            i18n.text("Find flights for this plan"),
+        )
         self.grid = table(
             [
-                "Axe",
-                "Mesure",
-                "A/A · max absolu",
-                "Calibration B − A",
-                "Validation B − A",
-                "Lecture",
+                i18n.text("Axis"),
+                i18n.text("Measurement"),
+                i18n.text("A/A · absolute max"),
+                i18n.text("Calibration B − A"),
+                i18n.text("Validation B - A"),
+                i18n.text("Playback"),
             ]
         )
         self.grid.verticalHeader().setDefaultSectionSize(35)
-        self.grid.setAccessibleName("Comparaison à la variabilité naturelle")
+        self.grid.setAccessibleName(i18n.text("Comparison with natural variability"))
         content.addWidget(self.grid, 1)
         content.addWidget(
             paragraph(
-                "La première mesure de chaque axe est le critère principal. Les flèches indiquent le sens favorable. Les plages vont du minimum au maximum observé. Un gain doit dépasser le plus grand écart absolu A/A dans chaque essai. Une seule dégradation au-delà de cet écart déclenche une alerte."
+                i18n.text(
+                    "The first measurement of each axis is the main criterion. The arrows indicate the favorable direction. Ranges show the observed minimum and maximum. A gain must exceed the largest absolute deviation A/A in each test. Only one degradation beyond this deviation triggers an alert."
+                )
             )
         )
         self.next_step = paragraph("")
         layout.addWidget(self.next_step)
-        back = QPushButton("Retour aux essais")
-        self.prepare = QPushButton("Préparer le prochain vol")
+        back = QPushButton(i18n.text("Back to the tests"))
+        self.prepare = QPushButton(i18n.text("Prepare next flight"))
         self.prepare.setObjectName("primary")
         self.prepare.clicked.connect(self.open_plan)
         back.clicked.connect(self.accept)
@@ -148,14 +164,20 @@ class Balance(QDialog):
             advice = f"{AXIS_NAMES[first.axis]} · {METRICS[first.metric].rsplit(' ', 1)[0]} — {advice}"
         trials = sensitivity(self.book, self.choice.currentData())
         if not alerts and any(t.status == "adverse" for t in trials):
-            advice = "Bilan fragile · Une dégradation apparaît au retrait d’une paire. Consultez « Influence des vols » avant de conclure."
+            advice = i18n.text(
+                "Fragile result · Degradation occurs when a pair is removed. See Flight influence before concluding."
+            )
         elif result.status == "repeated" and any(t.unsupported for t in trials):
-            advice = "Gain observé · Une étape repose sur une seule paire. Consultez « Influence des vols » avant de conclure."
+            advice = i18n.text(
+                "Observed gain · One step is based on a single pair. See Flight influence before concluding."
+            )
         self.verdict.setText(advice)
         self.grid.scrollToTop()
         a, b, c = result.counts
         self.counts.setText(
-            f"Paires retenues    ·    Répétition A/A   {a}    ·    Calibration A/B   {b}    ·    Validation A/B   {c}    ·    Écartées du dossier   {self.book.stale}"
+            i18n.text(
+                "Pairs selected · Repetition A/A   {0}    · Calibration A/B   {1}    · Validation A/B   {2}    · Dismissed from the file   {3}"
+            ).format(f"{a}", f"{b}", f"{c}", f"{self.book.stale}")
         )
         fill(
             self.grid,
@@ -163,7 +185,7 @@ class Balance(QDialog):
                 [
                     AXIS_NAMES[r.axis],
                     METRICS[r.metric],
-                    "—" if r.spread is None else f"{r.spread:.4g}".replace(".", ","),
+                    "—" if r.spread is None else (i18n.decimal(f"{r.spread:.4g}")),
                     interval(r.calibration),
                     interval(r.validation),
                     LABELS[r.status],
@@ -186,22 +208,26 @@ class Balance(QDialog):
             METRICS[step.alert.metric].rsplit(" ", 1)[0] if step.alert else None,
         )
         self.prepare.setText(
-            "Voir les vérifications"
+            i18n.text("View checks")
             if step.action in ("inspect", "fragile", "influence", "complete")
-            else "Préparer le prochain vol"
+            else i18n.text("Prepare next flight")
         )
         if step.action == "repeat":
-            text = "Prévoyez deux vols aux réglages de référence."
+            text = i18n.text("Plan two flights with the reference settings.")
         elif step.action == "calibration":
-            text = "Ajoutez une calibration A/B avec un seul réglage modifié."
+            text = i18n.text("Add an A/B calibration with a single modified setting.")
         elif step.action == "validation":
-            text = "Recherchez la même valeur B en validation sur deux autres fichiers."
+            text = i18n.text(
+                "Look for the same B value for validation on two other files."
+            )
         else:
             text = self.plan.decision
         ref = self.book.reference
         if recorded_step(ref, ref, self.book.key).status != "repeat":
             self.prepare.setEnabled(False)
-            text = "Vérifiez la configuration de référence et le réglage avant de préparer un vol."
+            text = i18n.text(
+                "Check the reference configuration and setting before preparing a flight."
+            )
         available = step.action in ROLES and self.prepare.isEnabled()
         self.tabs.setTabEnabled(2, available)
         if available:

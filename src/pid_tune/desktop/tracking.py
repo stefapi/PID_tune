@@ -18,6 +18,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from pid_tune import i18n
+
 from ..analysis.navigation import Selection
 from ..analysis.tracking import Filters, Tracking, tracking
 from .chirp import ChirpDialog
@@ -28,7 +30,11 @@ from .explorer import Explorer
 from .maneuvers import ManeuverDialog
 from .response import ResponseDialog, reason
 
-LABELS = {"roll": "Roulis", "pitch": "Tangage", "yaw": "Lacet"}
+LABELS = {
+    "roll": i18n.text("Roll"),
+    "pitch": i18n.text("Pitch"),
+    "yaw": i18n.text("Yaw"),
+}
 
 
 class TrackingThread(QThread):
@@ -51,9 +57,9 @@ class TrackingThread(QThread):
                 self.isInterruptionRequested,
             )
         except InterruptedError:
-            self.error = "Analyse annulée"
+            self.error = i18n.text("Analysis canceled")
         except (OSError, ValueError, KeyError) as exc:
-            self.error = f"Analyse impossible · {exc}"
+            self.error = i18n.text("Analysis impossible · {0}").format(f"{exc}")
 
 
 def text_label(text: str = "") -> QLabel:
@@ -73,7 +79,7 @@ class TrackingPanel(QWidget):
         self.worker: TrackingThread | None = None
         self.result: Tracking | None = None
         layout = QVBoxLayout(self)
-        self.chirp = QPushButton("CHIRP · session…")
+        self.chirp = QPushButton(i18n.text("CHIRP · session..."))
         self.chirp.clicked.connect(self.open_chirp)
         self.preview = text_label()
         self.preview.setObjectName("eyebrow")
@@ -87,17 +93,17 @@ class TrackingPanel(QWidget):
         self.direction = QComboBox()
         self.direction.addItems(
             [
-                "Tous les sens",
-                "Consigne positive",
-                "Consigne négative",
-                "Consigne nulle",
+                i18n.text("Both directions"),
+                i18n.text("Positive setpoint"),
+                i18n.text("Negative setpoint"),
+                i18n.text("Zero setpoint"),
             ]
         )
         self.direction.currentIndexChanged.connect(self.clear)
         self.bounds = []
         for title, unit, limit in (
-            ("Gaz du mélangeur", " %", 100),
-            ("Amplitude de consigne", " °/s", 10000),
+            (i18n.text("Mixer throttle"), " %", 100),
+            (i18n.text("Setpoint amplitude"), " °/s", 10000),
         ):
             row = QHBoxLayout()
             row.addWidget(QLabel(title))
@@ -112,13 +118,13 @@ class TrackingPanel(QWidget):
                 row.addWidget(box)
                 box.valueChanged.connect(self.clear)
             controls.addLayout(row)
-        self.bounds[3].setSpecialValueText("Sans plafond")
+        self.bounds[3].setSpecialValueText(i18n.text("Without ceiling"))
         actions = QHBoxLayout()
         actions.addWidget(self.direction)
-        reset = QPushButton("Réinitialiser")
+        reset = QPushButton(i18n.text("Reset"))
         reset.clicked.connect(self.reset_filters)
         actions.addWidget(reset)
-        self.analyze = QPushButton("Analyser cette plage")
+        self.analyze = QPushButton(i18n.text("Analyze this range"))
         self.analyze.setObjectName("primary")
         self.analyze.clicked.connect(self.start)
         actions.addWidget(self.analyze)
@@ -129,14 +135,14 @@ class TrackingPanel(QWidget):
         self.table = QTableWidget(3, 8)
         self.table.setHorizontalHeaderLabels(
             [
-                "Axe",
-                "Durée (s)",
-                "Plages",
+                i18n.text("Axis"),
+                i18n.text("Duration (s)"),
+                i18n.text("Ranges", context="tracking"),
                 "RMS",
-                "Médiane",
+                i18n.text("Median"),
                 "P95",
-                "Moyenne",
-                "Pic signé",
+                i18n.text("Average"),
+                i18n.text("Signed peak"),
             ]
         )
         self.table.verticalHeader().hide()
@@ -150,34 +156,36 @@ class TrackingPanel(QWidget):
         layout.addWidget(self.table, 1)
         layout.addWidget(
             text_label(
-                "Erreur = consigne − gyro filtré (°/s). Médiane et P95 sur l’erreur absolue. Cliquez sur un axe pour ouvrir son plus grand écart."
+                i18n.text(
+                    "Error = setpoint − filtered gyro (°/s). Median and P95 use absolute error. Click an axis to inspect its largest deviation."
+                )
             )
         )
-        self.back = QPushButton("Revoir la plage analysée")
+        self.back = QPushButton(i18n.text("Review the analyzed range"))
         self.back.clicked.connect(self.restore)
         navigation = QHBoxLayout()
         navigation.addWidget(self.back)
-        self.response = QPushButton("Welch et Wiener…")
+        self.response = QPushButton(i18n.text("Welch and Wiener..."))
         self.response.clicked.connect(self.open_response)
         navigation.addWidget(self.response)
-        self.gestures = QPushButton("Gestes…")
+        self.gestures = QPushButton(i18n.text("Maneuvers…"))
         self.gestures.clicked.connect(self.open_gestures)
         navigation.addWidget(self.gestures)
-        self.details = QPushButton("Contributions et couplage…")
+        self.details = QPushButton(i18n.text("Contributions and coupling..."))
         self.details.clicked.connect(self.open_details)
         navigation.addWidget(self.details)
         layout.addLayout(navigation)
         self.baseline: Tracking | None = None
         row = QHBoxLayout()
-        self.pin = QPushButton("Conserver comme A")
+        self.pin = QPushButton(i18n.text("Keep as A"))
         self.pin.clicked.connect(self.toggle_pin)
         row.addWidget(self.pin)
         self.reference_label = text_label()
         row.addWidget(self.reference_label, 1)
-        self.proofs = QPushButton("Mesures Advisor…")
+        self.proofs = QPushButton(i18n.text("Advisor measurements…"))
         self.proofs.clicked.connect(self.open_evidence)
         row.addWidget(self.proofs)
-        self.compare = QPushButton("Superposer…")
+        self.compare = QPushButton(i18n.text("Overlay…"))
         self.compare.clicked.connect(self.open_comparison)
         row.addWidget(self.compare)
         layout.addLayout(row)
@@ -196,7 +204,7 @@ class TrackingPanel(QWidget):
         self.proofs.setEnabled(False)
         self.pin.setEnabled(self.baseline is not None)
         self.status.setText(
-            "Acro libre uniquement · les coupures et les passages CHIRP sont exclus."
+            i18n.text("Free Acro only · cuts and CHIRP passages are excluded.")
         )
 
     def reset_filters(self):
@@ -207,7 +215,9 @@ class TrackingPanel(QWidget):
 
     def toggle_pin(self):
         self.baseline = None if self.baseline else self.result
-        self.pin.setText("Libérer A" if self.baseline else "Conserver comme A")
+        self.pin.setText(
+            i18n.text("Release A") if self.baseline else i18n.text("Keep as A")
+        )
         self.reference_label.setText(
             "A · " + conditions(self.baseline) if self.baseline else ""
         )
@@ -256,13 +266,15 @@ class TrackingPanel(QWidget):
         plot = self.explorer.plot
         self.analyze.setEnabled(plot.traces is not None)
         if plot.traces is None:
-            self.preview.setText("Courbes indisponibles")
+            self.preview.setText(i18n.text("Curves not available"))
         elif plot.traces.by_time:
             self.preview.setText(
-                f"PLAGE DES COURBES   ·   {plot.start / 1e6:.6f} à {plot.end / 1e6:.6f} s"
+                i18n.text("PLOT RANGE   ·   {0} to {1} s").format(
+                    f"{plot.start / 1000000.0:.6f}", f"{plot.end / 1000000.0:.6f}"
+                )
             )
         else:
-            self.preview.setText("Horloge non monotone · analyse indisponible")
+            self.preview.setText(i18n.text("Non monotone clock · analysis unavailable"))
             self.analyze.setEnabled(False)
 
     def start(self):
@@ -282,7 +294,7 @@ class TrackingPanel(QWidget):
             return
         self.clear()
         self.inputs.setEnabled(False)
-        self.status.setText("Calcul des erreurs de suivi…")
+        self.status.setText(i18n.text("Calculation of tracking errors..."))
         self.worker = TrackingThread(
             self.explorer.cache, self.explorer.session, ref, filters
         )
@@ -314,8 +326,16 @@ class TrackingPanel(QWidget):
         self.response.setEnabled(True)
         self.gestures.setEnabled(usable)
         self.status.setText(
-            f"Analyse de {result.start_us / 1e6:.6f} à {result.end_us / 1e6:.6f} s · {result.free_us / 1e6:.4f} s en Acro libre avant filtres"
-            f"\nAxes disponibles · suivi {sum(a.metrics is not None for a in result.axes)}/3 · Welch {sum(bool(a.response and a.response.spectrum.accepted.any()) for a in result.axes)}/3 · Wiener {sum(bool(a.response and a.response.step) for a in result.axes)}/3"
+            i18n.text(
+                "Analysis of {0} to {1} s · {2} s of free Acro before filtering\nAvailable axes · tracking {3}/3 · Welch {4}/3 · Wiener {5}/3"
+            ).format(
+                f"{result.start_us / 1000000.0:.6f}",
+                f"{result.end_us / 1000000.0:.6f}",
+                f"{result.free_us / 1000000.0:.4f}",
+                f"{sum(a.metrics is not None for a in result.axes)}",
+                f"{sum(bool(a.response and a.response.spectrum.accepted.any()) for a in result.axes)}",
+                f"{sum(bool(a.response and a.response.step) for a in result.axes)}",
+            )
         )
         for i, axis in enumerate(result.axes):
             m = axis.metrics
@@ -330,7 +350,9 @@ class TrackingPanel(QWidget):
                     f"{m.mean:+.2f}",
                     f"{m.peak_error:+.2f}",
                 ]
-                tip = f"{m.frames} trames · pic à {m.peak_us / 1e6:.6f} s · trame {m.peak_frame}"
+                tip = i18n.text("{0} Frames · peak {1} s · frame {2}").format(
+                    f"{m.frames}", f"{m.peak_us / 1000000.0:.6f}", f"{m.peak_frame}"
+                )
             else:
                 tip = " · ".join(map(reason, axis.blockers))
                 values = [LABELS[axis.axis], tip]

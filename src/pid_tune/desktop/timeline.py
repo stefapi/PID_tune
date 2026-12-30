@@ -4,11 +4,13 @@ from PySide6.QtCore import QRectF, Qt, Signal
 from PySide6.QtGui import QColor, QPainter
 from PySide6.QtWidgets import QWidget
 
+from pid_tune import i18n
+
 CATEGORIES = [
-    ("Acro libre", "#5de0cb"),
-    ("CHIRP confirmé", "#9d96ff"),
-    ("CHIRP incertain", "#ffbe75"),
-    ("Exclu", "#526681"),
+    (i18n.text("Free Acro"), "#5de0cb"),
+    (i18n.text("CHIRP confirmed"), "#9d96ff"),
+    (i18n.text("Uncertain CHIRP"), "#ffbe75"),
+    (i18n.text("Excluded"), "#526681"),
 ]
 
 
@@ -23,10 +25,10 @@ class Overview(QWidget):
         self.setFixedHeight(34 if compact else 92)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setToolTip(
-            "Cliquer pour ouvrir un segment · Glisser pour cadrer une plage de trames"
+            i18n.text("Click to open a segment · Slide to frame a frame range")
         )
         self.session: dict = {}
-        self.setAccessibleName("Répartition des trames de vol")
+        self.setAccessibleName(i18n.text("Distribution of flight frames"))
 
     def frame(self, x: float) -> int:
         n = self.session["frames"]

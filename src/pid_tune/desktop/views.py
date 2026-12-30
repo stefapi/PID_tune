@@ -22,6 +22,8 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
 )
 
+from pid_tune import i18n
+
 from ..analysis.explorer import catalogue
 
 COLORS = (
@@ -123,11 +125,11 @@ def save_views(settings: QSettings, views: dict[str, list[Track]]) -> bool:
 class ChannelDialog(QDialog):
     def __init__(self, parent, session: dict, selected: list[Track]):
         super().__init__(parent)
-        self.setWindowTitle("Canaux de la vue personnalisée")
+        self.setWindowTitle(i18n.text("Custom View Channels"))
         self.resize(620, 560)
         layout = QVBoxLayout(self)
         search = QLineEdit()
-        search.setPlaceholderText("Rechercher un signal ou une unité")
+        search.setPlaceholderText(i18n.text("Find a signal or unit"))
         layout.addWidget(search)
         self.items = QListWidget()
         self.items.setDragDropMode(QAbstractItemView.DragDropMode.InternalMove)
@@ -143,17 +145,17 @@ class ChannelDialog(QDialog):
             info = "absent"
             if c:
                 source = (
-                    "calculé"
+                    i18n.text("calculated")
                     if c.operation != "native"
-                    else "normalisé"
+                    else i18n.text("normalized")
                     if session["fields"][name].get("raw_scale", "1") != "1"
-                    else "enregistré"
+                    else i18n.text("logged")
                 )
                 info = f"{c.unit}   ·   {source}"
             item = QListWidgetItem(f"{name}    ·    {info}")
             item.setData(Qt.ItemDataRole.UserRole, name)
             if c:
-                item.setToolTip("Sources · " + ", ".join(c.sources))
+                item.setToolTip(i18n.text("Sources · ") + ", ".join(c.sources))
             item.setCheckState(
                 Qt.CheckState.Checked
                 if name in self.styles
@@ -163,15 +165,15 @@ class ChannelDialog(QDialog):
             self.items.addItem(item)
         search.textChanged.connect(self.narrow)
         row = QHBoxLayout()
-        self.color = QPushButton("Couleur…")
+        self.color = QPushButton(i18n.text("Color..."))
         self.color.clicked.connect(self.pick_color)
-        self.hidden = QCheckBox("Masquer")
-        self.separate = QCheckBox("Piste séparée")
+        self.hidden = QCheckBox(i18n.text("Hide"))
+        self.separate = QCheckBox(i18n.text("Separate track"))
         for control in (self.color, self.hidden, self.separate):
             row.addWidget(control)
         layout.addLayout(row)
         scale = QHBoxLayout()
-        self.manual = QCheckBox("Échelle fixe")
+        self.manual = QCheckBox(i18n.text("Fixed scale"))
         scale.addWidget(self.manual)
         self.low, self.high = QDoubleSpinBox(), QDoubleSpinBox()
         for box, title in ((self.low, "Min  "), (self.high, "Max  ")):
@@ -182,7 +184,7 @@ class ChannelDialog(QDialog):
             scale.addWidget(box)
         layout.addLayout(scale)
         self.hint = QLabel(
-            "Cochez 1 à 8 canaux. Glissez les lignes pour modifier leur ordre."
+            i18n.text("Select 1 to 8 channels. Drag rows to reorder them.")
         )
         layout.addWidget(self.hint)
         buttons = QDialogButtonBox(
@@ -206,7 +208,7 @@ class ChannelDialog(QDialog):
 
     def set_color(self, color):
         self.current_color = color
-        self.color.setText("Couleur  " + color)
+        self.color.setText(i18n.text("Color  ") + color)
         self.color.setStyleSheet(f"border-bottom: 4px solid {color}")
 
     def store(self, item):
@@ -255,13 +257,17 @@ class ChannelDialog(QDialog):
         ]
         if not 1 <= len(chosen) <= 8 or all(t.hidden for t in chosen):
             self.hint.setText(
-                f"{len(chosen)} canaux sélectionnés. Choisissez 1 à 8 canaux dont un visible."
+                i18n.text(
+                    "{0} selected channels. Choose 1 to 8 channels including one visible."
+                ).format(f"{len(chosen)}")
             )
             return
         for track in chosen:
             if track.name in self.invalid:
                 self.hint.setText(
-                    f"{track.name} · Le minimum doit être inférieur au maximum."
+                    i18n.text(
+                        "{0} · The minimum must be less than the maximum."
+                    ).format(f"{track.name}")
                 )
                 return
         self.result_tracks = chosen

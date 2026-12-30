@@ -169,7 +169,12 @@ def rows(cache, paths, maneuvers=False):
                     ],
                 )
                 ref = Selection(
-                    int(t.x[0]), int(t.x[-1]) + 1, (), 0, "Suivi PID", ("gyroADC[0]",)
+                    int(t.x[0]),
+                    int(t.x[-1]) + 1,
+                    (),
+                    0,
+                    "PID tracking",
+                    ("gyroADC[0]",),
                 ).encode(t)
                 for i, a in enumerate(tracking(cache, s, ref).axes):
                     if maneuvers:
@@ -210,8 +215,8 @@ if __name__ == "__main__":
             args.files
             or [
                 *sorted((ROOT / "data/blackbox/chirp").glob("*.bbl")),
-                ROOT / "good_tune.BBL",
-                ROOT / "stock_tune.BFL",
+                ROOT / "data/blackbox/good_tune.bbl",
+                ROOT / "data/blackbox/stock_tune.bfl",
             ],
             args.maneuvers,
         )

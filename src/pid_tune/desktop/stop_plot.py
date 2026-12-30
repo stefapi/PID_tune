@@ -5,11 +5,13 @@ from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QPainterPath, QPen
 from PySide6.QtWidgets import QPushButton
 
+from pid_tune import i18n
+
 from .series import Curves
 
 
 def number(value):
-    return f"{value:.1f}".removesuffix(".0").replace(".", ",")
+    return i18n.decimal(f"{value:.1f}".removesuffix(".0"))
 
 
 class StopPlot(Curves):
@@ -17,9 +19,9 @@ class StopPlot(Curves):
 
     def __init__(self):
         super().__init__()
-        self.zoom = QPushButton("Après le neutre")
+        self.zoom = QPushButton(i18n.text("After neutral"))
         self.zoom.setCheckable(True)
-        self.zoom.setToolTip("Agrandir la partie du tracé à partir de 0 ms")
+        self.zoom.setToolTip(i18n.text("Zoom in on the trace from 0 ms onward"))
         self.zoom.toggled.connect(self.rescale)
         self.zoom.hide()
         self.setMouseTracking(True)
@@ -46,9 +48,13 @@ class StopPlot(Curves):
         self.zoom.show()
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setToolTip(
-            "Survolez le tracé ou utilisez les flèches pour lire les deux vitesses au même instant."
+            i18n.text(
+                "Hover over the plot or use the arrow keys to compare both rotation rates at the same time."
+            )
         )
-        self.setAccessibleName("Vitesse de rotation · " + " et ".join(names))
+        self.setAccessibleName(
+            i18n.text("Rotation speed · ") + i18n.text(" and ").join(names)
+        )
         self.rescale()
 
     def rescale(self):
@@ -56,7 +62,9 @@ class StopPlot(Curves):
             return
         self.move_cursor(None)
         self.zoom.setText(
-            "Vue complète" if self.zoom.isChecked() else "Après le neutre"
+            i18n.text("Full view")
+            if self.zoom.isChecked()
+            else i18n.text("After neutral")
         )
         t = self.lines[0].x
         self.first = int(t.searchsorted(0)) if self.zoom.isChecked() else 0
@@ -71,7 +79,9 @@ class StopPlot(Curves):
             for name, line in zip(self.names, self.lines, strict=True)
         ]
         return (
-            f"{number(self.lines[0].x[i])} ms   ·   " + "   ·   ".join(values) + " °/s"
+            (i18n.text("{0} ms ·   ").format(f"{number(self.lines[0].x[i])}"))
+            + "   ·   ".join(values)
+            + " °/s"
         )
 
     def move_cursor(self, index):
@@ -218,5 +228,5 @@ class StopPlot(Curves):
                 label(QRectF(right, 0, length, 24), text, color)
             label(
                 QRectF(max(left, min(x(0) - 57, right - 115)), 0, 115, 24),
-                "Retour au neutre",
+                i18n.text("Return to neutral"),
             )

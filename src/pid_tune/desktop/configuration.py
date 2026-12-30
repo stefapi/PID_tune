@@ -12,73 +12,75 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
 )
 
+from pid_tune import i18n
+
 from ..analysis.configuration import compare, fingerprints
 from .maneuvers import table
 from .response import label
 from .stop_response import fill
 
 GROUPS = {
-    "session": "Session",
-    "hardware": "Matériel",
-    "pid": "PID et F",
+    "session": i18n.text("Session"),
+    "hardware": i18n.text("Equipment"),
+    "pid": i18n.text("PID and F"),
     "rates": "Rates",
     "tpa": "TPA",
-    "filters": "Filtres",
-    "motors": "Moteurs",
-    "logging": "Enregistrement",
+    "filters": i18n.text("Filters"),
+    "motors": i18n.text("Motors"),
+    "logging": i18n.text("Recording"),
 }
 STATES = {
-    "same": "Identique",
-    "changed": "Modifié",
-    "missing": "Absent",
-    "unsupported": "Non pris en charge",
-    "invalid": "Invalide",
-    "ambiguous": "Alias contradictoires",
-    "source": "Source incompatible",
-    "unit": "Unité incompatible",
-    "family": "Firmwares incompatibles",
-    "rates_type": "Modèle de rates différent ou inconnu",
-    "disabled": "Désactivé",
-    "zero": "Zéro",
-    "present": "Renseigné",
+    "same": i18n.text("Identical"),
+    "changed": i18n.text("Modified"),
+    "missing": i18n.text("Absent"),
+    "unsupported": i18n.text("Not supported"),
+    "invalid": i18n.text("Invalid"),
+    "ambiguous": i18n.text("Contradictory aliases"),
+    "source": i18n.text("Source not compatible"),
+    "unit": i18n.text("Incompatible unit"),
+    "family": i18n.text("Firmwares incompatible"),
+    "rates_type": i18n.text("Different or unknown spleen pattern"),
+    "disabled": i18n.text("Off"),
+    "zero": i18n.text("Zero"),
+    "present": i18n.text("Enquiry"),
 }
 UNITS = {
-    "raw": "brut",
-    "count": "nombre",
+    "raw": i18n.text("raw"),
+    "count": i18n.text("count"),
     "enum": "code",
-    "bool": "booléen",
-    "poles": "pôles",
+    "bool": i18n.text("Boolean"),
+    "poles": i18n.text("poles"),
     "deg/s": "°/s",
-    "in": "pouces",
+    "in": i18n.text("inches"),
 }
 LABELS = {
-    "board": "Carte du journal",
-    "modes": "Modes observés",
+    "board": i18n.text("Logged board"),
+    "modes": i18n.text("Observed modes"),
     "firmware": "Firmware",
-    "nominal_hz": "Cadence nominale",
-    "measured_hz": "Cadence mesurée",
-    "rpm.poles": "Pôles des analyses RPM",
-    "hardware.board": "Carte confirmée",
-    "hardware.poles": "Pôles confirmés",
-    "hardware.props": "Hélices",
-    "hardware.battery": "Batterie",
+    "nominal_hz": i18n.text("Nominal sample rate"),
+    "measured_hz": i18n.text("Measured sample rate"),
+    "rpm.poles": i18n.text("RPM analysis poles"),
+    "hardware.board": i18n.text("Confirmed board"),
+    "hardware.poles": i18n.text("Confirmed poles"),
+    "hardware.props": i18n.text("Propellers"),
+    "hardware.battery": i18n.text("Battery"),
     "hardware.esc": "ESC",
-    "hardware.motors": "Moteurs",
-    "hardware.mass_g": "Masse",
-    "hardware.size_in": "Taille",
+    "hardware.motors": i18n.text("Motors"),
+    "hardware.mass_g": i18n.text("Weight"),
+    "hardware.size_in": i18n.text("Size"),
     "hardware.kv_rpm_per_v": "KV",
 }
 
 
 def title(f):
-    return f"{f.log.get('file') or f.key[0][:10]} · {f.log.get('index') or '@' + str(f.key[1])} · {f.log.get('craft') or 'Nom inconnu'} · {f.key[0][:8]}"
+    return f"{f.log.get('file') or f.key[0][:10]} · {f.log.get('index') or '@' + str(f.key[1])} · {f.log.get('craft') or i18n.text('Unknown name')} · {f.key[0][:8]}"
 
 
 def display(v):
     if v.state == "disabled":
-        return "Désactivé (0)"
+        return i18n.text("Off (0)")
     return (
-        str(v.value).replace("chirp_requested", "CHIRP demandé")
+        str(v.value).replace("chirp_requested", i18n.text("CHIRP requested"))
         if v.value is not None
         else STATES[v.state]
     )
@@ -91,21 +93,24 @@ def signed(x):
 class ConfigurationDialog(QDialog):
     def __init__(self, parent, flights, active):
         super().__init__(parent)
-        self.setWindowTitle("Comparaison des réglages · A et B")
+        self.setWindowTitle(i18n.text("Comparison of settings · A and B"))
         self.resize(1120, 710)
         self.flights = flights
         layout = QVBoxLayout(self)
         top = QHBoxLayout()
         layout.addLayout(top)
         self.a, self.b = QComboBox(), QComboBox()
-        for name, box in (("Référence A", self.a), ("Vol B", self.b)):
+        for name, box in (
+            (i18n.text("Reference A"), self.a),
+            (i18n.text("Flight B"), self.b),
+        ):
             top.addWidget(QLabel(name))
             box.setSizeAdjustPolicy(
                 QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
             )
             box.addItems([title(f) for f in flights])
             top.addWidget(box, 1)
-        self.swap = QPushButton("Inverser A/B")
+        self.swap = QPushButton(i18n.text("Reverse A/B"))
         self.swap.clicked.connect(self.invert)
         top.addWidget(self.swap)
         self.warning = label()
@@ -115,28 +120,33 @@ class ConfigurationDialog(QDialog):
         filters = QHBoxLayout()
         layout.addLayout(filters)
         self.group = QComboBox()
-        self.group.addItem("Toutes les familles")
+        self.group.addItem(i18n.text("All families"))
         for key, text in GROUPS.items():
             self.group.addItem(text, key)
         self.mode = QComboBox()
         self.mode.addItems(
-            ["Modifiés", "Tous les champs", "Non comparables", "Identiques"]
+            [
+                i18n.text("Modified", context="configuration"),
+                i18n.text("All fields"),
+                i18n.text("Not comparable"),
+                i18n.text("Same"),
+            ]
         )
         self.search = QLineEdit()
-        self.search.setPlaceholderText("Rechercher un réglage ou son alias")
+        self.search.setPlaceholderText(i18n.text("Search for a setting or its alias"))
         filters.addWidget(self.group)
         filters.addWidget(self.mode)
         filters.addWidget(self.search, 1)
         self.grid = table(
             [
-                "Famille",
-                "Paramètre",
+                i18n.text("Family"),
+                i18n.text("Parameter"),
                 "A",
                 "B",
-                "Unité",
+                i18n.text("Unit"),
                 "B − A",
-                "Écart relatif",
-                "État",
+                i18n.text("Relative difference"),
+                i18n.text("State"),
             ]
         )
         for column, width in ((0, 130), (1, 230), (4, 84), (5, 85), (6, 108), (7, 175)):
@@ -172,18 +182,20 @@ class ConfigurationDialog(QDialog):
         self.summary.clear()
         self.summary.setToolTip("")
         if a.key == b.key:
-            self.warning.setText("Même session · choisir un autre vol.")
+            self.warning.setText(i18n.text("Same session · choose another flight."))
             self.filter()
             return
         if not a.uid or not b.uid:
-            note = "Identité non confirmée"
+            note = i18n.text("Identity not confirmed")
         elif a.uid != b.uid:
-            note = "Drones distincts"
+            note = i18n.text("Separate drones")
         else:
-            note = "Même profil confirmé"
+            note = i18n.text("Same profile confirmed")
         self.warning.setText(
             note
-            + " · Comparaison descriptive des valeurs enregistrées. Les écarts ne prouvent pas l’effet d’un réglage."
+            + i18n.text(
+                " · Descriptive comparison of recorded values. The deviations do not demonstrate the effect of setting."
+            )
         )
         self.rows = list(compare(a, b))
         changed = sum(r.status == "changed" for r in self.rows)
@@ -193,11 +205,21 @@ class ConfigurationDialog(QDialog):
             for r in self.rows
         )
         self.summary.setText(
-            f"{changed} écarts dont {changes} réglages   ·   {same} identiques   ·   {len(self.rows) - changed - same} non comparables   ·   Les écarts de pourcentage sont en points."
+            i18n.text(
+                "{0} of which {1} settings ·   {2} identical ·   {3} non-comparable · The percentage differences are in points."
+            ).format(
+                f"{changed}",
+                f"{changes}",
+                f"{same}",
+                f"{len(self.rows) - changed - same}",
+            )
         )
         self.summary.setToolTip(
-            "Empreintes des réglages comparables uniquement\n"
-            + "\n".join(x or "Aucun" for x in fingerprints(self.rows))
+            i18n.text("Marks of comparable settings only\n")
+            + "\n".join(
+                x or i18n.text("None", context="configuration")
+                for x in fingerprints(self.rows)
+            )
         )
         self.filter()
 
@@ -237,7 +259,7 @@ class ConfigurationDialog(QDialog):
         if lines:
             self.grid.selectRow(0)
         else:
-            self.detail.setText("Aucun champ pour cette sélection.")
+            self.detail.setText(i18n.text("No field for this selection."))
 
     def select(self, row, *_):
         if row < 0:

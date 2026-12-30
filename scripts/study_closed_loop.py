@@ -95,7 +95,7 @@ def free(data, samples):
             pairs[a : b - 1] = True
     for q in chirp.candidates(s):
         if pairs[q["start"] : q["end"] - 1].any():
-            raise ValueError("Le vol libre recouvre un balayage")
+            raise ValueError("Free flight overlaps a sweep")
     pairs &= valid[1:] & valid[:-1]
     sp = welch(
         data.time.astype(np.int64), samples[0], samples[1], pairs, s["measured_hz"]
@@ -136,7 +136,7 @@ def free(data, samples):
 def reference(sweeps, samples):
     ref = chirp.combine(sweeps)
     if ref is None or len(sweeps) != 2:
-        raise ValueError("Deux balayages concordants nécessaires")
+        raise ValueError("Two matching sweeps required")
     h = ref.curve.transfer
     a, b = [moments(transform(samples, q.starts, q.size))[1] for q in sweeps]
     avg = (a + b) / 2
@@ -170,7 +170,7 @@ def score(a, b, mode):
     h, g = y
     valid = x[mode] if mode != "structured" else (x["freq"] >= 5) & (x["freq"] <= 60)
     if not np.allclose(x["freq"], b["fit"]["freq"], rtol=0.0002):
-        raise ValueError("Grilles de fréquence incompatibles")
+        raise ValueError("Incompatible frequency grids")
     if mode == "structured":
         model = (
             plant(x["freq"], x["params"]) if x["params"] else np.full_like(base, np.nan)

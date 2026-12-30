@@ -4,6 +4,8 @@ from PySide6.QtCore import QSignalBlocker
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import QComboBox, QHBoxLayout, QPushButton, QVBoxLayout, QWidget
 
+from pid_tune import i18n
+
 from ..advisor.personal import candidate
 from ..advisor.rules import parameter
 from .maneuvers import table
@@ -12,20 +14,20 @@ from .stop_response import fill
 from .welcome import paragraph
 
 REASONS = {
-    "reference": "Référence réservée",
-    "used": "Fichier déjà utilisé",
-    "profile": "Vérifier dans Mes drones",
-    "hardware": "Matériel différent",
-    "firmware": "Version, carte ou fréquence différente",
-    "multiple": "Autre réglage modifié",
-    "incomplete": "Configuration non comparable",
-    "missing": "Réglage manquant",
-    "outside": "Hors plage étudiée",
-    "dynamic": "Filtre non modélisable",
-    "changed": "Réglages différents de A",
-    "other": "Autre valeur B",
-    "A": "Compatible avec A",
-    "B": "Compatible avec B",
+    "reference": i18n.text("Reserved reference"),
+    "used": i18n.text("File already used"),
+    "profile": i18n.text("Check in My drones"),
+    "hardware": i18n.text("Different equipment"),
+    "firmware": i18n.text("Different version, map or frequency"),
+    "multiple": i18n.text("Other modified adjustment"),
+    "incomplete": i18n.text("Uncomparable configuration"),
+    "missing": i18n.text("Missing setting"),
+    "outside": i18n.text("Off-range study"),
+    "dynamic": i18n.text("Unsupported filter"),
+    "changed": i18n.text("Different settings of A"),
+    "other": i18n.text("Other value B"),
+    "A": i18n.text("Compatible with A"),
+    "B": i18n.text("Compatible with B"),
 }
 
 
@@ -36,20 +38,29 @@ class PlanFlights(QWidget):
         layout = QVBoxLayout(self)
         self.stage = paragraph("")
         layout.addWidget(self.stage)
-        self.grid = table(["Journal et session", "Valeur enregistrée", "Disponibilité"])
-        self.grid.setAccessibleName("Journaux importés pour le plan")
+        self.grid = table(
+            [
+                i18n.text("Log and session"),
+                i18n.text("Registered value"),
+                i18n.text("Availability"),
+            ]
+        )
+        self.grid.setAccessibleName(i18n.text("Imported Journals for the Plan"))
         self.grid.verticalHeader().setDefaultSectionSize(34)
         layout.addWidget(self.grid, 1)
         line = QHBoxLayout()
         self.a, self.b = QComboBox(), QComboBox()
-        for box, name in ((self.a, "Vol A"), (self.b, "Second vol")):
+        for box, name in (
+            (self.a, i18n.text("Flight A")),
+            (self.b, i18n.text("Second flight")),
+        ):
             box.setAccessibleName(name)
             box.setSizeAdjustPolicy(
                 QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
             )
             line.addWidget(caption(name, "muted"))
             line.addWidget(box, 1)
-        self.use = QPushButton("Utiliser cette paire")
+        self.use = QPushButton(i18n.text("Use this pair"))
         self.use.setObjectName("primary")
         self.use.setStyleSheet(
             "QPushButton:disabled {background:#202c40; color:#98a8bf; border:1px solid #344057}"
@@ -114,16 +125,18 @@ class PlanFlights(QWidget):
         i, j = self.a.currentData(), self.b.currentData()
         if i is None or j is None:
             need = (
-                "un vol A aux réglages de référence"
+                i18n.text("a flight A at reference settings")
                 if i is None
                 else (
-                    "un second fichier aux réglages de référence"
+                    i18n.text("a second file with reference settings")
                     if self.role == "repeat"
-                    else "un fichier B distinct avec le seul changement prévu"
+                    else i18n.text("a separate B file with the only change expected")
                 )
             )
             self.message.setText(
-                f"Il manque {need}. Vérifiez les profils dans Mes drones ou réimportez la référence et les vols avec Ctrl+O."
+                i18n.text(
+                    "Missing {0}. Check profiles in My drones or reimport reference and flights with Ctrl+O."
+                ).format(f"{need}")
             )
             return
         try:
@@ -135,7 +148,9 @@ class PlanFlights(QWidget):
             return
         self.use.setEnabled(True)
         self.message.setText(
-            "Réglages compatibles. Vérifiez les conditions de vol. L’analyse des gestes et l’enregistrement restent à lancer dans l’assistant."
+            i18n.text(
+                "Compatible settings. Check the flight conditions. The maneuver analysis and recording remain to be started in the assistant."
+            )
         )
 
     def choose(self):

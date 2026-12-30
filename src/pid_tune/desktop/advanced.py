@@ -11,6 +11,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from pid_tune import i18n
+
 from ..advisor.advanced import tpa_interval, tpa_model
 from ..blackbox.settings import SETTINGS
 from .events import NAMES
@@ -24,45 +26,57 @@ FAMILY = {
     "gravity": "Anti-Gravity",
     "relax": "I-Term Relax",
     "idle": "Dynamic Idle",
-    "radio": "Radio et lissage",
+    "radio": i18n.text("Radio and smoothing"),
 }
 STATUS = {
-    "inspect": "À examiner",
-    "disabled": "Désactivé",
-    "missing_setting": "Réglage absent ou invalide",
-    "invalid_setting": "Réglage incompatible",
-    "missing_gas": "Gaz indisponibles",
-    "missing_d": "D absent ou nul",
-    "missing_regime": "Régimes ou D incomplets",
-    "low_latch": "Activation incertaine",
-    "missing_idle": "Vérifier eRPM, pôles et gaz",
-    "missing_gesture": "Geste ou I manquant",
-    "axis_excluded": "Axe exclu du mode",
-    "missing_rc": "Variations RC insuffisantes",
-    "smoothing_off": "Lissage désactivé",
-    "missing_cutoffs": "Coupures non enregistrées",
-    "unsupported_firmware": "Révision non prise en charge",
-    "invalid_clock": "Horloge invalide",
-    "no_free_flight": "Aucun segment Acro libre",
+    "inspect": i18n.text("To be considered"),
+    "disabled": i18n.text("Off"),
+    "missing_setting": i18n.text("Absent or invalid setting"),
+    "invalid_setting": i18n.text("Incompatible adjustment"),
+    "missing_gas": i18n.text("Throttle unavailable"),
+    "missing_d": i18n.text("D missing or zero"),
+    "missing_regime": i18n.text("Missing RPM or D"),
+    "low_latch": i18n.text("Uncertain activation"),
+    "missing_idle": i18n.text("Check eRPM, poles and throttle"),
+    "missing_gesture": i18n.text("Missing maneuver or I"),
+    "axis_excluded": i18n.text("Axis excluded from mode"),
+    "missing_rc": i18n.text("Insufficient RC variations"),
+    "smoothing_off": i18n.text("Disabled smoothing"),
+    "missing_cutoffs": i18n.text("Cutoffs not logged"),
+    "unsupported_firmware": i18n.text("Unsupported firmware", context="advanced"),
+    "invalid_clock": i18n.text("Invalid clock"),
+    "no_free_flight": i18n.text("No free Acro segment"),
 }
 METRIC = {
-    "below": "D RMS sous le seuil",
-    "above": "D RMS au-dessus",
-    "rise": "|ΔI| médian à la montée",
-    "fall": "|ΔI| médian à la baisse",
-    "attack": "|ΔI| médian en attaque",
-    "rpm_p05": "P05 du moteur le plus lent",
-    "below_idle": "Trames sous la cible",
-    "rc_p95": "P95 entre changements RC",
-    "error_rms": "Erreur RMS",
+    "below": i18n.text("D RMS below threshold"),
+    "above": i18n.text("D RMS above"),
+    "rise": i18n.text("Median ascent"),
+    "fall": i18n.text("Median downwards"),
+    "attack": i18n.text("Median attack"),
+    "rpm_p05": i18n.text("P05 of the slowest motor"),
+    "below_idle": i18n.text("Frames below target"),
+    "rc_p95": i18n.text("P95 between RC changes"),
+    "error_rms": i18n.text("RMS error"),
 }
 NOTES = {
-    "tpa": "Comparer des gestes similaires de part et d’autre du seuil sur des intervalles d’au moins 100 ms. Le boost peut décaler les gaz enregistrés par rapport à l’entrée du TPA.",
-    "low_tpa": "Si le mode permanent est coupé, le Low TPA peut déjà être inactif après le premier franchissement. Simulation conditionnelle sur la branche basse active.",
-    "gravity": "Comparer la variation du terme I sur les montées et baisses de gaz complètes, à consigne comparable. Le gain enregistré ne prouve pas l’activation en vol.",
-    "relax": "Comparer les attaques rapides à erreur similaire. Une variation de I ne suffit pas à isoler l’effet du relâchement.",
-    "idle": "Gaz ≤ 5 % pendant au moins 50 ms, tous moteurs renseignés. Comparer les passages avant de conclure. Une brève baisse sous la cible ne démontre pas un décrochage.",
-    "radio": "Les intervalles entre changements de commande dépendent du pilote et du lissage. Ils ne mesurent pas la cadence des paquets radio. Les coupures actives proviennent de l’en-tête.",
+    "tpa": i18n.text(
+        "Compare similar maneuvers on either side of the threshold at intervals of at least 100 ms. Throttle boost can make the logged throttle differ from the TPA input."
+    ),
+    "low_tpa": i18n.text(
+        "If Always is off, Low TPA may deactivate after the first threshold crossing. This simulation assumes Low TPA is active."
+    ),
+    "gravity": i18n.text(
+        "Compare I-term changes during complete throttle rises and drops at similar setpoints. The logged gain does not prove that Anti-Gravity activated."
+    ),
+    "relax": i18n.text(
+        "Compare rapid stick inputs with similar errors. I-term variation alone cannot isolate the effect of I-term Relax."
+    ),
+    "idle": i18n.text(
+        "Throttle ≤ 5% for at least 50 ms, all motors logged. Compare the passages before concluding. A brief drop below the target does not show a stall."
+    ),
+    "radio": i18n.text(
+        "Intervals between RC changes depend on the pilot and smoothing. They do not measure radio packet rate. The log header lists active cutoffs."
+    ),
 }
 
 
@@ -70,15 +84,25 @@ def setting(row):
     p = row["parameters"]
     if "threshold_percent" in row:
         rate = p["tpa_rate" if row["family"] == "tpa" else "tpa_low_rate"]
-        return f"{rate} % · seuil {row['threshold_percent']:g} %"
+        return i18n.text("{0} % · threshold {1} %").format(
+            f"{rate}", f"{row['threshold_percent']:g}"
+        )
     if "target_rpm" in row:
-        return f"{row['target_rpm']} tr/min"
+        return i18n.text("{0} rpm").format(f"{row['target_rpm']}")
     if row["family"] == "radio":
         active = p.get("rc_smoothing_active_cutoffs_ff_sp_thr")
         if p["rc_smoothing"] == 1 and active:
-            return f"Consigne {active['setpoint']} · gaz {active['throttle']} Hz"
+            return i18n.text("Setpoint {0} · throttle {1} Hz").format(
+                f"{active['setpoint']}", f"{active['throttle']}"
+            )
     if row["family"] == "relax":
-        modes = {0: "Arrêt", 1: "RP", 2: "RPY", 3: "RP incr.", 4: "RPY incr."}
+        modes = {
+            0: i18n.text("Stop"),
+            1: "RP",
+            2: "RPY",
+            3: "RP incr.",
+            4: "RPY incr.",
+        }
         if p.get("iterm_relax_cutoff") and p["iterm_relax"] in modes:
             return f"{modes[p['iterm_relax']]} · {p['iterm_relax_cutoff']} Hz"
     v = next(iter(p.values()))
@@ -86,7 +110,11 @@ def setting(row):
 
 
 def measure(m):
-    unit = {"raw": "brut", "rpm": "tr/min", "deg/s": "°/s"}.get(m["unit"], m["unit"])
+    unit = {
+        "raw": i18n.text("raw"),
+        "rpm": i18n.text("rpm"),
+        "deg/s": "°/s",
+    }.get(m["unit"], m["unit"])
     return f"{METRIC[m['key']]} {m['value']:.4g} {unit}"
 
 
@@ -98,7 +126,11 @@ def parameters(row):
             v = v[axis] if axis in v else " / ".join(f"{k} {n}" for k, n in v.items())
         unit = SETTINGS[key].unit
         suffix = " " + unit if unit not in ("raw", "enum", "bool", "count") else ""
-        result.append(f"{key} = {v}{suffix}" if v is not None else f"{key} inconnu")
+        result.append(
+            f"{key} = {v}{suffix}"
+            if v is not None
+            else (i18n.text("{0} unknown").format(f"{key}"))
+        )
     return "  ·  ".join(result)
 
 
@@ -108,7 +140,15 @@ class AdvancedPanel(QWidget):
         layout = QVBoxLayout(self)
         self.title = label()
         layout.addWidget(self.title)
-        self.grid = table(["Fonction", "Axe", "Réglage", "Observations", "État"])
+        self.grid = table(
+            [
+                i18n.text("Function"),
+                i18n.text("Axis"),
+                i18n.text("Setting"),
+                i18n.text("Comments"),
+                i18n.text("State"),
+            ]
+        )
         header = self.grid.horizontalHeader()
         for index in (0, 1, 2, 4):
             header.setSectionResizeMode(index, QHeaderView.ResizeMode.ResizeToContents)
@@ -122,7 +162,7 @@ class AdvancedPanel(QWidget):
         layout.addLayout(line)
         self.proofs = QComboBox()
         line.addWidget(self.proofs, 1)
-        self.open = QPushButton("Voir les trames")
+        self.open = QPushButton(i18n.text("See the frames"))
         self.open.clicked.connect(lambda: advisor.jump(self.proofs.currentData()))
         line.addWidget(self.open)
         self.model = QWidget()
@@ -142,9 +182,9 @@ class AdvancedPanel(QWidget):
             box.valueChanged.connect(self.simulate)
             return box
 
-        self.gas = control("Gaz théoriques")
-        self.target = control("Atténuation souhaitée")
-        self.tolerance = control("Tolérance ± en points")
+        self.gas = control(i18n.text("Theoretical throttle"))
+        self.target = control(i18n.text("Desired attenuation"))
+        self.tolerance = control(i18n.text("Tolerance ± points"))
         self.simulation = label()
         stack.addWidget(self.simulation)
         self.clear()
@@ -162,7 +202,9 @@ class AdvancedPanel(QWidget):
             self.title.setText(STATUS[data["reason"]])
             return
         self.title.setText(
-            "Mesures Acro libre · Sélectionner une ligne pour examiner les preuves. Aucun changement de réglage validé."
+            i18n.text(
+                "Free Acro measures · Select a line to examine the evidence. No validated setting changes."
+            )
         )
         self.rows = [r for r in data["rows"] if not axis or r["axis"] in (axis, None)]
         lines = []
@@ -170,7 +212,7 @@ class AdvancedPanel(QWidget):
             lines.append(
                 [
                     FAMILY[r["family"]],
-                    NAMES.get(r["axis"], "Tous"),
+                    NAMES.get(r["axis"], i18n.text("All")),
                     setting(r),
                     " · ".join(map(measure, r["measures"])) or "—",
                     STATUS[r["reason"]],
@@ -194,13 +236,16 @@ class AdvancedPanel(QWidget):
         self.detail.setText(parameters(row))
         note = NOTES[row["family"]]
         if "threshold_percent" in row:
-            mode = "P et D" if row["parameters"]["tpa_mode"] == 0 else "D"
-            note = f"TPA sur {mode}. " + note
+            mode = i18n.text("P and D") if row["parameters"]["tpa_mode"] == 0 else "D"
+            note = (i18n.text("TPA on {0}. ").format(f"{mode}")) + note
         if row.get("poles"):
-            source = {"correction": "correction locale", "header": "journal"}.get(
-                row["origin"], row["origin"]
+            source = {
+                "correction": i18n.text("local correction"),
+                "header": i18n.text("log"),
+            }.get(row["origin"], row["origin"])
+            note += i18n.text(" Conversion with {0} ({1}).").format(
+                f"{row['poles']}", f"{source}"
             )
-            note += f" Conversion avec {row['poles']} pôles ({source})."
         self.note.setText(note)
         for m in row["measures"]:
             self.proofs.addItem(f"{measure(m)} · n = {m['count']}", m["reference"])
@@ -229,10 +274,14 @@ class AdvancedPanel(QWidget):
         limits = tpa_interval(
             self.bp, gas, self.target.value(), self.tolerance.value(), low=self.low
         )
-        msg = f"Simulation TPA classique · facteur de la branche actuelle ×{factor:.3f} · "
+        msg = i18n.text(
+            "Classic TPA simulation · current branch factor ×{0} · "
+        ).format(f"{factor:.3f}")
         if limits:
             a, b = limits
-            msg += f"taux simulé {a}–{b} % (écart {a - self.rate:+} à {b - self.rate:+} points)"
+            msg += i18n.text(
+                "simulated rate {0}–{1} % (change {2} to {3} points)"
+            ).format(f"{a}", f"{b}", f"{a - self.rate:+}", f"{b - self.rate:+}")
         else:
-            msg += "aucun taux identifiable pour ces gaz et cet objectif"
+            msg += i18n.text("no rate matches this throttle level and target")
         self.simulation.setText(msg)

@@ -78,7 +78,7 @@ def test_rebuild_trial_native_units_and_guards(monkeypatch):
     with pytest.raises(ValueError, match="saturation"):
         rebuild()
     b = replace(b, key=("a", 120))
-    with pytest.raises(ValueError, match="indépendants"):
+    with pytest.raises(ValueError, match="independent"):
         rebuild()
 
 
@@ -183,18 +183,18 @@ def test_personal_book_reopens_and_guards_roles(tmp_path, monkeypatch):
     monkeypatch.setattr(
         personal, "paired_measures", lambda *args: (6, {k: 1.0 for k in gains.GUARDS})
     )
-    with pytest.raises(ValueError, match="répétition"):
+    with pytest.raises(ValueError, match="repeat"):
         record(3, 4, "calibration")
-    with pytest.raises(ValueError, match="distincts"):
+    with pytest.raises(ValueError, match="separate"):
         record(0, 1, "repeat")
     record(1, 2, "repeat")
     assert read().minimum == 5 and read().used == {"0", "1", "2"}
-    with pytest.raises(ValueError, match="distincts"):
+    with pytest.raises(ValueError, match="separate"):
         record(1, 4, "calibration")
-    with pytest.raises(ValueError, match="protocole"):
+    with pytest.raises(ValueError, match="protocol"):
         record(3, 4, "calibration", 3)
     record(3, 4, "calibration")
-    with pytest.raises(ValueError, match="reproduire"):
+    with pytest.raises(ValueError, match="reproduce"):
         record(5, 7, "validation")
     record(5, 6, "validation")
     assert read().values("validation") == {27}
@@ -219,7 +219,7 @@ def test_personal_filter_requires_all_axes(tmp_path, monkeypatch):
         return 6, {}
 
     monkeypatch.setattr(personal, "paired_measures", incomplete)
-    with pytest.raises(ValueError, match="Lacet"):
+    with pytest.raises(ValueError, match="Yaw"):
         personal.measure(tmp_path, book, sessions[1:3], "repeat", 5)
     assert not book.entries
 
@@ -269,10 +269,10 @@ def test_personal_dialog_progress(tmp_path, monkeypatch):
         assert preview.details.rowCount() == 2
         preview.filter.setCurrentIndex(1)
         assert preview.details.rowCount() == 1
-        assert "Écart de gaz" in preview.details.item(0, 5).text()
+        assert "Throttle deviation" in preview.details.item(0, 5).text()
         preview.filter.setCurrentIndex(2)
-        assert "3,500 s" in preview.details.item(0, 5).text()
-        assert "deux fois" in preview.hint.text()
+        assert "3.500 s" in preview.details.item(0, 5).text()
+        assert "twice" in preview.hint.text()
         checked.append((preview.grid.item(0, 1).text(), preview.grid.item(0, 2).text()))
         return 0
 
@@ -294,7 +294,7 @@ def test_personal_dialog_progress(tmp_path, monkeypatch):
             assert finder.b.currentData() == 1
         if i == 2:
             assert finder.b.count() == 1
-            assert finder.grid.item(7, 2).text() == "Autre valeur B"
+            assert finder.grid.item(7, 2).text() == "Other value B"
         finder.use.click()
         return balance.result()
 
@@ -303,7 +303,7 @@ def test_personal_dialog_progress(tmp_path, monkeypatch):
     balance.finder.draw([dialog.imported[1], duplicate], "repeat", None)
     assert not balance.finder.use.isEnabled()
     assert balance.finder.b.count() == 0
-    assert "second fichier" in balance.finder.message.text()
+    assert "second file" in balance.finder.message.text()
     balance.close()
     monkeypatch.setattr(Balance, "exec", choose_pair)
     for i in range(3):
@@ -319,7 +319,7 @@ def test_personal_dialog_progress(tmp_path, monkeypatch):
         app.processEvents()
         assert dialog.grid.rowCount() == i + 1
         assert not dialog.minimum.isEnabled()
-    assert "collectées" in dialog.progress.text()
+    assert "collected" in dialog.progress.text()
 
     assert dialog.balance.isEnabled()
     dialog.book = replace(
@@ -328,11 +328,11 @@ def test_personal_dialog_progress(tmp_path, monkeypatch):
     balance = Balance(dialog)
     assert balance.choice.currentData() == 27
     assert balance.grid.rowCount() == 4
-    assert "non reproduit" in balance.verdict.text()
+    assert "not reproduced" in balance.verdict.text()
     balance.tabs.setCurrentIndex(1)
     panel = balance.sensitivity
     assert panel.grid.rowCount() == 3
-    assert "seule paire" in panel.detail.text()
+    assert "only pair" in panel.detail.text()
     assert "2.bbl" in panel.grid.item(0, 1).text()
     assert "1.bbl" in panel.grid.item(0, 2).text()
     balance.choice.setCurrentIndex(1)
@@ -340,12 +340,12 @@ def test_personal_dialog_progress(tmp_path, monkeypatch):
     balance.choice.setCurrentIndex(0)
     assert panel.grid.rowCount() == 3 and panel.detail.text()
     balance.choice.setCurrentIndex(1)
-    assert "incomplet" in balance.verdict.text()
+    assert "Incomplete" in balance.verdict.text()
     assert "validation" in balance.next_step.text()
-    assert "B observée 28" in balance.plan.source
+    assert "B observed 28" in balance.plan.source
     assert "Validation A/B" in balance.plan.decision
-    assert "8 fichiers" in balance.plan.before
-    assert "5 arrêts appariés en roulis" in balance.plan.during
+    assert "8 files" in balance.plan.before
+    assert "5 matched stops in roll" in balance.plan.during
     from pid_tune.desktop.flight_plan import FlightPlan
 
     opened = []
@@ -373,13 +373,13 @@ def test_personal_dialog_progress(tmp_path, monkeypatch):
     dialog.book = replace(dialog.book, entries=entries)
     balance = Balance(dialog)
     assert not balance.tabs.isTabEnabled(2)
-    assert "Bilan fragile" in balance.verdict.text()
-    assert "Suspendez" in balance.plan.decision
-    assert "Marge moteur" in balance.plan.before
-    assert "Roulis" in balance.plan.before
-    assert "Voir les vérifications" == balance.prepare.text()
-    assert "Marge moteur" in balance.sensitivity.detail.text()
-    assert balance.sensitivity.grid.item(0, 3).text() == "Dégradation"
+    assert "Fragile result" in balance.verdict.text()
+    assert "Suspend" in balance.plan.decision
+    assert "Motor margin" in balance.plan.before
+    assert "Roll" in balance.plan.before
+    assert "View checks" == balance.prepare.text()
+    assert "Motor margin" in balance.sensitivity.detail.text()
+    assert balance.sensitivity.grid.item(0, 3).text() == "Degradation"
     balance.close()
     dialog.close()
     view.close()
@@ -533,8 +533,8 @@ def test_coverage_reports_all_axes_and_preserves_guards(monkeypatch):
 
     monkeypatch.setattr(multivol, "compare", compare)
     roll, pitch, yaw = multivol.coverage(None, [], AXES, 2)
-    assert roll.count == 1 and "Second vol" in roll.issue
-    assert "bruit D" in roll.issue and "saturation" in roll.issue
+    assert roll.count == 1 and "Second flight" in roll.issue
+    assert "D-term noise" in roll.issue and "saturation" in roll.issue
     with pytest.raises(ValueError) as err:
         multivol.paired_measures(None, [], "roll", 2, lambda: False)
     assert str(err.value) == roll.issue

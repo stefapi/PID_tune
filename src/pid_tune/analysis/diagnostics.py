@@ -5,6 +5,8 @@ from dataclasses import dataclass, replace
 
 import numpy as np
 
+from pid_tune import i18n
+
 from ..blackbox.settings import AXES
 from ..storage.profiles import rpm_view
 from . import events, filtering, noise, regimes
@@ -110,7 +112,9 @@ def transverse(data, e):
             value = rms(gyro)
             if np.isfinite(value) and value >= 0.2 * main:
                 details.append(
-                    f"Réponse transverse {axis} {value:.1f} / {main:.1f} °/s RMS avant arrêt"
+                    i18n.text(
+                        "Transverse response {0} {1} / {2} °/s RMS before stopping"
+                    ).format(f"{axis}", f"{value:.1f}", f"{main:.1f}")
                 )
     return details
 
@@ -120,7 +124,9 @@ def _control(e, data=None):
     details = transverse(data, e) if data is not None else []
     if r.rebound:
         details.append(
-            f"Rebond candidat {r.inverse_dps:.1f} °/s à {r.inverse_ms:.1f} ms"
+            i18n.text("Rebound candidate {0} °/s at {1} ms").format(
+                f"{r.inverse_dps:.1f}", f"{r.inverse_ms:.1f}"
+            )
         )
     trace = r.trace
     inside = (trace.time_ms >= 0) & (trace.time_ms < r.duration_ms)
@@ -130,15 +136,23 @@ def _control(e, data=None):
         tail = error[ms >= 210]
         if len(tail) and (np.all(tail > 20) or np.all(tail < -20)):
             details.append(
-                f"Erreur persistante · moyenne {np.mean(tail):+.1f} °/s sur les 40 dernières ms"
+                i18n.text("Persistent error · medium {0} °/s over last 40 ms").format(
+                    f"{np.mean(tail):+.1f}"
+                )
             )
         if r.settled_ms is not None and r.settled_ms > 150:
-            details.append(f"Stabilisation tardive à {r.settled_ms:.1f} ms")
+            details.append(
+                i18n.text("Late stabilization at {0} ms").format(f"{r.settled_ms:.1f}")
+            )
     # Count alternating excursions of the tracking error, not zero crossings of noise.
     strong = np.flatnonzero(abs(error) >= 20)
     turns = strong[1:][np.diff(np.sign(error[strong])) != 0]
     if len(turns) >= 3 and np.ptp(ms[turns]) >= 20:
-        details.append(f"{len(turns)} alternances de l’erreur au-delà de ±20 °/s")
+        details.append(
+            i18n.text("{0} alternations of error beyond ±20 °/s").format(
+                f"{len(turns)}"
+            )
+        )
     if details:
         return _proof(e, " · ".join(details) + f" · RMS {r.rms:.1f} °/s", r.rms)
 
@@ -147,12 +161,20 @@ def _authority(e):
     r = e.response
     if r.contacts:
         c = max(r.contacts, key=lambda c: c.end_ms - c.start_ms)
-        side = "basse" if c.side == "low" else "haute"
+        side = (
+            i18n.text("low", context="diagnostics")
+            if c.side == "low"
+            else i18n.text("high")
+        )
         duration = c.end_ms - c.start_ms
         return _proof(
             e,
-            f"{c.motor} · borne {side} pendant {duration:.1f} ms · marge {c.minimum:.2f} %"
-            + (" · plusieurs moteurs simultanés" if r.simultaneous else ""),
+            (
+                i18n.text("{0} · {1} limit during {2} ms · margin {3} %").format(
+                    f"{c.motor}", f"{side}", f"{duration:.1f}", f"{c.minimum:.2f}"
+                )
+            )
+            + (i18n.text(" · several simultaneous motors") if r.simultaneous else ""),
             duration,
         )
 
@@ -171,7 +193,15 @@ def temporal(items, axis, data=None):
         if e.kind == "reverse" and e.gyro_delay_ms is not None:
             delay = e.gyro_delay_ms
             groups["control", "reverse", gas].append(
-                _proof(e, f"Inversion du gyro après {delay:.1f} ms", delay)
+                _proof(
+                    e,
+                    (
+                        i18n.text("Inversion of gyro after {0} ms").format(
+                            f"{delay:.1f}"
+                        )
+                    ),
+                    delay,
+                )
                 if delay > 50
                 else None
             )
@@ -218,7 +248,17 @@ def throttle(items, axis, baseline):
             ):
                 hit = _proof(
                     e,
-                    f"Gyro {before:.2f} → {after:.2f} · consigne {cmd0:.2f} → {cmd1:.2f} · fond {baseline:.2f} (°/s)²",
+                    (
+                        i18n.text(
+                            "Gyro {0} → {1} · setpoint {2} → {3} · background {4} (°/s)²"
+                        ).format(
+                            f"{before:.2f}",
+                            f"{after:.2f}",
+                            f"{cmd0:.2f}",
+                            f"{cmd1:.2f}",
+                            f"{baseline:.2f}",
+                        )
+                    ),
                     after,
                 )
             groups["rise" if e.direction > 0 else "fall"].append(hit)
@@ -327,9 +367,19 @@ def filter_cards(axis, spec):
                     spec,
                     row,
                     k,
-                    f"{f[k]:.1f} Hz · atténuation {pair.attenuation_db[k]:.2f} dB · cohérence {pair.coherence[k]:.3f}"
+                    (
+                        i18n.text("{0} Hz · attenuation {1} dB · coherence {2}").format(
+                            f"{f[k]:.1f}",
+                            f"{pair.attenuation_db[k]:.2f}",
+                            f"{pair.coherence[k]:.3f}",
+                        )
+                    )
                     + (
-                        f" · retard apparent {values[k]:.2f} ms"
+                        (
+                            i18n.text(" · apparent delay {0} ms").format(
+                                f"{values[k]:.2f}"
+                            )
+                        )
                         if rule == "delay"
                         else ""
                     ),
@@ -386,7 +436,16 @@ def mechanical_cards(axis, spec, cancelled, *, rpm):
             group, k = peak.groups[pos], peak.bins[pos]
             rows = grid.members[group]
             row = rows[n.psd[rows, k].argmax()]
-            detail = f"{motor or 'Gaz'} · {n.frequency[k]:.1f} Hz · {len(peak.groups)}/{peak.eligible} classes · largeur {peak.width_hz:.1f} Hz · relief {peak.prominence_db:.1f} dB"
+            detail = i18n.text(
+                "{0} · {1} Hz · {2}/{3} classes · width {4} Hz · prominence {5} dB"
+            ).format(
+                f"{motor or i18n.text('Throttle')}",
+                f"{n.frequency[k]:.1f}",
+                f"{len(peak.groups)}",
+                f"{peak.eligible}",
+                f"{peak.width_hz:.1f}",
+                f"{peak.prominence_db:.1f}",
+            )
             proofs.append(
                 _window(
                     spec,
@@ -447,10 +506,12 @@ def analyze_session(
         cards.extend(temporal_cards)
         for family, count in counts.items():
             coverage[family, axis] = (
-                f"{count} gestes évaluables" if count else "Aucun geste mesurable"
+                (i18n.text("{0} evaluable actions").format(f"{count}"))
+                if count
+                else i18n.text("No measurable maneuvers")
             )
         for family in ("filter", "mechanical", "throttle"):
-            coverage[family, axis] = "Acro libre ou cadence indisponible"
+            coverage[family, axis] = i18n.text("Free Acro or rate unavailable")
         if (
             not ranges
             or not rate
@@ -468,7 +529,7 @@ def analyze_session(
         )
         if gyro not in data.channels or data.channels[gyro].unit != "deg/s":
             for family in ("filter", "mechanical", "throttle"):
-                coverage[family, axis] = "Gyro non qualifié"
+                coverage[family, axis] = i18n.text("Unqualified Gyro")
             continue
         v = data.values
         baseline = background(
@@ -486,15 +547,19 @@ def analyze_session(
         changes, total = throttle(items, axis, baseline)
         cards.extend(changes)
         coverage["throttle", axis] = (
-            "Fond insuffisant ou inconnu"
+            i18n.text("Insufficient or unknown background")
             if baseline is None
-            else f"{total} variations · fond {baseline:.2f} (°/s)²"
+            else (
+                i18n.text("{0} changes · background {1} (°/s)²").format(
+                    f"{total}", f"{baseline:.2f}"
+                )
+            )
         )
         source = pair[0] if pair else gyro
         n = noise.spectra(data.time, v[source], rate, ranges, cancelled=cancelled)
         if not len(n.starts):
-            coverage["filter", axis] = coverage["mechanical", axis] = (
-                "Aucune fenêtre valide"
+            coverage["filter", axis] = coverage["mechanical", axis] = i18n.text(
+                "No valid window"
             )
             continue
         response = filtering.compare(n, v[source], v[gyro], cancelled) if pair else None
@@ -507,9 +572,13 @@ def analyze_session(
         filters, bins = filter_cards(axis, spec)
         cards.extend(filters)
         coverage["filter", axis] = (
-            f"{bins} raies évaluables"
+            (i18n.text("{0} evaluable lines").format(f"{bins}"))
             if bins
-            else ("Paire gyro absente" if not pair else "Aucune raie qualifiée")
+            else (
+                i18n.text("Pair gyro absent")
+                if not pair
+                else i18n.text("No qualified bin")
+            )
         )
     return mechanical_report(cards, coverage, spectral, timeline.status, cancelled)
 
@@ -533,9 +602,13 @@ def mechanical_report(cards, coverage, spectral, status, cancelled):
         mechanical, tested = mechanical_cards(axis, spec, cancelled, rpm=True)
         cards.extend(mechanical)
         coverage["mechanical", axis] = (
-            f"{len(spec.windows.starts)} fenêtres · {spec.source}"
+            (
+                i18n.text("{0} windows · {1}").format(
+                    f"{len(spec.windows.starts)}", f"{spec.source}"
+                )
+            )
             if tested or spec.gas_tested
-            else "Classes de régime insuffisantes"
+            else i18n.text("Insufficient RPM classes")
         )
     cards.sort(
         key=lambda c: (FAMILIES.index(c.family), AXES.index(c.axis), c.rule, c.regime)

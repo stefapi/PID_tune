@@ -51,7 +51,7 @@ def test_migration_and_reimport(tmp_path):
         for report in ("invalid", json.dumps(session(poles=14)), json.dumps(s)):
             db.execute("INSERT INTO sessions VALUES(?,?,?)", (s["sha256"], 0, report))
     _, (flight,) = profiles.library(tmp_path)
-    assert flight.poles == (12, "journal")
+    assert flight.poles == (12, "log")
     profiles.correct(tmp_path, flight, 16)
     profiles.register(tmp_path, [dict(s, file="renamed.bbl")])
     _, (updated,) = profiles.library(tmp_path)
@@ -65,7 +65,7 @@ def test_migration_and_reimport(tmp_path):
     with closing(sqlite3.connect(tmp_path / "profiles.sqlite")) as db:
         assert db.execute("pragma user_version").fetchone() == (profiles.VERSION,)
         db.execute("pragma user_version=9")
-    with pytest.raises(ValueError, match="incompatible"):
+    with pytest.raises(ValueError, match="Incompatible"):
         profiles.library(tmp_path)
 
 
@@ -88,8 +88,8 @@ def test_confirmed_hardware_is_session_specific(tmp_path):
     archived = profiles.save(tmp_path, a.hardware, previous=a, archived=True)
     _, (second, first) = profiles.library(tmp_path)
     assert (first.uid, second.uid) == (a.uid, b.uid)
-    assert first.snapshot.poles == 14 and first.poles == (12, "journal")
-    assert profiles.session_poles(tmp_path, t) == (16, "profil confirmé")
+    assert first.snapshot.poles == 14 and first.poles == (12, "log")
+    assert profiles.session_poles(tmp_path, t) == (16, "Profile confirmed")
     assert not first.suggests(archived)
     with pytest.raises(ValueError):
         profiles.associate(tmp_path, second, a)
@@ -128,7 +128,7 @@ def test_local_mechanical_conversion_preserves_import_and_snapshot(tmp_path):
     before = profiles.rpm_view(tmp_path, s)
     profiles.save(tmp_path, Hardware("AOS", poles=16), previous=profile)
     assert profiles.rpm_view(tmp_path, s) == before
-    assert before["rpm_origin"] == "profil confirmé"
+    assert before["rpm_origin"] == "Profile confirmed"
     assert catalogue(before)["motorHz[0]"].factor == pytest.approx(100 / 360)
     profiles.correct(tmp_path, current(), 14)
     after = profiles.rpm_view(tmp_path, s)

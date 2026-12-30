@@ -5,6 +5,29 @@ helps, and credit will always be given.
 
 You can contribute in many ways:
 
+### Translating PID Tune
+
+Use the English message as the source key in `i18n.text("Language")`. Add the
+same key to each JSON file under `src/pid_tune/locales/` (de, es, fr, it, ja, ko, pl, pt-BR, ru, zh-CN).
+Keep keys sorted and save the files as UTF-8. Select the language before
+importing desktop panels because some labels are built at import time.
+
+If a word has different meanings or grammatical forms, give it a context.
+For example, `i18n.text("Unknown", context="profiles")` uses the catalog key
+`profiles | Unknown`. Its French translation is `Inconnue`. The English
+interface displays only `Unknown`.
+
+For non-negative integer counts use `i18n.counted(count, "file", "files")`.
+All catalogs need the singular and plural keys. Polish and Russian also need
+a `few | files` entry for counts such as 2, 3 and 24. Check 11–14 and 21
+separately because Russian and Polish do not use the same singular rule.
+
+Translate the whole sentence before inserting measurements with `.format()`.
+Keep numbered fields, units, comparison signs, formulas, HTML and Betaflight
+parameter names intact. Review the rendered result with `./run.sh --gui --lang fr`
+or another supported language. Run `pytest -q tests/test_i18n.py` to check all
+catalogs. Review the meaning of tuning advice and warnings in context as well.
+
 ### Types of Contributions
 
 #### Report Bugs

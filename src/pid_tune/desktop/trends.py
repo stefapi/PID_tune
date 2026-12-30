@@ -10,6 +10,8 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
 )
 
+from pid_tune import i18n
+
 from ..advisor.filters import STAGES
 from ..advisor.gains import KEYS
 from ..analysis.trends import trends
@@ -38,7 +40,7 @@ class Bars(QStyledItemDelegate):
 class Trends(AnalysisDialog):
     def __init__(self, history, view):
         super().__init__(history)
-        self.setWindowTitle("Tendances multivols")
+        self.setWindowTitle(i18n.text("Multi-flight trends"))
         self.resize(1060, 625)
         self.active = history.active.key
         self.rows = [
@@ -46,7 +48,7 @@ class Trends(AnalysisDialog):
             for i, f in enumerate(history.flights)
             if f.key in history.live
         ]
-        self.rows.sort(key=lambda r: (r[1][0] == "Sans date", r[1][0]))
+        self.rows.sort(key=lambda r: (r[1][0] == i18n.text("No date"), r[1][0]))
         sessions = [
             view.host.before_after.flights[history.live[k]] for k, _ in self.rows
         ]
@@ -62,16 +64,21 @@ class Trends(AnalysisDialog):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(22, 22, 22, 22)
         layout.setSpacing(14)
-        layout.addWidget(caption("RÉGLAGES   /   TENDANCES MULTIVOLS", "step"))
+        layout.addWidget(
+            caption(
+                i18n.text("SETTINGS / MULTI-FLIGHT TRENDS"),
+                "step",
+            )
+        )
         label = view.rows[view.grid.currentRow()].label
         layout.addWidget(caption(f"{label} · {view.axis.currentText()}", "cardTitle"))
         self.mode = QTabBar()
-        self.mode.addTab("Tous les arrêts")
-        self.mode.addTab("Gestes communs au vol actif")
+        self.mode.addTab(i18n.text("All stops"))
+        self.mode.addTab(i18n.text("Maneuvers common to active flight"))
         self.mode.setEnabled(False)
         layout.addWidget(self.mode)
         self.message = paragraph(
-            "Recherche des arrêts en Acro libre dans les vols importés…"
+            i18n.text("Search for free Acro stops on imported flights...")
         )
         self.message.setStyleSheet(
             "background:#192941; border:1px solid #2c486e; border-radius:10px; padding:12px; color:#e4edfa"
@@ -79,16 +86,16 @@ class Trends(AnalysisDialog):
         layout.addWidget(self.message)
         self.grid = table(
             [
-                "Vol · Session",
-                "Réglage",
-                "Arrêts",
-                "Rebond",
-                "Stabilisation",
-                "Erreur de suivi",
-                "Bruit D",
+                i18n.text("Flight · Session"),
+                i18n.text("Setting"),
+                i18n.text("Stops"),
+                i18n.text("Rebound"),
+                i18n.text("Stabilization"),
+                i18n.text("Tracking error"),
+                i18n.text("D-term noise", context="trends"),
             ]
         )
-        self.grid.setAccessibleName("Médianes par vol")
+        self.grid.setAccessibleName(i18n.text("Median per flight"))
         self.grid.setShowGrid(False)
         self.grid.setItemDelegate(Bars(self.grid))
         self.grid.verticalHeader().setDefaultSectionSize(58)
@@ -107,12 +114,14 @@ class Trends(AnalysisDialog):
             self.grid.horizontalHeaderItem(i).setToolTip(help_text)
         layout.addWidget(self.grid, 1)
         self.legend = paragraph(
-            "Médianes par vol · Chaque barre va de zéro au maximum de sa colonne. Un tiret indique une mesure incomplète. Les écarts ne prouvent pas l’effet du réglage."
+            i18n.text(
+                "Medians per flight · Each bar goes from zero to the maximum of its column. A dash indicates an incomplete measurement. The deviations do not prove the effect of the setting."
+            )
         )
         layout.addWidget(self.legend)
         self.ranges = None
         if view.rows[view.grid.currentRow()].key in (*KEYS, *STAGES):
-            self.mode.addTab("Fourchettes")
+            self.mode.addTab(i18n.text("Ranges"))
             self.ranges = RangePanel(history, view)
             self.ranges.hide()
             layout.addWidget(self.ranges, 1)
@@ -121,7 +130,7 @@ class Trends(AnalysisDialog):
             view.groups.currentIndex(),
             view.rows[view.grid.currentRow()].key,
         )
-        self.close_button = QPushButton("Annuler")
+        self.close_button = QPushButton(i18n.text("Cancel"))
         self.close_button.clicked.connect(self.reject)
         self.advice = AdviceBar(self, view.host, view.session)
         layout.addLayout(self.advice)
@@ -144,17 +153,29 @@ class Trends(AnalysisDialog):
         if self.mode.currentIndex():
             data = paired
             if common:
-                unit = "arrêt retenu" if common == 1 else "arrêts retenus"
-                text = f"{common} {unit} par vol. Chaque geste retenu du vol actif est apparié une seule fois dans chaque autre vol."
+                unit = (
+                    i18n.text("matched stop", context="trends")
+                    if common == 1
+                    else i18n.text("matched stops", context="trends")
+                )
+                text = i18n.text(
+                    "{0} {1} Each act retained from active flight is paired once in each other flight."
+                ).format(f"{common}", f"{unit}")
                 if common < 5:
-                    text += " Très peu de gestes communs. Répétez les manœuvres avant de conclure."
+                    text += i18n.text(
+                        " Very few common maneuvers. Repeat the maneuvers before concluding."
+                    )
             else:
-                text = "Aucun groupe commun à tous les vols. Essayez un autre axe ou comparez deux vols dans Avant / Après."
+                text = i18n.text(
+                    "No group common to all flights. Try another axis or compare two flights in Before / After."
+                )
         else:
             data = totals
-            text = "Les gestes et les gaz peuvent varier selon le vol. Utilisez les gestes communs pour comparer des arrêts similaires."
+            text = i18n.text(
+                "The maneuvers and throttle may vary depending on the flight. Use common maneuvers to compare similar stops."
+            )
             if not all(s.count for s in totals.values()):
-                text += " Survolez les lignes sans arrêt pour connaître la raison."
+                text += i18n.text(" Hover over the rows to see why.")
         self.advice.update_evidence(
             trend_evidence(self.axis, self.setting, paired, self.active)
             if self.mode.currentIndex()
@@ -170,7 +191,10 @@ class Trends(AnalysisDialog):
             ]
             rows.append(
                 [
-                    name + "\n" + date + (" · actif" if key == self.active else ""),
+                    name
+                    + "\n"
+                    + date
+                    + (i18n.text(" · active") if key == self.active else ""),
                     value,
                     str(stats.count),
                     *values,

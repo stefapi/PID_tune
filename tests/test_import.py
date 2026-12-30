@@ -127,7 +127,10 @@ def assert_viewer_data(path: Path, expected: dict):
 
 @pytest.mark.parametrize(
     ("path", "length"),
-    [(ROOT / "data/blackbox/chirp/8.bbl", 15063), (ROOT / "good_tune.BBL", 10036)],
+    [
+        (ROOT / "data/blackbox/chirp/8.bbl", 15063),
+        (ROOT / "data/blackbox/good_tune.bbl", 10036),
+    ],
     ids=["modern", "legacy"],
 )
 def test_short_reference(tmp_path, path, length):
@@ -151,7 +154,7 @@ def test_short_reference(tmp_path, path, length):
 def assert_tracking(cache, session, modern):
     data = Traces(cache / session["arrow"], session, [])
     ref = Selection(
-        int(data.x[0]), int(data.x[-1]) + 1, (), 0, "Suivi PID", ("gyroADC[0]",)
+        int(data.x[0]), int(data.x[-1]) + 1, (), 0, "PID tracking", ("gyroADC[0]",)
     ).encode(data)
     result = tracking(cache, session, ref)
     if not modern:
@@ -240,13 +243,13 @@ def test_corpus(tmp_path, name, expected):
         assert binary
         exe = Path(binary)
     cache = tmp_path / "cache"
-    modern = name.endswith(".bbl")
-    path = (ROOT / "data/blackbox/chirp" if modern else ROOT) / name
+    modern = name not in {"good_tune.bbl", "stock_tune.bfl"}
+    path = ROOT / "data/blackbox" / ("chirp" if modern else "") / name
     with closing(importer.Library(cache, exe)) as lib:
         record = lib.import_file(path)
     assert record["sha256"] == expected["source"]
     records = record["sessions"]
-    assert len(records) == (14 if name == "stock_tune.BFL" else 1)
+    assert len(records) == (14 if name == "stock_tune.bfl" else 1)
     (s,) = [r for r in records if r["status"] != "empty"]
     assert s["status"] != "error", s.get("error")
     assert s["decoder"] == "orangebox"
@@ -282,7 +285,7 @@ def test_corpus(tmp_path, name, expected):
     for start, end in s["free_flight_ranges"]:
         assert any(a <= start < end <= b for a, b in s["armed_ranges"])
         assert all(end <= c["start"] or start >= c["end"] for c in s["chirp"] or [])
-    if name == "stock_tune.BFL":
+    if name == "stock_tune.bfl":
         assert s["gaps"] == 788
     assert s["frames"] == expected["frames"] and expected["rejected"] == 0
     if exe:

@@ -21,6 +21,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from pid_tune import i18n
+
 from ..analysis.explorer import Traces, catalogue, sensitive
 from ..analysis.navigation import Selection
 from ..storage.profiles import rpm_view
@@ -30,13 +32,13 @@ from .timeline import Overview
 from .views import ChannelDialog, Track, load_views, save_views, tracks, write_settings
 
 PRESETS = (
-    "Suivi PID",
-    "Contributions",
-    "Moteurs",
-    "Filtrage",
-    "Radio",
-    "Alimentation",
-    "Personnalisée",
+    i18n.text("PID tracking"),
+    i18n.text("Contributions"),
+    i18n.text("Motors"),
+    i18n.text("Filtering"),
+    i18n.text("Radio"),
+    i18n.text("Power supply"),
+    i18n.text("Custom"),
 )
 
 
@@ -84,7 +86,9 @@ def preset(session: dict, mode: int, axis: int) -> list[str]:
 
 def export_source(data: Traces) -> str:
     session = data.session
-    return f"{session.get('file', 'Journal')} · session {session.get('index', '—')}"
+    return i18n.text("{0} · session {1}").format(
+        f"{session.get('file', i18n.text('Log'))}", f"{session.get('index', '—')}"
+    )
 
 
 class ExportThread(QThread):
@@ -104,13 +108,17 @@ class ExportThread(QThread):
                 self.range_end,
                 self.isInterruptionRequested,
             )
-            self.result = f"{count} trames exportées dans {self.path.name}"
+            self.result = i18n.text("{0} Frames exported in {1}").format(
+                f"{count}", f"{self.path.name}"
+            )
         except InterruptedError:
-            self.result = "Export annulé"
+            self.result = i18n.text("Export cancelled")
         except PermissionError:
-            self.result = f"Écriture impossible · {self.path.name} · vérifiez les droits et fermez le fichier s’il est ouvert."
+            self.result = i18n.text(
+                "Unable to write · {0} · check file permissions and close the file if it is open."
+            ).format(f"{self.path.name}")
         except (OSError, ValueError) as exc:
-            self.result = f"Export impossible · {exc}"
+            self.result = i18n.text("Export failed · {0}").format(f"{exc}")
 
 
 class Explorer(QWidget):
@@ -142,26 +150,33 @@ class Explorer(QWidget):
         self.view.setMinimumContentsLength(15)
         for name in sorted(filter(None, self.views), key=str.casefold):
             self.view.addItem("★ " + name, name)
-        models = QPushButton("Modèles")
+        models = QPushButton(i18n.text("Models"))
         menu = QMenu(models)
         self.save_action = menu.addAction(
-            "Enregistrer sous…", lambda: self.manage_model("save")
+            i18n.text("Save As..."),
+            lambda: self.manage_model("save"),
         )
         self.rename_action = menu.addAction(
-            "Renommer…", lambda: self.manage_model("rename")
+            i18n.text("Rename..."), lambda: self.manage_model("rename")
         )
         self.delete_action = menu.addAction(
-            "Supprimer…", lambda: self.manage_model("delete")
+            i18n.text("Delete..."), lambda: self.manage_model("delete")
         )
         models.setMenu(menu)
         self.axis = QComboBox()
-        self.axis.addItems(["Roulis", "Tangage", "Lacet"])
+        self.axis.addItems(
+            [
+                i18n.text("Roll"),
+                i18n.text("Pitch"),
+                i18n.text("Yaw"),
+            ]
+        )
         self.view.currentIndexChanged.connect(self.refresh)
         self.axis.currentIndexChanged.connect(self.refresh)
-        choose = QPushButton("Canaux…")
+        choose = QPushButton(i18n.text("Channels..."))
         choose.clicked.connect(self.choose)
-        reset = QPushButton("Vol entier")
-        self.csv = QPushButton("Exporter CSV…")
+        reset = QPushButton(i18n.text("Whole flight"))
+        self.csv = QPushButton(i18n.text("Export CSV..."))
         self.csv.clicked.connect(self.export)
         for w in (self.view, self.axis, choose, models, reset, self.csv):
             bar.addWidget(w)
@@ -183,23 +198,27 @@ class Explorer(QWidget):
         self.span = QDoubleSpinBox()
         self.begin.setKeyboardTracking(False)
         self.span.setKeyboardTracking(False)
-        self.apply = QPushButton("Cadrer")
+        self.apply = QPushButton(i18n.text("Fit to view"))
         self.apply.clicked.connect(self.apply_range)
-        self.between = QPushButton("Entre A et B")
+        self.between = QPushButton(i18n.text("Between A and B"))
         self.between.clicked.connect(self.pin_range)
         for control in (self.begin, self.span, self.apply, self.between):
             limits.addWidget(control)
-        self.tools = QPushButton("Repères")
+        self.tools = QPushButton(i18n.text("Benchmarks"))
         menu = QMenu(self.tools)
         self.details_action = menu.addAction(
-            "Cadence et lacunes…", self.inspect_channels
+            i18n.text("Sample rate and gaps…"),
+            self.inspect_channels,
         )
-        menu.addAction("Segment précédent", lambda: self.step_segment(-1))
-        menu.addAction("Segment suivant", lambda: self.step_segment(1))
-        menu.addSeparator()
-        menu.addAction("Copier la référence", self.copy_reference)
         menu.addAction(
-            "Ouvrir la référence copiée",
+            i18n.text("Previous segment"),
+            lambda: self.step_segment(-1),
+        )
+        menu.addAction(i18n.text("Next segment"), lambda: self.step_segment(1))
+        menu.addSeparator()
+        menu.addAction(i18n.text("Copy Reference"), self.copy_reference)
+        menu.addAction(
+            i18n.text("Open the copied reference"),
             lambda: self.restore(QApplication.clipboard().text()),
         )
         self.tools.setMenu(menu)
@@ -239,7 +258,7 @@ class Explorer(QWidget):
         if text := self.reference():
             QApplication.clipboard().setText(text)
             self.message.setText(
-                "Référence copiée · fichier, session, axe, canaux et plage"
+                i18n.text("Reference copied · file, session, axis, channels and range")
             )
 
     def restore(self, text: str):
@@ -263,7 +282,7 @@ class Explorer(QWidget):
                 # A renamed, edited or deleted model must not change the evidence.
                 self.reference_tracks = tracks(list(ref.signals))
                 if self.view.count() == len(PRESETS) + len(self.views) - 1:
-                    self.view.addItem("Référence")
+                    self.view.addItem(i18n.text("Reference", context="explorer"))
                 self.view.setCurrentIndex(self.view.count() - 1)
         if previous != (self.view.currentIndex(), self.layout_tracks()):
             self.refresh()
@@ -272,11 +291,13 @@ class Explorer(QWidget):
         self.plot.pins = list(ref.pins)
         self.plot.set_range(ref.start, ref.end)
         if all(name in self.plot.traces.channels for name in ref.signals):
-            self.message.setText("Plage et curseurs restaurés")
+            self.message.setText(i18n.text("Restored range and sliders"))
 
     def update_actions(self):
         named = bool(self.view.currentData())
-        self.save_action.setText("Dupliquer…" if named else "Enregistrer sous…")
+        self.save_action.setText(
+            i18n.text("Duplicate...") if named else i18n.text("Save As...")
+        )
         self.rename_action.setEnabled(named)
         self.delete_action.setEnabled(named)
         self.axis.setEnabled(self.view.currentIndex() in (0, 1, 3, 4))
@@ -297,7 +318,7 @@ class Explorer(QWidget):
                         selected = segments[i + direction]
                         self.show_frames(selected["start"], selected["end"])
                     else:
-                        self.message.setText("Limite de la session atteinte")
+                        self.message.setText(i18n.text("Limit of session reached"))
                     break
 
     def inspect_channels(self):
@@ -366,7 +387,9 @@ class Explorer(QWidget):
                 for key in self.views
             )
         ):
-            self.message.setText("Choisissez un nom unique de 1 à 48 caractères.")
+            self.message.setText(
+                i18n.text("Choose a unique name from 1 to 48 characters.")
+            )
             return
         updated = self.views.copy()
         if action == "delete":
@@ -379,7 +402,7 @@ class Explorer(QWidget):
         else:
             raise ValueError(action)
         if not save_views(self.settings, updated):
-            self.message.setText("Écriture des modèles impossible.")
+            self.message.setText(i18n.text("Unable to write models."))
             return
         self.views = updated
         self.fill_models(name)
@@ -387,7 +410,7 @@ class Explorer(QWidget):
     def dialog_current(self, data: Traces | None) -> bool:
         if self.plot.traces is data:
             return True
-        self.message.setText("La vue a changé · opération annulée")
+        self.message.setText(i18n.text("The view has changed · operation cancelled"))
         return False
 
     def manage_model(self, action: str):
@@ -395,15 +418,22 @@ class Explorer(QWidget):
         current = self.view.currentData() or ""
         if action == "delete":
             if QMessageBox.question(
-                self, "Supprimer ce modèle ?", current
+                self, i18n.text("Delete this template?"), current
             ) == QMessageBox.StandardButton.Yes and self.dialog_current(data):
                 self.change_model(action)
             return
         initial = (
-            current if action == "rename" else current + " (copie)" if current else ""
+            current
+            if action == "rename"
+            else current + i18n.text(" (copy)")
+            if current
+            else ""
         )
         name, ok = QInputDialog.getText(
-            self, "Modèle de courbes", "Nom du modèle", text=initial
+            self,
+            i18n.text("Model of curves"),
+            i18n.text("Model name"),
+            text=initial,
         )
         if ok and self.dialog_current(data):
             self.change_model(action, name)
@@ -422,7 +452,7 @@ class Explorer(QWidget):
                 self.fill_models(key)
             else:
                 self.message.setText(
-                    "Écriture impossible · la vue précédente est conservée"
+                    i18n.text("Unable to write · previous view is kept")
                 )
         dialog.deleteLater()
 
@@ -435,7 +465,9 @@ class Explorer(QWidget):
         try:
             data = Traces(self.cache / self.session["arrow"], self.rpm_session, names)
         except (OSError, ValueError, KeyError) as exc:
-            self.message.setText(f"Lecture du cache impossible · {exc}")
+            self.message.setText(
+                i18n.text("Reading the impossible cache · {0}").format(f"{exc}")
+            )
             self.plot.traces = None
             self.tools.setEnabled(False)
             self.plot.update()
@@ -447,10 +479,12 @@ class Explorer(QWidget):
         self.pending = False
         self.begin.setDecimals(6 if data.by_time else 0)
         self.span.setDecimals(3 if data.by_time else 0)
-        self.begin.setPrefix("Début  ")
-        self.span.setPrefix("Durée  " if data.by_time else "Nombre  ")
-        self.begin.setSuffix(" s" if data.by_time else " trame")
-        self.span.setSuffix(" ms" if data.by_time else " trames")
+        self.begin.setPrefix(i18n.text("Start  "))
+        self.span.setPrefix(
+            i18n.text("Duration  ") if data.by_time else i18n.text("Number  ")
+        )
+        self.begin.setSuffix(" s" if data.by_time else i18n.text(" frame"))
+        self.span.setSuffix(" ms" if data.by_time else i18n.text(" frames"))
         self.begin.setRange(
             0,
             (data.x[-1] - data.x[0]) / (1e6 if data.by_time else 1),
@@ -463,23 +497,33 @@ class Explorer(QWidget):
         notes = []
         if any("motorHz[" in name for name in names):
             if view := self.rpm_session.get("rpm_origin"):
-                notes.append(f"{self.rpm_session['rpm_poles']} pôles · {view}")
+                notes.append(
+                    i18n.text("{0} poles · {1}").format(
+                        f"{self.rpm_session['rpm_poles']}", f"{view}"
+                    )
+                )
             if error := self.rpm_session.get("rpm_error"):
-                notes.append(f"Pôles du journal · bibliothèque indisponible · {error}")
+                notes.append(
+                    i18n.text("Log records · library not available · {0}").format(
+                        f"{error}"
+                    )
+                )
         partial = [k for k in data.channels if re.fullmatch(r"sum[PIDF]{1,3}\[\d\]", k)]
         if partial:
-            notes.append("Somme partielle · " + ", ".join(partial))
+            notes.append(i18n.text("Partial sum · ") + ", ".join(partial))
         missing = [k for k in names if k not in data.channels]
         if "power" in missing:
             missing.remove("power")
             notes.append(
-                "Puissance indisponible · tension en V, courant en A et horloge valide requis"
+                i18n.text(
+                    "Power not available · V voltage, A current and valid clock required"
+                )
             )
         if missing:
-            notes.append("Absents · " + ", ".join(missing))
+            notes.append(i18n.text("Absent · ") + ", ".join(missing))
         self.message.setText(
             "   ·   ".join(notes)
-            or "Molette pour zoomer   ·   Glisser pour cadrer   ·   Clic droit pour déplacer"
+            or i18n.text("Zoom wheel · Slide to frame · Right click to move")
         )
 
         if first_load and self.session.get("sha256"):
@@ -497,7 +541,7 @@ class Explorer(QWidget):
             end = start + round(self.span.value() * (1000 if data.by_time else 1))
             a, b = data.interval(start, end)
             if a == b:
-                self.message.setText("Aucune trame dans cette plage")
+                self.message.setText(i18n.text("No frames on this range"))
                 return
             self.plot.set_range(start, min(end, int(data.x[-1]) + 1))
 
@@ -512,7 +556,9 @@ class Explorer(QWidget):
         if not data:
             return
         self.begin.setToolTip(
-            f"Début natif · {self.plot.start} µs" if data.by_time else "Numéro de trame"
+            (i18n.text("Native beginning · {0} µs").format(f"{self.plot.start}"))
+            if data.by_time
+            else i18n.text("Frame number")
         )
         self.begin.setValue(
             (self.plot.start - int(data.x[0])) / (1e6 if data.by_time else 1)
@@ -525,9 +571,15 @@ class Explorer(QWidget):
         self.strip.update()
         self.details_action.setEnabled(bool(data.channels))
         markers = [
-            f"{label}  {(int(data.time[i]) - int(data.time[0])) / 1e6:.6f} s · trame {i}"
+            (
+                i18n.text("{0}  {1} s · frame {2}").format(
+                    f"{label}",
+                    f"{(int(data.time[i]) - int(data.time[0])) / 1000000.0:.6f}",
+                    f"{i}",
+                )
+            )
             if data.by_time
-            else f"{label} · trame {i}"
+            else (i18n.text("{0} · frame {1}").format(f"{label}", f"{i}"))
             for label, i in zip("AB", self.plot.pins)
         ]
         self.between.setEnabled(len(markers) == 2)
@@ -536,7 +588,7 @@ class Explorer(QWidget):
             markers.append(
                 f"Δ {abs(int(data.time[x]) - int(data.time[y])) / 1000:.3f} ms"
                 if data.by_time
-                else f"Δ {abs(x - y)} trames"
+                else (i18n.text("Δ {0} frames").format(f"{abs(x - y)}"))
             )
             deltas = []
             for name, v in data.values.items():
@@ -549,10 +601,10 @@ class Explorer(QWidget):
         else:
             self.readout.setToolTip("")
         self.readout.setText(
-            f"{b - a:,} trames   ·   ".replace(",", " ")
+            (i18n.text("{0} Frames ·   ").format(f"{b - a:,}")).replace(",", " ")
             + (
                 "   ·   ".join(markers)
-                or "Cliquez sur deux points pour poser les curseurs A et B"
+                or i18n.text("Click on two points to place sliders A and B")
             )
         )
         self.csv.setEnabled(
@@ -571,29 +623,42 @@ class Explorer(QWidget):
         start, end = self.plot.start, self.plot.end
         names = [k for k in data.channels if not sensitive(k)]
         if not names:
-            self.message.setText("Aucun signal exportable dans cette sélection")
+            self.message.setText(i18n.text("No exportable signal in this selection"))
             return
         a, b = data.interval(start, end)
         preview = (
-            f"{export_source(data)} · trames {a} à {b - 1}\n"
-            f"{b - a} trames natives · {len(names) + 2} colonnes\nTemps natif et relatif en µs\n"
-            + ", ".join(f"{name} [{data.channels[name].unit}]" for name in names)
-        )
+            i18n.text(
+                "{0} · frames {1} to {2}\n{3} native frames · {4} columns\nNative and relative time in µs\n"
+            ).format(
+                f"{export_source(data)}",
+                f"{a}",
+                f"{b - 1}",
+                f"{b - a}",
+                f"{len(names) + 2}",
+            )
+        ) + ", ".join(f"{name} [{data.channels[name].unit}]" for name in names)
         if len(names) != len(data.channels):
-            preview += "\nLes champs sensibles sont exclus."
+            preview += i18n.text("\nSensitive fields are excluded.")
         if (
-            QMessageBox.question(self, "Exporter la plage affichée ?", preview)
+            QMessageBox.question(
+                self,
+                i18n.text("Export the displayed range?"),
+                preview,
+            )
             != QMessageBox.StandardButton.Yes
         ):
             return
         path, _ = QFileDialog.getSaveFileName(
-            self, "Exporter la plage", "vol.csv", "CSV (*.csv)"
+            self,
+            i18n.text("Export range"),
+            i18n.text("flight.csv"),
+            "CSV (*.csv)",
         )
         if path:
             self.start_export(data, start, end, Path(path))
 
     def start_export(self, data: Traces, start: int, end: int, path: Path):
-        self.csv.setText("Annuler CSV")
+        self.csv.setText(i18n.text("Cancel CSV"))
         self.writer = ExportThread(data, start, end, path)
         self.writer.finished.connect(self.finished)
         self.writer.start()
@@ -605,6 +670,6 @@ class Explorer(QWidget):
         )
         self.writer.deleteLater()
         self.writer = None
-        self.csv.setText("Exporter CSV…")
+        self.csv.setText(i18n.text("Export CSV..."))
         self.update_range()
         self.exported.emit()

@@ -15,6 +15,8 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
 )
 
+from pid_tune import i18n
+
 from ..analysis.filtering import MIN_WINDOWS, RADIUS, FilterResponse, markers
 from ..analysis.noise import Noise
 from .response import label
@@ -22,10 +24,12 @@ from .series import COLORS, Curves, Series
 from .spectral_colors import db
 
 REFUSALS = {
-    "few_windows": f"Au moins {MIN_WINDOWS} fenêtres communes nécessaires.",
-    "edge": "Continu et Nyquist exclus du transfert.",
-    "weak": "Puissance insuffisante avant ou après filtrage.",
-    "incoherent": "Cohérence inférieure à 0,80.",
+    "few_windows": (
+        i18n.text("At least {0} necessary common windows.").format(f"{MIN_WINDOWS}")
+    ),
+    "edge": i18n.text("Continue and Nyquist excluded from the transfer."),
+    "weak": i18n.text("Insufficient power before or after filtering."),
+    "incoherent": i18n.text("Coherence less than 0.80."),
 }
 
 
@@ -79,30 +83,46 @@ class FilterDialog(QDialog):
         self.r = r
         self.guides = markers(session)
         self.target: tuple[int, int] | None = None
-        self.setWindowTitle("Gyro avant et après filtrage")
+        self.setWindowTitle(i18n.text("Gyro before and after filtering"))
         self.resize(960, 690)
         layout = QVBoxLayout(self)
         heading = label()
-        name = ("Roulis", "Tangage", "Lacet")[axis]
+        name = (
+            i18n.text("Roll"),
+            i18n.text("Pitch"),
+            i18n.text("Yaw"),
+        )[axis]
         heading.setText(
-            f"{name} · {bounds[0] / 1e6:.4f}–{bounds[1] / 1e6:.4f} s · {len(r.rows)} / {len(n.starts)} fenêtres communes · Δf {n.resolution:.3f} Hz · Nyquist {n.rate / 2:.2f} Hz\n"
-            f"{np.isfinite(r.transfer).sum()} / {len(r.frequency)} raies de transfert · {np.isfinite(r.delay_ms).sum()} retards · chaîne complète entre gyroUnfilt et gyroADC"
+            i18n.text(
+                "{0} · {1}–{2} s · {3} / {4} common windows · Δf {5} Hz · Nyquist {6} Hz\n{7} / {8} Transfer lines · {9} delays · complete chain between gyroUnfilt and gyroADC"
+            ).format(
+                f"{name}",
+                f"{bounds[0] / 1000000.0:.4f}",
+                f"{bounds[1] / 1000000.0:.4f}",
+                f"{len(r.rows)}",
+                f"{len(n.starts)}",
+                f"{n.resolution:.3f}",
+                f"{n.rate / 2:.2f}",
+                f"{np.isfinite(r.transfer).sum()}",
+                f"{len(r.frequency)}",
+                f"{np.isfinite(r.delay_ms).sum()}",
+            )
         )
         layout.addWidget(heading)
         top = QHBoxLayout()
         self.zoom = QComboBox()
-        self.zoom.addItem("Jusqu’à Nyquist", n.rate / 2)
+        self.zoom.addItem(i18n.text("Up to Nyquist"), n.rate / 2)
         for hz in (150, 300, 600):
             if hz < n.rate / 2:
                 self.zoom.addItem(f"0–{hz} Hz", hz)
         top.addWidget(self.zoom)
-        self.overlay = QCheckBox("Repères configurés")
+        self.overlay = QCheckBox(i18n.text("Benchmarks configured"))
         self.overlay.setChecked(bool(self.guides))
         self.overlay.setEnabled(bool(self.guides))
         top.addWidget(self.overlay)
         top.addStretch()
         self.bin = QSpinBox()
-        self.bin.setPrefix("Raie ")
+        self.bin.setPrefix(i18n.text("Frequency bin "))
         top.addWidget(self.bin)
         self.freq = QLabel()
         self.freq.setMinimumWidth(100)
@@ -116,7 +136,7 @@ class FilterDialog(QDialog):
                 + " Hz"
                 for m in self.guides
             )
-            or "Aucun repère actif et qualifié dans l’en-tête."
+            or i18n.text("No active and qualified marker in the header.")
         )
         layout.addWidget(config)
         self.tabs = QTabWidget()
@@ -126,7 +146,11 @@ class FilterDialog(QDialog):
         self.plots = (self.density, self.response, self.energy)
         for plot, title in zip(
             self.plots,
-            ("Spectres communs", "Atténuation et retard", "Rapport de puissance"),
+            (
+                i18n.text("Common spectra"),
+                i18n.text("Attenuation and delay"),
+                i18n.text("Power ratio"),
+            ),
             strict=True,
         ):
             self.tabs.addTab(plot, title)
@@ -140,14 +164,14 @@ class FilterDialog(QDialog):
         bottom = QHBoxLayout()
         self.source = QSpinBox()
         self.source.setRange(1, len(r.rows))
-        self.source.setPrefix("Fenêtre ")
+        self.source.setPrefix(i18n.text("Window "))
         bottom.addWidget(self.source)
         self.frames = QLabel()
         bottom.addWidget(self.frames, 1)
-        self.open_button = QPushButton("Ouvrir dans Courbes")
+        self.open_button = QPushButton(i18n.text("Open in Curves"))
         self.open_button.clicked.connect(self.jump)
         bottom.addWidget(self.open_button)
-        close = QPushButton("Fermer")
+        close = QPushButton(i18n.text("Close"))
         close.clicked.connect(self.reject)
         bottom.addWidget(close)
         layout.addLayout(bottom)
@@ -183,12 +207,19 @@ class FilterDialog(QDialog):
                     x, (r.attenuation_db[:stop], r.coherence[:stop], r.delay_ms[:stop])
                 )
             ],
-            ("Attén. dB", "Cohérence", "Retard ms"),
+            (
+                i18n.text("Atten. dB"),
+                i18n.text("Coherence"),
+                i18n.text("Delay ms"),
+            ),
             "Hz",
             "",
         )
         self.energy.display(
-            [Series(x, (r.power_ratio_db[:stop],))], ("Écart dB",), "Hz", ""
+            [Series(x, (r.power_ratio_db[:stop],))],
+            (i18n.text("Difference dB"),),
+            "Hz",
+            "",
         )
         self.describe()
 
@@ -200,28 +231,54 @@ class FilterDialog(QDialog):
             plot.update()
         self.freq.setText(f"{r.frequency[i]:.3f} Hz")
         legend = [
-            '<span style="color:#5de0cb">Avant</span> · <span style="color:#ffba62">Après</span> · dB réf. 1 (°/s)²/Hz · moyennes sur les mêmes trames',
-            "Atténuation positive en réduction · cohérence ≥ 0,80 · retard de groupe apparent de toute la chaîne",
-            "10 log₁₀ (PSD avant / PSD après) · comparaison énergétique, même en faible cohérence",
+            i18n.text(
+                '<span style="color:#5de0cb">Before</span> · <span style="color:#ffba62">After</span> · dB ref. 1 (°/s)²/Hz · averages on the same frames'
+            ),
+            i18n.text(
+                "Positive reduction reduction · coherence ≥ 0.80 · apparent group delay throughout the chain"
+            ),
+            i18n.text(
+                "10 log₁₀ (PSD before / PSD after) · Energy comparison, even in low coherence"
+            ),
         ][self.tabs.currentIndex()]
         if self.overlay.isChecked():
-            legend += " · pointillés orange et zones violettes issus du log"
+            legend += i18n.text(" · dotted orange and purple areas from log")
         self.legend.setText(legend)
         reason = REFUSALS.get(r.reasons[i], "")
         if not reason:
             reason = (
-                f"Régression sur {r.frequency[i - RADIUS]:.2f}–{r.frequency[i + RADIUS]:.2f} Hz"
+                (
+                    i18n.text("Regression on {0}–{1} Hz").format(
+                        f"{r.frequency[i - RADIUS]:.2f}",
+                        f"{r.frequency[i + RADIUS]:.2f}",
+                    )
+                )
                 if np.isfinite(r.delay_ms[i])
-                else "Retard masqué · cinq raies cohérentes consécutives requises autour de la fréquence."
+                else i18n.text(
+                    "Masked delay · five consecutive consistent lines required around the frequency."
+                )
             )
         self.readout.setText(
-            f"PSD avant / après · {number(r.before[i])} / {number(r.after[i])} (°/s)²/Hz · rapport {number(r.power_ratio_db[i], ' dB')}\n"
-            f"Atténuation {number(r.attenuation_db[i], ' dB')} · cohérence {number(r.coherence[i])} · retard {number(r.delay_ms[i], ' ms')}\n{reason}"
+            i18n.text(
+                "PSD before/after · {0} / {1} (°/s)²/Hz · ratio {2}\nAttenuation {3} · coherence {4} · delay {5}\n{6}"
+            ).format(
+                f"{number(r.before[i])}",
+                f"{number(r.after[i])}",
+                f"{number(r.power_ratio_db[i], ' dB')}",
+                f"{number(r.attenuation_db[i], ' dB')}",
+                f"{number(r.coherence[i])}",
+                f"{number(r.delay_ms[i], ' ms')}",
+                f"{reason}",
+            )
         )
         row = r.rows[self.source.value() - 1]
         first = self.n.starts[row]
         self.frames.setText(
-            f"{self.n.centers_us[row] / 1e6:.5f} s · trames {first}–{first + self.n.size - 1}"
+            i18n.text("{0} s · Frames {1}–{2}").format(
+                f"{self.n.centers_us[row] / 1000000.0:.5f}",
+                f"{first}",
+                f"{first + self.n.size - 1}",
+            )
         )
 
     def jump(self):

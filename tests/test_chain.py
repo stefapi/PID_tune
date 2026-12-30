@@ -95,8 +95,8 @@ def test_reviewed_headers():
     root = Path(__file__).resolve().parents[1]
     files = [
         *sorted((root / "data/blackbox/chirp").glob("*.bbl")),
-        root / "stock_tune.BFL",
-        root / "good_tune.BBL",
+        root / "data/blackbox/stock_tune.bfl",
+        root / "data/blackbox/good_tune.bbl",
     ]
     assert len(files) == 9
     for f in files:
@@ -109,7 +109,7 @@ def test_reviewed_headers():
             }
         )
         assert all(stage.enabled is not None for stage in result.stages)
-        if f.suffix == ".bbl":
+        if f.parent.name == "chirp":
             assert result.layout is MODERN
             assert [stage.key for stage in result.stages] == [
                 "gyro_lpf2",

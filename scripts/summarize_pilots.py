@@ -63,5 +63,5 @@ if __name__ == "__main__":
     parser.add_argument("directory", type=Path)
     args = parser.parse_args()
     if not args.directory.is_dir():
-        parser.error("Dossier de relevés introuvable")
+        parser.error("Results folder not found")
     print(json.dumps(summarize(args.directory), indent=2))

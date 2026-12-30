@@ -84,7 +84,7 @@ def test_native_extrema_and_gaps(tmp_path):
 
 def test_native_csv_selection_and_nulls(tmp_path):
     traces = make_traces(tmp_path)
-    output = tmp_path / "vol.csv"
+    output = tmp_path / "flight.csv"
     assert traces.export(output, 1009000, 1012500) == 7
     with output.open(encoding="utf-8", newline="") as src:
         header, *rows = csv.reader(src)
@@ -297,5 +297,5 @@ def test_late_null_and_inconsistent_cache_size(tmp_path):
         traces.values["stateFlags"], [2, 1, 3, 4, np.nan, 6, 7, 8, 9]
     )
     for size in (8, 10):
-        with pytest.raises(ValueError, match="trames incohérent"):
+        with pytest.raises(ValueError, match="frames inconsistent"):
             Traces(path, dict(session, frames=size), ["stateFlags"])

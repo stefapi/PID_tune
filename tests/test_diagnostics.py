@@ -43,7 +43,7 @@ def test_command_boundary_and_deduplication():
     assert counts == {"control": 2, "authority": 0}
     (c,) = cards
     assert c.count == 1 and c.eligible == 2 and c.limited
-    assert "Rebond" in c.proofs[0].detail
+    assert "Rebound" in c.proofs[0].detail
     r = measure(
         t,
         t * 0.0,
@@ -55,7 +55,7 @@ def test_command_boundary_and_deduplication():
     cards, _ = temporal([replace(STOP, response=r)], "roll")
     assert {c.family for c in cards} == {"authority", "control"}
     assert all(c.count == 1 for c in cards)
-    assert "alternances" in cards[0].proofs[0].detail
+    assert "alternations" in cards[0].proofs[0].detail
 
 
 def test_transverse_requires_quiet_command():

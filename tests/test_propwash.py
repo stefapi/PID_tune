@@ -72,7 +72,7 @@ def test_matched_burst_and_persistence():
 def test_rejected_windows_and_bad_clock():
     for kwargs in ({"blocked": True}, {"broken": True}):
         assert all(r.seconds != 4 for r in passage(**kwargs))
-    with pytest.raises(ValueError, match="Cadence"):
+    with pytest.raises(ValueError, match="Sample rate"):
         analyze(
             None,
             {

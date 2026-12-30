@@ -13,6 +13,8 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
 )
 
+from pid_tune import i18n
+
 from ..analysis.chain import LEGACY, chain
 from ..analysis.explorer import Traces
 from ..analysis.navigation import Selection
@@ -39,7 +41,7 @@ class ReplayThread(QThread):
                 data, self.axis, first, stop, self.test, self.isInterruptionRequested
             )
         except InterruptedError:
-            self.error = "Rejeu annulé"
+            self.error = i18n.text("Replay canceled")
         except (ValueError, KeyError, OSError) as exc:
             self.error = str(exc)
 
@@ -47,7 +49,7 @@ class ReplayThread(QThread):
 class TrialDialog(QDialog):
     def __init__(self, parent, session, stage, explorer=None) -> None:
         super().__init__(parent)
-        self.setWindowTitle("Essai statique · Simulation hors ligne")
+        self.setWindowTitle(i18n.text("Static test · Offline simulation"))
         self.resize(930, 660)
         self.session = session
         self.stage = stage
@@ -58,9 +60,13 @@ class TrialDialog(QDialog):
         layout = QVBoxLayout(self)
         heading = label()
         heading.setObjectName("eyebrow")
-        branch = "Gyro" if stage.key.startswith("gyro") else "D"
+        branch = i18n.text("Gyro") if stage.key.startswith("gyro") else "D"
         heading.setText(
-            f"{branch} · {stage.name}    /    {stage.rate:g} Hz    /    Nyquist {stage.rate / 2:g} Hz    /    Simulation locale sans écriture"
+            i18n.text(
+                "{0} · {1}    /    {2} Hz    /    Nyquist {3} Hz / Local simulation without writing"
+            ).format(
+                f"{branch}", f"{stage.name}", f"{stage.rate:g}", f"{stage.rate / 2:g}"
+            )
         )
         layout.addWidget(heading)
         controls = QHBoxLayout()
@@ -83,14 +89,14 @@ class TrialDialog(QDialog):
         limit = int(stage.rate / 2)
         controls.addWidget(self.kind)
         self.cutoff = spin(
-            "Variante",
+            i18n.text("Variant"),
             1,
             min(255 if legacy else 65535, ceil(stage.rate / 2) - 1),
             stage.cutoff,
         )
-        self.low = spin("Bande", 0, limit - 1, min(80, limit // 2))
-        self.high = spin("à", 1, limit, min(300, limit))
-        self.reset = QPushButton("Réinitialiser")
+        self.low = spin(i18n.text("Band"), 0, limit - 1, min(80, limit // 2))
+        self.high = spin(i18n.text("at"), 1, limit, min(300, limit))
+        self.reset = QPushButton(i18n.text("Reset"))
         self.reset.clicked.connect(self.restore)
         controls.addWidget(self.reset)
         self.legend = label()
@@ -101,10 +107,16 @@ class TrialDialog(QDialog):
         layout.addWidget(self.summary)
         row = QHBoxLayout()
         self.axis = QComboBox()
-        self.axis.addItems(["Roulis", "Tangage", "Lacet"])
+        self.axis.addItems(
+            [
+                i18n.text("Roll"),
+                i18n.text("Pitch"),
+                i18n.text("Yaw"),
+            ]
+        )
         if explorer:
             self.axis.setCurrentIndex(explorer.axis.currentIndex())
-        self.replay_label = "Rejouer la plage de Courbes"
+        self.replay_label = i18n.text("Replay the range of Curves")
         self.run_button = QPushButton(self.replay_label)
         self.run_button.clicked.connect(self.start)
         row.addWidget(self.axis)
@@ -115,7 +127,9 @@ class TrialDialog(QDialog):
         note = label()
         note.setObjectName("muted")
         note.setText(
-            "Théorie de l’étage isolé · puissance d’entrée uniforme sur la bande. Les autres filtres et la boucle PID sont exclus des courbes. Aucune conclusion sur la stabilité, la chauffe ou la trajectoire."
+            i18n.text(
+                "Isolated stage model · uniform input power across the band. Other filters and the PID loop are excluded from curves. No conclusions on stability, heating or trajectory."
+            )
         )
         layout.addWidget(note)
         self.inputs = (
@@ -164,24 +178,49 @@ class TrialDialog(QDialog):
         lines = [
             Series(hz, theoretical(s, hz), color) for s, color in zip((a, b), COLORS)
         ]
-        self.plot.display(lines, ("Attén. dB", "Phase °", "Retard ms"), "Hz", "")
+        self.plot.display(
+            lines,
+            (
+                i18n.text("Atten. dB"),
+                i18n.text("Phase °"),
+                i18n.text("Delay ms"),
+            ),
+            "Hz",
+            "",
+        )
         self.legend.setText(
-            f"Turquoise · Référence {a.kind} à {a.cutoff} Hz      /      Orange · Variante {b.kind} à {b.cutoff} Hz"
+            i18n.text(
+                "Teal · Reference {0} at {1} Hz / Orange · Variant {2} at {3} Hz"
+            ).format(f"{a.kind}", f"{a.cutoff}", f"{b.kind}", f"{b.cutoff}")
         )
         left, right = (attenuation(s, test.low, test.high) for s in (a, b))
         d, e = (line.rows[2][512] for line in lines)
         self.summary.setText(
-            f"Atténuation sur {test.low}–{test.high} Hz    {left:.2f} → {right:.2f} dB    (Δ {right - left:+.2f} dB)\nRetard de groupe à {hz[512]:g} Hz    {d:.3f} → {e:.3f} ms    (Δ {e - d:+.3f} ms)"
+            i18n.text(
+                "Attenuation at {0}–{1} Hz    {2} → {3} dB (Δ {4} dB)\nGroup delay at {5} Hz    {6} → {7} ms (Δ {8} ms)"
+            ).format(
+                f"{test.low}",
+                f"{test.high}",
+                f"{left:.2f}",
+                f"{right:.2f}",
+                f"{right - left:+.2f}",
+                f"{hz[512]:g}",
+                f"{d:.3f}",
+                f"{e:.3f}",
+                f"{e - d:+.3f}",
+            )
         )
         try:
             field = inlet(self.session, a, self.axis.currentIndex())
             if not self.reference:
-                raise ValueError("Sélection indisponible")
+                raise ValueError(i18n.text("Selection not available"))
         except ValueError as exc:
-            self.status.setText(f"Théorie seule · {exc}")
+            self.status.setText(i18n.text("Theory alone · {0}").format(f"{exc}"))
             return
         self.status.setText(
-            f"Rejeu disponible · entrée {field} · tous modes de la sélection"
+            i18n.text(
+                "Replay available · entrance {0} · all methods of selection"
+            ).format(f"{field}")
         )
         self.run_button.setEnabled(True)
 
@@ -191,8 +230,8 @@ class TrialDialog(QDialog):
             return
         for control in self.inputs:
             control.setEnabled(False)
-        self.run_button.setText("Annuler")
-        self.status.setText("Simulation des deux scénarios…")
+        self.run_button.setText(i18n.text("Cancel"))
+        self.status.setText(i18n.text("Simulation of both scenarios..."))
         self.worker = ReplayThread(
             self.cache,
             self.session,
@@ -212,15 +251,19 @@ class TrialDialog(QDialog):
         result = job.result
         job.deleteLater()
         if not result:
-            self.status.setText("Théorie seule · " + job.error)
+            self.status.setText(i18n.text("Theory alone · ") + job.error)
             return
         a, b = result.power
-        message = f"Simulation · {result.windows} fenêtres · amorce exclue de {result.warmup} trames\nPuissance résiduelle {a:.4g} → {b:.4g} (°/s)²"
+        message = i18n.text(
+            "Simulation · {0} windows · excluded warm-up of {1} frames\nResidual power {2} → {3} (°/s)²"
+        ).format(f"{result.windows}", f"{result.warmup}", f"{a:.4g}", f"{b:.4g}")
         if result.derivative:
             a, b = result.derivative
-            message += f"\nD avant gain · {a:.4g} → {b:.4g} (°/s²)²"
+            message += i18n.text("\nD before gain · {0} → {1} (°/s²)²").format(
+                f"{a:.4g}", f"{b:.4g}"
+            )
         else:
-            message += "\nD indisponible · chaîne aval incomplète"
+            message += i18n.text("\nD unavailable · incomplete downstream chain")
         self.status.setText(message)
 
     def reject(self):

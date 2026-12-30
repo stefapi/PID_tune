@@ -3,6 +3,8 @@
 from dataclasses import dataclass, replace
 from math import isfinite
 
+from pid_tune import i18n
+
 from .gains import GUARDS, KEYS, TARGET
 from .personal import ROLES, Book
 
@@ -65,7 +67,7 @@ def review(book: Book, value: int | None) -> Review:
                 for group in groups
             )
             if not all(isfinite(d) for d in aa + ab + check):
-                raise ValueError("Mesure de calibration non finie.")
+                raise ValueError(i18n.text("Unfinished calibration measurement."))
             spread = max(map(abs, aa), default=None)
             rows.append(
                 Comparison(

@@ -61,7 +61,7 @@ def sample(cache, count=10):
         if len(result) == 2 * count:
             rng.shuffle(result)
             return result
-    raise ValueError("Nombre de paires distinctes insuffisant")
+    raise ValueError("Insufficient distinct pairs")
 
 
 def sheet(pairs):
@@ -77,7 +77,7 @@ def sheet(pairs):
 def score(pairs, data):
     expected = sheet(pairs)
     if not isinstance(data, dict):
-        raise TypeError("Fiche de lecture invalide")
+        raise TypeError("Invalid review form")
     ratings = data.get("ratings")
     if (
         data.get("sample") != expected["sample"]
@@ -87,7 +87,7 @@ def score(pairs, data):
         or len(ratings) != len(pairs)
         or any(x not in CHOICES for x in ratings)
     ):
-        raise ValueError("Lecture incomplète ou échantillon incompatible")
+        raise ValueError("Reading incomplete or sample incompatible")
     groups = {1: [], 5: []}
     sources = {}
     for (position, a, _), rating in zip(pairs, ratings, strict=True):
@@ -118,14 +118,14 @@ def render(pairs, path):
     p.drawText(
         12,
         20,
-        "150 ms avant le neutre    •    A bleu    B orange    •    axes en °/s et gaz en %    •    échelles identiques par colonne",
+        "150 ms before neutral    •    A blue    B orange    •    axes in °/s and throttle in %    •    same scale within each column",
     )
     for j, title in enumerate(
         (
-            "Axe orienté · −100 à 1100",
-            "Autre axe 1 · ±400",
-            "Autre axe 2 · ±400",
-            "Gaz · 0 à 100",
+            "Oriented axis · −100 to 1100",
+            "Other axis 1 · ±400",
+            "Other axis 2 · ±400",
+            "Throttle · 0 to 100",
         )
     ):
         p.drawText(55 + 345 * j, 48, title)
@@ -146,7 +146,7 @@ def render(pairs, path):
                 y = s.inputs.series[j]
                 if min(y) < lo or max(y) > hi:
                     p.end()
-                    raise ValueError(f"Échelle insuffisante pour la voie {j}")
+                    raise ValueError(f"Scale too small for channel {j}")
                 previous = (0, 0)
                 for k, v in enumerate(y):
                     point = (

@@ -5,6 +5,8 @@ from math import ceil, log
 
 import numpy as np
 
+from pid_tune import i18n
+
 from .chain import LEGACY, MODERN, PT_CORRECTION, Stage, chain
 from .noise import segments
 
@@ -37,21 +39,23 @@ def trial(
         or not source.rate
         or not 32 <= source.rate <= 100000
     ):
-        raise ValueError("Étage non modélisé ou cadence invalide")
+        raise ValueError(i18n.text("Unmodelled stage or invalid rate"))
     if (
         type(cutoff) is not int
         or kind not in PT_CORRECTION
         or not 0 < cutoff < source.rate / 2
     ):
-        raise ValueError("Coupure entière positive sous Nyquist et type PT requis")
+        raise ValueError(
+            i18n.text("Select a PT filter and a positive integer cutoff below Nyquist")
+        )
     if model.layout is LEGACY and (kind != "PT1" or cutoff > 255):
-        raise ValueError("Révision historique · PT1 jusqu’à 255 Hz")
+        raise ValueError(i18n.text("Historical revision · PT1 up to 255 Hz"))
     if (
         type(low) is not int
         or type(high) is not int
         or not 0 <= low < high <= source.rate / 2
     ):
-        raise ValueError("Bande invalide · respecter Nyquist")
+        raise ValueError(i18n.text("Invalid band · respect Nyquist"))
     return Trial(
         source,
         replace(source, kind=kind, cutoff=cutoff, setting=f"{cutoff} Hz"),
@@ -62,10 +66,10 @@ def trial(
 
 def pole(stage: Stage) -> float:
     if not stage.modeled or not stage.cutoff or not stage.rate:
-        raise ValueError("Étage non modélisé")
+        raise ValueError(i18n.text("Unmodelled stage"))
     p = 1 / (1 + 2 * np.pi * PT_CORRECTION[stage.kind] * stage.cutoff / stage.rate)
     if not 0 < p < 1:
-        raise ValueError("Pôle instable")
+        raise ValueError(i18n.text("Unstable pole"))
     return p
 
 
@@ -99,36 +103,40 @@ def attenuation(stage: Stage, low: int, high: int) -> float:
 def inlet(session: dict, stage: Stage, axis: int) -> str:
     model = chain(session)
     if model.layout is not MODERN or stage not in model.stages or not stage.modeled:
-        raise ValueError("Entrée de cet étage non vérifiée")
+        raise ValueError(i18n.text("Input to this stage has not been verified"))
     nominal = session.get("nominal_hz")
     measured = session.get("measured_hz")
     if not nominal or nominal != stage.rate:
         raise ValueError(
-            f"Cadence du journal ({nominal or 'inconnue'} Hz) incompatible avec l’étage ({stage.rate:g} Hz)"
+            i18n.text(
+                "Sample rate ({0} Hz) incompatible with the filter stage ({1} Hz)"
+            ).format(
+                f"{nominal or i18n.text('unknown', context='trial')}", f"{stage.rate:g}"
+            )
         )
     if (
         not session.get("capabilities", {}).get("clock_valid")
         or not measured
         or not abs(measured / nominal - 1) < 0.01
     ):
-        raise ValueError("Horloge ou cadence mesurée incompatible")
+        raise ValueError(i18n.text("Incompatible clock or measured speed"))
     if stage.key.startswith("dterm"):
         # gyroADC is the D input only until the first enabled D filter.
         upstream = model.stages[len(MODERN.gyro) : model.stages.index(stage)]
         name = "gyroADC"
     else:
         if session["parameters"].get("pid_process_denom", {}).get("value") != 1:
-            raise ValueError("Échantillons gyro intermédiaires non enregistrés")
+            raise ValueError(i18n.text("Intermediate gyro samples not recorded"))
         upstream = model.stages[: model.stages.index(stage)]
         name = "gyroUnfilt"
     if any(s.enabled is not False for s in upstream):
-        raise ValueError("Entrée intermédiaire non enregistrée")
+        raise ValueError(i18n.text("Intermediate input not logged"))
     field = f"{name}[{axis}]"
     if (
         axis not in range(3)
         or session.get("fields", {}).get(field, {}).get("unit") != "deg/s"
     ):
-        raise ValueError("Entrée absente ou unité inconnue")
+        raise ValueError(i18n.text("Missing input or unknown unit"))
     return field
 
 
@@ -143,10 +151,10 @@ def replay(
         or not a.rate
         or trial(session, a.key, b.kind, b.cutoff, test.low, test.high) != test
     ):
-        raise ValueError("Variante incompatible avec la session")
+        raise ValueError(i18n.text("Variant incompatible with the session"))
     name = inlet(session, a, axis)
     if not data.by_time or not 0 <= first < stop <= len(data.time):
-        raise ValueError("Sélection ou horloge invalide")
+        raise ValueError(i18n.text("Invalid selection or clock"))
     values = data.values[name]
     rate = a.rate
     stages = chain(session).stages
@@ -168,7 +176,7 @@ def replay(
     freq = np.fft.rfftfreq(size, 1 / rate)
     keep = (freq >= test.low) & (freq <= test.high)
     if not keep.any():
-        raise ValueError("Aucune raie de rejeu dans cette bande")
+        raise ValueError(i18n.text("No replay lines in this band."))
     taper = np.hanning(size)
     weights = np.full(len(freq), 2.0)
     weights[[0, -1]] = 1
@@ -218,7 +226,7 @@ def replay(
                     end = np.fft.irfft(out * extra, n=n) if downstream else y
                     total[1, j] += energy(-rate * np.diff(end[:, warm - 1 :], axis=1))
     if not count:
-        raise ValueError("Aucune fenêtre continue et alignée après amorçage")
+        raise ValueError(i18n.text("No continuous and aligned window after warm-up"))
     total /= count
     return Replay(
         count,

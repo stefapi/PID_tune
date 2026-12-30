@@ -3,6 +3,8 @@
 from collections import defaultdict
 from graphlib import TopologicalSorter
 
+from pid_tune import i18n
+
 from ..blackbox.settings import AXES
 
 PROFILE = "acro-inspections-v4"
@@ -42,11 +44,11 @@ def group_controls(requests):
     for r in requests:
         key = r["id"]
         if key in by_id or not r["targets"]:
-            raise ValueError("Contrôle dupliqué ou portée inconnue")
+            raise ValueError(i18n.text("Duplicated control or unknown scope"))
         by_id[key] = r
         for axis, parameter in r["targets"]:
             if axis not in AXES or not parameter:
-                raise ValueError("Paramètre ou axe inconnu")
+                raise ValueError(i18n.text("Unknown parameter or axis"))
             owners[axis, parameter, r["regime"]].add(key)
     # A slider may overlap multiple direct checks. Resolve the entire connected
     # component before publishing anything, including transitive blockers.
@@ -96,7 +98,7 @@ def shared_hits(c, other, passages):
 def build(cards, passages, context=None):
     by_id = {identity(c): c for c in cards}
     if len(by_id) != len(cards):
-        raise ValueError("Contrôle dupliqué")
+        raise ValueError(i18n.text("Duplicated control"))
     checks = {}
     requests = []
     for key, c in by_id.items():
@@ -105,7 +107,7 @@ def build(cards, passages, context=None):
         regime = c["scope"]["regime"]
         state = c["status"]
         if c.get("direction") is not None:
-            raise ValueError("Aucune direction qualifiée")
+            raise ValueError(i18n.text("No validated direction"))
         blocked = []
         if state == "review":
             for parent in DEPENDENCIES.get(rule, ()):

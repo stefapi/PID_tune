@@ -113,8 +113,8 @@ def test_range_presentation(monkeypatch, ticks):
     pytest.importorskip("PySide6")
     from pid_tune.desktop.gains import cells
 
-    expected = ["30 à 31", "-2 à -1"] if len(ticks) > 1 else ["31", "-1"]
-    assert cells(row)[3:7] == ["Baisse", *expected, "31"]
+    expected = ["30 to 31", "-2 to -1"] if len(ticks) > 1 else ["31", "-1"]
+    assert cells(row)[3:7] == ["Decrease", *expected, "31"]
 
 
 def test_reject_confounders_noise_and_motor_cost(monkeypatch):
