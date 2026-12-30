@@ -3454,6 +3454,7 @@ def test_setting_history_profile_and_comparison(two_flights, monkeypatch):
     active = source(v.session)
     assert profiles.setting_history(w.cache, active) == []
     empty = SettingHistory(v, [])
+    assert not empty.recurrence.isEnabled()
     assert not empty.details.isEnabled() and not empty.compare.isEnabled()
     drone = profiles.save(w.cache, profiles.Hardware("Même nom"))
     other = profiles.save(w.cache, profiles.Hardware("Même nom"))
@@ -3476,7 +3477,18 @@ def test_setting_history_profile_and_comparison(two_flights, monkeypatch):
         lambda d: inspected.append([f.key for f in d.flights]),
     )
 
+    from pid_tune.desktop.recurrence import Recurrence
+
+    opened = []
+    monkeypatch.setattr(
+        Recurrence, "run_analysis", lambda d: opened.append(d.worker.args[1:3])
+    )
+
     def choose(self):
+        assert self.recurrence.isEnabled()
+        self.recurrence.click()
+        sessions, key = opened[-1]
+        assert key == active and {source(s) for s in sessions} == {active, source(b)}
         for i, f in enumerate(self.flights):
             if f.key == source(archive):
                 self.grid.setCurrentCell(i, 0)
@@ -3686,3 +3698,52 @@ def test_sweep_dialog(app, tmp_path):
     assert "Different flight modes" in dialog.warning.text()
     dialog.close()
     window.close()
+
+
+@pytest.mark.skipif(not os.getenv("PIDCORE_CORPUS"), reason="requires local logs")
+def test_recurrence_real_aosmini(app, tmp_path):
+    from contextlib import closing
+
+    from pid_tune.desktop.recurrence import Recurrence
+    from pid_tune.importer import Library
+    from pid_tune.storage import profiles
+
+    data = Path(__file__).resolve().parents[1] / "data/blackbox/chirp"
+    with closing(Library(tmp_path)) as library:
+        sessions = []
+        for name in (
+            "20250907_aosmini_00",
+            "20250918_aosmini_00",
+            "20250918_aosmini_01",
+        ):
+            entry = library.import_file(data / (name + ".bbl"))
+            sessions.append(
+                dict(entry["sessions"][0], file=entry["file"], sha256=entry["sha256"])
+            )
+        cache = library.cache.path
+        profile = profiles.save(cache, profiles.Hardware("AOS Mini"))
+        flights = profiles.live_flights(cache, sessions)
+        for f in flights:
+            profiles.associate(cache, f, profile)
+        dialog = Recurrence(None, cache, sessions, flights[0].key)
+        dialog.show()
+        dialog.worker.start()
+        assert dialog.worker.wait(90000)
+        app.processEvents()
+        result = dialog.worker.result
+        assert result, dialog.worker.error
+        assert result.others[1].issue == "settings"
+        assert result.support("rollPID.P") == (0, 1)
+        assert len(result.active.trials) == 6
+        assert sum(result.support(k)[0] for k in result.active.trials) == 5
+        assert dialog.details.item(1, 4).text() == "Absent"
+        assert dialog.details.item(2, 4).text() == "Recorded settings differ"
+        row = dialog.keys.index("dterm_lpf2_static_hz")
+        dialog.summary.setCurrentCell(row, 0)
+        assert dialog.summary.item(row, 4).text() == "1 / 1"
+        assert dialog.details.item(1, 3).text() == "115–117 Hz"
+        assert "different axis" in dialog.note.text()
+        dialog.details.setCurrentCell(1, 0)
+        assert "Same suggestion" in dialog.note.text()
+        dialog.close_button.click()
+        assert not dialog.isVisible()

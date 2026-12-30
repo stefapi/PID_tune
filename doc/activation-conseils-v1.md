@@ -520,3 +520,33 @@ Les douze sessions 4.x exclusivement ANGLE restent hors périmètre. Aucun contr
 Les cas de changement de valeur et de disparition sont testés sur des plans synthétiques. Aucun vol de ce corpus ne démontre à lui seul l’efficacité en vol d’un réglage proposé.
 
 Tests ciblés avec `QT_QPA_PLATFORM=offscreen PIDCORE_CORPUS=1 .venv/bin/pytest -q tests/test_advisor_robustness.py tests/test_betaflight4.py tests/test_desktop.py::test_welcome_automatic_example_analysis`.
+
+## Répétition des pistes sur plusieurs vols
+
+Le lot 1.1-AL (1.1.0.dev39) compare les pistes exploratoires du vol actif avec celles d’autres fichiers ouverts. Il complète le contrôle hors pic du lot AK. Il répond à la question « Le logiciel propose-t-il régulièrement ce même essai lorsque les réglages enregistrés restent identiques ? ». L’efficacité après modification relève du protocole de calibration et de la comparaison avant/après.
+
+### Périmètre et comptage
+
+- Le bouton de l’historique requiert au moins deux sessions ouvertes associées au même profil. Les archives de la bibliothèque restent consultables dans l’historique. Le rapprochement ne repose jamais sur le seul nom du drone.
+- Le calcul exige le même profil, le même matériel déclaré lors de l’association, le même nombre de pôles effectif, le même firmware pris en charge, la même carte et la même fréquence nominale. L’empreinte `advisor.gains.configuration` compare le nom et les paramètres enregistrés en excluant les deux mesures variables de lissage RC. Un matériel non documenté reste à vérifier.
+- L’analyse repart des sessions entières avec horloge valide et plages Acro libres, en respectant les exclusions locales de l’Advisor. Le calcul est séquentiel et annulable. Seules les signatures des pistes sont conservées pour la comparaison. En l’absence de piste exploratoire active, il s’arrête après le premier vol.
+- Pour chaque piste active (PID, Feedforward, D Max, filtre ou TPA), le comparateur exige les mêmes valeur actuelle, premier essai, bornes, unité, axes concernés et motif. La piste doit résister au retrait du pic dans les deux sessions. Seul un changement d’axe déterminant à suggestion partagée constante est toléré. Le détail de chaque session précise le résultat hors pic.
+- Le dénominateur compte les autres empreintes SHA-256 de fichiers comportant au moins une session comparable. Toutes les sessions du fichier actif sont exclues des répétitions. Un autre fichier ne contribue au numérateur que si toutes ses sessions admissibles concordent. Une piste absente, modifiée ou non vérifiable hors pic ne contribue pas au numérateur. Les sessions hors périmètre restent visibles avec leur motif.
+- Deux fichiers distincts peuvent contenir des extraits d’un même vol. Le comptage ne prouve ni l’indépendance physique des essais ni la similarité des manœuvres. Aucune valeur n’est créée, aucun niveau de confiance relevé et aucune entrée de calibration enregistrée.
+
+### Contrôle sur trois journaux AOS Mini
+
+Le test associe les trois fichiers à un profil temporaire. Le vol actif est `20250907_aosmini_00.bbl`. Le fichier `20250918_aosmini_00.bbl` partage son empreinte de réglages. Le fichier `20250918_aosmini_01.bbl` est écarté pour réglages différents.
+
+| Paramètre | Valeur enregistrée | Premier essai | Plage active | Autres fichiers concordants |
+| --- | ---: | ---: | ---: | ---: |
+| P roulis | 33 | 32 | 32 | 0 / 1 |
+| I roulis | 52 | 50 | 50–51 | 1 / 1 |
+| I tangage | 98 | 95 | 95–97 | 1 / 1 |
+| D tangage | 44 | 43 | 43 | 1 / 1 |
+| Gyro LPF2 | 800 Hz | 760 Hz | 760–779 Hz | 1 / 1 |
+| D-term LPF2 | 120 Hz | 115 Hz | 115–117 Hz | 1 / 1 |
+
+La piste P en roulis manque le 18 septembre. La piste D en roulis propre au second vol ne s’ajoute pas aux suggestions du vol actif. Le changement d’axe hors pic sur les deux filtres du 7 septembre reste visible. Un seul autre fichier est comparable, ce qui limite la portée du résultat.
+
+Reproduction avec `QT_QPA_PLATFORM=offscreen PIDCORE_CORPUS=1 .venv/bin/pytest -q tests/test_recurrence.py tests/test_desktop.py::test_recurrence_real_aosmini tests/test_desktop.py::test_setting_history_profile_and_comparison tests/test_i18n.py`.

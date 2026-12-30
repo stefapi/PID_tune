@@ -4,7 +4,7 @@ PID Tune importe des journaux Blackbox Betaflight dans une application de bureau
 
 **1.0.0rc2 · Synthèse et validation (1.0-D)** — [Notes de version](HISTORY.md) · [Recette Linux hors ligne](doc/qualification.md#recette-linux-de-la-100rc2)
 
-## 1.1 en développement · Parcours guidé (1.1-A à 1.1-AK)
+## 1.1 en développement · Parcours guidé (1.1-A à 1.1-AL)
 
 Lancez `./run.sh` ou `./run.sh --gui data/blackbox/chirp/8.bbl`. Le **mode guidé** démarre par défaut. Importez un fichier avec **Ctrl+O** ou par glisser-déposer. Chaque import ajoute les vols à **Mes vols** tant que la fenêtre reste ouverte. Le nouveau vol devient actif. Réimporter la même session, même sous un autre nom, actualise sa ligne. Les erreurs et le rapport JSON concernent le dernier import. La barre latérale se réduit aux icônes sous 1 050 pixels de largeur.
 
@@ -82,6 +82,12 @@ Dans **Réglages**, consultez les détails de D ou des filtres pour retrouver le
 Dans **Diagnostic**, utilisez **Voir le pic sur les courbes** pour examiner la portion de vol écartée lors du second calcul. Le premier calcul conserve toutes les données Acro de la sélection. Le second permet de vérifier si un bref écart de suivi ou un pic du terme D influence les conseils.
 
 Dans les **Réglages** et le rapport HTML, chaque piste indique si elle reste identique, dépend d’un autre axe, change ou disparaît hors pic. Si elle change ou disparaît, vérifiez un autre vol avant de modifier le drone. Une piste inchangée conserve son niveau de confiance. [Méthode et résultats sur les vols du dépôt](doc/activation-conseils-v1.md#sensibilité-des-conseils-à-un-pic).
+
+### Les suggestions se répètent-elles sur plusieurs vols ? (1.1-AL · 1.1.0.dev39)
+
+Importez plusieurs fichiers et associez-les au même profil dans **Mes drones**. Sélectionnez le vol de référence dans **Mes vols**, puis ouvrez **Réglages → Historique du réglage → Suggestions sur plusieurs vols**. Le calcul porte sur les sessions Acro entières, hors CHIRP. Vous pouvez l’annuler.
+
+Le tableau supérieur regroupe les pistes de faible confiance du vol actif, tous axes confondus. Cliquez sur un paramètre pour retrouver les plages par session et les motifs d’exclusion. **1 / 2** signifie qu’un seul des deux autres fichiers comparables reproduit la piste, y compris hors pic. Un tiret indique qu’aucun autre fichier ne permet la comparaison. Une piste répétée reste à vérifier en vol. [Critères et exemple AOS Mini](doc/activation-conseils-v1.md#répétition-des-pistes-sur-plusieurs-vols).
 
 ### Premier vol
 

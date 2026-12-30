@@ -7,7 +7,10 @@ from .effort import number
 
 
 def trial_note(plan, key):
-    state = plan.get("robustness", {}).get("targets", {}).get(key)
+    return peak_note(plan.get("robustness", {}).get("targets", {}).get(key))
+
+
+def peak_note(state):
     if state == "unchanged":
         return i18n.text(
             "Same suggestion without the peak. Confidence remains unchanged."

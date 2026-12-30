@@ -19,6 +19,7 @@ from ..storage.profiles import setting_history
 from .configuration import ConfigurationDialog
 from .maneuvers import table
 from .navigation import caption
+from .recurrence import TITLE, Recurrence
 from .setting_rows import advanced, filters, gains
 from .stop_response import fill
 from .welcome import paragraph
@@ -111,6 +112,15 @@ class SettingHistory(QDialog):
         self.grid.setVisible(bool(flights))
         self.tip = paragraph("")
         layout.addWidget(self.tip)
+        self.recurrence = QPushButton(TITLE)
+        self.recurrence.setEnabled(
+            bool(self.active) and sum(f.key in self.live for f in flights) >= 2
+        )
+        self.recurrence.setToolTip(
+            i18n.text("Import at least two flights associated with the same profile.")
+        )
+        self.recurrence.clicked.connect(self.show_recurrence)
+        layout.addWidget(self.recurrence)
         buttons = QHBoxLayout()
         layout.addLayout(buttons)
         self.manage = QPushButton(i18n.text("My drones"))
@@ -172,6 +182,15 @@ class SettingHistory(QDialog):
                     "The selected Flight A is more recent than the active Flight B. Check the order of flights before the comparison."
                 )
         self.tip.setText(message)
+
+    def show_recurrence(self):
+        host = self.view.host
+        sessions = [
+            host.before_after.flights[self.live[f.key]]
+            for f in self.flights
+            if f.key in self.live
+        ]
+        Recurrence(self, host.cache, sessions, self.active.key).run_analysis()
 
     def show_trends(self):
         from .trends import Trends
