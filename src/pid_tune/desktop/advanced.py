@@ -13,7 +13,7 @@ from PySide6.QtWidgets import (
 
 from pid_tune import i18n
 
-from ..advisor.advanced import tpa_interval, tpa_model
+from ..advisor.advanced import tpa_interval, tpa_model, tpa_trial
 from ..blackbox.settings import SETTINGS
 from .events import NAMES
 from .maneuvers import table
@@ -80,6 +80,57 @@ NOTES = {
 }
 
 
+def shared_trial(session, plan):
+    data = plan.get("advanced", {})
+    h = data.get("hypothesis")
+    if (
+        h
+        and not data.get("reason")
+        and not plan.get("synthesis", {}).get("conflicts")
+        and session.get("capabilities", {}).get("clock_valid")
+        and session.get("free_flight_ranges")
+        and h == tpa_trial(session, data["rows"])
+    ):
+        return h
+    return None
+
+
+def tpa_note(row, h):
+    if h:
+        e = h["evidence"]
+        mode = i18n.text("P and D") if e["mode"] == 0 else "D"
+        span = (
+            str(h["lower"])
+            if h["lower"] == h["upper"]
+            else f"{h['lower']}–{h['upper']}"
+        )
+        return (
+            i18n.text(
+                "Shared TPA {0} % (+1). Keep the breakpoint at {1}. More attenuation of {2} may weaken tracking."
+            ).format(span, e["breakpoint"], mode)
+            + " "
+            + i18n.text(
+                "{0} · gyro and D peaks near {1} Hz at {2} % throttle. Stronger oscillations in {3}/{4} pairs."
+            ).format(
+                NAMES[e["axis"]],
+                f"{e['frequency_hz']:.0f}",
+                f"{e['gas_percent']:.0f}",
+                e["support"],
+                e["valid"],
+            )
+        )
+    if row["reason"] != "inspect":
+        return ""
+    e = row.get("contrast", {})
+    if not e.get("valid") or e["valid"] != e["pairs"]:
+        return i18n.text(
+            "Need steady throttle, similar stick inputs, motor headroom and complete gyro and D recordings."
+        )
+    return i18n.text(
+        "High throttle · {0}/{1} comparable pairs show stronger oscillations. At least 3 such pairs and 75% agreement are required."
+    ).format(e.get("support", 0), e.get("valid", 0))
+
+
 def setting(row):
     p = row["parameters"]
     if "threshold_percent" in row:
@@ -137,6 +188,7 @@ def parameters(row):
 class AdvancedPanel(QWidget):
     def __init__(self, advisor):
         super().__init__()
+        self.advisor = advisor
         layout = QVBoxLayout(self)
         self.title = label()
         layout.addWidget(self.title)
@@ -206,6 +258,7 @@ class AdvancedPanel(QWidget):
                 "Free Acro measures · Select a line to examine the evidence. No validated setting changes."
             )
         )
+        self.hint = shared_trial(self.advisor.session, report["plan"])
         self.rows = [r for r in data["rows"] if not axis or r["axis"] in (axis, None)]
         lines = []
         for r in self.rows:
@@ -215,7 +268,9 @@ class AdvancedPanel(QWidget):
                     NAMES.get(r["axis"], i18n.text("All")),
                     setting(r),
                     " · ".join(map(measure, r["measures"])) or "—",
-                    STATUS[r["reason"]],
+                    i18n.text("Low confidence") + f" · {self.hint['value']} %"
+                    if r["family"] == "tpa" and self.hint
+                    else STATUS[r["reason"]],
                 ]
             )
         fill(self.grid, lines)
@@ -246,10 +301,28 @@ class AdvancedPanel(QWidget):
             note += i18n.text(" Conversion with {0} ({1}).").format(
                 f"{row['poles']}", f"{source}"
             )
+        if row["family"] == "tpa":
+            note += " " + tpa_note(row, self.hint)
         self.note.setText(note)
         for m in row["measures"]:
             self.proofs.addItem(f"{measure(m)} · n = {m['count']}", m["reference"])
-        self.open.setEnabled(bool(row["measures"]))
+        if row["family"] == "tpa" and (
+            self.hint or row.get("contrast", {}).get("support")
+        ):
+            e = self.hint["evidence"] if self.hint else row["contrast"]
+            axis = e.get("axis", row["axis"])
+            for side, (key, gas) in enumerate(
+                (
+                    ("below", "reference_gas_percent"),
+                    ("above", "gas_percent"),
+                )
+            ):
+                self.proofs.addItem(
+                    f"{NAMES[axis]} · {e[gas]:.1f} % · 80–250 Hz · D RMS {e['d_rms'][side]:.2f} · {e['gyro_rms_dps'][side]:.2f} °/s",
+                    e[key],
+                )
+            self.proofs.setCurrentIndex(self.proofs.count() - 1)
+        self.open.setEnabled(bool(self.proofs.count()))
         if row.get("model"):
             self.low = row["family"] == "low_tpa"
             values = row["parameters"]

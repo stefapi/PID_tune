@@ -410,6 +410,8 @@ class AdvisorDialog(QDialog):
             for row in (*self.plan["gains"]["rows"], *self.plan["filters"]["stages"])
             if "hypothesis" in row
         ]
+        if trial := self.plan.get("advanced", {}).get("hypothesis"):
+            hints.append(trial)
         if hints:
             lines.append(
                 i18n.text(
@@ -417,7 +419,7 @@ class AdvisorDialog(QDialog):
                 )
             )
             lines.extend(
-                f"{h['parameter']} · {h['current']} → {h['value']} {h['unit'] if h['unit'] == 'Hz' else ''} ({h['delta']:+d})"
+                f"{h['parameter']} · {h['current']} → {h['value']} {h['unit'] if h['unit'] in ('Hz', '%') else ''} ({h['delta']:+d})"
                 for h in hints
             )
         if result["conflicts"]:

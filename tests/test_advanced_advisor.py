@@ -136,3 +136,141 @@ def test_dynamic_radio_estimates_are_not_user_changes():
     assert gains.configuration(a.session) != gains.configuration(
         sample(rc_smoothing_setpoint_cutoff="41").session
     )
+
+
+def tpa_report(monkeypatch, fault="", **settings):
+    import json
+
+    from pid_tune.advisor import hypotheses, tpa
+
+    data = sample(**settings)
+    n = 128
+    gas = np.repeat([30.0, 70.0] * 4, n)
+    t = np.arange(len(gas))
+    high = gas > 40
+    amplitude = np.where(high, 8.0, 1.0)
+    if fault == "mixed":
+        amplitude[4 * n :] = 1.0
+    if fault == "steady":
+        amplitude[:] = 8.0
+    data.time = t * 1000
+    data.session.update(measured_hz=1000, free_flight_ranges=[[0, len(t)]])
+    data.session["capabilities"]["clock_valid"] = True
+    data.values = {
+        "setpoint[3]": gas,
+        "motorMargin": np.full(len(t), 25.0),
+        "axisD[0]": amplitude * np.sin(2 * np.pi * 125 * t / 1000),
+        "gyroADC[0]": amplitude
+        * np.sin(2 * np.pi * (195 if fault == "different" else 125) * t / 1000),
+    }
+    for k in (*tpa.COMMANDS, "gyroADC[0]"):
+        data.session["fields"][k] = {"unit": "deg/s"}
+        data.values.setdefault(k, np.zeros(len(t)))
+    if fault == "saturation":
+        data.values["motorMargin"][high] = 0
+    if fault == "turn":
+        data.values["setpoint[1]"][high] = 35
+    if fault == "gap":
+        data.time[n + 32 :] += 10000
+        data.time[3 * n + 32 :] += 10000
+    if fault == "nan":
+        data.values["gyroADC[0]"][n + 1] = np.nan
+    if fault == "low_rate":
+        data.session["measured_hz"] = 500
+    if fault == "single":
+        data.values["setpoint[3]"][n:] = 70.0
+    monkeypatch.setattr(tpa, "link", lambda d, axis, a, b, *rest: [int(a), int(b)])
+    report = list(rows(monkeypatch, data).values())
+    plan = {
+        "gains": {"rows": []},
+        "filters": {"stages": []},
+        "advanced": {"rows": report, "reason": None},
+        "checks": {},
+        "synthesis": {"conflicts": [], "proposals": []},
+    }
+    hypotheses.suggest(data.session, {}, plan)
+    return data.session, json.loads(json.dumps(plan, allow_nan=False))
+
+
+@pytest.mark.parametrize("rate,mode,upper", [(50, 0, 52), (65, 1, 66), (80, 1, 81)])
+def test_shared_tpa_trial(monkeypatch, rate, mode, upper):
+    from pid_tune.advisor import hypotheses
+
+    s, plan = tpa_report(monkeypatch, tpa_rate=str(rate), tpa_mode=str(mode))
+    trial = plan["advanced"]["hypothesis"]
+    assert (
+        trial["axes"] == ["roll", "pitch", "yaw"] and trial["parameter"] == "tpa_rate"
+    )
+    assert (trial["lower"], trial["upper"], trial["value"]) == (
+        rate + 1,
+        upper,
+        rate + 1,
+    )
+    e = trial["evidence"]
+    assert e["support"] == e["valid"] == 4 and e["frequency_hz"] == 125
+    assert e["below"] == [0, 128] and e["above"] == [128, 256]
+    assert e["trial_factor"] == pytest.approx(1 - (rate + 1) / 200)
+    assert e["d_rms"] == pytest.approx([1 / np.sqrt(2), 8 / np.sqrt(2)], rel=0.001)
+    assert not plan["synthesis"]["proposals"]
+    plan["synthesis"]["conflicts"] = ["tpa_rate"]
+    hypotheses.suggest(s, {}, plan)
+    assert "hypothesis" not in plan["advanced"]
+
+
+@pytest.mark.parametrize(
+    "fault",
+    [
+        "steady",
+        "different",
+        "turn",
+        "mixed",
+        "saturation",
+        "gap",
+        "nan",
+        "low_rate",
+        "single",
+    ],
+)
+def test_tpa_no_trial_on_ambiguous_evidence(monkeypatch, fault):
+    _, plan = tpa_report(monkeypatch, fault)
+    assert "hypothesis" not in plan["advanced"]
+
+
+def test_tpa_guided_shared_and_stale(monkeypatch):
+    pytest.importorskip("PySide6.QtWidgets")
+    from pid_tune.desktop.setting_rows import advanced as display
+
+    s, plan = tpa_report(monkeypatch)
+    for axis in ("roll", "pitch", "yaw"):
+        row, low, *_ = display(s, plan, axis)
+        assert row.target == "51 %" and row.exploratory and "51–52" in row.why
+        assert "4/4" in row.why and "1400" in row.why
+        assert low.target == "—"
+    s["parameters"] = sample(tpa_breakpoint="1450").session["parameters"]
+    assert next(display(s, plan, "roll")).target == "—"
+
+
+def test_tpa_panel_proofs_and_reset(monkeypatch):
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    widgets = pytest.importorskip("PySide6.QtWidgets")
+    from pid_tune.desktop.advanced import AdvancedPanel
+
+    app = widgets.QApplication.instance() or widgets.QApplication([])
+    s, plan = tpa_report(monkeypatch)
+    opened = []
+    panel = AdvancedPanel(SimpleNamespace(session=s, jump=opened.append))
+    panel.present({"plan": plan}, "roll")
+    assert "51 %" in panel.grid.item(0, 4).text()
+    assert "4/4" in panel.note.text()
+    assert panel.proofs.count() == 4
+    panel.open.click()
+    assert opened == [[128, 256]]
+    panel.proofs.setCurrentIndex(2)
+    panel.open.click()
+    assert opened[-1] == [0, 128]
+    _, alternate = tpa_report(monkeypatch, "mixed")
+    panel.present({"plan": alternate}, "roll")
+    assert "2/4" in panel.note.text() and "51 %" not in panel.grid.item(0, 4).text()
+    assert panel.proofs.count() == 4
+    panel.close()
+    app.processEvents()

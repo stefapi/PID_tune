@@ -2233,6 +2233,7 @@ def test_dashboard_proofs_and_return(tmp_path, app, monkeypatch):
     tuning = dialog.advanced
     dialog.pages.setCurrentWidget(tuning)
     assert len(tuning.rows) == 15 and tuning.proofs.count() == 2
+    assert "0/14" in tuning.note.text() and tuning.hint is None
     assert tuning.gas.value() == 70
     tuning.target.setValue(30)
     tuning.tolerance.setValue(1)

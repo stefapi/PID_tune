@@ -7,6 +7,7 @@ import numpy as np
 
 from ..analysis.chain import chain
 from ..blackbox.settings import AXES
+from .advanced import tpa_trial
 from .filters import trial_domain
 from .rules import FIRMWARE, parameter
 
@@ -89,6 +90,8 @@ def feedforward(row, facts, checks, step):
 
 
 def suggest(session, context, plan):
+    advanced = plan.get("advanced", {})
+    advanced.pop("hypothesis", None)
     for row in (*plan["gains"]["rows"], *plan["filters"]["stages"]):
         row.pop("hypothesis", None)
     if (
@@ -98,6 +101,12 @@ def suggest(session, context, plan):
         or plan["synthesis"]["conflicts"]
     ):
         return
+    if (
+        advanced.get("rows")
+        and not advanced.get("reason")
+        and (trial := tpa_trial(session, advanced["rows"]))
+    ):
+        advanced["hypothesis"] = trial
     checks = plan["checks"]
     peaks = [
         (axis, p)

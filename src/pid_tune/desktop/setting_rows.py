@@ -10,7 +10,7 @@ from ..advisor.gains import KEYS
 from ..advisor.rules import parameter
 from ..analysis.chain import chain
 from ..blackbox.settings import AXES
-from .advanced import FAMILY, NOTES, STATUS
+from .advanced import FAMILY, NOTES, STATUS, shared_trial, tpa_note
 from .filter_advisor import LABELS, TEXT, dynamic_note, filter_range
 from .gains import GUIDE, REASONS, extension_note
 from .guided_advisor import name
@@ -474,4 +474,13 @@ def advanced(session, plan, axis):
                 "Compare the set to the measured motion and the desired feel."
             ),
         )
-        yield Row(key, label, current, ROLES[key], why, tip, decision)
+        target = "—"
+        if key == "tpa" and r and p.state == "present":
+            hint = shared_trial(session, plan)
+            if hint:
+                decision = i18n.text("Low confidence")
+                target = f"{hint['value']} %"
+                why = tpa_note(r, hint)
+            else:
+                why += " " + tpa_note(r, None)
+        yield Row(key, label, current, ROLES[key], why, tip, decision, target)

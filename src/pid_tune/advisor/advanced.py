@@ -11,6 +11,7 @@ from ..analysis.chain import MODERN, chain
 from ..analysis.configuration import read
 from ..analysis.timeline import intervals
 from ..blackbox.settings import AXES, SETTINGS
+from . import tpa
 from .observations import link, tracking_input
 
 PROFILE = "acro-advanced-v1"
@@ -56,6 +57,9 @@ KEYS = {
 def fields(s):
     return [
         GAS,
+        tpa.MARGIN,
+        *tpa.COMMANDS,
+        *(f"gyroADC[{i}]" for i in range(3)),
         *(f"axisD[{i}]" for i in range(3)),
         *(k for k in s["capabilities"]["conversions"] if k.startswith("motorHz[")),
     ]
@@ -363,4 +367,67 @@ def analyze(data, analysis, events, cancelled):
                 row["measures"] = changes(data, result, events, key == "relax")
                 if not row["measures"]:
                     row["reason"] = "missing_gesture"
+    tpa.measure(data, gas, rows, values, cancelled)
     return rows
+
+
+def tpa_trial(session, rows):
+    """One shared trial. Do not extrapolate a yaw-only observation to roll/pitch."""
+    if chain(session).layout is not MODERN:
+        return None
+    values = settings(session)
+    current = values["tpa_rate"]
+    bp = values["tpa_breakpoint"]
+    if (
+        not current
+        or not 1 <= current <= 80
+        or values["tpa_mode"] not in (0, 1)
+        or not bp
+        or not 1000 <= bp <= 1850
+    ):
+        return None
+    candidates = []
+    for row in rows:
+        if row["family"] != "tpa":
+            continue
+        if row.get("proposal") or any(
+            row["parameters"].get(k) != values[k] for k in KEYS["tpa"]
+        ):
+            return None
+        e = row.get("contrast")
+        if (
+            row["axis"] in ("roll", "pitch")
+            and row["reason"] == "inspect"
+            and e
+            and e["pairs"] == e["valid"]
+            and 3 <= e["support"] <= e["valid"]
+            and e["support"] * 4 >= 3 * e["valid"]
+        ):
+            candidates.append(row)
+    if not candidates:
+        return None
+    best = max(candidates, key=lambda r: r["contrast"]["support"])
+    e = best["contrast"]
+    gas = e["gas_percent"]
+    # Bound the relative change of the remaining gain even at full throttle.
+    step = min(2, (100 - current) // 20)
+    return {
+        "confidence": "low",
+        "parameter": "tpa_rate",
+        "axes": list(AXES),
+        "unit": "%",
+        "current": current,
+        "lower": current + 1,
+        "upper": current + step,
+        "value": current + 1,
+        "delta": 1,
+        "reason": "high_throttle_oscillation",
+        "evidence": {
+            **e,
+            "axis": best["axis"],
+            "mode": values["tpa_mode"],
+            "breakpoint": bp,
+            "original_factor": tpa_model(current, bp, gas),
+            "trial_factor": tpa_model(current + 1, bp, gas),
+        },
+    }
