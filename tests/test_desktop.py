@@ -3790,11 +3790,16 @@ def test_recurrence_real_aosmini(app, tmp_path, monkeypatch):
         assert "Common stops on this axis · 4" in view.message.text()
         assert view.summary.item(2, 1).text() == "21.37"
         assert view.summary.item(2, 2).text() == "17.42"
+        assert "3.9477" in view.benchmark.result.text()
+        assert "8 other files" in view.benchmark.result.text()
+        assert not view.benchmark.minimum.isVisible()
         assert view.summary.item(2, 3).text() == view.summary.item(2, 4).text() == "—"
         view.mode.setCurrentIndex(1)
         assert view.summary.item(2, 2).text() == "15.06"
+        assert "3.88" in view.benchmark.result.text()
         view.mode.setCurrentIndex(2)
         assert "No common stops" in view.message.text()
+        assert view.benchmark.result.text() == "Insufficient data"
         assert view.summary.item(2, 2).text() == "—"
         view.close_button.click()
         dialog.summary.setCurrentCell(dialog.keys.index("rollPID.P"), 0)
@@ -3804,3 +3809,32 @@ def test_recurrence_real_aosmini(app, tmp_path, monkeypatch):
         assert opened[0].worker.args[2] == ("roll",)
         dialog.close_button.click()
         assert not dialog.isVisible()
+
+
+def test_benchmark_keeps_transient_minima_separate(app):
+    from pid_tune.advisor.variation import AxisReview, summarize_files
+    from pid_tune.analysis.trends import Summary
+    from pid_tune.desktop.benchmark import Benchmark
+
+    active = ("a", 0)
+    paired = {active: Summary(4, (20, 20))}
+    for i in range(8):
+        paired[str(i), 0] = Summary(4, (20 - i, 20 - i))
+    files, spreads = summarize_files(active, paired)
+    roll = AxisReview("roll", files, paired, paired, spreads)
+    pitch = AxisReview("pitch", files, paired, paired, spreads)
+    widget = Benchmark(None)
+    widget.select(roll, active, 0)
+    assert widget.minimum.isVisible() and "percentage points" in widget.label.text()
+    assert "Decrease to exceed · 6" in widget.result.text()
+    widget.minimum.setValue(8)
+    assert "Decrease to exceed · 8" in widget.result.text()
+    widget.select(roll, active, 1)
+    assert widget.minimum.value() == 0
+    widget.minimum.setValue(20)
+    assert "cannot be exceeded" in widget.result.text()
+    widget.select(pitch, active, 0)
+    assert widget.minimum.value() == 0
+    widget.select(roll, active, 0)
+    assert widget.minimum.value() == 8
+    widget.close()

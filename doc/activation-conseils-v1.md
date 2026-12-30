@@ -599,3 +599,27 @@ Sur les deux fichiers AOS Mini admissibles du lot AL, le vol actif du 7 septembr
 Les tests synthétiques vérifient le poids des fichiers à plusieurs sessions, les données manquantes, l’ordre des entrées, les bornes confondues et le seuil de huit fichiers. Le corpus réel ne permet pas de vérifier la couverture statistique de l’intervalle.
 
 Reproduction avec `QT_QPA_PLATFORM=offscreen PIDCORE_CORPUS=1 .venv/bin/pytest -q tests/test_variation.py tests/test_before_after.py tests/test_desktop.py::test_recurrence_real_aosmini`.
+
+## Préparer un seuil de baisse utile
+
+Le lot 1.1-AO (1.1.0.dev42) ajoute un repère de préparation dans **Variabilité entre fichiers**. Le pilote sélectionne un axe et une mesure. Les quatre mesures visées sont le rebond en points de pourcentage, la stabilisation en ms, l’erreur RMS en °/s et le bruit D en unités brutes RMS. Une baisse sur une seule mesure ne suffit pas pour conclure à une amélioration globale.
+
+### Calcul conditionnel au vol actif
+
+1. Reprendre les arrêts communs du lot AN. Pour chaque autre fichier admissible, calculer la médiane des médianes de ses sessions, puis l’écart absolu entre cette valeur et celle du vol actif. Un fichier conserve le même poids quel que soit son nombre de sessions.
+2. Afficher la médiane de ces écarts. Calculer les écarts avant leur médiane évite que des écarts de sens opposés se compensent. Avec une référence de 10 et des mesures de 8 et 12, la médiane des mesures vaut 10 et l’écart absolu médian vaut 2.
+3. Rééchantillonner ensemble mesures et écarts par fichier sur les mêmes 10 000 tirages du lot AN. L’intervalle affiché dans le panneau inférieur concerne la médiane des écarts absolus. Celui du tableau supérieur concerne la médiane des mesures. Les deux intervalles peuvent avoir des bornes différentes, voire un seul être disponible.
+4. Si la mesure est incomplète ou sans geste commun, ne fournir aucun seuil. En dessous de huit autres fichiers ou si les deux quantiles de l’écart coïncident, conserver uniquement la médiane descriptive quand elle existe.
+5. Avec un intervalle exploitable, retenir le maximum entre son quantile supérieur à 97,5 % et le minimum souhaité. Un champ vide laisse la borne statistique seule. La baisse recherchée doit dépasser strictement le seuil. Si celui-ci atteint ou dépasse la valeur active, la fenêtre signale que cet objectif est impossible à dépasser pour une mesure non négative.
+
+Les minimums sont temporaires et distincts par axe et mesure. Ils n’écrivent rien dans le carnet de calibration, y compris si un protocole y est verrouillé. Le repère ne modifie ni les réglages, ni le classement, ni la confiance de l’Advisor.
+
+L’intervalle est conditionnel au vol actif et aux gestes retenus. Sa borne supérieure estime l’incertitude sur une médiane. Elle ne prédit pas la dispersion d’un prochain vol et ne constitue pas un test de l’effet d’un réglage. Le protocole de calibration personnelle reste distinct, avec des paires disjointes et une validation séparée.
+
+### Vérification
+
+Sur les vols AOS Mini du lot AN, les écarts absolus d’erreur RMS atteignent 3,95 °/s en roulis et 3,88 °/s en tangage. Avec un seul autre fichier, aucun seuil ne s’affiche. Aucun arrêt commun n’est disponible en lacet.
+
+Les tests synthétiques couvrent les écarts de signes opposés, les fichiers à plusieurs sessions, les intervalles dégénérés, les données manquantes, les minimums par axe et les seuils inatteignables. Le corpus réel ne permet pas de vérifier la couverture de l’intervalle à huit fichiers.
+
+Reproduction avec `QT_QPA_PLATFORM=offscreen PIDCORE_CORPUS=1 .venv/bin/pytest -q tests/test_variation.py tests/test_desktop.py::test_recurrence_real_aosmini tests/test_desktop.py::test_benchmark_keeps_transient_minima_separate`.

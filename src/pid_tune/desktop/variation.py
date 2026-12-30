@@ -9,6 +9,7 @@ from ..advisor.variation import variation
 from ..analysis.witnesses import source
 from .analysis_dialog import AnalysisDialog, Worker
 from .before_after import HELP, METRICS, number
+from .benchmark import Benchmark
 from .maneuvers import table
 from .stop_response import fill
 from .welcome import paragraph
@@ -32,7 +33,7 @@ class Variation(AnalysisDialog):
     def __init__(self, parent, cache, sessions, active, axes, parameter):
         super().__init__(parent)
         self.setWindowTitle(f"{TITLE} · {parameter}")
-        self.resize(990, 680)
+        self.resize(990, 760)
         self.active = active
         self.labels = {source(s): f"{s['file']} · {s['index']}" for s in sessions}
         self.worker = Worker(self, variation, cache, sessions, active, axes)
@@ -56,6 +57,9 @@ class Variation(AnalysisDialog):
         )
         self.summary.setAccessibleName(TITLE)
         layout.addWidget(self.summary, 1)
+        self.benchmark = Benchmark(self)
+        layout.addWidget(self.benchmark)
+        self.summary.currentCellChanged.connect(self.select_metric)
         layout.addWidget(
             paragraph(
                 i18n.text(
@@ -129,8 +133,18 @@ class Variation(AnalysisDialog):
                 for key, label in self.labels.items()
             ],
         )
+        if self.summary.currentRow() < 0:
+            self.summary.setCurrentCell(2, 0)
+        self.select_metric()
         self.sessions.setCurrentCell(0, 0)
         self.explain()
+
+    def select_metric(self, *_):
+        index = self.summary.currentRow()
+        if index >= 0 and self.worker.result:
+            self.benchmark.select(
+                self.worker.result[self.mode.currentIndex()], self.active, index
+            )
 
     def explain(self, *_):
         index = self.sessions.currentRow()

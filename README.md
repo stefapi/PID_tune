@@ -4,7 +4,7 @@ PID Tune importe des journaux Blackbox Betaflight dans une application de bureau
 
 **1.0.0rc2 · Synthèse et validation (1.0-D)** — [Notes de version](HISTORY.md) · [Recette Linux hors ligne](doc/qualification.md#recette-linux-de-la-100rc2)
 
-## 1.1 en développement · Parcours guidé (1.1-A à 1.1-AN)
+## 1.1 en développement · Parcours guidé (1.1-A à 1.1-AO)
 
 Lancez `./run.sh` ou `./run.sh --gui data/blackbox/chirp/8.bbl`. Le **mode guidé** démarre par défaut. Importez un fichier avec **Ctrl+O** ou par glisser-déposer. Chaque import ajoute les vols à **Mes vols** tant que la fenêtre reste ouverte. Le nouveau vol devient actif. Réimporter la même session, même sous un autre nom, actualise sa ligne. Les erreurs et le rapport JSON concernent le dernier import. La barre latérale se réduit aux icônes sous 1 050 pixels de largeur.
 
@@ -102,6 +102,14 @@ Deux vols peuvent produire la même suggestion avec peu de gestes comparables. A
 Dans **Réglages → Historique du réglage → Suggestions sur plusieurs vols**, sélectionnez une piste puis **Variabilité entre fichiers**. Choisissez un axe. Le tableau du haut compare le vol actif aux autres fichiers sur les seuls arrêts retrouvés dans toutes les sessions admissibles. Celui du bas détaille les mesures par session.
 
 Avec un seul autre fichier, vous pouvez comparer les médianes. La plage observée apparaît à partir de deux autres fichiers et l’intervalle estimé à partir de huit si ses bornes diffèrent. Si aucun arrêt n’est commun, utilisez **Vérifier les gestes** pour examiner les vols deux par deux. [Méthode et limites](doc/activation-conseils-v1.md#variabilité-entre-fichiers-sur-les-arrêts-communs).
+
+### Quelle baisse rechercher au prochain essai ? (1.1-AO · 1.1.0.dev42)
+
+Dans **Suggestions sur plusieurs vols → Variabilité entre fichiers**, choisissez un axe puis cliquez sur une mesure du tableau supérieur. L’**écart absolu médian** indique de combien cette mesure s’écarte habituellement du vol actif, à réglages identiques et sur les mêmes gestes.
+
+Avec au moins huit autres fichiers et un intervalle dont les bornes diffèrent, saisissez la **baisse minimale souhaitée**. Le logiciel retient le plus élevé de votre minimum et de la borne supérieure estimée pour l’écart médian. Par exemple, pour une borne de 1,2 °/s et un minimum de 2 °/s, recherchez une baisse supérieure à 2 °/s. Pour le rebond, passer de 5 % à 3 % représente une baisse de 2 points.
+
+Ce repère aide à préparer la comparaison. Il ne valide aucun réglage. Les minimums restent disponibles par axe et par mesure jusqu’à la fermeture de la fenêtre. [Calcul et limites](doc/activation-conseils-v1.md#préparer-un-seuil-de-baisse-utile).
 
 ### Premier vol
 

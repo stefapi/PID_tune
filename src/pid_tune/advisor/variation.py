@@ -17,6 +17,15 @@ from .uncertainty import Estimate, medians
 class Spread:
     estimate: Estimate
     extent: tuple[float, float] | None
+    deviation: Estimate
+
+    def threshold(self, minimum: float) -> float | None:
+        """Planning benchmark only, conditional on the fixed active session."""
+        if not isfinite(minimum) or minimum < 0:
+            raise ValueError(i18n.text("Incompatible measures."))
+        if self.deviation.bounds is None:
+            return None
+        return max(minimum, self.deviation.bounds[1])
 
 
 @dataclass(frozen=True)
@@ -36,7 +45,7 @@ def summarize_files(active, paired):
             groups[sha].append(summary.metrics)
     count = paired[active].count
     width = len(paired[active].metrics)
-    empty = Spread(Estimate(0), None)
+    empty = Spread(Estimate(0), None, Estimate(0))
     if not groups or not count or any(s.count != count for s in paired.values()):
         return len(groups), (empty,) * width
     complete = [
@@ -52,12 +61,22 @@ def summarize_files(active, paired):
             tuple(median(s[i] for s in sessions) for i in complete)
             for sessions in groups.values()
         ]
-        estimates = medians(rows, len(complete))
-        for i, estimate, values in zip(
-            complete, estimates, zip(*rows, strict=True), strict=True
+        # Resample each file's measurements and absolute gaps together.
+        anchor = paired[active].metrics
+        combined = [
+            row + tuple(abs(x - anchor[i]) for i, x in zip(complete, row, strict=True))
+            for row in rows
+        ]
+        estimates = medians(combined, 2 * len(complete))
+        for i, estimate, gap, values in zip(
+            complete,
+            estimates[: len(complete)],
+            estimates[len(complete) :],
+            zip(*rows, strict=True),
+            strict=True,
         ):
             extent = (min(values), max(values)) if len(rows) > 1 else None
-            spreads[i] = Spread(estimate, extent)
+            spreads[i] = Spread(estimate, extent, gap)
     return len(groups), tuple(spreads)
 
 
