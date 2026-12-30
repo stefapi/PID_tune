@@ -1,5 +1,10 @@
 # PID Tune
 
+[![Latest release](https://img.shields.io/github/v/release/stefapi/PID_tune?label=latest%20release&color=2563eb)](https://github.com/stefapi/PID_tune/releases/latest)
+[![Total downloads](https://img.shields.io/github/downloads/stefapi/PID_tune/total?color=15803d)](https://github.com/stefapi/PID_tune/releases)
+[![Platforms: Linux and Windows x64](https://img.shields.io/badge/platforms-Linux%20%7C%20Windows%20x64-475569)](#quick-start)
+[![License: BSD 2-Clause](https://img.shields.io/badge/license-BSD%202--Clause-7c3aed)](LICENSE)
+
 **Analyze Betaflight Blackbox logs, decide what to tune, and check whether your next flight shows an improvement.**
 
 PID Tune is an offline desktop app for Linux and Windows. It compares the rotation rates you command with the rates your gyro records. The **Tuning Advisor** uses tracking errors, vibration levels, and motor output to flag potential problems and explain which settings to check first.
