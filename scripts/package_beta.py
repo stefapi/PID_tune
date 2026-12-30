@@ -7,20 +7,10 @@ import tempfile
 import zipfile
 from pathlib import Path
 
-from qualify_beta import ROOT, digest, lock_path, verify
+from qualify_beta import ROOT, digest, verify
 
 
 def package(dist: Path, platform: str, locked: dict):
-    version = locked["version"]
-    guide = (
-        "BETA.md"
-        if "rc" not in version
-        else "DEV.md"
-        if ".dev" in version
-        else "RC.md"
-        if version == "1.0.0rc1"
-        else "RC2.md"
-    )
     windows = platform == "win32"
     binary = dist / ("PIDTune.exe" if windows else "PIDTune")
     receipt = json.loads(
@@ -37,28 +27,9 @@ def package(dist: Path, platform: str, locked: dict):
     output = dist / (name + (".zip" if windows else ".tar.gz"))
     with tempfile.TemporaryDirectory(dir=dist) as directory:
         work = Path(directory)
-        files = [
-            binary,
-            ROOT / "LICENSE",
-            ROOT / "scripts/release" / guide,
-            lock_path(version),
-            ROOT / "scripts/release/beta-coverage.csv",
-            *(
-                [ROOT / "scripts/release/gains-10a.csv"]
-                if guide in ("DEV.md", "RC2.md")
-                else []
-            ),
-            *(
-                [ROOT / "scripts/release/filters-10b.csv"]
-                if "filter_audit" in locked
-                else []
-            ),
-            *(
-                [ROOT / "scripts/release/advanced-10c.csv"]
-                if "advanced_audit" in locked
-                else []
-            ),
-        ]
+        snapshot = work / "candidates.json"
+        snapshot.write_text(json.dumps(locked, indent=2), encoding="utf-8")
+        files = [binary, ROOT / "LICENSE", ROOT / "GUIDE.md", snapshot]
         manifest = work / "manifest.json"
         manifest.write_text(
             json.dumps(

@@ -1,5 +1,6 @@
 """Beta protocol and package checks. No simulated review counts as field evidence."""
 
+import hashlib
 import json
 import tarfile
 import zipfile
@@ -132,17 +133,25 @@ def test_prespecified_scoring(beta, tmp_path, monkeypatch, capsys):
         beta.evaluate(args, lock)
 
 
+def test_candidate_snapshot(beta, tmp_path, monkeypatch):
+    path = tmp_path / "candidates.json"
+    monkeypatch.setattr(beta, "LOCK", path)
+    monkeypatch.setattr(beta, "corpus", list)
+    snapshot = beta.manifest()
+    beta.write_once(path, snapshot)
+    assert beta.verify() == snapshot
+    with pytest.raises(FileExistsError):
+        beta.write_once(path, snapshot)
+    monkeypatch.setattr(beta, "fingerprint", lambda _: "changed")
+    with pytest.raises(ValueError, match="frozen"):
+        beta.verify()
+
+
 @pytest.mark.parametrize("platform", ["linux", "win32"])
-@pytest.mark.parametrize(
-    "kind",
-    ["beta", "rc", "1.0.0rc2.dev1", "1.0.0rc2.dev2", "1.0.0rc2.dev3", "1.0.0rc2"],
-)
-def test_checked_package_only(beta, platform, kind, tmp_path):
+def test_checked_package_only(beta, platform, tmp_path):
     import package_beta
 
-    lock = json.loads(
-        (ROOT / "scripts/release" / f"{kind}-candidates.json").read_text()
-    )
+    lock = {"version": beta.__version__, "source": "tested"}
     binary = tmp_path / ("PIDTune" if platform == "linux" else "PIDTune.exe")
     binary.write_bytes(b"test")
     receipt = {
@@ -159,26 +168,20 @@ def test_checked_package_only(beta, platform, kind, tmp_path):
     assert Path(str(package) + ".sha256").read_text().split()[0] == beta.digest(package)
     if platform == "linux":
         with tarfile.open(package) as archive:
-            names = archive.getnames()
+            files = {
+                Path(p).name: archive.extractfile(p).read() for p in archive.getnames()
+            }
     else:
-        with zipfile.ZipFile(package) as z:
-            names = z.namelist()
-    assert {Path(p).name for p in names} == {
-        binary.name,
-        "manifest.json",
-        f"{kind}-candidates.json",
-        "beta-coverage.csv",
-        *({"filters-10b.csv"} if kind.endswith(("dev2", "dev3", "rc2")) else set()),
-        *({"advanced-10c.csv"} if kind.endswith(("dev3", "rc2")) else set()),
-        "LICENSE",
-        *(
-            {"RC2.md", "gains-10a.csv"}
-            if kind.endswith("rc2")
-            else {"DEV.md", "gains-10a.csv"}
-            if ".dev" in kind
-            else {f"{kind.upper()}.md"}
-        ),
+        with zipfile.ZipFile(package) as archive:
+            files = {Path(p).name: archive.read(p) for p in archive.namelist()}
+    manifest = json.loads(files.pop("manifest.json"))
+    assert set(files) == {binary.name, "LICENSE", "GUIDE.md", "candidates.json"}
+    assert json.loads(files["candidates.json"]) == lock
+    assert manifest["sha256"] == {
+        name: hashlib.sha256(data).hexdigest() for name, data in files.items()
     }
+    with pytest.raises(ValueError):
+        package_beta.package(tmp_path, platform, lock | {"source": "changed"})
     binary.write_bytes(b"unexpected")
     with pytest.raises(ValueError):
         package_beta.package(tmp_path, platform, lock)

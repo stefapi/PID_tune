@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       beta:
-        description: Produire les archives du gel courant (bêta ou RC)
+        description: Package the tested desktop build
         type: boolean
         default: false
   push:
@@ -25,6 +25,9 @@ jobs:
       - uses: astral-sh/setup-uv@v7
         with:
           version: "0.12.22"
+      - name: Record the source and corpus before testing
+        if: inputs.beta
+        run: uv run --locked --extra desktop --group bundle python scripts/qualify_beta.py freeze
       - name: Tests du noyau et de Qt
         run: uv run --locked --extra desktop --group bundle pytest -q
         env:

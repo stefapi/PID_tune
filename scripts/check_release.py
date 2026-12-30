@@ -1,5 +1,6 @@
 """Exercise installed Linux archives offline in fresh Bubblewrap roots, including beta migration."""
 
+import argparse
 import csv
 import hashlib
 import json
@@ -258,8 +259,16 @@ def snapshot(path):
 
 
 def main():
-    beta = read(ROOT / "scripts/release/beta-candidates.json")
-    rc = read(ROOT / "scripts/release/1.0.0rc2-candidates.json")
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("beta_snapshot", type=Path, help="Archived beta candidate JSON")
+    parser.add_argument("rc_snapshot", type=Path, help="Archived RC2 candidate JSON")
+    args = parser.parse_args()
+    beta = read(args.beta_snapshot)
+    rc = read(args.rc_snapshot)
+    require(
+        beta["version"] == BETA and rc["version"] == "1.0.0rc2",
+        "Expected beta and RC2 snapshots",
+    )
     version = rc["version"]
     sha = beta["development"][FLIGHT.name]
     require(digest(FLIGHT) == sha, "Source mismatch")

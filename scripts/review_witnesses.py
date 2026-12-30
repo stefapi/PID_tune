@@ -5,15 +5,29 @@ import hashlib
 import json
 import os
 import random
+from contextlib import closing
 from pathlib import Path
 
-from diagnose_witnesses import REFERENCE, ROOT, pools
-
 from pid_tune.analysis.witness_ranking import rank
-from pid_tune.analysis.witnesses import source
+from pid_tune.analysis.witnesses import load, source
+from pid_tune.importer import Library
 from pid_tune.storage.annotations import pair_exclusions
 
 CHOICES = ("comparable", "different", "uncertain")
+ROOT = Path(__file__).resolve().parents[1]
+# Only compare logs recorded on the same airframe.
+FLIGHT_GROUPS = (
+    {"20250907_aosmini_00.bbl", "20250918_aosmini_00.bbl", "20250918_aosmini_01.bbl"},
+    {"20250907_flipmini_00.bbl", "20250908_flipmini_00.bbl"},
+)
+
+
+def pools(cache):
+    with closing(Library(cache)) as library:
+        for path in sorted((ROOT / "data/blackbox/chirp").glob("*.bbl")):
+            record = library.import_file(path)
+            s = dict(record["sessions"][0], file=path.name, sha256=record["sha256"])
+            yield load(cache, s)
 
 
 def sample(cache, count=10):
@@ -26,8 +40,8 @@ def sample(cache, count=10):
             for f in flights
             if f is flight
             or any(
-                {f.session["file"], flight.session["file"]} == set(pair)
-                for pair in REFERENCE
+                {f.session["file"], flight.session["file"]} <= names
+                for names in FLIGHT_GROUPS
             )
         ]
         for a in flight.stops:

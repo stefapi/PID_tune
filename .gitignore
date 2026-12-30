@@ -47,4 +47,5 @@ pilot-tests/
 
 # Rapports produits par les exemples du README
 /rapport.json
+/report.json
 /corpus.json

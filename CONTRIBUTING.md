@@ -32,7 +32,7 @@ catalogs. Review the meaning of tuning advice and warnings in context as well.
 
 #### Report Bugs
 
-Report bugs at https://github.com/apiou/pid_tune/issues.
+Report bugs at https://github.com/stefapi/PID_tune/issues.
 
 If you are reporting a bug, please include:
 
@@ -58,7 +58,7 @@ articles, and such.
 
 #### Submit Feedback
 
-The best way to send feedback is to file an issue at  https://github.com/apiou/pid_tune/issues.
+The best way to send feedback is to file an issue at  https://github.com/stefapi/PID_tune/issues.
 
 If you are proposing a feature:
 

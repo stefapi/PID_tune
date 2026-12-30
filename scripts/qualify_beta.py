@@ -20,18 +20,8 @@ from pid_tune.importer import Library
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def lock_path(version):
-    if "rc" in version and version != "1.0.0rc1":
-        return ROOT / "scripts/release" / f"{version}-candidates.json"
-    return (
-        ROOT
-        / "scripts/release"
-        / ("rc-candidates.json" if "rc" in version else "beta-candidates.json")
-    )
-
-
-LOCK = lock_path(__version__)
-CACHE = ROOT / "build/beta09d"
+LOCK = ROOT / "build" / f"{__version__}-candidates.json"
+CACHE = ROOT / "build/qualification/events"
 
 
 def digest(path):
@@ -49,14 +39,9 @@ def corpus():
 
 def manifest():
     return {
-        "schema": 1,
+        "schema": 2,
         "version": __version__,
         "source": fingerprint(ROOT),
-        "coverage": hashlib.sha256(
-            (ROOT / "scripts/release/beta-coverage.csv")
-            .read_bytes()
-            .replace(b"\r\n", b"\n")
-        ).hexdigest(),
         "protocol": hashlib.sha256(
             Path(__file__).read_bytes().replace(b"\r\n", b"\n")
         ).hexdigest(),
@@ -75,21 +60,6 @@ def manifest():
             for r in RULES
         ],
         "qualified_directions": [],
-        "gain_audit": hashlib.sha256(
-            (ROOT / "scripts/release/gains-10a.csv")
-            .read_bytes()
-            .replace(b"\r\n", b"\n")
-        ).hexdigest(),
-        "filter_audit": hashlib.sha256(
-            (ROOT / "scripts/release/filters-10b.csv")
-            .read_bytes()
-            .replace(b"\r\n", b"\n")
-        ).hexdigest(),
-        "advanced_audit": hashlib.sha256(
-            (ROOT / "scripts/release/advanced-10c.csv")
-            .read_bytes()
-            .replace(b"\r\n", b"\n")
-        ).hexdigest(),
         "advanced_profile": advisor.advanced.PROFILE,
         "filter_profile": advisor.filters.PROFILE,
         "synthesis_profile": advisor.synthesis.PROFILE,
@@ -321,6 +291,7 @@ def main():
             sub.add_argument("--plan-sha256", required=True)
     args = parser.parse_args()
     if args.command == "freeze":
+        LOCK.parent.mkdir(parents=True, exist_ok=True)
         write_once(LOCK, manifest())
         return
     locked = verify()
