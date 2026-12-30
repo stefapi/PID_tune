@@ -4,6 +4,7 @@ import json
 from dataclasses import dataclass
 from hashlib import sha256
 from math import isfinite
+from statistics import median
 
 from ..blackbox.settings import AXES, DICTIONARY_VERSION, SESSION_READINGS
 from .observations import link
@@ -70,7 +71,39 @@ def measurements(data, result, events):
                 data, result.axis, *e.view, e.anchor, ("motorMargin", "setpoint[3]")
             ),
         }
-    return {"readings": readings, "limits": limits}
+    facts = {"readings": readings, "limits": limits}
+    if result.contributions:
+        attacks = [g for g in result.contributions.gestures if g.kind == "attack"]
+        usable = [g for g in attacks if g.hold is not None]
+        if usable:
+            errors = [g.hold.error for g in usable]
+            center = median(errors)
+            example = min(usable, key=lambda g: abs(g.hold.error - center))
+            span = example.hold.span
+            i = AXES.index(result.axis)
+            facts["attacks"] = {
+                "eligible": len(attacks),
+                "count": len(usable),
+                "error_dps": center,
+                "margin_percent": min(g.hold.margin for g in usable),
+                "lag": [
+                    sum(g.delta * sign > 0 and g.hold.error > 5 for g in usable)
+                    for sign in (-1, 1)
+                ],
+                "lead": [
+                    sum(g.delta * sign > 0 and g.hold.error < -5 for g in usable)
+                    for sign in (-1, 1)
+                ],
+                "reference": link(
+                    data,
+                    result.axis,
+                    span.first,
+                    span.stop,
+                    example.span.stop - 1,
+                    (f"setpoint[{i}]", f"gyroADC[{i}]", f"axisF[{i}]", "motorMargin"),
+                ),
+            }
+    return facts
 
 
 @dataclass(frozen=True)

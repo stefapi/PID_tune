@@ -51,6 +51,41 @@ GUIDE = {
 }
 
 
+def extension_note(row, h=None):
+    if row.get("reason") not in (
+        "blocked",
+        "no_calibration",
+        "missing_guard",
+        "missing_term",
+    ):
+        return ""
+    if row["gain"] == "D Max":
+        if not h:
+            return i18n.text(
+                "Check D Max above D, vibration and three measured stops without a rebound alert."
+            )
+        return i18n.text(
+            "D peaks on {0} stops. Lower D Max may weaken braking. Dynamic D activation is unconfirmed."
+        ).format(h["evidence"]["count"])
+    if row["gain"] == "Feedforward":
+        if not h:
+            return i18n.text(
+                "Repeat isolated inputs in both directions with a steady hold, active F and motor headroom."
+            )
+        e = h["evidence"]
+        message = (
+            i18n.text(
+                "Lag on {0}/{1} held inputs ({2} °/s). Higher F may increase overshoot."
+            )
+            if h["delta"] > 0
+            else i18n.text(
+                "Overshoot on {0}/{1} held inputs ({2} °/s). Lower F may slow response."
+            )
+        )
+        return message.format(e["support"], e["count"], f"{abs(e['error_dps']):.1f}")
+    return ""
+
+
 def cells(row):
     values = [
         NAMES[row["axis"]],
@@ -61,9 +96,11 @@ def cells(row):
     if not p and (h := row.get("hypothesis")):
         return [
             *values,
-            i18n.text("Decrease"),
-            "—",
-            str(h["delta"]),
+            i18n.text("Increase") if h["delta"] > 0 else i18n.text("Decrease"),
+            i18n.text("{0} to {1}").format(h["lower"], h["upper"])
+            if h.get("lower") != h.get("upper")
+            else str(h["value"]),
+            f"{h['delta']:+d}",
             str(h["value"]),
             i18n.text("Low confidence"),
         ]
@@ -206,7 +243,14 @@ class GainsPanel(QWidget):
                     f"{METRIC_NAMES[key]} · {m['value']:.3g} {m['unit']} · {m['count']}/{m['eligible']}",
                     m["reference"],
                 )
-        self.open.setEnabled(bool(data))
+        attacks = self.context.get(axis, {}).get("gains", {}).get("attacks")
+        if gain == "Feedforward" and attacks:
+            self.proofs.addItem(
+                f"{i18n.text('Held input error')} · {attacks['error_dps']:+.1f} °/s · {attacks['count']}/{attacks['eligible']}",
+                attacks["reference"],
+            )
+            self.proofs.setCurrentIndex(self.proofs.count() - 1)
+        self.open.setEnabled(bool(self.proofs.count()))
         details = [row["parameter"], REASONS[row["reason"]], GUIDE[gain]]
         if h := row.get("hypothesis"):
             details.append(
@@ -214,6 +258,8 @@ class GainsPanel(QWidget):
                     "Low confidence · {0} → {1} ({2}). Unvalidated hypothesis. Review priority checks first."
                 ).format(f"{h['current']}", f"{h['value']}", f"{h['delta']:+d}")
             )
+        if note := extension_note(row, row.get("hypothesis")):
+            details.append(note)
         self.control = next(
             (k for k in row["blocked_by"] if k in self.advisor.by_id), None
         )

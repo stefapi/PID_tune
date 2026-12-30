@@ -246,3 +246,203 @@ def test_low_confidence_alternatives_stay_out_of_qualified_trials():
     assert set(run()) == {"I"}
     session["capabilities"]["clock_valid"] = False
     assert not run()
+
+
+def exploratory(gain):
+    _, session, context, checks = example(gain)
+    session["parameters"] = resolve(
+        {"rollPID": "32,32,78", "ff_weight": "80,0,0", "d_max": "80,0,0"}, FIRMWARE
+    )
+    checks["feedforward.attack/roll"] = {"status": "confirm"}
+    checks["transients.relax/roll"] = {"status": "clear"}
+    readings = context["roll"]["gains"]["readings"]
+    readings["margin_percent"]["value"] = 20
+    for key in ("d_peak", "f_peak"):
+        readings[key] = dict(readings["margin_percent"])
+    return session, context, checks
+
+
+def explore(session, context, checks):
+    from pid_tune.advisor.hypotheses import suggest
+
+    plan = {
+        "gains": gains.decisions(session, context, checks),
+        "checks": checks,
+        "synthesis": {"conflicts": [], "proposals": []},
+        "filters": {"stages": []},
+    }
+    suggest(session, context, plan)
+    assert not plan["synthesis"]["proposals"]
+    assert not any(row["proposal"] for row in plan["gains"]["rows"])
+    return json.loads(json.dumps(plan, allow_nan=False))
+
+
+def held_inputs(error, fault=None):
+    import numpy as np
+
+    from pid_tune.analysis.contributions import contributions
+    from pid_tune.analysis.evidence import evidence
+    from pid_tune.analysis.explorer import Traces
+    from pid_tune.analysis.navigation import Selection
+    from pid_tune.analysis.tracking import AxisResult
+
+    time = np.arange(600) * 1000
+    target, gyro, other, f = np.zeros((4, 600))
+    margin = np.full(600, 20.0)
+    pairs = np.ones(599, dtype=bool)
+    for i, a in enumerate((20, 150, 280, 410)):
+        sign = 1 if i % 2 or fault == "one_way" else -1
+        target[a : a + 60] = sign * 120
+        gyro[a : a + 60] = sign * (120 - error)
+        f[a] = sign * 15
+    if fault == "saturation":
+        margin[35] = 0
+    if fault == "cross":
+        other[35] = 80
+    if fault == "gap":
+        pairs[35] = False
+    if fault == "ramp":
+        target[35] *= 2
+    if fault == "inactive":
+        f[:] = 0
+    if fault == "opposite":
+        f *= -1
+    if fault == "low":
+        margin[35] = 9
+    detail = contributions(
+        time,
+        0,
+        target,
+        gyro,
+        pairs,
+        {"F": f},
+        dict.fromkeys(("pitch", "yaw"), (other, other)),
+        1000,
+        80,
+        margin=margin,
+    )
+    data = object.__new__(Traces)
+    data.x = data.time = time
+    data.by_time = True
+    data.session = dict(
+        exploratory("Feedforward")[0],
+        file="flight",
+        offset=0,
+        index=1,
+        fields={k: {"unit": "raw"} for k in ("setpoint[0]", "gyroADC[0]", "axisF[0]")},
+        free_flight_ranges=[[0, 600]],
+        capabilities={"conversions": {}},
+    )
+    items = evidence(
+        data.session,
+        "roll",
+        0,
+        time,
+        0,
+        pairs,
+        target - gyro,
+        1.0,
+        detail,
+        None,
+        None,
+        {"F": f},
+    )
+    result = AxisResult("roll", None, evidence=items, contributions=detail)
+    facts = gains.measurements(data, result, [])
+    if fault is None:
+        assert facts["limits"]["F"] == []
+        assert Selection.decode(facts["attacks"]["reference"], data).pins == (20,)
+    return facts
+
+
+@pytest.mark.parametrize("error, delta", [(10, 2), (-10, -2)])
+def test_oriented_feedforward(error, delta):
+    s, c, checks = exploratory("Feedforward")
+    c["roll"]["gains"].update(attacks=held_inputs(error)["attacks"])
+    plan = explore(s, c, checks)
+    row = plan["gains"]["rows"][4]
+    h = row["hypothesis"]
+    assert h["evidence"]["support"] == 4 and h["evidence"]["error_dps"] == error
+    assert h["delta"] == delta
+    assert (h["lower"], h["upper"]) == ((81, 82) if delta > 0 else (78, 79))
+    checks["motors.low/roll"]["status"] = "recommended"
+    assert ("hypothesis" in explore(s, c, checks)["gains"]["rows"][4]) == (delta < 0)
+
+
+@pytest.mark.parametrize(
+    "fault",
+    [
+        "gap",
+        "saturation",
+        "one_way",
+        "inactive",
+        "opposite",
+        "cross",
+        "ramp",
+        "low",
+        "neutral",
+    ],
+)
+def test_no_feedforward_on_ambiguous_inputs(fault):
+    s, c, checks = exploratory("Feedforward")
+    c["roll"]["gains"]["attacks"] = held_inputs(
+        5 if fault == "neutral" else 10, fault
+    ).get("attacks")
+    assert "hypothesis" not in explore(s, c, checks)["gains"]["rows"][4]
+
+
+def test_dynamic_ceiling_and_incomplete_stops():
+    s, c, checks = exploratory("D Max")
+    c["roll"]["peaks"] = [{"frequency_hz": 180}]
+    row = explore(s, c, checks)["gains"]["rows"][3]
+    assert row["hypothesis"]["value"] == 79
+    c["roll"]["gains"]["readings"]["d_peak"]["count"] = 2
+    assert "hypothesis" not in explore(s, c, checks)["gains"]["rows"][3]
+    c["roll"]["gains"]["readings"]["d_peak"]["count"] = 4
+    for ceiling in (0, 78, 79):
+        s["parameters"] = resolve(
+            {"rollPID": "32,32,78", "d_max": f"{ceiling},0,0"}, FIRMWARE
+        )
+        assert "hypothesis" not in explore(s, c, checks)["gains"]["rows"][3]
+
+
+def test_feedforward_guided_and_expert():
+    pytest.importorskip("PySide6.QtWidgets")
+    from pid_tune.desktop import setting_rows
+    from pid_tune.desktop.gains import cells
+
+    s, c, checks = exploratory("Feedforward")
+    c["roll"]["gains"]["attacks"] = held_inputs(10)["attacks"]
+    plan = explore(s, c, checks)
+    row = plan["gains"]["rows"][4]
+    assert cells(row)[3:7] == ["Increase", "81 to 82", "+2", "82"]
+    guided = list(setting_rows.gains(s, plan, "roll"))[4]
+    assert guided.target == "82" and "81–82" in guided.why and "4/4" in guided.why
+    row["hypothesis"]["upper"] = 100
+    assert list(setting_rows.gains(s, plan, "roll"))[4].target == "—"
+
+
+def test_dynamic_ceiling_display_tracks_base_gain():
+    pytest.importorskip("PySide6.QtWidgets")
+    from pid_tune.desktop.setting_rows import gains as display
+
+    s, c, checks = exploratory("D Max")
+    c["roll"]["peaks"] = [{"frequency_hz": 180}]
+    plan = explore(s, c, checks)
+    row = list(display(s, plan, "roll"))[3]
+    assert row.target == "79" and row.blockers and "4 stops" in row.why
+    s["parameters"] = resolve({"rollPID": "32,32,79", "d_max": "80,0,0"}, FIRMWARE)
+    assert list(display(s, plan, "roll"))[3].target == "—"
+
+
+def test_recompute_drops_conflicting_hypotheses():
+    from pid_tune.advisor.hypotheses import suggest
+
+    s, c, checks = exploratory("Feedforward")
+    c["roll"]["gains"]["attacks"] = held_inputs(10)["attacks"]
+    plan = explore(s, c, checks)
+    row = plan["gains"]["rows"][4]
+    assert "hypothesis" in row
+    plan["synthesis"]["conflicts"] = ["roll"]
+    suggest(s, c, plan)
+    assert "hypothesis" not in row

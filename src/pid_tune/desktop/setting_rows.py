@@ -11,7 +11,7 @@ from ..analysis.chain import chain
 from ..blackbox.settings import AXES
 from .advanced import FAMILY, NOTES, STATUS
 from .filter_advisor import LABELS, TEXT
-from .gains import GUIDE, REASONS
+from .gains import GUIDE, REASONS, extension_note
 from .guided_advisor import name
 
 GAINS = {
@@ -150,10 +150,26 @@ def low_trial(row, key, current, axes):
         or row.get("current") != current
         or type(h.get("value")) is not int
         or type(current) is not int
-        or not 0 < h["value"] < current
+        or h["value"] <= 0
+        or h["value"] == current
         or h.get("delta") != h["value"] - current
     ):
         return None
+    if h["value"] > current and not (
+        row.get("gain") == "Feedforward"
+        and h.get("reason") == "ff_lag"
+        and row.get("reason") == "no_calibration"
+        and not row.get("blocked_by")
+        and h["value"] <= 200
+    ):
+        return None
+    if "gain" in row:
+        ends = sorted((current + (1 if h["delta"] > 0 else -1), h["value"]))
+        if abs(h["delta"]) > max(1, round(current * 0.03)) or ends != [
+            h.get("lower"),
+            h.get("upper"),
+        ]:
+            return None
     return h
 
 
@@ -211,9 +227,18 @@ def gains(session, plan, axis):
         blockers = tuple(r["blocked_by"]) if reason == "blocked" else ()
         if (
             reason in ("blocked", "missing_guard", "no_calibration")
-            and key in ("P", "I", "D")
+            and r.get("gain") == key
             and p.state == "present"
             and (h := low_trial(r, p.key, p.value, [axis]))
+            and (
+                key != "D Max"
+                or (
+                    (base := parameter(session["parameters"], f"{axis}PID.D")).state
+                    == "present"
+                    and base.value == h["evidence"]["base"]
+                    and 0 < base.value < h["value"]
+                )
+            )
         ):
             decision = i18n.text("Low confidence")
             target = str(h["value"])
@@ -226,10 +251,16 @@ def gains(session, plan, axis):
                 why = i18n.text(
                     "I-term change during throttle increases ({0}). Lower I may reduce buildup but weaken attitude hold."
                 ).format(f"{e['i_delta']:.1f}")
-            else:
+            elif key == "D":
                 why = i18n.text(
                     "Vibration and D-term power ({0}). Lower D may reduce noise but increase rebound."
                 ).format(f"{e['d_power']:.2g}")
+            else:
+                why = extension_note(r, h)
+            if h["lower"] != h["upper"]:
+                why += " " + i18n.text("Exploratory range {0}–{1}.").format(
+                    h["lower"], h["upper"]
+                )
             why += i18n.text(" Exploratory step of {0}, without calibration.").format(
                 f"{h['delta']:+d}"
             )
@@ -240,6 +271,8 @@ def gains(session, plan, axis):
                     + ". "
                     + GUIDE[key]
                 )
+        elif note := extension_note(r):
+            why += " " + note
         yield Row(key, key, value(p), role, why, tip, decision, target, blockers)
 
 

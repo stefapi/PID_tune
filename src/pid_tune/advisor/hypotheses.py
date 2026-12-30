@@ -7,7 +7,7 @@ import numpy as np
 
 from ..analysis.chain import chain
 from ..blackbox.settings import AXES
-from .rules import FIRMWARE
+from .rules import FIRMWARE, parameter
 
 
 def positive(readings, key):
@@ -34,8 +34,62 @@ def attach(row, axes, delta, reason, **evidence):
         "evidence": evidence,
     }
 
+    if "gain" in row:
+        # The inner endpoint is always one integer tick from the recorded value.
+        lo, hi = sorted((current + (1 if delta > 0 else -1), current + delta))
+        row["hypothesis"].update(lower=lo, upper=hi)
+
+
+def feedforward(row, facts, checks, step):
+    axis = row["axis"]
+    data = facts.get("readings", {})
+    attacks = facts.get("attacks")
+    if (
+        not attacks
+        or not positive(data, "f_peak")
+        or facts.get("limits", {}).get("F") != []
+        or checks.get(f"feedforward.attack/{axis}", {}).get("status")
+        not in ("confirm", "blocked")
+        or attacks["count"] * 2 < attacks["eligible"]
+        or not isfinite(attacks["error_dps"])
+        or not isfinite(attacks["margin_percent"])
+        or attacks["margin_percent"] <= 0
+    ):
+        return
+    lag = attacks["error_dps"] > 5
+    support = attacks["lag" if lag else "lead"]
+    if min(support) < 2 or sum(support) * 4 < 3 * attacks["count"]:
+        return
+    if lag:
+        # A normal response delay, saturation or an unresolved stop cannot justify a rise.
+        if (
+            row["reason"] != "no_calibration"
+            or row["blocked_by"]
+            or checks[f"feedforward.attack/{axis}"]["status"] != "confirm"
+            or row["current"] + step > 200
+            or attacks["margin_percent"] < 10
+            or checks[f"pid.stop/{axis}"]["status"] != "clear"
+            or checks[f"motors.low/{axis}"]["status"] != "clear"
+            or not positive(data, "margin_percent")
+            or data["margin_percent"]["value"] < 10
+            or data["margin_percent"]["count"] != data["margin_percent"]["eligible"]
+        ):
+            return
+    elif attacks["error_dps"] >= -5:
+        return
+    attach(
+        row,
+        [axis],
+        step if lag else -step,
+        "ff_lag" if lag else "ff_lead",
+        support=sum(support),
+        **attacks,
+    )
+
 
 def suggest(session, context, plan):
+    for row in (*plan["gains"]["rows"], *plan["filters"]["stages"]):
+        row.pop("hypothesis", None)
     if (
         session.get("family") != FIRMWARE
         or not session.get("capabilities", {}).get("clock_valid")
@@ -60,7 +114,8 @@ def suggest(session, context, plan):
             or current < 20
         ):
             continue
-        data = context.get(axis, {}).get("gains", {}).get("readings", {})
+        facts = context.get(axis, {}).get("gains", {})
+        data = facts.get("readings", {})
         step = max(1, round(current * 0.03))
         stop = checks[f"pid.stop/{axis}"]["status"]
         if gain == "P" and stop in ("confirm", "blocked") and positive(data, "rebound"):
@@ -73,12 +128,38 @@ def suggest(session, context, plan):
         ):
             attach(row, [axis], -step, "integral", i_delta=data["i_delta"]["value"])
         elif (
-            gain == "D"
+            gain in ("D", "D Max")
             and stop == "clear"
             and positive(data, "d_power")
             and any(a == axis for a, _ in peaks)
         ):
-            attach(row, [axis], -step, "noise", d_power=data["d_power"]["value"])
+            if gain == "D":
+                attach(row, [axis], -step, "noise", d_power=data["d_power"]["value"])
+            else:
+                base = parameter(session["parameters"], f"{axis}PID.D")
+                if (
+                    base.state != "present"
+                    or not base.value
+                    or current > 250
+                    or current <= base.value + 1
+                    or not positive(data, "d_peak")
+                    or data["d_peak"]["count"] < 3
+                    or data["d_peak"]["count"] != data["d_peak"]["eligible"]
+                    or facts.get("limits", {}).get("D") not in ([], ["filter_delay"])
+                ):
+                    continue
+                attach(
+                    row,
+                    [axis],
+                    -min(step, current - base.value - 1),
+                    "dynamic_noise",
+                    base=base.value,
+                    d_power=data["d_power"]["value"],
+                    d_peak=data["d_peak"]["value"],
+                    count=data["d_peak"]["count"],
+                )
+        elif gain == "Feedforward":
+            feedforward(row, facts, checks, step)
     stages = {s.key: s for s in chain(session).stages} if peaks else {}
     for row in plan["filters"]["stages"]:
         if (

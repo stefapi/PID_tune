@@ -23,6 +23,13 @@ class Span:
 
 
 @dataclass(frozen=True)
+class AttackHold:
+    span: Span
+    error: float
+    margin: float
+
+
+@dataclass(frozen=True)
 class Gesture:
     span: Span
     kind: str
@@ -34,6 +41,7 @@ class Gesture:
     rebound: float | None
     i_delta: float | None
     i_residual: float | None
+    hold: AttackHold | None = None
 
 
 @dataclass(frozen=True)
@@ -146,7 +154,40 @@ def _damping(time, gyro, d, dt, rate, first):
     )
 
 
-def _gestures(time, first, target, gyro, pairs, terms):
+def _gestures(time, first, target, gyro, pairs, terms, others, margin):
+    def hold(a, b, peak):
+        # Do not interpret normal lag during the ramp as insufficient feedforward.
+        direction = np.sign(target[b] - target[a])
+        if (
+            peak is None
+            or peak * direction <= 0
+            or margin is None
+            or len(others) != 2
+            or abs(error[a]) > 5
+        ):
+            return None
+        start, stop = time.searchsorted([time[b] + 10_000, time[b] + 30_000])
+        if stop >= len(time) or stop - start < 3 or not pairs[a:stop].all():
+            return None
+        window = slice(a, stop + 1)
+        plateau = slice(start, stop + 1)
+        if (
+            np.max(np.diff(time[window])) > 2_500
+            or not np.isfinite(margin[window]).all()
+            or margin[window].min() <= 0
+            or not np.isfinite(terms["F"][window]).all()
+            or any(not np.all(np.abs(x[window]) <= 20) for x, _ in others.values())
+        ):
+            return None
+        demand = direction * target[plateau]
+        if demand.min() < 90 or np.ptp(demand) > 0.1 * demand.mean():
+            return None
+        return AttackHold(
+            _span(time, first, a, stop),
+            float(direction * _mean(error[plateau], np.diff(time[plateau]))),
+            float(margin[window].min()),
+        )
+
     error = target - gyro
 
     def event(kind, a, b, end):
@@ -164,17 +205,19 @@ def _gestures(time, first, target, gyro, pairs, terms):
                 residual = float(i[end] - i[a])
         if kind == "stop":
             rebound = max(0.0, float(np.max(-np.sign(target[a]) * gyro[b : end + 1])))
+        f_peak = peak("F")
         return Gesture(
             _span(time, first, a, end),
             kind,
             int(time[b] - time[a]),
             float(target[b] - target[a]),
             _mean(error[sl], np.diff(time[sl])),
-            peak("F"),
+            f_peak,
             peak("D"),
             rebound,
             delta,
             residual,
+            hold(a, b, f_peak) if kind == "attack" else None,
         )
 
     # Hysteresis: alternate between neutral and strong commands. A stop
@@ -216,6 +259,7 @@ def contributions(
     rate: float | None,
     ff_weight: int | None,
     i_limit: float | None = None,
+    margin: np.ndarray | None = None,
 ) -> Contributions:
     dt = np.where(pairs, np.diff(time), 0)
     summary = tuple(_term(k, terms.get(k), dt) for k in "PIDF")
@@ -229,7 +273,7 @@ def contributions(
         near = int(dt[at_limit[:-1] & at_limit[1:]].sum())
     gestures = tuple(
         sorted(
-            _gestures(time, first, target, gyro, pairs, terms),
+            _gestures(time, first, target, gyro, pairs, terms, others, margin),
             key=lambda g: g.span.first,
         )
     )

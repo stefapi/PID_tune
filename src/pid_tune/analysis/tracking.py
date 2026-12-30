@@ -259,6 +259,7 @@ def tracking(
             rate,
             weights.get(axis),
             parameters.get("iterm_limit", {}).get("value"),
+            margin=margin,
         )
         metrics = measure_tracking(time, error, pairs, first)
         rc = f"rcCommand[{i}]"
