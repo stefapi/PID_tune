@@ -7,11 +7,12 @@ from collections.abc import Callable, Iterator
 import numpy as np
 import pyarrow as pa
 
-from ..blackbox.firmware import BF4
-from ..blackbox.headers import Session, nominal_hz, resolution
+from ..blackbox.firmware import ADVISOR_FAMILIES, BF4
+from ..blackbox.headers import Session, nominal_hz, parameters, resolution
 from ..blackbox.settings import AXES as AXIS_NAMES
 from .continuity import Continuity
 from .flight_modes import ARM, CHIRP, LOGGING_RESUME, STATE_FIELDS, FlightModes
+from .sensitivity import measure
 
 AXES = [f"setpoint[{i}]" for i in range(3)]
 GYROS = [f"gyroADC[{i}]" for i in range(3)]
@@ -121,9 +122,6 @@ def summarize(
         {e["frame"] for e in events if e["type"] == LOGGING_RESUME},
     )
     modes = FlightModes(session, events)
-    angle_energy = np.zeros(3)
-    angle_count = np.zeros(3, dtype=np.int64)
-    angle_frames = 0
 
     def finish():
         if not active:
@@ -151,37 +149,6 @@ def summarize(
         delta = np.diff(times, prepend=last)
         boundary = continuity.boundaries(batch, offset, delta, period)
         trusted = modes.add(batch, offset, boundary, times)
-        if session.family in BF4 and "unknown_scale" not in warnings:
-            # Slow-frame and event reconciliation already split unsafe intervals.
-            # Clip even a segment merged across batches to this batch.
-            for segment in reversed(modes.segments):
-                if segment["end"] <= offset:
-                    break
-                if segment["excluded"] != "angle":
-                    continue
-                a = max(0, segment["start"] - offset)
-                b = segment["end"] - offset
-                angle_frames += b - a
-                for i, (command, gyro) in enumerate(zip(AXES, GYROS, strict=True)):
-                    if (
-                        command not in batch.schema.names
-                        or gyro not in batch.schema.names
-                    ):
-                        continue
-                    target = (
-                        batch.column(command)
-                        .slice(a, b - a)
-                        .to_numpy(zero_copy_only=False)
-                    )
-                    actual = (
-                        batch.column(gyro)
-                        .slice(a, b - a)
-                        .to_numpy(zero_copy_only=False)
-                    )
-                    error = target.astype(float) - actual
-                    valid = error[np.isfinite(error)]
-                    angle_count[i] += len(valid)
-                    angle_energy[i] += np.dot(valid, valid)
         cuts = np.flatnonzero(boundary)
         edges.extend((cuts + offset).tolist())
         last = int(times[-1])
@@ -240,17 +207,31 @@ def summarize(
         (w for w in ("invalid_clock", "unexpected_sample_rate") if w in warnings), None
     )
     result.update(modes.report(clock_error, sweeps if detect else None))
-    if angle_frames and not clock_error and np.any(angle_count):
-        result["angle_tracking"] = {
-            "frames": angle_frames,
-            "rms_dps": {
-                axis: round(float(np.sqrt(energy / n)), 3) if n else None
-                for axis, energy, n in zip(
-                    AXIS_NAMES, angle_energy, angle_count, strict=True
-                )
-            },
-            "valid_frames": dict(zip(AXIS_NAMES, angle_count.tolist(), strict=True)),
-        }
+    if (
+        not clock_error
+        and session.family in ADVISOR_FAMILIES
+        and "unknown_scale" not in warnings
+    ):
+        groups = measure(
+            batches,
+            modes.segments,
+            result["first_us"],
+            parameters(session)["motorOutput"]["value"],
+        )
+        if groups:
+            result["tracking_sensitivity"] = groups
+        if session.family in BF4 and (angle := groups.get("angle")):
+            result["angle_tracking"] = {
+                "frames": sum(b - a for a, b in result["angle_ranges"]),
+                "rms_dps": {
+                    axis: angle[axis]["full"]["rms_dps"] if axis in angle else None
+                    for axis in AXIS_NAMES
+                },
+                "valid_frames": {
+                    axis: angle[axis]["full"]["frames"] if axis in angle else 0
+                    for axis in AXIS_NAMES
+                },
+            }
     for key in (
         "loop_counter_returns",
         "duplicate_loops",

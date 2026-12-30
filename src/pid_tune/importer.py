@@ -11,10 +11,11 @@ import pyarrow as pa
 
 from . import __version__
 from .analysis.capabilities import capabilities
+from .analysis.sensitivity import MOTORS
 from .analysis.timeline import COLUMNS, GYROS, summarize
 from .blackbox.audit import LEGACY_SHA256, compare_reference, identity, legacy_copy
 from .blackbox.decode import orange_blocks, physical
-from .blackbox.firmware import BF4
+from .blackbox.firmware import ADVISOR_FAMILIES
 from .blackbox.headers import Session, parameters, sessions, start_datetime
 from .blackbox.orangebox import Parser
 from .blackbox.orangebox import __version__ as orange_version
@@ -115,7 +116,9 @@ def decode_session(
                     source_path, session, exe, candidate, audit
                 )
     cuts = {item["frame"] for item in damage if item["recovered"]}
-    columns = COLUMNS + GYROS if session.family in BF4 else COLUMNS
+    columns = (
+        COLUMNS + GYROS + MOTORS if session.family in ADVISOR_FAMILIES else COLUMNS
+    )
     with projected_batches(output, columns) as (schema, batches):
 
         def checked_batches():

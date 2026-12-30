@@ -16,6 +16,7 @@ from pid_tune import i18n
 
 from ..analysis.health import AXIS, GROUPS, PRIORITIES, priority, summary
 from .navigation import caption, icon
+from .tracking_peaks import PeakDialog
 from .welcome import drone_image, paragraph
 
 
@@ -163,6 +164,9 @@ class HealthView(QScrollArea):
             button.clicked.connect(lambda checked=False, index=i: self.navigate(index))
             right.addWidget(button, 1)
             self.steps.append(button)
+        self.tracking = QPushButton(i18n.text("Tracking by mode"))
+        self.tracking.clicked.connect(self.inspect_tracking)
+        right.addWidget(self.tracking)
         self.help = QPushButton(
             icon("book"),
             i18n.text("How do I read this report?"),
@@ -187,6 +191,15 @@ class HealthView(QScrollArea):
                 "This summary covers free Acro segments outside CHIRP. The checks are experimental.\n\nTo be considered · Review this measurement.\nCheck prerequisites · Review the related check first.\nMeasured · the figure describes the flight, without verdict. The RMS gap summarizes the difference between command and movement.\nNo issues detected · the checks on this line did not indicate anything on the three axes.\nPartial or unassessed · Some evidence is missing or hidden.\n\nClick on a line to see the available measurements. No value is applied to the drone."
             ),
         )
+
+    def inspect_tracking(self):
+        session = self.host.explorer.session
+        if not session or not session.get("tracking_sensitivity"):
+            return
+        dialog = PeakDialog(self, session)
+        if dialog.exec():
+            dialog.locate(self.host, session)
+        dialog.deleteLater()
 
     def navigate(self, index):
         w = self.host
@@ -264,6 +277,7 @@ class HealthView(QScrollArea):
         d = self.panel
         data = d.results
         session = self.host.explorer.session
+        self.tracking.setVisible(bool(session and session.get("tracking_sensitivity")))
         waiting = d.pending or bool(d.worker and d.generation == d.worker.generation)
         self.rows = summary(data, d.checks, waiting)
         for button, row in zip(self.entries, self.rows, strict=True):

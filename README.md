@@ -4,7 +4,7 @@ PID Tune importe des journaux Blackbox Betaflight dans une application de bureau
 
 **1.0.0rc2 · Synthèse et validation (1.0-D)** — [Notes de version](HISTORY.md) · [Recette Linux hors ligne](doc/qualification.md#recette-linux-de-la-100rc2)
 
-## 1.1 en développement · Parcours guidé (1.1-A à 1.1-AF)
+## 1.1 en développement · Parcours guidé (1.1-A à 1.1-AG)
 
 Lancez `./run.sh` ou `./run.sh --gui data/blackbox/chirp/8.bbl`. Le **mode guidé** démarre par défaut. Importez un fichier avec **Ctrl+O** ou par glisser-déposer. Chaque import ajoute les vols à **Mes vols** tant que la fenêtre reste ouverte. Le nouveau vol devient actif. Réimporter la même session, même sous un autre nom, actualise sa ligne. Les erreurs et le rapport JSON concernent le dernier import. La barre latérale se réduit aux icônes sous 1 050 pixels de largeur.
 
@@ -48,6 +48,12 @@ Une hausse répétée en roulis ou en tangage peut donner une seule piste à fai
 Réimportez les anciens relevés pour bénéficier des profils **4.3.1 (8d4f005)** et **4.5.1 (77d01ba3b)**. Les autres révisions 4.x restent en lecture brute. Dans **Données du vol**, les indicateurs précisent si le journal est décodé, si les vitesses sont disponibles en °/s, si le mode a été identifié et si l’Advisor peut analyser des passages en Acro.
 
 En **ANGLE**, le bilan donne l’erreur quadratique moyenne (RMS) entre consigne et gyroscope, axe par axe. Sur un vol mixte comme `data/blackbox/btfl_001.bbl`, ouvrez **Données du vol** pour retrouver ce bilan. Seuls les passages Acro admissibles alimentent les conseils. Une piste à faible confiance reste une hypothèse. [Résultats des 20 sessions et interprétation de D](doc/activation-conseils-v1.md#betaflight-4x--11-af).
+
+### Suivi par mode (1.1-AG · 1.1.0.dev34)
+
+Dans le bilan guidé, ouvrez **Suivi par mode**. Pour chaque axe en Acro ou ANGLE, comparez l’erreur sur toutes les trames admissibles à celle mesurée hors du pic le plus fort. La colonne **Trames** donne les effectifs avant et après. Sélectionnez une ligne puis **Voir le pic sur les courbes** pour examiner la consigne, le gyroscope et la marge moteur autour de l’événement.
+
+Essayez les deux sessions de `data/blackbox/i_09.bbl`. Sur la première, l’erreur de roulis passe de 25,55 à 7,46 °/s hors pic. Sur la seconde, elle varie très peu. Cette comparaison aide à repérer un événement isolé. Elle ne modifie ni les données ni les conseils. [Méthode et résultats du lot AG](doc/activation-conseils-v1.md#suivi-par-mode-et-sensibilité-aux-pics).
 
 ### Premier vol
 

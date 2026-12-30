@@ -342,3 +342,26 @@ Les 474 061 trames décodées ont une cadence nominale de 1 kHz. Sept sessions s
 En roulis, l’erreur diminue sur la série FF. Les deux sessions de `i_09` montrent aussi un écart important à réglages identiques. Avant d’attribuer une différence au gain, il faut comparer les manœuvres, l’amplitude des commandes et les événements extrêmes. Le [CSV historique AE](audit-bbl-ae/mesures.csv) conserve sa propre sélection de trames.
 
 Pour vérifier les profils, les conversions et le parcours Qt, exécuter `QT_QPA_PLATFORM=offscreen PIDCORE_CORPUS=1 .venv/bin/pytest -q tests/test_betaflight4.py tests/test_desktop.py -k betaflight4`.
+
+## Suivi par mode et sensibilité aux pics
+
+Le lot 1.1-AG (1.1.0.dev34) calcule un bilan indépendant pour chaque session, mode et axe sur les profils 4.x qualifiés et 2025.12.x. Le JSON d’import contient `tracking_sensitivity`, puis le mode (`acro` ou `angle`) et l’axe. Les plages Acro et ANGLE suivent la segmentation du journal. Les états incertains, pertes radio, phases de failsafe et demandes de CHIRP restent hors de ces groupes. Une horloge invalide ou une échelle angulaire inconnue empêche le calcul.
+
+- `full` mesure la RMS de la différence instantanée entre consigne et gyroscope, en °/s, sur leurs échantillons valides communs. Le pourcentage divise cette RMS par celle de la consigne sur le même support. Il est indisponible lorsque la consigne est nulle et peut devenir élevé si elle est faible.
+- `peak` localise le premier maximum absolu de cette différence. Le temps affiché est relatif au début de la session. La fenêtre couvre au plus 150 ms de chaque côté, bornes temporelles incluses, dans le seul segment continu du pic. Les indices de trames suivent la convention [first, stop[. Le compteur moteur compte une seule fois chaque trame où au moins une sortie observée atteint le plafond déclaré. Sans limite ou mesure exploitable, il reste indisponible.
+- `outside_peak` recalcule les deux RMS sur les trames restantes. Si aucune ne reste, le tableau affiche un tiret. Le calcul ne change ni les plages du journal ni les entrées de l’Advisor. Chaque axe possède son propre pic. Les trois lignes peuvent donc écarter des instants différents.
+
+### Contrôle sur les vols du dépôt
+
+Le passage sur les fichiers BBL a donné 28 groupes sur 27 sessions compatibles, dont les sept sessions 2025.12.x du dossier `chirp` pour leurs passages Acro. Le tableau montre le roulis. Le comptage moteur porte uniquement sur la fenêtre du pic.
+
+| Journal | Session | Mode | RMS complète → hors pic (°/s) | Erreur relative (%) | Trames retenues | Pic (s) | Trames au plafond |
+|---|---:|---|---:|---:|---:|---:|---:|
+| i_09 | 1 | Acro | 25,55 → 7,46 | 33,51 → 9,69 | 11 556 → 11 314 | 11,467 | 36 / 242 |
+| i_09 | 2 | Acro | 7,31 → 7,22 | 9,12 → 9,13 | 22 561 → 22 262 | 7,990 | 0 / 299 |
+| btfl_001 | 1 | Acro | 22,93 → 20,36 | 101,65 → 108,63 | 38 343 → 38 046 | 35,211 | 0 / 297 |
+| btfl_001 | 1 | ANGLE | 109,34 → 102,25 | 103,73 → 101,47 | 17 475 → 17 178 | 49,676 | 233 / 297 |
+
+L’audit AE imposait en plus au moins 15 % de gaz. Cela explique que la première session de `i_09` donnait initialement 29,9 % dans l’audit. AG conserve les bas gaz pour montrer le suivi complet. La proximité des deux sessions hors pic invite à examiner la fin de la première avant de conclure sur I. Le contact avec le plafond moteur ne prouve pas la cause du pic. Sur `btfl_001` en Acro, le pourcentage augmente hors pic malgré une RMS plus faible, car la consigne RMS diminue aussi.
+
+Pour reproduire les contrôles de calcul et de navigation, exécuter `QT_QPA_PLATFORM=offscreen PIDCORE_CORPUS=1 .venv/bin/pytest -q tests/test_tracking_peaks.py tests/test_desktop.py -k tracking_peaks`.

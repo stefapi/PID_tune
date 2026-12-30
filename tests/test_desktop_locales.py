@@ -189,3 +189,21 @@ if __name__ == "__main__":
     assert rank.grid.item(0, 0).text() == "1"
     rank.grid.setCurrentCell(1, 0)
     assert rank.compare.isEnabled()
+
+    from contextlib import closing
+
+    from pid_tune.desktop.tracking_peaks import PeakDialog
+    from pid_tune.importer import Library
+
+    with closing(Library(work / "mixed")) as library:
+        flight = library.import_file(source.parents[1] / "btfl_001.bbl")
+    peaks = PeakDialog(None, dict(flight["sessions"][0], file=flight["file"]))
+    peaks.resize(820, 430)
+    peaks.show()
+    app.processEvents()
+    assert peaks.grid.rowCount() == 6
+    assert peaks.windowTitle() == i18n.text("Tracking by mode")
+    assert peaks.open_peak.text() == i18n.text("Show peak in curves")
+    for item in peaks.findChildren(QLabel):
+        assert item.height() >= item.heightForWidth(item.width()), item.text()
+    peaks.close()

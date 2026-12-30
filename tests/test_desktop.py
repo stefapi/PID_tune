@@ -3590,3 +3590,37 @@ def test_betaflight4_angle_and_mixed_overview(app, tmp_path, monkeypatch):
     assert "ANGLE" in notices[-1] and "Tuning Advisor ✓" in notices[-1]
     assert "109.3" in notices[-1]
     window.close()
+
+
+@pytest.mark.skipif(not os.getenv("PIDCORE_CORPUS"), reason="Real flights")
+def test_tracking_peaks_navigation(app, tmp_path, monkeypatch):
+    from pid_tune.desktop.tracking_peaks import PeakDialog
+
+    logs = Path(__file__).resolve().parents[1] / "data/blackbox"
+    window = Window(tmp_path)
+    window.show()
+    wait_import(window, [logs / "btfl_001.bbl"])
+    health = window.dashboard.health
+    assert not health.tracking.isHidden()
+    session = window.explorer.session
+    target = session["tracking_sensitivity"]["angle"]["roll"]["peak"]
+
+    def select_angle(dialog):
+        assert dialog.grid.rowCount() == 6
+        dialog.grid.setCurrentCell(3, 0)
+        assert dialog.grid.item(3, 0).text() == "ANGLE"
+        assert "109.34" in dialog.grid.item(3, 2).text()
+        assert "233 / 297" in dialog.detail.text()
+        return 1
+
+    monkeypatch.setattr(PeakDialog, "exec", select_angle)
+    health.inspect_tracking()
+    assert window.tabs.currentWidget() is window.explorer
+    plot = window.explorer.plot
+    assert plot.pins == [target["frame"]]
+    assert plot.traces.interval(plot.start, plot.end) == (
+        target["first"],
+        target["stop"],
+    )
+    assert "gyroADC[0]" in plot.traces.channels
+    window.close()
