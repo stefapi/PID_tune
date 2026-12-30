@@ -13,7 +13,7 @@ Start with an ordinary Acro flight. You can also analyze **CHIRP** frequency swe
 | Windows x64 | [PIDTune.exe](https://github.com/stefapi/PID_tune/releases/download/v1.1.0/PIDTune.exe) | Double-click `PIDTune.exe`. |
 | Linux x86-64 | [PIDTune](https://github.com/stefapi/PID_tune/releases/download/v1.1.0/PIDTune) | In the download folder, run `chmod +x PIDTune`, then `./PIDTune`. |
 
-Both executables include Python, Qt, and the Blackbox decoder.
+Both the Linux and Windows executables include Python, Qt, and the Orangebox Blackbox decoder. **You do not need to install `blackbox_decode` or any other Betaflight tool to analyze your logs.**
 
 [Release notes](https://github.com/stefapi/PID_tune/releases/tag/v1.1.0) · [SHA-256 checksums](https://github.com/stefapi/PID_tune/releases/download/v1.1.0/SHA256SUMS) · [Quick start](#quick-start) · [First flight](#analyze-your-first-flight) · [Betaflight tools](#betaflight-tools) · [User guide](GUIDE.md)
 
@@ -103,7 +103,7 @@ Run `uv run --locked pid-tune --help` for batch import, cache, and audit options
 | [Betaflight Firmware](https://github.com/betaflight/betaflight) | Find firmware releases and inspect the flight control algorithms. |
 | [Blackbox Tools](https://github.com/betaflight/blackbox-tools) | Optionally cross-check decoding with `blackbox_decode`. |
 
-PID Tune is an independent project. Its built-in decoder works without any of these tools installed.
+PID Tune is an independent project. The [Orangebox source code](src/pid_tune/blackbox/orangebox/) is included in this repository, so running from source also works without `blackbox_decode`. Only the optional `--audit` and `--quick` comparisons require it.
 
 ## Documentation and contributions
 
