@@ -1,7 +1,7 @@
 """Read-only comparison of exploratory trials from whole Acro sessions."""
 
 from PySide6.QtCore import Signal
-from PySide6.QtWidgets import QPushButton, QVBoxLayout
+from PySide6.QtWidgets import QHBoxLayout, QPushButton, QVBoxLayout
 
 from pid_tune import i18n
 
@@ -12,6 +12,8 @@ from .gesture_check import GestureCheck
 from .maneuvers import table
 from .robustness import peak_note
 from .stop_response import fill
+from .variation import TITLE as VARIATION_TITLE
+from .variation import Variation
 from .welcome import paragraph
 
 TITLE = i18n.text("Suggestions across flights")
@@ -62,7 +64,13 @@ class Recurrence(AnalysisDialog):
         self.gestures = QPushButton(i18n.text("Check maneuvers"))
         self.gestures.hide()
         self.gestures.clicked.connect(self.check_maneuvers)
-        layout.addWidget(self.gestures)
+        actions = QHBoxLayout()
+        actions.addWidget(self.gestures)
+        self.variation = QPushButton(VARIATION_TITLE)
+        self.variation.hide()
+        self.variation.clicked.connect(self.show_variation)
+        actions.addWidget(self.variation)
+        layout.addLayout(actions)
         self.close_button = QPushButton(i18n.text("Cancel"))
         self.close_button.clicked.connect(self.reject)
         layout.addWidget(self.close_button)
@@ -122,6 +130,7 @@ class Recurrence(AnalysisDialog):
             )
         else:
             self.gestures.show()
+            self.variation.show()
             self.message.setText(
                 self.message.text()
                 + "\n"
@@ -156,6 +165,16 @@ class Recurrence(AnalysisDialog):
         fill(self.details, rows)
         self.details.setCurrentCell(0, 0)
         self.show_note()
+
+    def show_variation(self):
+        key = self.selected()
+        if not key:
+            return
+        sessions = [self.sessions[row.key] for row in self.rows if not row.issue]
+        active = self.rows[0]
+        Variation(
+            self, self.cache, sessions, active.key, active.trials[key].axes, key
+        ).run_analysis()
 
     def check_maneuvers(self):
         index = self.details.currentRow()

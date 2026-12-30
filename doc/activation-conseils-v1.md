@@ -577,3 +577,25 @@ La comparaison de `20250907_aosmini_00.bbl` avec `20250918_aosmini_00.bbl` donne
 Les deux journaux donnent les mêmes plages pour les filtres. En roulis, le bruit D augmente alors que l’erreur de suivi baisse. En tangage, ces deux mesures évoluent en sens inverse. Les réglages enregistrés étant identiques, ces écarts illustrent la variabilité entre vols. Les effectifs restent faibles et le lacet ne fournit aucune paire.
 
 Contrôle reproductible avec `QT_QPA_PLATFORM=offscreen PIDCORE_CORPUS=1 .venv/bin/pytest -q tests/test_multivol_ranges.py::test_coverage_reports_all_axes_and_preserves_guards tests/test_desktop.py::test_recurrence_real_aosmini tests/test_desktop.py::test_guided_comparison_real_stops`.
+
+## Variabilité entre fichiers sur les arrêts communs
+
+Le lot 1.1-AN (1.1.0.dev41) mesure la dispersion observée à réglages identiques. Il complète la comparaison de deux sessions du lot AM. Le bouton **Variabilité entre fichiers** lance le calcul pour les axes de la piste active, indépendamment de la ligne choisie dans la liste des autres vols.
+
+### Sélection des gestes et des fichiers
+
+1. Reprendre toutes les sessions ouvertes admissibles du lot AL, y compris celles où la piste diffère ou manque. Vérifier de nouveau la compatibilité des profils et des paramètres avant le calcul. Écarter les autres sessions du fichier actif.
+2. Pour chaque axe, apparier les arrêts du vol actif à ceux de chaque autre session avec le moteur de **Tendances multivols**. Chaque arrêt sert au plus une fois dans une même paire de sessions. Conserver les arrêts du vol actif qui ont un partenaire dans chacune des sessions. Une session sans partenaire rend cette intersection vide. Il reste possible de consulter chaque paire séparément dans le lot AM.
+3. Calculer par session les médianes du rebond, de la stabilisation, de l’erreur RMS et du bruit D sur ce sous-ensemble commun. La colonne **Tous les arrêts** compte les arrêts exploitables de la session avant intersection. Sélectionner une ligne pour consulter le motif d’indisponibilité éventuel.
+4. Regrouper les autres sessions par empreinte SHA-256. Pour chaque mesure, prendre la médiane des médianes de session de chaque fichier. Le vol actif sert de référence pour les gestes et reste en dehors de la distribution. Si une mesure manque dans une session, laisser les statistiques de cette mesure vides. Les autres colonnes restent disponibles.
+5. Afficher la médiane entre fichiers et, à partir de deux autres fichiers, le minimum et le maximum observés. À partir de huit autres fichiers, le moteur existant rééchantillonne les fichiers entiers avec remise sur 10 000 tirages communs aux mesures complètes. Les quantiles 2,5 % et 97,5 % des médianes donnent un intervalle bootstrap approximatif. Des bornes confondues restent masquées.
+
+La plage observée porte sur des mesures de vol. Elle ne constitue pas une fourchette de réglage. L’intervalle dépend des gestes du vol actif et suppose des fichiers indépendants. Deux extraits d’un même vol peuvent avoir des empreintes différentes. Ces résultats ne modifient ni les pistes, ni la confiance, ni la calibration.
+
+### Vérification
+
+Sur les deux fichiers AOS Mini admissibles du lot AL, le vol actif du 7 septembre compte huit arrêts exploitables en roulis et quatre en tangage. Le fichier du 18 septembre en compte respectivement cinq et sept. Quatre arrêts de roulis et deux de tangage sont communs. Les erreurs RMS médianes du vol actif et de l’autre fichier sont respectivement de 21,37 et 17,42 °/s en roulis, de 11,18 et 15,06 °/s en tangage. En lacet, aucun arrêt n’est commun. Avec un seul autre fichier admissible, la plage et l’intervalle restent vides.
+
+Les tests synthétiques vérifient le poids des fichiers à plusieurs sessions, les données manquantes, l’ordre des entrées, les bornes confondues et le seuil de huit fichiers. Le corpus réel ne permet pas de vérifier la couverture statistique de l’intervalle.
+
+Reproduction avec `QT_QPA_PLATFORM=offscreen PIDCORE_CORPUS=1 .venv/bin/pytest -q tests/test_variation.py tests/test_before_after.py tests/test_desktop.py::test_recurrence_real_aosmini`.

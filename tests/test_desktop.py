@@ -3775,6 +3775,28 @@ def test_recurrence_real_aosmini(app, tmp_path, monkeypatch):
         check.filter.setCurrentIndex(1)
         assert check.shown and all(d.reasons for d in check.shown)
         check.close_button.click()
+        from pid_tune.desktop.variation import Variation
+
+        monkeypatch.setattr(Variation, "run_analysis", lambda view: opened.append(view))
+        dialog.variation.click()
+        view = opened.pop()
+        view.show()
+        view.worker.start()
+        assert view.worker.wait(60000)
+        app.processEvents()
+        assert view.worker.result, view.worker.error
+        assert view.sessions.rowCount() == 2
+        assert [r.files for r in view.worker.result] == [1, 1, 1]
+        assert "Common stops on this axis · 4" in view.message.text()
+        assert view.summary.item(2, 1).text() == "21.37"
+        assert view.summary.item(2, 2).text() == "17.42"
+        assert view.summary.item(2, 3).text() == view.summary.item(2, 4).text() == "—"
+        view.mode.setCurrentIndex(1)
+        assert view.summary.item(2, 2).text() == "15.06"
+        view.mode.setCurrentIndex(2)
+        assert "No common stops" in view.message.text()
+        assert view.summary.item(2, 2).text() == "—"
+        view.close_button.click()
         dialog.summary.setCurrentCell(dialog.keys.index("rollPID.P"), 0)
         assert not dialog.gestures.isEnabled()
         dialog.details.setCurrentCell(1, 0)
