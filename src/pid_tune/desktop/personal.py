@@ -175,14 +175,14 @@ class Personal(AnalysisDialog):
         self.check()
         if not self.preview.isEnabled():
             return
-        dialog = GestureCheck(self)
-        dialog.worker.start()
-        try:
-            dialog.exec()
-        finally:
-            dialog.worker.requestInterruption()
-            dialog.worker.wait()
-            dialog.deleteLater()
+        GestureCheck(
+            self,
+            self.cache,
+            [f.log for f in self.pair],
+            self.book.axes,
+            self.scope.text(),
+            minimum=self.minimum.value(),
+        ).run_analysis()
 
     def show_balance(self):
         dialog = Balance(self)

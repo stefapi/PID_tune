@@ -550,3 +550,30 @@ Le test associe les trois fichiers à un profil temporaire. Le vol actif est `20
 La piste P en roulis manque le 18 septembre. La piste D en roulis propre au second vol ne s’ajoute pas aux suggestions du vol actif. Le changement d’axe hors pic sur les deux filtres du 7 septembre reste visible. Un seul autre fichier est comparable, ce qui limite la portée du résultat.
 
 Reproduction avec `QT_QPA_PLATFORM=offscreen PIDCORE_CORPUS=1 .venv/bin/pytest -q tests/test_recurrence.py tests/test_desktop.py::test_recurrence_real_aosmini tests/test_desktop.py::test_setting_history_profile_and_comparison tests/test_i18n.py`.
+
+## Gestes comparables à réglages identiques
+
+Le lot 1.1-AM (1.1.0.dev40) ajoute un contrôle à la demande dans **Suggestions sur plusieurs vols**. Le pilote choisit une piste du vol actif, puis une session admissible d’un autre fichier. Une piste absente ou divergente sur cette session peut également être examinée. Les sessions écartées par le contrôle AL restent exclues.
+
+### Lecture des mesures
+
+- Le calcul porte sur les axes concernés par la piste active. Pour un réglage partagé, chaque axe possède sa propre ligne et son propre effectif. La première valeur appartient au vol actif, la seconde au vol choisi, indépendamment de la chronologie.
+- L’appariement réutilise le moteur **Avant / Après** sur les plages Acro libres des deux sessions. Le retrait temporaire du pic du lot AK ne modifie pas ces plages. Le classement repose sur les commandes précédant l’arrêt. Les conditions incluent le même axe, le même sens, le régime de gaz et des écarts maximaux de 20 % du plus grand pic de consigne, 30 ms de durée et 10 points de gaz. Les exclusions locales restent appliquées.
+- Les paires admissibles sont parcourues par distance croissante. Un arrêt retenu ne peut servir qu’une fois dans la comparaison. Un même arrêt peut être examiné dans une autre comparaison. La liste détaillée affiche les deux côtés de chaque paire.
+- Les médianes sont calculées séparément sur les deux côtés des mêmes paires. Le rebond est rapporté au pic de consigne. La stabilisation correspond au retour à ±20 °/s pendant au moins 40 ms. L’erreur RMS porte sur les 150 ms après le retour au neutre. Le bruit D est exprimé en unités brutes RMS entre 100 et 400 Hz, de −100 à +150 ms.
+- Une mesure manquante sur une paire rend la colonne indisponible des deux côtés pour cet axe. Zéro paire donne des tirets. Un effectif indisponible signale une impossibilité de calcul. Le détail explique les refus lorsque le moteur dispose des arrêts.
+- Ces mesures décrivent des arrêts. Elles ne couvrent pas toutes les conditions de vibration ou de hauts gaz qui motivent les pistes de filtre et de TPA. Elles ne modifient ni les suggestions, ni la confiance, ni le décompte par fichier, ni le carnet de calibration. La vérification préalable à une calibration conserve ses seuils et masque les médianes.
+
+### Contrôle sur les vols réels
+
+La comparaison de `20250907_aosmini_00.bbl` avec `20250918_aosmini_00.bbl` donne les résultats suivants pour une piste de filtre commune aux trois axes.
+
+| Axe | Paires | Rebond (%) | Stabilisation (ms) | Erreur RMS (°/s) | Bruit D RMS |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Roulis | 4 | 0,59 → 0,45 | 31,21 → 25,22 | 21,37 → 17,42 | 1,74 → 2,17 |
+| Tangage | 2 | 0,95 → 0,66 | 44,94 → 22,22 | 11,18 → 15,06 | 9,20 → 1,78 |
+| Lacet | 0 | — | — | — | — |
+
+Les deux journaux donnent les mêmes plages pour les filtres. En roulis, le bruit D augmente alors que l’erreur de suivi baisse. En tangage, ces deux mesures évoluent en sens inverse. Les réglages enregistrés étant identiques, ces écarts illustrent la variabilité entre vols. Les effectifs restent faibles et le lacet ne fournit aucune paire.
+
+Contrôle reproductible avec `QT_QPA_PLATFORM=offscreen PIDCORE_CORPUS=1 .venv/bin/pytest -q tests/test_multivol_ranges.py::test_coverage_reports_all_axes_and_preserves_guards tests/test_desktop.py::test_recurrence_real_aosmini tests/test_desktop.py::test_guided_comparison_real_stops`.

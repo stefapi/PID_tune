@@ -4,7 +4,7 @@ PID Tune importe des journaux Blackbox Betaflight dans une application de bureau
 
 **1.0.0rc2 · Synthèse et validation (1.0-D)** — [Notes de version](HISTORY.md) · [Recette Linux hors ligne](doc/qualification.md#recette-linux-de-la-100rc2)
 
-## 1.1 en développement · Parcours guidé (1.1-A à 1.1-AL)
+## 1.1 en développement · Parcours guidé (1.1-A à 1.1-AM)
 
 Lancez `./run.sh` ou `./run.sh --gui data/blackbox/chirp/8.bbl`. Le **mode guidé** démarre par défaut. Importez un fichier avec **Ctrl+O** ou par glisser-déposer. Chaque import ajoute les vols à **Mes vols** tant que la fenêtre reste ouverte. Le nouveau vol devient actif. Réimporter la même session, même sous un autre nom, actualise sa ligne. Les erreurs et le rapport JSON concernent le dernier import. La barre latérale se réduit aux icônes sous 1 050 pixels de largeur.
 
@@ -88,6 +88,14 @@ Dans les **Réglages** et le rapport HTML, chaque piste indique si elle reste id
 Importez plusieurs fichiers et associez-les au même profil dans **Mes drones**. Sélectionnez le vol de référence dans **Mes vols**, puis ouvrez **Réglages → Historique du réglage → Suggestions sur plusieurs vols**. Le calcul porte sur les sessions Acro entières, hors CHIRP. Vous pouvez l’annuler.
 
 Le tableau supérieur regroupe les pistes de faible confiance du vol actif, tous axes confondus. Cliquez sur un paramètre pour retrouver les plages par session et les motifs d’exclusion. **1 / 2** signifie qu’un seul des deux autres fichiers comparables reproduit la piste, y compris hors pic. Un tiret indique qu’aucun autre fichier ne permet la comparaison. Une piste répétée reste à vérifier en vol. [Critères et exemple AOS Mini](doc/activation-conseils-v1.md#répétition-des-pistes-sur-plusieurs-vols).
+
+### Les gestes sont-ils comparables ? (1.1-AM · 1.1.0.dev40)
+
+Dans **Suggestions sur plusieurs vols**, choisissez un réglage puis un autre vol à configuration identique dans le tableau du bas. Cliquez sur **Vérifier les gestes**. Vous pouvez aussi examiner un vol où la piste est absente.
+
+Lisez les valeurs dans le sens **vol actif → vol sélectionné**. Chaque ligne donne le nombre de paires d’arrêts et les médianes de rebond, de stabilisation, d’erreur de suivi et de bruit D. Sélectionnez un axe pour examiner les arrêts retenus ou refusés. **Comparer les gestes** superpose les consignes et les gaz.
+
+Deux vols peuvent produire la même suggestion avec peu de gestes comparables. Avant de modifier le drone, recherchez des manœuvres de même sens, d’amplitude et de durée voisines, à gaz similaires. [Méthode et exemple AOS Mini](doc/activation-conseils-v1.md#gestes-comparables-à-réglages-identiques).
 
 ### Premier vol
 

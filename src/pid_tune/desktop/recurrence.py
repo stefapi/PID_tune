@@ -6,7 +6,9 @@ from PySide6.QtWidgets import QPushButton, QVBoxLayout
 from pid_tune import i18n
 
 from ..advisor.recurrence import review
+from ..analysis.witnesses import source
 from .analysis_dialog import AnalysisDialog, Worker
+from .gesture_check import GestureCheck
 from .maneuvers import table
 from .robustness import peak_note
 from .stop_response import fill
@@ -38,6 +40,8 @@ class Recurrence(AnalysisDialog):
         super().__init__(parent)
         self.setWindowTitle(TITLE)
         self.resize(960, 630)
+        self.cache = cache
+        self.sessions = {source(s): s for s in sessions}
         self.progress.connect(self.update_progress)
         self.worker = Worker(self, review, cache, sessions, active, self.progress.emit)
         self.worker.finished.connect(self.finished_analysis)
@@ -55,6 +59,10 @@ class Recurrence(AnalysisDialog):
         layout.addWidget(self.summary, 1)
         layout.addWidget(self.details, 1)
         layout.addWidget(self.note)
+        self.gestures = QPushButton(i18n.text("Check maneuvers"))
+        self.gestures.hide()
+        self.gestures.clicked.connect(self.check_maneuvers)
+        layout.addWidget(self.gestures)
         self.close_button = QPushButton(i18n.text("Cancel"))
         self.close_button.clicked.connect(self.reject)
         layout.addWidget(self.close_button)
@@ -112,6 +120,13 @@ class Recurrence(AnalysisDialog):
                 + " "
                 + i18n.text("Identical recorded settings")
             )
+        else:
+            self.gestures.show()
+            self.message.setText(
+                self.message.text()
+                + "\n"
+                + i18n.text("Select another flight below to compare matched stops.")
+            )
         fill(self.summary, rows)
         self.summary.setCurrentCell(0, 0)
 
@@ -142,8 +157,21 @@ class Recurrence(AnalysisDialog):
         self.details.setCurrentCell(0, 0)
         self.show_note()
 
+    def check_maneuvers(self):
+        index = self.details.currentRow()
+        key = self.selected()
+        if index <= 0 or self.rows[index].issue or not key:
+            return
+        pair = [self.sessions[self.rows[i].key] for i in (0, index)]
+        GestureCheck(
+            self, self.cache, pair, self.rows[0].trials[key].axes, key, minimum=None
+        ).run_analysis()
+
     def show_note(self):
         index = self.details.currentRow()
+        self.gestures.setEnabled(
+            index > 0 and not self.rows[index].issue and bool(self.selected())
+        )
         if index < 0:
             return
         trial = self.rows[index].trials.get(self.selected())

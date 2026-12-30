@@ -3072,6 +3072,7 @@ def test_guided_comparison_real_stops(tmp_path, app):
     roll, yaw = coverage(w.cache, w.entries, ("roll", "yaw"), 5)
     from pid_tune.analysis.release import release
 
+    assert not roll.medians and not yaw.medians
     assert roll.count == 4 and "4 matched maneuvers out of 5" in roll.issue
     for side in (0, 1):
         timings = [
@@ -3701,7 +3702,7 @@ def test_sweep_dialog(app, tmp_path):
 
 
 @pytest.mark.skipif(not os.getenv("PIDCORE_CORPUS"), reason="requires local logs")
-def test_recurrence_real_aosmini(app, tmp_path):
+def test_recurrence_real_aosmini(app, tmp_path, monkeypatch):
     from contextlib import closing
 
     from pid_tune.desktop.recurrence import Recurrence
@@ -3745,5 +3746,39 @@ def test_recurrence_real_aosmini(app, tmp_path):
         assert "different axis" in dialog.note.text()
         dialog.details.setCurrentCell(1, 0)
         assert "Same suggestion" in dialog.note.text()
+        from pid_tune.desktop.gesture_check import GestureCheck
+
+        opened = []
+        monkeypatch.setattr(
+            GestureCheck, "run_analysis", lambda check: opened.append(check)
+        )
+        dialog.details.setCurrentCell(2, 0)
+        assert not dialog.gestures.isEnabled()
+        dialog.details.setCurrentCell(1, 0)
+        assert dialog.gestures.isEnabled()
+        dialog.gestures.click()
+        check = opened.pop()
+        check.show()
+        check.worker.start()
+        assert check.worker.wait(60000)
+        app.processEvents()
+        assert [r.count for r in check.worker.result] == [4, 2, 0]
+        assert check.grid.item(0, 4).text() == "21.37 → 17.42"
+        assert check.grid.item(1, 4).text() == "11.18 → 15.06"
+        assert check.grid.item(2, 4).text() == "—"
+        check.filter.setCurrentIndex(2)
+        assert len(check.shown) == 8
+        assert len({(d.side, d.seconds) for d in check.shown}) == 8
+        check.grid.setCurrentCell(2, 0)
+        assert not check.shown and not check.overlay.isEnabled()
+        assert "No comparable stop" in check.message.text()
+        check.filter.setCurrentIndex(1)
+        assert check.shown and all(d.reasons for d in check.shown)
+        check.close_button.click()
+        dialog.summary.setCurrentCell(dialog.keys.index("rollPID.P"), 0)
+        assert not dialog.gestures.isEnabled()
+        dialog.details.setCurrentCell(1, 0)
+        dialog.gestures.click()
+        assert opened[0].worker.args[2] == ("roll",)
         dialog.close_button.click()
         assert not dialog.isVisible()

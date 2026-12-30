@@ -566,6 +566,13 @@ def test_coverage_reports_all_axes_and_preserves_guards(monkeypatch):
         multivol.paired_measures(None, [], "roll", 2, lambda: False)
     assert str(err.value) == roll.issue
     assert pitch.count == 0 and yaw.count is None
+    assert not roll.medians
+    paired, empty, missing = multivol.coverage(None, [], AXES, None)
+    assert paired.medians == ((5, 5), (50, 50), (6, 6), (None, None))
+    assert not paired.issue
+    assert empty.count == 0 and not empty.medians
+    assert missing.count is None and not missing.medians
+    assert missing.issue == "Gyroscope absent"
     with pytest.raises(InterruptedError):
         multivol.coverage(None, [], AXES, 2, lambda: True)
 

@@ -1,4 +1,4 @@
-"""Read-only check of matched stops for the current calibration pair."""
+"""Read-only check of matched stops for calibration and repeated suggestions."""
 
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
@@ -14,6 +14,7 @@ from pid_tune import i18n
 from ..advisor.multivol import coverage
 from ..analysis.witnesses import LIMITS
 from .analysis_dialog import AnalysisDialog, Worker
+from .before_after import HELP, METRICS
 from .gesture_overlay import GestureOverlay
 from .maneuvers import table
 from .navigation import caption
@@ -43,22 +44,23 @@ def decimal(value, digits=1):
 
 
 class GestureCheck(AnalysisDialog):
-    def __init__(self, assistant):
-        super().__init__(assistant)
+    def __init__(self, parent, cache, sessions, axes, scope, *, minimum):
+        super().__init__(parent)
         self.setWindowTitle(i18n.text("Check maneuvers"))
         self.resize(980, 760)
-        self.minimum = assistant.minimum.value()
-        sessions = [f.log for f in assistant.pair]
+        self.minimum = minimum
         layout = QVBoxLayout(self)
         layout.setContentsMargins(22, 20, 22, 20)
         layout.setSpacing(12)
         layout.addWidget(
             caption(
-                i18n.text("SETTINGS / PERSONAL CALIBRATION / MANEUVERS"),
+                i18n.text("SETTINGS / PERSONAL CALIBRATION / MANEUVERS")
+                if minimum is not None
+                else i18n.text("Suggestions across flights"),
                 "step",
             )
         )
-        layout.addWidget(caption(assistant.scope.text(), "cardTitle"))
+        layout.addWidget(caption(scope, "cardTitle"))
         layout.addWidget(
             paragraph(
                 "   →   ".join(
@@ -81,16 +83,25 @@ class GestureCheck(AnalysisDialog):
                 i18n.text("Missing"),
                 i18n.text("Measurement checks"),
             ]
+            if minimum is not None
+            else [
+                i18n.text("Axis"),
+                i18n.text("Matched"),
+                *(name + unit for name, unit in METRICS),
+            ]
         )
+        if minimum is None:
+            for column, help_text in enumerate(HELP, 2):
+                self.grid.horizontalHeaderItem(column).setToolTip(help_text)
         self.grid.setAccessibleName(i18n.text("Maneuvers paired by axis"))
         header = self.grid.horizontalHeader()
-        for i in range(3):
+        for i in range(3 if minimum is not None else 2):
             header.setSectionResizeMode(i, QHeaderView.ResizeMode.ResizeToContents)
         self.grid.verticalHeader().setSectionResizeMode(
             QHeaderView.ResizeMode.ResizeToContents
         )
         self.grid.verticalHeader().setMinimumSectionSize(44)
-        if len(assistant.book.axes) > 1:
+        if len(axes) > 1:
             self.grid.setMinimumHeight(190)
         layout.addWidget(self.grid, 1)
         controls = QHBoxLayout()
@@ -98,6 +109,7 @@ class GestureCheck(AnalysisDialog):
         controls.addWidget(self.title)
         controls.addStretch()
         self.filter = QComboBox()
+        self.filter.setEnabled(False)
         self.filter.setAccessibleName(i18n.text("Filter Stops"))
         self.filter.addItems(
             [
@@ -138,6 +150,10 @@ class GestureCheck(AnalysisDialog):
                 i18n.text(
                     "This control does not store any files. The maneuvers are checked again when saving the pair."
                 )
+                if minimum is not None
+                else i18n.text(
+                    "Each stop is used once per comparison. These measurements do not validate the suggested setting."
+                )
             )
         )
         actions = QHBoxLayout()
@@ -152,19 +168,25 @@ class GestureCheck(AnalysisDialog):
         self.close_button.clicked.connect(self.reject)
         actions.addWidget(self.close_button)
         layout.addLayout(actions)
-        self.worker = Worker(
-            self, coverage, assistant.cache, sessions, assistant.book.axes, self.minimum
-        )
+        self.worker = Worker(self, coverage, cache, sessions, axes, minimum)
         self.worker.finished.connect(self.finish)
 
     def finish(self):
         if not self.close_button.isEnabled():
             self.reject()
             return
-        self.close_button.setText(i18n.text("Back to the tests"))
+        self.close_button.setText(
+            i18n.text("Back to the tests")
+            if self.minimum is not None
+            else i18n.text("Close")
+        )
         rows = self.worker.result
         if not rows:
             self.message.setText(self.worker.error or i18n.text("Check stopped."))
+            return
+        self.filter.setEnabled(True)
+        if self.minimum is None:
+            self.display_medians(rows)
             return
         fill(
             self.grid,
@@ -193,11 +215,37 @@ class GestureCheck(AnalysisDialog):
             )
         self.message.setText(text)
 
+    def display_medians(self, rows):
+        lines = []
+        for row in rows:
+            cells = [
+                f"{decimal(a, 2)} → {decimal(b, 2)}"
+                if a is not None and b is not None
+                else "—"
+                for a, b in row.medians
+            ]
+            lines.append(
+                [
+                    AXIS_NAMES[row.axis],
+                    str(row.count) if row.count is not None else "—",
+                    *(cells or ["—"] * len(METRICS)),
+                ]
+            )
+        fill(self.grid, lines)
+        self.grid.setCurrentCell(0, 0)
+
     def draw(self, *_):
         i = self.grid.currentRow()
         if not self.worker.result or i < 0:
             return
         row = self.worker.result[i]
+        if self.minimum is None:
+            self.message.setText(
+                row.issue
+                or i18n.text(
+                    "Medians for matched stops only. Active flight → selected flight. A dash indicates missing data."
+                )
+            )
         mode = self.filter.currentIndex()
         self.shown = [
             d for d in row.details if not mode or (mode == 1) == bool(d.reasons)

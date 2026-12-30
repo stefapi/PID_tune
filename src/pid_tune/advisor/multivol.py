@@ -181,10 +181,11 @@ class Coverage:
     count: int | None
     issue: str
     details: tuple[StopDetail, ...] = ()
+    medians: tuple = ()
 
 
 def coverage(cache, sessions, axes, minimum, cancelled=lambda: False):
-    """Report all requested axes, without exposing effect sizes or saving trials."""
+    """Keep calibration blind. Only a descriptive review (no minimum) gets medians."""
     rows = []
     for axis in axes:
         if cancelled():
@@ -192,16 +193,20 @@ def coverage(cache, sessions, axes, minimum, cancelled=lambda: False):
         count = None
         issue = ""
         audit = StopAudit()
+        medians = ()
         try:
             result = compare(
                 cache, sessions, axis, cancelled=cancelled, margins=True, audit=audit
             )
             count = result.count
-            checked_deltas(result, minimum)
+            if minimum is None:
+                medians = result.metrics
+            else:
+                checked_deltas(result, minimum)
         except NoMatchedStops as exc:
             count = 0
             issue = str(exc)
         except ValueError as exc:
             issue = str(exc)
-        rows.append(Coverage(axis, count, issue, audit.rows))
+        rows.append(Coverage(axis, count, issue, audit.rows, medians))
     return tuple(rows)
