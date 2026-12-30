@@ -179,3 +179,34 @@ for n in (8, 12, 16, 24, 32):
     print(n, sum(e.bounds[0] <= 0 <= e.bounds[1] for e in estimates))
 PY
 ```
+
+### Gain utile (1.1-AA)
+
+Le bilan distingue la variabilité à réglage constant, l’intérêt pratique choisi par le pilote et la reproductibilité en validation. Il conserve le verdict descriptif historique, les alertes, le plan de vol et les registres de qualification existants.
+
+#### Protocole local
+
+- La table SQLite `personal_effects` réutilise la portée du dossier de calibration, avec le profil, sa révision, le vol de référence, sa configuration et le paramètre étudié. Les quatre amplitudes sont enregistrées par nom de mesure. Zéro signifie qu’aucun minimum personnel n’a été choisi.
+- Les seuils sont communs à toutes les valeurs B du dossier. Les filtres partagent leurs seuils entre les axes. Une première validation enregistrée verrouille les seuils, même si cette paire est ensuite écartée. Les anciens dossiers sans seuil restent lisibles. Un verrou ou un changement concurrent empêche d’écraser le protocole.
+- Les valeurs des colonnes A/B sont les médianes signées B − A. Pour la décision, une baisse est favorable pour le rebond, l’erreur RMS et la puissance D. Une hausse est favorable pour la marge moteur.
+- Les intervalles proviennent du lot Z. Il faut trois intervalles disponibles sur la mesure étudiée, donc au moins huit paires distinctes par phase, soit au minimum 48 fichiers plus la référence pour une seule valeur B. Des bornes confondues ou un effectif A/B incompatible avec les observations empêchent le calcul.
+
+#### Lecture statistique
+
+Le repère R est la borne supérieure de l’intervalle bootstrap à 95 % sur la médiane des écarts absolus A/A. Il estime une variation typique avec son incertitude. Il ne couvre pas nécessairement 95 % des écarts individuels. Le seuil T est le maximum entre R et le minimum personnel.
+
+Dans la validation seule, k compte les paires dont le gain orienté dépasse strictement T. Les égalités restent dans le dénominateur n. Sous l’hypothèse que la probabilité d’un tel dépassement est au plus 1/2 pour chaque paire indépendante, on utilise la queue supérieure exacte de la loi binomiale de paramètres n et 1/2. Pour k ≤ n/2, la valeur ajustée est plafonnée à 1. La correction de Bonferroni multiplie la probabilité par quatre mesures, le nombre d’axes et le nombre de valeurs B distinctes du dossier, y compris les valeurs écartées. Le résultat est limité à 1.
+
+Pour huit validations, un axe et une valeur B, huit succès donnent une valeur p ajustée de 4/256, soit 0,015625. Sept succès donnent 36/256, soit 0,140625. Même une médiane favorable ne suffit donc pas pour conclure.
+
+| Lecture | Condition après orientation en gain |
+|---|---|
+| Dégradation | Un intervalle A/B entier est sous −R. C’est une alerte descriptive indépendante du minimum choisi. |
+| Gain utile | Minimum personnel défini, les deux intervalles A/B sont strictement au-dessus de T et p ajustée ≤ 0,05. |
+| Au-delà de la variation A/A | Même condition statistique, sans minimum personnel. |
+| Dans la variation A/A | Les deux intervalles sont contenus dans [−R, R]. |
+| Gain inférieur au minimum | Les deux intervalles dépassent R mais restent au plus au minimum personnel. |
+| Incertain | Les mesures sont disponibles mais les critères précédents ne sont pas satisfaits. |
+| Données insuffisantes | Il manque une estimation exploitable ou les effectifs A/B ne concordent pas. |
+
+La valeur p concerne uniquement la direction favorable. Elle est conditionnelle au repère A/A et aux choix d’analyse. Des fichiers différents ne garantissent pas des conditions indépendantes. Les consultations répétées du bilan, l’ajout de paires après lecture des résultats et les comparaisons entre dossiers ne sont pas corrigés. Pour un essai prospectif, fixer la collecte A/A, les valeurs B et les effectifs avant la validation. Le calcul ne démontre ni causalité, ni équivalence, ni sécurité d’un réglage. Le corpus actuel ne permet pas de qualifier un cas réel positif. Les tests synthétiques vérifient les directions, les frontières strictes, la correction multiple, le verrouillage et la coexistence d’une amélioration et d’une dégradation.

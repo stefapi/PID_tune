@@ -3082,6 +3082,10 @@ def test_guided_comparison_real_stops(tmp_path, app):
     balance = Balance(assistant)
     assert not balance.choice.isEnabled()
     assert balance.uncertainty.grid.item(0, 2).text() == "—"
+    balance.tabs.setCurrentWidget(balance.effects)
+    assert balance.effects.grid.item(0, 7).text() == "Insufficient data"
+    assert balance.effects.grid.item(0, 6).text() == "—"
+    assert balance.effects.inputs["rebound"].isEnabled()
     assert balance.uncertainty.grid.horizontalHeaderItem(3).text().endswith("n = 0")
     assert "Incomplete" in balance.verdict.text()
     assert "two flights" in balance.next_step.text()

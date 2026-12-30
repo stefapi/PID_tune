@@ -300,6 +300,11 @@ def test_personal_dialog_progress(tmp_path, monkeypatch):
 
     duplicate = replace(dialog.imported[1], key=("1", 42))
     balance = Balance(dialog)
+    balance.tabs.setCurrentWidget(balance.effects)
+    balance.effects.inputs["rebound"].setValue(2.5)
+    assert balance.effects.save.isEnabled()
+    balance.effects.save.click()
+    assert not balance.effects.save.isEnabled()
     balance.finder.draw([dialog.imported[1], duplicate], "repeat", None)
     assert not balance.finder.use.isEnabled()
     assert balance.finder.b.count() == 0
@@ -330,6 +335,9 @@ def test_personal_dialog_progress(tmp_path, monkeypatch):
         ),
     )
     balance = Balance(dialog)
+    assert balance.effects.inputs["rebound"].value() == 2.5
+    assert not balance.effects.inputs["rebound"].isEnabled()
+    assert balance.effects.grid.item(0, 7).text() == "Insufficient data"
     assert balance.choice.currentData() == 27
     assert balance.grid.rowCount() == 4
     balance.tabs.setCurrentWidget(balance.uncertainty)
@@ -614,3 +622,94 @@ def test_rebound_bootstrap_excludes_anchor_and_shared_files():
         paired[str(i), 0] = Summary(5 + i, (float(i),))
     paired["empty", 0] = Summary(0, (None,))
     assert rebound_interval(steps, paired) == Estimate(8, 3.5, (1, 6))
+
+
+def test_useful_effects_independent_replication_and_direction(tmp_path):
+    from pid_tune.advisor.effects import evaluate, sign_probability
+    from pid_tune.advisor.personal import ROLES, read_book
+    from pid_tune.advisor.repeatability import review
+    from pid_tune.advisor.uncertainty import pair_intervals
+
+    base = read_book(tmp_path, personal_sessions(tmp_path)[0], "D", "roll")
+    entries = []
+    for role in ROLES:
+        for i in range(8):
+            gain = i if role == "repeat" else 10 + i
+            e = observation(
+                role,
+                26 if role == "repeat" else 27,
+                rebound=-gain,
+                margin_percent=gain,
+                d_power=gain,
+                error_rms=-i / 2 if role != "repeat" else i,
+            )
+            e["files"] = [{"sha": f"{role}-{i}-{j}"} for j in range(2)]
+            entries.append(e)
+    book = replace(base, entries=tuple(entries))
+
+    def assess(metric, minimum, comparisons=4):
+        row = next(r for r in review(book, 27).rows if r.metric == metric)
+        return evaluate(row, pair_intervals(book, 27), minimum, comparisons)
+
+    assert sign_probability(8, 8, 4) == 4 / 256
+    assert sign_probability(7, 8, 4) == 36 / 256
+    assert sign_probability(4, 8, 4) == 1
+    assert assess("rebound", 0).status == "above"
+    useful = assess("rebound", 3)
+    assert (useful.noise, useful.limit, useful.status) == (6, 6, "useful")
+    assert useful.adjusted_p == 4 / 256
+    assert assess("rebound", 10).status == "uncertain"  # equality is not a success
+    assert assess("rebound", 17).status == "small"
+    assert assess("rebound", 3, 16).status == "uncertain"
+    assert assess("margin_percent", 9).status == "useful"
+    assert assess("error_rms", 2).status == "within"
+    assert assess("d_power", 100).status == "adverse"
+    assert review(book, 27).status == "adverse"
+    entries[-1]["results"]["roll"]["deltas"]["rebound"] = -6
+    assert assess("rebound", 3).adjusted_p == 36 / 256
+    assert assess("rebound", 3).status == "uncertain"
+    book = replace(base, entries=tuple(entries[:-1]))
+    assert assess("rebound", 3).status == "missing"
+    assert assess("rebound", 3).adjusted_p is None
+
+
+def test_minimums_scoped_and_locked_even_after_validation_exclusion(
+    tmp_path, monkeypatch
+):
+    from pid_tune.advisor import effects, personal
+    from pid_tune.storage import profiles
+
+    sessions = personal_sessions(tmp_path)
+
+    def read():
+        return personal.read_book(tmp_path, sessions[0], "D", "roll")
+
+    book = read()
+    original = effects.protocol(tmp_path, book)
+    limits = (1.0, 0.125, 0.0, 3.0)
+    for bad in ((-1, 0, 0, 0), (0, 0), (float("nan"), 1, 1, 1)):
+        with pytest.raises(ValueError):
+            effects.save_minimums(tmp_path, book, original, bad)
+    edited = effects.save_minimums(tmp_path, book, original, limits)
+    assert effects.protocol(tmp_path, read()) == edited
+    with pytest.raises(ValueError, match="changed"):
+        effects.save_minimums(tmp_path, book, original, limits)
+    other = personal.read_book(tmp_path, sessions[0], "P", "roll")
+    assert effects.protocol(tmp_path, other) == original
+    monkeypatch.setattr(
+        personal, "paired_measures", lambda *args: (5, dict.fromkeys(gains.GUARDS, 0.1))
+    )
+    for i, role in enumerate(personal.ROLES):
+        book = read()
+        entry = personal.measure(
+            tmp_path, book, sessions[2 * i + 1 : 2 * i + 3], role, 5
+        )
+        personal.save(tmp_path, book, entry)
+        assert effects.protocol(tmp_path, read()).locked == (role == "validation")
+    profiles.associate(tmp_path, profiles.live_flights(tmp_path, sessions)[6], None)
+    book = read()
+    assert book.stale == 1
+    frozen = effects.protocol(tmp_path, book)
+    assert frozen.locked and frozen.minimums == limits
+    with pytest.raises(ValueError, match="changed"):
+        effects.save_minimums(tmp_path, book, frozen, (0, 0, 0, 0))

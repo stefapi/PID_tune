@@ -84,10 +84,14 @@ if __name__ == "__main__":
     window.close()
 
     from types import SimpleNamespace
+    from unittest.mock import patch
 
+    from pid_tune.advisor.effects import Protocol
     from pid_tune.advisor.gains import GUARDS
     from pid_tune.advisor.personal import ROLES, Book
     from pid_tune.advisor.repeatability import review
+    from pid_tune.advisor.uncertainty import pair_intervals
+    from pid_tune.desktop.effects import Effects
     from pid_tune.desktop.repeatability import METRICS
     from pid_tune.desktop.uncertainty import Uncertainty
 
@@ -105,7 +109,9 @@ if __name__ == "__main__":
     book = Book("test", "rollPID.D", ("roll",), ref, entries, 0, frozenset(), 5)
     panel = Uncertainty()
     panel.resize(900, 340)
-    panel.draw(book, 27, review(book, 27).rows, METRICS)
+    estimates = pair_intervals(book, 27)
+    rows = review(book, 27).rows
+    panel.draw(estimates, rows, METRICS)
     panel.show()
     app.processEvents()
     grid = panel.grid
@@ -120,3 +126,18 @@ if __name__ == "__main__":
     for label in panel.findChildren(QLabel):
         assert label.height() >= label.heightForWidth(label.width())
     panel.close()
+
+    with patch(
+        "pid_tune.desktop.effects.protocol", return_value=Protocol((0.0,) * 4, False)
+    ):
+        effects = Effects(SimpleNamespace(cache=work, book=book), METRICS)
+    effects.resize(930, 360)
+    effects.draw(rows, estimates)
+    effects.show()
+    app.processEvents()
+    assert effects.grid.item(0, 6).text() == "1"
+    assert effects.grid.item(0, 7).text() == i18n.text("Within A/A variation")
+    for label in effects.findChildren(QLabel):
+        assert label.height() >= label.heightForWidth(label.width())
+    assert effects.save.width() >= effects.save.sizeHint().width()
+    effects.close()

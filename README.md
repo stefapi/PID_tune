@@ -4,7 +4,7 @@ PID Tune importe des journaux Blackbox Betaflight dans une application de bureau
 
 **1.0.0rc2 · Synthèse et validation (1.0-D)** — [Notes de version](HISTORY.md) · [Recette Linux hors ligne](doc/qualification.md#recette-linux-de-la-100rc2)
 
-## 1.1 en développement · Parcours guidé (1.1-A à 1.1-Z)
+## 1.1 en développement · Parcours guidé (1.1-A à 1.1-AA)
 
 Lancez `./run.sh` ou `./run.sh --gui data/blackbox/chirp/8.bbl`. Le **mode guidé** démarre par défaut. Importez un fichier avec **Ctrl+O** ou par glisser-déposer. Chaque import ajoute les vols à **Mes vols** tant que la fenêtre reste ouverte. Le nouveau vol devient actif. Réimporter la même session, même sous un autre nom, actualise sa ligne. Les erreurs et le rapport JSON concernent le dernier import. La barre latérale se réduit aux icônes sous 1 050 pixels de largeur.
 
@@ -210,6 +210,16 @@ Dans **Réglages → Calibration personnelle → Bilan de calibration → Interv
 - **Tendances multivols → Fourchettes** — Pour les réglages identiques, l’étendue observée inclut le vol actif. Le calcul de l’incertitude sur le rebond médian utilise uniquement les autres fichiers comparables, sur les gestes communs. Le rebond y est exprimé en pourcentage de la consigne.
 
 Le calcul exige au moins **8 paires par colonne**, ou **8 fichiers de répétition hors vol actif** dans les tendances. Un tiret remplace les bornes si l’effectif est insuffisant ou si les deux limites coïncident. Multiplier les gestes dans un seul vol n’augmente pas cet effectif. Ces estimations exploratoires ne qualifient aucun réglage et ne modifient aucune suggestion. [Méthode et limites](doc/activation-conseils-v1.md#intervalles-de-confiance-multivols-11-z).
+
+### Un changement apporte-t-il un gain utile ? (1.1-AA · 1.1.0.dev28)
+
+Ouvrez **Réglages → Calibration personnelle → Bilan de calibration → Gain utile**. Avant d’enregistrer la première validation, indiquez le gain minimal qui vous importe pour chaque mesure, puis cliquez sur **Enregistrer**. Les seuils sont communs aux valeurs B du dossier et, pour un filtre, aux trois axes. Ils se figent à la première validation. Les dossiers déjà validés sans seuil personnel restent en comparaison A/A seule.
+
+Chaque champ représente une **amplitude positive**, dans l’unité de la mesure. Pour le rebond ou l’erreur RMS, saisissez la baisse recherchée en °/s. Pour la puissance D, saisissez une baisse en unités D au carré. Pour la marge moteur, saisissez une hausse en points. Laissez le tiret ou revenez à zéro pour ne pas fixer de minimum personnel.
+
+Par exemple, si la variation A/A atteint 1,2 °/s et que vous souhaitez réduire le rebond d’au moins 2 °/s, le seuil retenu est 2 °/s. Une baisse médiane de 2,5 °/s reste incertaine si l’intervalle de validation chevauche ce seuil. Consultez **Intervalles de confiance** pour voir les bornes et les effectifs.
+
+Le tableau donne une lecture par mesure. Un gain utile sur le rebond peut coexister avec une dégradation de la marge moteur. Vérifiez le bilan complet avant de conclure. Cette analyse exploratoire ne crée aucune cible PID ou filtre. [Méthode et limites](doc/activation-conseils-v1.md#gain-utile-11-aa).
 
 ### Influence des vols (1.1-S)
 

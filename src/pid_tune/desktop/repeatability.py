@@ -16,6 +16,8 @@ from pid_tune import i18n
 from ..advisor.multivol import recorded_step
 from ..advisor.personal import ROLES
 from ..advisor.repeatability import follow_up, review, sensitivity
+from ..advisor.uncertainty import pair_intervals
+from .effects import Effects
 from .flight_plan import FlightPlan, calibration_plan
 from .maneuvers import table
 from .navigation import caption
@@ -116,6 +118,8 @@ class Balance(QDialog):
         )
         self.uncertainty = Uncertainty()
         self.tabs.addTab(self.uncertainty, i18n.text("Confidence intervals"))
+        self.effects = Effects(assistant, METRICS)
+        self.tabs.addTab(self.effects, i18n.text("Useful gain"))
         self.grid = table(
             [
                 i18n.text("Axis"),
@@ -239,4 +243,6 @@ class Balance(QDialog):
             self.tabs.setCurrentIndex(0)
         self.next_step.setText(text)
         self.sensitivity.draw(trials, result, METRICS, LABELS)
-        self.uncertainty.draw(self.book, self.choice.currentData(), rows, METRICS)
+        estimates = pair_intervals(self.book, self.choice.currentData())
+        self.uncertainty.draw(estimates, rows, METRICS)
+        self.effects.draw(rows, estimates)

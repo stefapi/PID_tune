@@ -296,8 +296,13 @@ class Personal(AnalysisDialog):
         if not self.book or self.worker:
             return
         index = self.mode.currentIndex()
-        self.guide.setText(GUIDE[index])
         self.role = personal.ROLES[index]
+        guide = GUIDE[index]
+        if self.role == "validation" and not self.book.values("validation"):
+            guide += " " + i18n.text(
+                "First validation locks the minimums in Calibration summary → Useful gain."
+            )
+        self.guide.setText(guide)
         if (
             recorded_step(
                 self.book.reference, self.book.reference, self.book.key

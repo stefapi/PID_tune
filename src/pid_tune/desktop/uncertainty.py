@@ -6,7 +6,7 @@ from PySide6.QtWidgets import QHeaderView, QVBoxLayout, QWidget
 from pid_tune import i18n
 
 from ..advisor.personal import ROLES
-from ..advisor.uncertainty import MIN_UNITS, Estimate, pair_intervals
+from ..advisor.uncertainty import MIN_UNITS, Estimate
 from .maneuvers import table
 from .stop_response import fill
 from .welcome import paragraph
@@ -50,8 +50,7 @@ class Uncertainty(QWidget):
             )
         )
 
-    def draw(self, book, value, rows, metrics):
-        estimates = pair_intervals(book, value)
+    def draw(self, estimates, rows, metrics):
         for col, role in enumerate(ROLES, 2):
             header = self.grid.horizontalHeaderItem(col)
             count = next(iter(estimates[role].values())).count
