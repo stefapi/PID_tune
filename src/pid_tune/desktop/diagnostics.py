@@ -28,6 +28,7 @@ from ..blackbox.settings import AXES
 from ..storage.annotations import Identity, history, pair_exclusions
 from .events import MESSAGES, NAMES, STATES, EventWorker, show_witnesses
 from .filtering import FilterDialog
+from .layout import ActionRow
 from .maneuvers import table
 from .regimes import RegimeDialog
 from .response import label
@@ -125,8 +126,6 @@ class DiagnosticsPanel(QWidget):
         self.cover = QPushButton(i18n.text("Coverage…"))
         self.cover.clicked.connect(self.coverage)
         top.addWidget(self.cover)
-        row = QHBoxLayout()
-        layout.addLayout(row)
         self.filters = {}
         for key, title, choices in (
             ("family", i18n.text("Family"), FAMILIES),
@@ -163,11 +162,11 @@ class DiagnosticsPanel(QWidget):
             for value, name in choices.items():
                 box.addItem(name, value)
             box.currentIndexChanged.connect(self.refresh)
-            row.addWidget(box, 1)
             self.filters[key] = box
         self.hidden = QCheckBox(i18n.text("Include masked"))
         self.hidden.toggled.connect(self.refresh)
-        row.addWidget(self.hidden)
+        boxes = list(self.filters.values())
+        layout.addWidget(ActionRow(boxes[:3], [*boxes[3:], self.hidden]))
         self.grid = table(
             [
                 i18n.text("Family"),

@@ -391,7 +391,7 @@ class GuidedAdvisor(QScrollArea):
         )
         self.asymmetry.clicked.connect(self.open_asymmetry)
         self.actions.addWidget(self.asymmetry)
-        self.propwash = QPushButton("Propwash")
+        self.propwash = QPushButton(i18n.text("Propwash"))
         self.propwash.setToolTip(
             i18n.text("Examine oscillations after throttle variation in free Acro")
         )
@@ -509,17 +509,32 @@ class GuidedAdvisor(QScrollArea):
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
-        self.actions.setDirection(
-            QHBoxLayout.Direction.TopToBottom
-            if event.size().width() < 780
-            else QHBoxLayout.Direction.LeftToRight
-        )
+        self.arrange_actions()
         for row in (self.top, self.bottom):
             row.setDirection(
                 QHBoxLayout.Direction.TopToBottom
                 if event.size().width() < 865
                 else QHBoxLayout.Direction.LeftToRight
             )
+
+    def arrange_actions(self):
+        buttons = (self.asymmetry, self.propwash, self.proofs)
+        # Allow for the dropdown arrow, scrollbar and spacing between controls.
+        width = self.position.sizeHint().width() + 80
+        width += sum(button.sizeHint().width() for button in buttons)
+        metrics = self.picker.fontMetrics()
+        width += max(
+            (
+                metrics.horizontalAdvance(self.picker.itemText(i))
+                for i in range(self.picker.count())
+            ),
+            default=0,
+        )
+        self.actions.setDirection(
+            QHBoxLayout.Direction.TopToBottom
+            if self.viewport().width() < width
+            else QHBoxLayout.Direction.LeftToRight
+        )
 
     def refresh(self):
         d = self.panel
@@ -595,7 +610,8 @@ class GuidedAdvisor(QScrollArea):
             not self.host.diagnostics.worker and "advisor" in d.results
         )
         if not ready:
-            self.position.setText("TUNING ADVISOR")
+            self.position.setText(i18n.text("Tuning Advisor").upper())
+            self.arrange_actions()
             self.empty.setText(
                 i18n.text(
                     "All controls are hidden. Open the evidence to re-display them."
@@ -610,6 +626,8 @@ class GuidedAdvisor(QScrollArea):
                 f"{self.picker.currentIndex() + 1}", f"{self.picker.count()}"
             )
         )
+        self.picker.setToolTip(self.picker.currentText())
+        self.arrange_actions()
         report = d.results["advisor"][0]
         check = d.by_id[key]
         rule = check["rule_id"]

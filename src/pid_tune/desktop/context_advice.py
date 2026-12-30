@@ -113,7 +113,7 @@ class AdviceBar(QHBoxLayout):
         self.session = session
         self.generation = host.dashboard.generation
         self.evidence = None
-        self.label = caption("Tuning Advisor", "step")
+        self.label = caption(i18n.text("Tuning Advisor"), "step")
         self.picker = QComboBox()
         self.picker.setAccessibleName(
             i18n.text("Adjustment to be examined on active flight")

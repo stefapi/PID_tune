@@ -60,6 +60,13 @@ def signature(message):
     source = re.sub(r"^[a-z_]+ \| ", "", message)
     tokens.update(re.findall(r"\b(?:PT[123]|FFT|CLI|[a-z]+_[a-z0-9_]+)\b", source))
     tokens.update(re.findall(r"\berpm\b", source.lower()))
+    tokens.update(
+        re.findall(
+            r"°/s|(?:Alt|Ctrl)\+[A-Z0-9←]|(?<![A-Z])F[128](?![0-9])|--[a-z-]+|data/blackbox/chirp|"
+            r"AOS Mini|\.[bB][bBfF][lL]|;;|\*",
+            message,
+        )
+    )
     tags = re.findall(r"</?(?:span|p|h3)\b[^>]*>", message)
     return fields, tokens, tags
 
@@ -82,6 +89,12 @@ def test_catalogs():
         for key, value in catalog.items():
             assert value.strip(), (code, key)
             assert signature(key) == signature(value), (code, key, value)
+            if key.startswith("Blackbox (*.bbl"):
+                # Qt needs spaces between globs and two semicolons between groups.
+                assert value.startswith("Blackbox (*.bbl *.BBL *.bfl *.BFL);;")
+                assert value.endswith(" (*)")
+            if key.endswith("(s)") and "pair(s)" not in key:
+                assert value.endswith("(s)"), (code, key, value)
 
 
 def test_french_context_and_preview():

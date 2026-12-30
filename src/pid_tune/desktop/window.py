@@ -61,7 +61,7 @@ STATES = {
     "snapshot": i18n.text("Local copy"),
     "decoded": i18n.text("Ready"),
     "partial": i18n.text("With warnings"),
-    "error": i18n.text("Error"),
+    "error": i18n.text("Error", context="import"),
     "empty": i18n.text("Empty"),
     "duplicate": i18n.text("Duplicate"),
     "cancelled": i18n.text("Cancelled"),
@@ -423,7 +423,7 @@ class Window(QMainWindow):
             )
             self.routes.append(action)
         for name, button in (
-            ("Tuning Advisor", self.diagnostics.advisor),
+            (i18n.text("Tuning Advisor"), self.diagnostics.advisor),
             (i18n.text("Compare"), self.compare),
             (i18n.text("Drones"), self.drones),
         ):

@@ -23,6 +23,7 @@ from ..blackbox.settings import AXES
 from ..storage.annotations import Identity, Review, history, save, unmatched
 from .annotations import STATES as DECISIONS
 from .annotations import ReviewDialog, summary
+from .layout import ActionRow
 from .maneuvers import number, table
 from .response import label
 from .stop_response import ResponseDialog, status
@@ -197,15 +198,12 @@ class EventsPanel(QWidget):
         self.strip.picked.connect(lambda row: self.grid.setCurrentCell(row, 0))
         self.strip.selected.connect(self.open_range)
         layout.addWidget(self.strip)
-        filters = QHBoxLayout()
-        layout.addLayout(filters)
 
         def combo(title, items):
             box = QComboBox()
             box.addItem(title, None)
             for key, name in items.items():
                 box.addItem(name, key)
-            filters.addWidget(box)
             return box
 
         self.kind = combo(i18n.text("All maneuvers"), KINDS)
@@ -253,7 +251,12 @@ class EventsPanel(QWidget):
             box.currentIndexChanged.connect(self.refresh)
         reset = QPushButton(i18n.text("Reset"))
         reset.clicked.connect(self.reset)
-        filters.addWidget(reset)
+        layout.addWidget(
+            ActionRow(
+                (self.kind, self.axis, self.direction, self.gas),
+                (self.measurement, self.review_filter, self.order, reset),
+            )
+        )
         self.grid = table(
             [
                 i18n.text("Passage"),
@@ -273,27 +276,24 @@ class EventsPanel(QWidget):
         layout.addWidget(self.grid, 1)
         self.detail = label()
         layout.addWidget(self.detail)
-        row = QHBoxLayout()
         self.previous = QPushButton(i18n.text("‹ Previous"))
         self.next = QPushButton(i18n.text("Next ›"))
         self.previous.clicked.connect(lambda: self.move(-1))
         self.next.clicked.connect(lambda: self.move(1))
         self.jump = QPushButton(i18n.text("Open in Curves"))
         self.jump.clicked.connect(self.open_event)
-        row.addWidget(self.previous)
-        row.addWidget(self.next)
-        row.addStretch()
         self.similar = QPushButton(i18n.text("Find a similar maneuver…"))
         self.similar.clicked.connect(self.find_similar)
-        row.addWidget(self.similar)
         self.edit = QPushButton(i18n.text("Annotate…"))
         self.edit.clicked.connect(self.annotate)
-        row.addWidget(self.edit)
         self.inspect = QPushButton(i18n.text("Measures..."))
         self.inspect.clicked.connect(self.inspect_event)
-        row.addWidget(self.inspect)
-        row.addWidget(self.jump)
-        layout.addLayout(row)
+        layout.addWidget(
+            ActionRow(
+                (self.previous, self.next, self.similar),
+                (self.edit, self.inspect, self.jump),
+            )
+        )
         self.bind()
 
     def bind(self):

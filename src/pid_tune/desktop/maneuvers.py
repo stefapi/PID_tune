@@ -6,7 +6,6 @@ from PySide6.QtWidgets import (
     QComboBox,
     QDialog,
     QHBoxLayout,
-    QHeaderView,
     QPushButton,
     QTableWidget,
     QTableWidgetItem,
@@ -17,6 +16,7 @@ from PySide6.QtWidgets import (
 from pid_tune import i18n
 
 from ..analysis.maneuvers import influence
+from .layout import TranslatedHeader
 from .response import label
 from .series import COLORS, Curves, Series
 
@@ -53,7 +53,7 @@ def table(headings):
     grid.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
     grid.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
     grid.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
-    grid.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+    grid.setHorizontalHeader(TranslatedHeader(grid))
     return grid
 
 

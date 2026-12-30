@@ -182,6 +182,11 @@ class GuidedHelp(QDialog):
             label = caption(text, "welcomeText")
             label.setWordWrap(True)
             layout.addWidget(label)
+            label.ensurePolished()
+            margins = layout.contentsMargins()
+            label.setMinimumHeight(
+                label.heightForWidth(self.width() - margins.left() - margins.right())
+            )
         self.action = QPushButton(action + " →")
         self.action.setObjectName("primary")
         self.action.setEnabled(w.open_button.isEnabled())

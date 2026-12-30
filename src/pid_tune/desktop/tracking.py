@@ -9,7 +9,6 @@ from PySide6.QtWidgets import (
     QComboBox,
     QDoubleSpinBox,
     QHBoxLayout,
-    QHeaderView,
     QLabel,
     QPushButton,
     QTableWidget,
@@ -27,6 +26,7 @@ from .comparison import ComparisonDialog, conditions
 from .contributions import ContributionsDialog
 from .evidence import EvidenceDialog
 from .explorer import Explorer
+from .layout import ActionRow, TranslatedHeader
 from .maneuvers import ManeuverDialog
 from .response import ResponseDialog, reason
 
@@ -146,9 +146,7 @@ class TrackingPanel(QWidget):
             ]
         )
         self.table.verticalHeader().hide()
-        self.table.horizontalHeader().setSectionResizeMode(
-            QHeaderView.ResizeMode.Stretch
-        )
+        self.table.setHorizontalHeader(TranslatedHeader(self.table))
         self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.table.cellClicked.connect(self.open_peak)
@@ -163,18 +161,15 @@ class TrackingPanel(QWidget):
         )
         self.back = QPushButton(i18n.text("Review the analyzed range"))
         self.back.clicked.connect(self.restore)
-        navigation = QHBoxLayout()
-        navigation.addWidget(self.back)
         self.response = QPushButton(i18n.text("Welch and Wiener..."))
         self.response.clicked.connect(self.open_response)
-        navigation.addWidget(self.response)
         self.gestures = QPushButton(i18n.text("Maneuvers…"))
         self.gestures.clicked.connect(self.open_gestures)
-        navigation.addWidget(self.gestures)
         self.details = QPushButton(i18n.text("Contributions and coupling..."))
         self.details.clicked.connect(self.open_details)
-        navigation.addWidget(self.details)
-        layout.addLayout(navigation)
+        layout.addWidget(
+            ActionRow((self.back, self.response), (self.gestures, self.details))
+        )
         self.baseline: Tracking | None = None
         row = QHBoxLayout()
         self.pin = QPushButton(i18n.text("Keep as A"))

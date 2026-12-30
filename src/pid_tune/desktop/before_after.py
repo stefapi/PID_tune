@@ -129,8 +129,10 @@ class BeforeAfter(QScrollArea):
         strip = QFrame()
         strip.setObjectName("stepCard")
         layout.addWidget(strip)
-        row = QHBoxLayout(strip)
-        row.setContentsMargins(16, 14, 16, 14)
+        self.selector = QHBoxLayout(strip)
+        self.selector.setContentsMargins(16, 14, 16, 14)
+        row = QHBoxLayout()
+        self.selector.addLayout(row, 1)
         self.a, self.b = QComboBox(), QComboBox()
         self.summaries = []
         for picker, letter, title, tone in (
@@ -157,7 +159,7 @@ class BeforeAfter(QScrollArea):
             picker.currentIndexChanged.connect(self.changed)
         self.changes = QPushButton()
         self.changes.clicked.connect(self.details)
-        row.addWidget(self.changes)
+        self.selector.addWidget(self.changes)
         reference = QHBoxLayout()
         self.reference = caption("", "muted")
         self.reference.setWordWrap(True)
@@ -250,6 +252,11 @@ class BeforeAfter(QScrollArea):
 
     def arrange(self):
         compact = self.viewport().width() < 930
+        self.selector.setDirection(
+            QBoxLayout.Direction.TopToBottom
+            if compact
+            else QBoxLayout.Direction.LeftToRight
+        )
         self.columns.setDirection(
             QBoxLayout.Direction.TopToBottom
             if compact

@@ -28,6 +28,7 @@ from ..analysis.regimes import channels, conditions
 from ..storage.profiles import session_poles
 from .chain import ChainDialog
 from .filtering import FilterDialog
+from .layout import ActionRow
 from .regimes import RegimeDialog
 from .response import label
 from .series import Curves, Series
@@ -241,20 +242,20 @@ class NoisePanel(QWidget):
         self.preview = label()
         self.preview.setObjectName("eyebrow")
         layout.addWidget(self.preview)
-        top = QHBoxLayout()
         self.signal = QComboBox()
-        top.addWidget(self.signal, 1)
         self.chain_button = QPushButton(i18n.text("Filter chain..."))
         self.chain_button.clicked.connect(self.open_chain)
-        top.addWidget(self.chain_button)
         self.compare_button = QPushButton(i18n.text("Gyro before / after..."))
         self.compare_button.clicked.connect(self.open_pair)
-        top.addWidget(self.compare_button)
         self.run_button = QPushButton(i18n.text("Analyze this range"))
         self.run_button.setObjectName("primary")
         self.run_button.clicked.connect(self.start)
-        top.addWidget(self.run_button)
-        layout.addLayout(top)
+        layout.addWidget(
+            ActionRow(
+                (self.signal,),
+                (self.chain_button, self.compare_button, self.run_button),
+            )
+        )
         self.summary = label()
         layout.addWidget(self.summary)
         self.tabs = QTabWidget()

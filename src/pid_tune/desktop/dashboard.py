@@ -33,10 +33,10 @@ from .response import reason
 
 ROWS = (
     i18n.text("Tracking RMS · °/s"),
-    "Gyro RMS · °/s",
+    i18n.text("Gyro RMS · °/s"),
     i18n.text("Full stops"),
     i18n.text("Diagnostics", context="expert"),
-    "Tuning Advisor",
+    i18n.text("Tuning Advisor"),
     i18n.text("P / I / D settings"),
 )
 
