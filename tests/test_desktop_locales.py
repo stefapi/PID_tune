@@ -231,6 +231,12 @@ if __name__ == "__main__":
     assert sweeps.windowTitle() == i18n.text("Tuning sweeps")
     assert sweeps.scores.rowCount() == 2 and sweeps.classes.rowCount() > 0
     assert sweeps.settings.rowCount() == 3
+    sweeps.tabs.setCurrentIndex(1)
+    app.processEvents()
+    assert sweeps.effort.rowCount() == 15
+    assert sweeps.effort.columnCount() == 2
+    assert sweeps.effort.viewport().width() > 100
+    assert sweeps.effort.item(4, 0).text() == i18n.decimal("13.2")
     for item in sweeps.findChildren(QLabel):
         assert item.height() >= item.heightForWidth(item.width()), item.text()
     sweeps.close()

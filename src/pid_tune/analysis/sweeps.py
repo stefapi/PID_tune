@@ -1,13 +1,14 @@
 """Descriptive tuning sweeps. Never infer a control from a filename."""
 
 from collections import defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from statistics import mean, median
 
 import numpy as np
 
 from ..blackbox.firmware import advisor_supported
 from ..blackbox.settings import AXES, SESSION_READINGS
+from .effort import Effort, motor_limits, summarize
 from .explorer import Traces
 from .timeline import intervals
 
@@ -28,6 +29,7 @@ class Sample:
     mode: str
     battery: float | None
     cells: dict[str, Values]
+    effort: dict[str, Effort | None] = field(default_factory=dict)
 
     @property
     def key(self):
@@ -102,12 +104,13 @@ def collect(cache, flights, cancelled=lambda: False):
         fields = s["fields"]
         if fields.get("setpoint[3]", {}).get("unit") != "%":
             continue
-        names = ["setpoint[3]", "vbatLatest"]
+        names = ["setpoint[3]", "vbatLatest", "motorMin", "motorMax"]
         for i in range(3):
             pair = [f"setpoint[{i}]", f"gyroADC[{i}]"]
             if all(fields.get(k, {}).get("unit") == "deg/s" for k in pair):
                 names.extend([*pair, f"axisD[{i}]"])
-        values = Traces(cache / s["arrow"], s, names).values
+        traces = Traces(cache / s["arrow"], s, names)
+        values = traces.values
         gas = values["setpoint[3]"]
         for mode, key in (("acro", "free_flight_ranges"), ("angle", "angle_ranges")):
             if not s.get(key):
@@ -129,7 +132,23 @@ def collect(cache, flights, cancelled=lambda: False):
                 axis: windows(values, i, ranges, s["measured_hz"])
                 for i, axis in enumerate(AXES)
             }
-            result.append(Sample(s, flight.uid, mode, voltage, cells))
+            motors = motor_limits(
+                values, ranges, s["parameters"]["motorOutput"]["value"]
+            )
+            effort = {
+                axis: summarize(
+                    traces.time,
+                    values,
+                    i,
+                    axis,
+                    ranges,
+                    s["measured_hz"],
+                    motors,
+                    cancelled,
+                )
+                for i, axis in enumerate(AXES)
+            }
+            result.append(Sample(s, flight.uid, mode, voltage, cells, effort))
     return result
 
 

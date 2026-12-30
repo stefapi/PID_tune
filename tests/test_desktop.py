@@ -3651,6 +3651,11 @@ def test_sweep_dialog(app, tmp_path):
     assert dialog.scores.rowCount() == 3
     assert dialog.classes.rowCount() > 0
     assert dialog.settings.rowCount() == 3
+    dialog.tabs.setCurrentIndex(1)
+    assert dialog.effort.columnCount() == 3
+    assert dialog.effort.item(4, 0).text() == "13.2"
+    assert dialog.effort.item(5, 0).text().startswith("8.87")
+    assert dialog.effort.item(14, 0).text() == "1"
     dialog.axis.setCurrentIndex(1)
     assert dialog.scores.item(0, 1).text() == "60 %"
     assert "47/25/20" in dialog.scores.item(0, 2).text()

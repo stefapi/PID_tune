@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (
     QPushButton,
     QTabWidget,
     QVBoxLayout,
+    QWidget,
 )
 
 from pid_tune import i18n
@@ -90,11 +91,26 @@ class SweepDialog(QDialog):
         self.list.itemChanged.connect(self.manual)
         body.addWidget(self.list, 1)
         tabs = QTabWidget()
+        self.tabs = tabs
         body.addWidget(tabs, 3)
         self.scores = table([])
         self.classes = table([])
         self.settings = table([])
         tabs.addTab(self.scores, i18n.text("RMS error"))
+        detail = QWidget()
+        column = QVBoxLayout(detail)
+        column.setContentsMargins(0, 0, 0, 0)
+        self.effort = table([])
+        self.effort.verticalHeader().show()
+        column.addWidget(self.effort)
+        help_text = label()
+        help_text.setText(
+            i18n.text(
+                "Per session, throttle ≥ 15 %. Compare RMS before and after alignment on identical frames. Apparent delay is not hardware latency. Repeat each setting in alternating order at similar voltage."
+            )
+        )
+        column.addWidget(help_text)
+        tabs.addTab(detail, i18n.text("Delay and effort"))
         tabs.addTab(self.classes, i18n.text("Shared classes"))
         tabs.addTab(self.settings, i18n.text("Settings"))
         self.warning = label()
@@ -240,6 +256,7 @@ class SweepDialog(QDialog):
             ],
             scores,
         )
+        self.draw_effort(samples, axis, control)
         classes = []
         for j, (cmd, delta, gas) in enumerate(keys):
             classes.append(
@@ -281,3 +298,77 @@ class SweepDialog(QDialog):
                 ]
             )
         render(self.settings, [i18n.text("Parameter"), *names], settings)
+
+    def draw_effort(self, samples, axis, control):
+        labels = [
+            i18n.text("Frames") + " · " + i18n.text("Full sample"),
+            i18n.text("RMS error") + " (°/s · %)",
+            i18n.text("Frames") + " · 0–150 ms",
+            i18n.text("RMS before alignment") + " (°/s)",
+            i18n.text("Apparent delay") + " (ms)",
+            i18n.text("Residual RMS") + " (°/s · %)",
+            i18n.text("Error energy reduction") + " (%)",
+            "D RMS · " + i18n.text("Raw value"),
+            "D 80–300 Hz · P50 / P95",
+            i18n.text("Gyro") + " 80–300 Hz · P50 / P95 (°/s)",
+            i18n.text("Windows") + " · D / " + i18n.text("Gyro"),
+            i18n.text("Possible rebounds / complete stops"),
+            i18n.text("Motor limit")
+            + " · "
+            + i18n.text("Low")
+            + " / "
+            + i18n.text("High")
+            + " (%)",
+        ]
+        labels.append("VBAT · " + i18n.text("Raw value"))
+        if control:
+            labels.append(i18n.text("Files per setting"))
+        names, columns = [], []
+        for sample in samples:
+            title = name(sample)
+            if control:
+                title = f"{control} {sample.value(SLIDERS[control])} % · {title}"
+            names.append(title)
+            e = sample.effort.get(axis)
+            if e is None:
+                columns.append(["—"] * len(labels))
+                continue
+            files = {
+                row.session["sha256"]
+                for row in samples
+                if control
+                and row.value(SLIDERS[control]) == sample.value(SLIDERS[control])
+            }
+            t = e.timing
+            lag = display(t.lag_ms, 1) if t else "—"
+            if t and t.at_limit:
+                lag += " · " + i18n.text("Limit")
+            if t and t.weak:
+                lag += " · " + i18n.text("Weak input")
+            columns.append(
+                [
+                    str(e.frames),
+                    display(e.rms) + " · " + display(e.relative_pct, 1),
+                    str(t.frames) if t else "—",
+                    display(t.raw) if t else "—",
+                    lag,
+                    display(t.residual) + " · " + display(t.aligned_pct, 1)
+                    if t and t.residual is not None
+                    else "—",
+                    display(t.reduction_pct, 1) if t else "—",
+                    display(e.d_rms),
+                    *[
+                        display(b.median) + " / " + display(b.p95) if b else "—"
+                        for b in (e.d_band, e.gyro_band)
+                    ],
+                    " / ".join(
+                        str(b.count) if b else "—" for b in (e.d_band, e.gyro_band)
+                    ),
+                    f"{e.rebounds} / {e.complete}" if e.complete else "— / 0",
+                    " / ".join(display(p) for p in e.motor_pct) if e.motor_pct else "—",
+                    display(sample.battery, 0),
+                    *([str(len(files))] if control else []),
+                ]
+            )
+        render(self.effort, names, list(zip(*columns, strict=True)))
+        self.effort.setVerticalHeaderLabels(labels)

@@ -4,7 +4,7 @@ PID Tune importe des journaux Blackbox Betaflight dans une application de bureau
 
 **1.0.0rc2 · Synthèse et validation (1.0-D)** — [Notes de version](HISTORY.md) · [Recette Linux hors ligne](doc/qualification.md#recette-linux-de-la-100rc2)
 
-## 1.1 en développement · Parcours guidé (1.1-A à 1.1-AH)
+## 1.1 en développement · Parcours guidé (1.1-A à 1.1-AI)
 
 Lancez `./run.sh` ou `./run.sh --gui data/blackbox/chirp/8.bbl`. Le **mode guidé** démarre par défaut. Importez un fichier avec **Ctrl+O** ou par glisser-déposer. Chaque import ajoute les vols à **Mes vols** tant que la fenêtre reste ouverte. Le nouveau vol devient actif. Réimporter la même session, même sous un autre nom, actualise sa ligne. Les erreurs et le rapport JSON concernent le dernier import. La barre latérale se réduit aux icônes sous 1 050 pixels de largeur.
 
@@ -64,6 +64,12 @@ Importez ensemble `ff_0.bbl`, `ff_05.bbl` et `ff_10.bbl` depuis `data/blackbox`,
 - **Réglages** détaille les coefficients et curseurs qui changent. Les noms de fichiers n’interviennent pas dans la reconnaissance.
 
 L’outil sépare les modes et signale les changements simultanés. Il suspend la comparaison si les tensions médianes diffèrent de plus de 15 %, seuil de précaution provisoire. Vérifiez que les relevés proviennent du même drone. [Méthode et résultats des quatre séries](doc/activation-conseils-v1.md#comparateur-de-balayages-de-réglage).
+
+### Retard et effort (1.1-AI · 1.1.0.dev36)
+
+Dans **Avant / Après → Balayages de réglage → Retard et effort**, sélectionnez une série et un axe. Chaque colonne décrit une session et un mode à partir de 15 % de gaz. Comparez **RMS avant alignement** et **RMS résiduelle** sur les mêmes trames. La première ligne d’erreur inclut aussi les fins de plage, où un incident peut peser lourd.
+
+Sur la série FF en roulis, le retard apparent passe de 16 à 4 ms entre les deux extrêmes. L’erreur résiduelle passe de 4,17 à 3,33 °/s. Pour interpréter cet écart, vérifiez aussi l’effort D, les vibrations entre 80 et 300 Hz, les rebonds possibles et les limites moteur. Le tableau reste descriptif. [Méthode et résultats par session](doc/activation-conseils-v1.md#retard-résidu-et-effort).
 
 ### Premier vol
 

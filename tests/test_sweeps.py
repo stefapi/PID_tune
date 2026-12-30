@@ -83,9 +83,37 @@ def test_audit_sweeps(tmp_path):
             for r in csv.DictReader(file, delimiter=";")
             if r["cells"]
         }
+    with (ROOT / "doc/audit-bbl-ae/mesures.csv").open(encoding="utf-8-sig") as file:
+        audit = {
+            (r["file"], int(r["session"]), int(r["flags"])): r
+            for r in csv.DictReader(file, delimiter=";")
+        }
     for s in data:
+        r = audit.pop(
+            (s.session["file"], s.session["index"], 1 if s.mode == "acro" else 3)
+        )
+        for axis, k in zip(("roll", "pitch", "yaw"), "RPY", strict=True):
+            e = s.effort[axis]
+            assert round(e.rms, 2) == float(r[k + "_err"])
+            if r[k + "_rel"]:
+                assert round(e.relative_pct, 1) == float(r[k + "_rel"])
+                assert round(e.timing.lag_ms, 1) == float(r[k + "_lagms"])
+                assert round(e.timing.aligned_pct, 1) == float(r[k + "_aligned"])
+            else:
+                assert e.relative_pct is e.timing.lag_ms is e.timing.aligned_pct is None
+            assert round(e.motor_pct[1], 2) == float(r["limit_pct"])
+            assert 0 <= e.rebounds <= e.complete <= e.stops
+            for band, tag in [(e.gyro_band, "G"), (e.d_band, "D")]:
+                if not r.get(k + "_all" + tag):
+                    assert band is None
+                    continue
+                assert band.count == int(r[k + "_all_n"])
+                assert round(band.median, 2) == float(r[k + "_all" + tag])
+                assert round(band.p95, 2) == float(r[k + "_all" + tag + "95"])
+        s.session = s.session.copy()
         s.session["original"] = s.session["file"]
         s.session["file"] = "renamed.bbl"
+    assert not audit
     groups = presets(data)
     assert [(k, len(g)) for k, g in groups] == [
         ("FF", 3),

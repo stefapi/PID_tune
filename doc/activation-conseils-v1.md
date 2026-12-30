@@ -399,3 +399,57 @@ Le tableau reprend les extrémités des séries en roulis. Les 18 lignes, y comp
 Les fichiers `pd_*` ne changent que D en roulis et tangage. À l’inverse, la série Master modifie P, I et D. Les deux sessions à I 90 donnent 9,00 % et 9,20 % sur 19 et 51 fenêtres communes. Cette proximité concerne uniquement les manœuvres appariées. Le pic relevé dans le bilan AG reste visible. Les fenêtres d’un même vol ne constituent pas des répétitions indépendantes.
 
 Pour reproduire les contrôles, exécuter `QT_QPA_PLATFORM=offscreen PIDCORE_CORPUS=1 .venv/bin/pytest -q tests/test_sweeps.py tests/test_desktop.py -k sweep`.
+
+## Retard, résidu et effort
+
+Le lot 1.1-AI (1.1.0.dev36) ajoute l’onglet **Retard et effort** au comparateur. Les colonnes décrivent chaque session séparément, même lorsque la comparaison AH entre vols est bloquée. Les alertes de mode, de tension et de matériel restent applicables. L’onglet AH donne les résultats sur les classes communes, l’onglet AI décrit les intervalles admissibles de chaque session. Aucun score AI ne déclenche de conseil numérique.
+
+### Lire les mesures
+
+- **Erreur complète.** Le calcul retient les intervalles continus du mode choisi à au moins 15 % de gaz et les couples consigne et gyroscope valides. Une consigne nulle laisse l’erreur absolue disponible et son pourcentage indéfini. Le bilan AG inclut aussi les bas gaz.
+- **Avant et après alignement.** Sur chaque intervalle, les instants de référence s’arrêtent 150 ms avant la fin, à la trame la plus proche. Cette marge permet d’essayer un même retard de 0 à 150 ms sur tous les intervalles sans franchir une coupure. Le logiciel minimise la somme des carrés de la différence entre la consigne à l’instant t et le gyroscope à t + retard. Il utilise une corrélation par blocs, puis recalcule directement le résidu au décalage retenu. L’erreur relative alignée a pour dénominateur la RMS de la consigne sur ces mêmes instants.
+- **Baisse de l’énergie de l’erreur.** Pour une erreur initiale non nulle, la valeur vaut 100 × (1 − RMS résiduelle² / RMS avant alignement²). Elle mesure le gain obtenu en décalant le signal sur ce vol. Le retard apparent dépend aussi du pilotage et de la dynamique en boucle fermée. Il ne permet pas de déduire une latence matérielle ni d’attribuer un effet causal à un gain.
+- **Limites du calcul.** Le retard reste indisponible si le support restant représente moins de 150 ms au total, si les signaux ne varient pas conjointement sur au moins un intervalle ou si le critère est plat. Le libellé « Faible sollicitation » signale une RMS de la consigne centrée par intervalle inférieure à 10 °/s. Ce seuil est indicatif. « Borne » indique que le minimum se trouve à la limite supérieure de recherche.
+- **Effort et vibrations.** La RMS totale de D est en unités brutes. Les niveaux de D et du gyroscope entre 80 et 300 Hz sont la médiane et le 95e percentile des RMS par fenêtre. Fenêtres disjointes de 128 ms, moyenne retirée, pondération de Hann, puissance unilatérale intégrée par centre de raie. Les effectifs sont indiqués séparément. D absent ou bande dépassant Nyquist laisse la mesure indisponible. Une hausse de D ne démontre ni surchauffe ni nécessité de modifier un filtre.
+- **Arrêts.** Le détecteur existant repère le retour au neutre après une rotation. Seuls les arrêts observés pendant 250 ms sans reprise de commande ni interruption entrent au dénominateur. Un rebond possible exige une vitesse inverse d’au moins 20 °/s pendant au moins 10 ms sans consigne opposée significative au pic. En ANGLE, cet indicateur décrit le retour de la consigne angulaire enregistrée. Un affichage « — / 0 » indique qu’aucun arrêt complet n’est exploitable.
+- **Limites moteur.** Les deux pourcentages comptent les trames valides du mode et du régime de gaz où au moins une sortie atteint respectivement la borne basse ou haute déclarée. Une trame peut atteindre les deux bornes. Ces valeurs sont communes aux axes.
+
+### Résultats de roulis sur les 21 groupes 4.x
+
+Les trois erreurs sont en °/s. Les deux colonnes HF donnent les médianes de D brut et du gyroscope en °/s. La dernière colonne indique la part des trames au plafond moteur.
+
+| Journal | Mode | Complète | Avant | Retard (ms) | Résiduelle | D HF | Gyro HF | Rebonds / arrêts | Plafond (%) |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| 4s | ANGLE | 17,69 | 17,75 | 19,37 | 8,54 | 1,70 | 0,92 | — / 0 | 0,0 |
+| btfl_001 | ACRO | 23,46 | 23,51 | 61,49 | 14,38 | 0,47 | 0,32 | — / 0 | 6,5 |
+| btfl_001 | ANGLE | 109,34 | 109,81 | 82,65 | 28,60 | 0,60 | 0,35 | 1 / 2 | 10,08 |
+| ff_0 | ACRO | 18,32 | 18,38 | 16,00 | 4,17 | 3,76 | 0,85 | 0 / 2 | 0,0 |
+| ff_05 | ACRO | 13,72 | 13,76 | 10,00 | 3,43 | 4,23 | 0,89 | 0 / 1 | 0,0 |
+| ff_10 | ACRO | 6,05 | 6,06 | 4,00 | 3,33 | 4,45 | 0,87 | 0 / 3 | 0,0 |
+| i_06 | ACRO | 8,53 | 8,56 | 7,00 | 3,75 | 4,13 | 0,87 | 0 / 2 | 0,0 |
+| i_09 #1 | ACRO | 24,94 | 8,12 | 6,00 | 4,21 | 4,11 | 0,88 | — / 0 | 0,27 |
+| i_09 #2 | ACRO | 7,51 | 7,54 | 6,00 | 4,27 | 3,71 | 0,82 | 0 / 2 | 0,0 |
+| i_12 | ACRO | 6,71 | 6,73 | 5,00 | 4,49 | 3,97 | 0,85 | 0 / 2 | 0,0 |
+| m_1 | ANGLE | 37,92 | 38,07 | 18,48 | 5,61 | 4,55 | 1,06 | 1 / 1 | 0,0 |
+| m_12 | ANGLE | 38,27 | 38,45 | 17,01 | 5,26 | 5,36 | 1,05 | 0 / 1 | 0,0 |
+| m_14 | ANGLE | 37,07 | 37,22 | 15,01 | 4,70 | 6,19 | 1,05 | — / 0 | 0,04 |
+| m_16 | ANGLE | 35,87 | 35,99 | 15,01 | 4,09 | 6,41 | 1,07 | 0 / 3 | 0,0 |
+| m_18 | ANGLE | 28,70 | 28,84 | 15,01 | 3,80 | 6,73 | 1,00 | 1 / 2 | 0,0 |
+| pd_06 | ANGLE | 29,39 | 29,99 | 13,23 | 8,87 | 3,04 | 1,24 | — / 0 | 0,0 |
+| pd_08 | ANGLE | 42,05 | 42,35 | 15,01 | 7,65 | 3,73 | 1,10 | — / 0 | 0,0 |
+| pd_10 | ANGLE | 46,25 | 46,50 | 17,01 | 5,88 | 4,20 | 1,05 | — / 0 | 0,0 |
+| pd_12 | ANGLE | 46,22 | 46,41 | 19,01 | 5,38 | 5,28 | 1,07 | 0 / 1 | 0,0 |
+| pd_14 | ANGLE | 58,03 | 58,30 | 22,01 | 7,91 | 6,07 | 1,05 | 0 / 1 | 0,0 |
+| pd_16 | ANGLE | 54,42 | 54,66 | 23,01 | 8,08 | 6,03 | 1,00 | 1 / 2 | 0,0 |
+
+Sur `i_09` #1, le retrait de la fin de plage fait déjà passer l’erreur de 24,94 à 8,12 °/s. Seul le passage de 8,12 à 4,21 °/s intervient lors de l’alignement. La série D révèle un autre cas instructif. Entre les curseurs 60 et 120, le retard augmente de 13,23 à 19,01 ms et la RMS résiduelle baisse de 8,87 à 5,38 °/s, tandis que le niveau médian de D haute fréquence augmente de 3,04 à 5,28. Ces indicateurs décrivent des compromis différents.
+
+Les sept fichiers 2025.12 du répertoire `chirp` ont aussi été traités sur leurs seuls passages Acro admissibles. En roulis, les retards apparents vont de 5,49 à 9,49 ms. Un seul arrêt complet a été observé au total sur cet axe. Le corpus ne permet donc pas une comparaison robuste des rebonds entre ces fichiers.
+
+### Contrôle et répétitions
+
+Le test de référence confronte les trois axes des 21 groupes au [CSV AE](audit-bbl-ae/mesures.csv), y compris le lacet sans consigne sur `4s`. Les tests synthétiques vérifient les décalages connus, les coupures, l’énergie d’une sinusoïde, les mesures manquantes, les rebonds et les limites moteur.
+
+En série automatique, le tableau compte les empreintes de fichiers distinctes par position du curseur. Deux sessions issues de `i_09` représentent un seul fichier. Aucun réglage des quatre séries ne dispose ici de répétitions indépendantes en ordre alterné. Pour vérifier une différence A/B, recueillir plusieurs fichiers par réglage avec le même drone, le même mode, des tensions et des manœuvres comparables. Alterner l’ordre, par exemple A puis B, puis B puis A, et vérifier la reproductibilité sur les classes communes avant de conclure.
+
+Exécuter `QT_QPA_PLATFORM=offscreen PIDCORE_CORPUS=1 .venv/bin/pytest -q tests/test_effort.py tests/test_sweeps.py tests/test_desktop.py -k 'effort or sweep'` pour reproduire les contrôles ciblés.
