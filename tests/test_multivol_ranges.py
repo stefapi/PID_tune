@@ -821,3 +821,35 @@ def test_goal_calibration_vetoes_harm_on_any_axis(tmp_path):
     injured = candidates(book, protocol)
     assert injured[1].status == "adverse"
     assert ranked_candidates(injured, "racing")[1][0] is None
+
+
+def test_score_breakdown_uses_only_same_configuration_repeats():
+    from pid_tune.advisor.ranking import WEIGHTS, explain, rank
+    from pid_tune.analysis.trends import Summary
+
+    active = flight("a")
+    repeats = [flight(str(i)) for i in range(8)]
+    b, c = flight("b", 27), flight("c", 27)
+    logs = [active, *repeats, b, c]
+    data = {active.key: Summary(10, (20, 20, 20, 0), margin=10)}
+    for i, f in enumerate(repeats):
+        data[f.key] = Summary(10, (20 + i, 20, 20 - i, 0), margin=10)
+    data[b.key] = Summary(10, (10, 30, 26, 0), margin=20)
+    data[c.key] = Summary(10, (30, 30, 19, 0), margin=0)
+    for goal in WEIGHTS:
+        groups = rank(logs, active.key, data, goal)
+        details = explain(groups, active.key, data, goal, b.key)
+        assert details.repeats == 8
+        assert details.limits == (6, None, 6, None, None)
+        p = details.points
+        assert p[0] > 0 and p[1] < 0 and p[2] < 0 and p[3] == 0 and p[4] > 0
+        other = explain(groups, active.key, data, goal, c.key)
+        assert other.points[4] == -WEIGHTS[goal][-1]
+        group = next(g for g in groups if b.key in g.keys)
+        assert group.status == "saturation"
+        assert group.score == round((sum(p) + sum(other.points)) / 2, 2)
+        assert explain(groups, active.key, data, goal, active.key).score == 0
+        assert not any(explain(groups, active.key, data, goal, repeats[0].key).limits)
+    groups = rank(logs[1:], repeats[0].key, data, "balanced")
+    assert explain(groups, repeats[0].key, data, "balanced", active.key) is None
+    assert not any(explain(groups, repeats[0].key, data, "balanced", b.key).limits)

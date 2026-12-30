@@ -10,6 +10,7 @@ from .gains import GUARDS, configuration
 from .personal import Book
 from .repeatability import review
 from .uncertainty import medians, pair_intervals
+from .variation import summarize_files
 
 # Rebound, settling, tracking error, D noise, motor headroom. Preferences, not fitted gains.
 WEIGHTS = {
@@ -65,12 +66,46 @@ def _problem(f, anchor, count, stats, expected):
     return ""
 
 
-def _score(values, reference, weights):
-    total = 0.0
-    for i, (x, ref, weight) in enumerate(zip(values, reference, weights, strict=True)):
-        if x + ref:
-            total += weight * ((ref - x) if i < 4 else (x - ref)) / (x + ref)
-    return total
+def contributions(values, reference, weights):
+    """Signed score points in metric order. Higher motor margin is preferable."""
+    return tuple(
+        weight * ((ref - x) if i < 4 else (x - ref)) / (x + ref) if x + ref else 0.0
+        for i, (x, ref, weight) in enumerate(
+            zip(values, reference, weights, strict=True)
+        )
+    )
+
+
+@dataclass(frozen=True)
+class Breakdown:
+    values: tuple[float, ...]
+    points: tuple[float, ...]
+    limits: tuple[float | None, ...]
+    repeats: int
+
+    @property
+    def score(self):
+        return round(sum(self.points), 2)
+
+
+def explain(groups, active, paired, goal, selected):
+    """Use only scored files on the same common stops as the ranking."""
+    scored = [group for group in groups if group.score is not None]
+    anchor = next((g for g in scored if active in g.keys), None)
+    group = next((g for g in scored if selected in g.keys), None)
+    if not anchor or not group:
+        return None
+    base, sample = paired[active], paired[selected]
+    values = (*sample.metrics, sample.margin)
+    points = contributions(values, (*base.metrics, base.margin), WEIGHTS[goal])
+    # Never test a file against a distribution containing that file. Motor
+    # headroom is a separate guard and has no AO decrease benchmark.
+    repeats = len(anchor.keys) - 1
+    limits = (None,) * 5
+    if group is not anchor and repeats:
+        _, spreads = summarize_files(active, {k: paired[k] for k in anchor.keys})
+        limits = tuple(s.threshold(0) for s in spreads) + (None,)
+    return Breakdown(values, points, limits, repeats)
 
 
 def rank(flights, active, paired, goal) -> list[Observed]:
@@ -94,7 +129,10 @@ def rank(flights, active, paired, goal) -> list[Observed]:
         if len(groups) < 2:
             result.append(Observed(tuple(keys), "single", metrics=metrics))
             continue
-        scores = [(_score(v, (*base.metrics, base.margin), weights),) for v in values]
+        scores = [
+            (sum(contributions(v, (*base.metrics, base.margin), weights)),)
+            for v in values
+        ]
         estimate = medians(scores, 1)[0]
         assert estimate.median is not None
         if any(v[-1] == 0 for v in values) or base.margin == 0:

@@ -4,7 +4,7 @@ PID Tune importe des journaux Blackbox Betaflight dans une application de bureau
 
 **1.0.0rc2 · Synthèse et validation (1.0-D)** — [Notes de version](HISTORY.md) · [Recette Linux hors ligne](doc/qualification.md#recette-linux-de-la-100rc2)
 
-## 1.1 en développement · Parcours guidé (1.1-A à 1.1-AO)
+## 1.1 en développement · Parcours guidé (1.1-A à 1.1-AP)
 
 Lancez `./run.sh` ou `./run.sh --gui data/blackbox/chirp/8.bbl`. Le **mode guidé** démarre par défaut. Importez un fichier avec **Ctrl+O** ou par glisser-déposer. Chaque import ajoute les vols à **Mes vols** tant que la fenêtre reste ouverte. Le nouveau vol devient actif. Réimporter la même session, même sous un autre nom, actualise sa ligne. Les erreurs et le rapport JSON concernent le dernier import. La barre latérale se réduit aux icônes sous 1 050 pixels de largeur.
 
@@ -110,6 +110,14 @@ Dans **Suggestions sur plusieurs vols → Variabilité entre fichiers**, choisis
 Avec au moins huit autres fichiers et un intervalle dont les bornes diffèrent, saisissez la **baisse minimale souhaitée**. Le logiciel retient le plus élevé de votre minimum et de la borne supérieure estimée pour l’écart médian. Par exemple, pour une borne de 1,2 °/s et un minimum de 2 °/s, recherchez une baisse supérieure à 2 °/s. Pour le rebond, passer de 5 % à 3 % représente une baisse de 2 points.
 
 Ce repère aide à préparer la comparaison. Il ne valide aucun réglage. Les minimums restent disponibles par axe et par mesure jusqu’à la fermeture de la fenêtre. [Calcul et limites](doc/activation-conseils-v1.md#préparer-un-seuil-de-baisse-utile).
+
+### Pourquoi cette configuration est-elle mieux classée ? (1.1-AP · 1.1.0.dev43)
+
+Dans **Réglages → Historique du réglage → Tendances multivols → Classement par objectif**, sélectionnez une configuration ayant un score puis cliquez sur **Détail du score**. Si plusieurs fichiers partagent cette configuration, choisissez le vol à examiner dans la liste.
+
+La colonne **Δ** donne la différence entre le vol sélectionné et le vol actif. La colonne **Contribution** indique les points gagnés ou perdus pour l’objectif choisi. Un bruit D réduit peut ainsi compenser un rebond plus important. Vérifiez aussi l’alerte de limite moteur et les autres réglages modifiés.
+
+Le **seuil d’écart** compare la différence absolue aux écarts observés à réglages identiques, lorsque les répétitions le permettent. Un tiret indique qu’aucun seuil ne s’applique. [Calcul, seuils et exemple AOS Mini](doc/activation-conseils-v1.md#détail-du-score-par-objectif).
 
 ### Premier vol
 

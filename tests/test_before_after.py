@@ -119,3 +119,28 @@ def test_aos_ranking_changes_with_goal_but_keeps_motor_warning(tmp_path):
     assert all(
         r.status == "saturation" and r.bounds is None for r in freestyle + cinema
     )
+
+    # A same-settings repeat must not count as a second experimental configuration.
+    from pid_tune.advisor.ranking import explain
+
+    with closing(Library(tmp_path)) as library:
+        name = "20250918_aosmini_00.bbl"
+        log = library.import_file(root / name)
+        other = log["sessions"][0] | {"file": name, "sha256": log["sha256"]}
+    profiles.register(tmp_path, [other])
+    profiles.associate(tmp_path, profiles.live_flights(tmp_path, [other])[0], profile)
+    sessions.append(other)
+    flights = profiles.live_flights(tmp_path, sessions)
+    _, paired = trends(tmp_path, sessions, "pitch", active)
+    assert paired[active].count == 2
+    for goal, expected, d_points in (
+        ("freestyle", -16.29, 6.404),
+        ("cinematic", 12.46, 25.614),
+    ):
+        groups = rank(flights, active, paired, goal)
+        details = explain(groups, active, paired, goal, flights[1].key)
+        assert details.score == expected
+        assert details.points[3] == pytest.approx(d_points, abs=0.001)
+        assert all(p < 0 for p in details.points[:3])
+        assert details.repeats == 1 and not any(details.limits)
+        assert all(g.status == "saturation" for g in groups)

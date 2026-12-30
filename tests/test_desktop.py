@@ -3147,6 +3147,7 @@ def test_guided_comparison_real_stops(tmp_path, app):
     assert "n = 2" in dialog.ranking.grid.item(0, 1).text()
     assert dialog.ranking.grid.item(0, 3).text() == "—"
     assert not dialog.ranking.compare.isEnabled()
+    assert not dialog.ranking.breakdown.isEnabled()
     for goal in range(5):
         dialog.ranking.goal.setCurrentIndex(goal)
         assert "Only one comparable" in dialog.ranking.grid.item(0, 4).text()

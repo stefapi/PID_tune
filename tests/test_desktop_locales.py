@@ -143,7 +143,12 @@ if __name__ == "__main__":
     effects.close()
 
     from pid_tune.analysis.trends import Summary
-    from pid_tune.desktop.ranking import CalibrationRanking, FlightRanking, positions
+    from pid_tune.desktop.ranking import (
+        CalibrationRanking,
+        FlightRanking,
+        ScoreDialog,
+        positions,
+    )
     from pid_tune.storage.profiles import Flight, Hardware
 
     assert list(positions([3, 3, 1, None])) == ["1", "1", "3", "—"]
@@ -189,6 +194,18 @@ if __name__ == "__main__":
     assert rank.grid.item(0, 0).text() == "1"
     rank.grid.setCurrentCell(1, 0)
     assert rank.compare.isEnabled()
+    assert rank.breakdown.isEnabled()
+    detail = ScoreDialog(rank, rank.results[1])
+    detail.resize(860, 510)
+    detail.show()
+    app.processEvents()
+    assert detail.grid.rowCount() == 5
+    assert detail.grid.item(0, 4).text().startswith("-")
+    assert detail.grid.item(0, 5).text() == "—"
+    for label in (detail.note, detail.scores):
+        assert label.height() >= label.heightForWidth(label.width())
+    assert not detail.grab().isNull()
+    detail.close()
 
     from contextlib import closing
 

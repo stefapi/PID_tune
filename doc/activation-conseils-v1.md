@@ -623,3 +623,40 @@ Sur les vols AOS Mini du lot AN, les écarts absolus d’erreur RMS atteignent 3
 Les tests synthétiques couvrent les écarts de signes opposés, les fichiers à plusieurs sessions, les intervalles dégénérés, les données manquantes, les minimums par axe et les seuils inatteignables. Le corpus réel ne permet pas de vérifier la couverture de l’intervalle à huit fichiers.
 
 Reproduction avec `QT_QPA_PLATFORM=offscreen PIDCORE_CORPUS=1 .venv/bin/pytest -q tests/test_variation.py tests/test_desktop.py::test_recurrence_real_aosmini tests/test_desktop.py::test_benchmark_keeps_transient_minima_separate`.
+
+## Détail du score par objectif
+
+Le lot 1.1-AP (1.1.0.dev43) explique le [classement des configurations observées](#classement-par-objectif-11-ab) dans les tendances multivols. Le pilote choisit une configuration classée, puis l’un de ses fichiers. Le détail conserve l’axe, le vol actif, l’objectif, les arrêts communs et les avertissements du classement. Sans score, le bouton reste désactivé.
+
+### Interprétation
+
+Soient A la mesure du vol actif, B la mesure du fichier choisi et w le poids du critère en points. Les écarts bruts affichés valent B − A. Les écarts de rebond et de marge sont en points de pourcentage.
+
+- Pour le rebond, le temps de stabilisation, l’erreur RMS et le bruit D, la contribution vaut `w × (A − B) / (A + B)`. Une baisse apporte des points.
+- Pour la marge moteur, la contribution vaut `w × (B − A) / (A + B)`. Une hausse apporte des points. Deux valeurs nulles donnent zéro point. Une marge nulle déclenche toujours l’alerte de saturation.
+- Le score du fichier additionne les cinq contributions avant arrondi. Le classement prend la médiane des scores des fichiers du groupe. Les médianes de chaque mesure dans la grille principale peuvent donc provenir de fichiers différents. Le vol actif a un score individuel nul, même si sa configuration affiche un score médian non nul.
+
+### Seuil d’écart
+
+Pour une autre configuration, le calcul reprend la borne statistique du lot AO sur les mêmes arrêts communs que le classement, avec le vol actif comme référence. Seuls les autres fichiers classés sous les réglages de référence alimentent les écarts absolus. Les doublons rejetés du classement sont exclus. L’ajout d’une configuration peut réduire le nombre de gestes communs par rapport au lot AN.
+
+Le tableau compare |Δ| à la borne supérieure de l’intervalle bootstrap de la médiane des écarts absolus, avant arrondi. Le calcul demande au moins huit autres fichiers de référence et des bornes distinctes pour le critère considéré. Aucun seuil ne s’applique à la marge moteur ni aux fichiers du groupe de référence. Les minimums temporaires de la fenêtre AO ne sont pas repris.
+
+Le dépassement du seuil peut correspondre à une dégradation. Il ne prouve pas l’effet d’un réglage. Le détail ne modifie ni les rangs ni la calibration personnelle et ne déclenche aucun conseil numérique.
+
+### Contrôle sur trois vols AOS Mini
+
+Les deux fichiers `20250907_aosmini_00.bbl` (actif) et `20250918_aosmini_00.bbl` partagent les mêmes réglages. Le fichier `20250918_aosmini_01.bbl` présente six gains PID différents en roulis et tangage. Sur les deux arrêts de tangage communs aux trois sessions, ses contributions par rapport au vol actif sont les suivantes.
+
+| Critère | Vol actif | Fichier modifié | Freestyle (points) | Cinématique (points) |
+| --- | ---: | ---: | ---: | ---: |
+| Rebond (%) | 0,95 | 1,88 | −13,173 | −6,587 |
+| Stabilisation (ms) | 44,94 | 76,89 | −6,557 | −2,623 |
+| Erreur RMS (°/s) | 11,18 | 16,68 | −2,959 | −3,946 |
+| Bruit D RMS | 9,20 | 2,02 | +6,404 | +25,614 |
+| Marge moteur (%) | 0 | 0 | 0 | 0 |
+| **Score du fichier** | | | **−16,29** | **+12,46** |
+
+La part du bruit D passe de 10 % à 40 %. Le fichier modifié reste derrière la configuration de référence, dont les scores médians sont respectivement +10,04 et +15,50. Les deux configurations atteignent la limite moteur. Le seul autre fichier à réglages identiques ne permet pas de calculer un seuil. Aucun arrêt de lacet n’est commun aux trois sessions.
+
+Reproduction avec `QT_QPA_PLATFORM=offscreen PIDCORE_CORPUS=1 .venv/bin/pytest -q tests/test_before_after.py::test_aos_ranking_changes_with_goal_but_keeps_motor_warning tests/test_multivol_ranges.py::test_score_breakdown_uses_only_same_configuration_repeats tests/test_desktop_locales.py`.

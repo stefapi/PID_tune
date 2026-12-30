@@ -127,7 +127,7 @@ class Trends(AnalysisDialog):
             self.ranges.hide()
             layout.addWidget(self.ranges, 1)
         self.rank_tab = self.mode.addTab(TITLE)
-        self.ranking = FlightRanking(history, self.rows)
+        self.ranking = FlightRanking(history, self.rows, view.axis.currentText())
         self.ranking.hide()
         layout.addWidget(self.ranking, 1)
         self.axis = view.axis.currentData()
