@@ -7,9 +7,10 @@ import pyarrow.compute as pc
 
 from pid_tune import i18n
 
+from ..blackbox.firmware import ADVISOR_FAMILIES
 from ..blackbox.settings import AXES
 
-ERPM_SCALE = {"2025.12.x": 100}
+ERPM_SCALE = {"2025.12.x": 100, "4.5.x": 100}
 
 
 def pole_pairs(poles: int) -> int:
@@ -86,7 +87,7 @@ def capabilities(result: dict, settings: dict, family: str) -> dict:
             if poles is None:
                 unavailable[output] = "motor_poles:" + settings["motor_poles"]["state"]
                 continue
-            # 2025.12 Blackbox stores hundreds of electrical revolutions per minute.
+            # 4.5.1 and 2025.12 Blackbox stores hundreds of electrical revolutions per minute.
             origin = 0
             factor = ERPM_SCALE[family] / (60 * pole_pairs(poles))
             unit = "Hz"
@@ -98,6 +99,17 @@ def capabilities(result: dict, settings: dict, family: str) -> dict:
         }
     return {
         "inspect": True,
+        "compatibility": {
+            "decoded": True,
+            "angular_units": all(a["gyro"] and a["setpoint"] for a in axes.values()),
+            "mode_identified": any(
+                segment["armed"] is not None
+                and segment["mode"] not in ("ambiguous", "unknown")
+                for segment in result.get("flight_segments", [])
+            ),
+            "advisor_eligible": family in ADVISOR_FAMILIES
+            and any(a["free_flight_tracking"] for a in axes.values()),
+        },
         "clock_valid": clock,
         "free_flight": free,
         "chirp_detection": result["chirp"] is not None,

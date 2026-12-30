@@ -7,9 +7,10 @@ import numpy as np
 
 from pid_tune import i18n
 
-from ..analysis.chain import MODERN, chain
+from ..analysis.chain import chain
 from ..analysis.configuration import read
 from ..analysis.timeline import intervals
+from ..blackbox.firmware import advisor_supported
 from ..blackbox.settings import AXES, SETTINGS
 from . import tpa
 from .observations import link, tracking_input
@@ -245,7 +246,7 @@ def changes(data, result, events, relax):
 
 def analyze(data, analysis, events, cancelled):
     s = data.session
-    if chain(s).layout is not MODERN:
+    if not advisor_supported(s) or chain(s).layout is None:
         return []
     values = settings(s)
     gas = (
@@ -373,7 +374,7 @@ def analyze(data, analysis, events, cancelled):
 
 def tpa_trial(session, rows):
     """One shared trial. Do not extrapolate a yaw-only observation to roll/pitch."""
-    if chain(session).layout is not MODERN:
+    if not advisor_supported(session) or chain(session).layout is None:
         return None
     values = settings(session)
     current = values["tpa_rate"]

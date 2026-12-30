@@ -10,6 +10,7 @@ from ..analysis import diagnostics, events, witness_ranking
 from ..analysis.explorer import Traces
 from ..analysis.navigation import Selection
 from ..analysis.tracking import tracking
+from ..blackbox.firmware import advisor_supported
 from ..blackbox.settings import AXES, DICTIONARY_VERSION
 from ..storage.annotations import Identity, history
 from ..storage.profiles import rpm_view
@@ -51,7 +52,7 @@ def snapshot(cache, s, cancelled, publish=None, context=None):
     analysis = tracking(cache, s, reference, cancelled=cancelled)
     if publish:
         publish("tracking", analysis)
-        if s["family"] != FIRMWARE:
+        if not advisor_supported(s):
             return {}, 0, {}, {}
     if context is not None:
         context["advanced"] = advanced.analyze(data, analysis, items, cancelled)
@@ -183,7 +184,7 @@ def inspect_session(
     stops = {}
     excluded = None
     missing = "unsupported_firmware"
-    if family == FIRMWARE:
+    if advisor_supported(session):
         if not session["capabilities"]["clock_valid"]:
             missing = "invalid_clock"
         elif not session["free_flight_ranges"]:
@@ -260,7 +261,7 @@ def inspect_session(
     hypotheses.suggest(session, context, decisions)
     return {
         "profile": PROFILE,
-        "firmware_scope": FIRMWARE,
+        "firmware_scope": family if advisor_supported(session) else FIRMWARE,
         "dictionary": DICTIONARY_VERSION,
         "mode": "free_acro",
         "objective": objective,

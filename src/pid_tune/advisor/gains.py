@@ -6,9 +6,10 @@ from hashlib import sha256
 from math import isfinite
 from statistics import median
 
+from ..blackbox.firmware import advisor_supported
 from ..blackbox.settings import AXES, DICTIONARY_VERSION, SESSION_READINGS
 from .observations import link
-from .rules import FIRMWARE, parameter
+from .rules import parameter
 
 PROFILE = "acro-gains-v1"
 KEYS = {
@@ -301,7 +302,7 @@ def decisions(session, context, checks):
                 "proposal": None,
             }
             rows.append(row)
-            if session["family"] != FIRMWARE:
+            if not advisor_supported(session):
                 reason = "unsupported_firmware"
             elif not session["capabilities"]["clock_valid"]:
                 reason = "invalid_clock"

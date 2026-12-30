@@ -7,17 +7,20 @@ from math import isfinite
 
 from pid_tune import i18n
 
+from ..blackbox.firmware import ADVISOR_FAMILIES, BF4
 from ..blackbox.headers import Session
 from ..blackbox.settings import (
+    BF4_SETTINGS,
     DICTIONARY_VERSION,
     LEGACY_RC,
     SESSION_READINGS,
     SETTINGS,
     parse_setting,
+    resolve,
 )
 
 PROFILE = "configuration-v1"
-FAMILIES = ("3.1.x", "2025.12.x")
+FAMILIES = ADVISOR_FAMILIES | {"3.1.x"}
 # Cross-generation comparisons concern nominal values only, never filter response.
 SHARED = {
     "looptime",
@@ -101,7 +104,29 @@ def read(log, key, spec):
         return invalid("ambiguous")
     if not isinstance(raw, str):
         return invalid("invalid")
-    parsed, value = parse_setting(key, spec, raw)
+    if family_id in BF4 and key in (
+        "rollPID",
+        "pitchPID",
+        "yawPID",
+        "d_max",
+        "rc_smoothing_active_cutoffs_ff_sp_thr",
+    ):
+        # Reconstruct the effective coefficients from native headers. A cached
+        # normalized value alone cannot establish the base and ceiling of D.
+        native = {
+            k: v["raw"]
+            for k, v in log["parameters"].items()
+            if k != "d_max" and isinstance(v.get("raw"), str)
+        }
+        expected = resolve(native, family_id)[key]
+        if any(
+            item.get(k) != expected.get(k)
+            for k in ("raw", "normalized_raw", "derived_from")
+        ):
+            return invalid("invalid")
+        parsed, value = expected["state"], expected["value"]
+    else:
+        parsed, value = parse_setting(key, spec, raw)
     if state != parsed or json.dumps(value, sort_keys=True) != json.dumps(
         item.get("value"), sort_keys=True
     ):
@@ -155,6 +180,8 @@ def group(key):
         return "rates"
     if key.startswith("tpa"):
         return "tpa"
+    if key == "d_min" or key.startswith("simplified_"):
+        return "pid"
     if key.endswith("PID") or key.startswith(
         ("anti_gravity", "iterm", "ff_", "feedforward", "d_max", "use_integrated")
     ):
@@ -169,13 +196,19 @@ def group(key):
 def settings(a, b):
     fa, fb = family(a), family(b)
     specs = SETTINGS | LEGACY_RC if "3.1.x" in (fa, fb) else SETTINGS
+    if fa in BF4 or fb in BF4:
+        specs = specs | BF4_SETTINGS
     left = {k: read(a, k, s) for k, s in specs.items()}
     right = {k: read(b, k, s) for k, s in specs.items()}
     for key, spec in specs.items():
         blocked = ""
         if fa != fb and key not in SHARED:
             blocked = "family"
-        elif fa == fb == "2025.12.x" and key in ("rates", "rc_rates", "rc_expo"):
+        elif (
+            fa == fb
+            and fa in ADVISOR_FAMILIES
+            and key in ("rates", "rc_rates", "rc_expo")
+        ):
             x, y = left["rates_type"], right["rates_type"]
             if x.state not in VALID or y.state not in VALID or x.value != y.value:
                 blocked = "rates_type"

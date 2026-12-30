@@ -4,7 +4,7 @@ PID Tune importe des journaux Blackbox Betaflight dans une application de bureau
 
 **1.0.0rc2 · Synthèse et validation (1.0-D)** — [Notes de version](HISTORY.md) · [Recette Linux hors ligne](doc/qualification.md#recette-linux-de-la-100rc2)
 
-## 1.1 en développement · Parcours guidé (1.1-A à 1.1-AE)
+## 1.1 en développement · Parcours guidé (1.1-A à 1.1-AF)
 
 Lancez `./run.sh` ou `./run.sh --gui data/blackbox/chirp/8.bbl`. Le **mode guidé** démarre par défaut. Importez un fichier avec **Ctrl+O** ou par glisser-déposer. Chaque import ajoute les vols à **Mes vols** tant que la fenêtre reste ouverte. Le nouveau vol devient actif. Réimporter la même session, même sous un autre nom, actualise sa ligne. Les erreurs et le rapport JSON concernent le dernier import. La barre latérale se réduit aux icônes sous 1 050 pixels de largeur.
 
@@ -42,6 +42,12 @@ Pour un passe-bas dynamique, la mention **max.** désigne uniquement le plafond.
 Dans **Réglages → Gaz et moteurs → TPA**, l’Advisor compare des passages où le pilote commande des mouvements similaires de part et d’autre du seuil de gaz. Il indique combien de paires montrent une oscillation plus forte à hauts gaz sur le gyro et le terme D. En mode expert, les deux fenêtres d’une paire présentant cette hausse sont accessibles dans les courbes.
 
 Une hausse répétée en roulis ou en tangage peut donner une seule piste à faible confiance, commune aux axes. Exemple simulé avec un taux de 50 % et un seuil de 1400, la première valeur proposée est 51 % et la plage va de 51 à 52 %. Le seuil et le Low TPA restent inchangés. Vérifiez la mécanique et le filtrage avant tout essai. [Calcul, garde-fous et résultats sur les vols réels](doc/activation-conseils-v1.md#tpa-à-hauts-gaz-11-ae).
+
+### Betaflight 4.3.1 et 4.5.1 (1.1-AF · 1.1.0.dev33)
+
+Réimportez les anciens relevés pour bénéficier des profils **4.3.1 (8d4f005)** et **4.5.1 (77d01ba3b)**. Les autres révisions 4.x restent en lecture brute. Dans **Données du vol**, les indicateurs précisent si le journal est décodé, si les vitesses sont disponibles en °/s, si le mode a été identifié et si l’Advisor peut analyser des passages en Acro.
+
+En **ANGLE**, le bilan donne l’erreur quadratique moyenne (RMS) entre consigne et gyroscope, axe par axe. Sur un vol mixte comme `data/blackbox/btfl_001.bbl`, ouvrez **Données du vol** pour retrouver ce bilan. Seuls les passages Acro admissibles alimentent les conseils. Une piste à faible confiance reste une hypothèse. [Résultats des 20 sessions et interprétation de D](doc/activation-conseils-v1.md#betaflight-4x--11-af).
 
 ### Premier vol
 

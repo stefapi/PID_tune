@@ -392,7 +392,9 @@ class Window(QMainWindow):
         self.guided_advisor = GuidedAdvisor(self)
         self.guided_settings = GuidedSettings(self)
         self.settings.addWidget(self.guided_settings)
-        self.diagnostics.layout().addWidget(self.guided_advisor)
+        diagnostics_layout = self.diagnostics.layout()
+        assert diagnostics_layout is not None
+        diagnostics_layout.addWidget(self.guided_advisor)
         self.dashboard.finished.connect(self.task_finished)
         self.dashboard.updated.connect(self.heading.refresh)
         summary_layout.addWidget(self.dashboard, 1)
@@ -1076,6 +1078,7 @@ class Window(QMainWindow):
             [
                 (k, v["raw"], v["unit"], PARAMETERS[v["state"]])
                 for k, v in s["parameters"].items()
+                if not v.get("derived_from")
             ],
         )
         fill(

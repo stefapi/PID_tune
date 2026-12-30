@@ -301,3 +301,44 @@ Le [guide CLI de Betaflight](https://betaflight.com/docs/wiki/guides/current/Cli
 **Traçabilité.** Chaque ligne TPA conserve dans `contrast` les effectifs et, si une hausse est observée, une paire représentative proche de la médiane des gaz hauts, ses deux références et ses niveaux RMS. La seule cible commune figure dans `plan.advanced.hypothesis`, avec le facteur nominal avant et après le premier essai. Elle reste hors synthèse validée. Un conflit de synthèse empêche la suggestion.
 
 **Vérification.** Les sept journaux de `data/blackbox/chirp` ont donné 87 paires distinctes, comptées une seule fois pour les trois axes. Sur `20250907_apex5_00.bbl`, trois paires sur 24 en roulis et une sur 24 en tangage présentent la hausse recherchée. Sur `20250918_aosmini_00.bbl`, une paire sur huit en roulis la présente. Les autres journaux ne montrent aucune paire concordante, dont `8.bbl` sans paire exploitable. Aucun vol ne déclenche de conseil chiffré. Les cas positifs, les rejets et la navigation vers les mesures sont testés sur signaux contrôlés dans `tests/test_advanced_advisor.py`. Un essai avant/après sur des vols indépendants reste nécessaire pour évaluer l’effet réel d’un changement.
+
+## Betaflight 4.x · 1.1-AF
+
+Les profils se limitent aux révisions 4.3.1 (8d4f005) et 4.5.1 (77d01ba3b). La famille indiquée dans le rapport sert à regrouper les vols. Elle ne suffit pas à autoriser une autre révision.
+
+**Unités.** Le [journal 4.3.1](https://github.com/betaflight/betaflight/blob/4.3.1/src/main/blackbox/blackbox.c#L1066-L1084) enregistre les vitesses entières en °/s. Pour le [journal 4.5.1](https://github.com/betaflight/betaflight/blob/4.5.1/src/main/blackbox/blackbox.c#L1138-L1170), le mode haute résolution impose de diviser par dix les vitesses et consignes angulaires. En l’absence du marqueur de résolution en 4.5.1, ces valeurs restent brutes. Les gaz sont convertis en pourcentage indépendamment de ce marqueur. La conversion des eRPM en fréquence mécanique requiert le nombre de pôles.
+
+**Réglages.** Le calcul de D en [4.3.1](https://github.com/betaflight/betaflight/blob/4.3.1/src/main/flight/pid_init.c#L399-L408) et [4.5.1](https://github.com/betaflight/betaflight/blob/4.5.1/src/main/flight/pid_init.c#L397-L405) utilise D Min lorsque `0 < d_min < PID.D`. Dans ce cas, le rapport présente D Min comme base et D comme plafond. Sur `btfl_001`, le triplet de roulis brut reste `45,80,40`, la base vaut 30 et le plafond 40. En tangage, ces deux valeurs sont 34 et 46. Ce sont les réglages lus dans le journal.
+
+**Modes.** La lecture des drapeaux suit les définitions [4.3.1](https://github.com/betaflight/betaflight/blob/4.3.1/src/main/fc/rc_modes.h) et [4.5.1](https://github.com/betaflight/betaflight/blob/4.5.1/src/main/fc/rc_modes.h). Le bit 6 indique le failsafe. L’intervalle précédant le premier état d’armement fiable reste exclu et entraîne l’avertissement `incomplete_arming` sur les 20 sessions. Le suivi ANGLE mesure la différence entre les signaux enregistrés de consigne et de gyroscope. Il ne mesure pas l’erreur d’inclinaison en degrés.
+
+### Résultats sur les 19 fichiers ajoutés en AE
+
+Les 474 061 trames décodées ont une cadence nominale de 1 kHz. Sept sessions sont exclusivement Acro, douze exclusivement ANGLE et une contient les deux modes. Sur cette dernière, 38 343 trames sont retenues en Acro. Les colonnes donnent les erreurs RMS de roulis, tangage et lacet en °/s, dans cet ordre. Un tiret indique un mode absent des mesures. Les six pistes numériques sont de faible confiance et aucune proposition n’est validée. Les deux pistes du vol mixte sont des alternatives.
+
+| Journal | Acro | ANGLE | Hypothèse de l’Advisor |
+|---|---:|---:|---|
+| `4s` | — | 15,63 / 13,56 / 2,70 | — |
+| `btfl_001` | 22,93 / 15,64 / 5,49 | 109,34 / 77,37 / 6,12 | Maximum LPF1 dynamique D ou LPF2 D à 128 Hz |
+| `ff_05` | 13,29 / 11,81 / 1,69 | — | — |
+| `ff_0` | 17,56 / 17,93 / 1,61 | — | LPF2 D à 171 Hz |
+| `ff_10` | 5,99 / 7,74 / 1,67 | — | LPF2 D à 171 Hz |
+| `i_06` | 8,17 / 8,65 / 1,45 | — | LPF2 D à 171 Hz |
+| `i_09 #1` | 25,55 / 19,08 / 2,55 | — | — |
+| `i_09 #2` | 7,31 / 6,91 / 1,37 | — | — |
+| `i_12` | 6,11 / 6,24 / 1,45 | — | P tangage à 76 |
+| `m_12` | — | 36,71 / 47,71 / 2,16 | — |
+| `m_14` | — | 35,58 / 49,34 / 2,00 | — |
+| `m_16` | — | 34,45 / 38,96 / 1,79 | — |
+| `m_18` | — | 27,01 / 29,12 / 1,79 | — |
+| `m_1` | — | 36,12 / 39,97 / 2,33 | — |
+| `pd_06` | — | 26,95 / 27,27 / 2,82 | — |
+| `pd_08` | — | 36,62 / 29,22 / 2,46 | — |
+| `pd_10` | — | 43,31 / 40,67 / 2,77 | — |
+| `pd_12` | — | 44,24 / 47,63 / 2,68 | — |
+| `pd_14` | — | 56,62 / 43,26 / 2,75 | — |
+| `pd_16` | — | 51,57 / 42,41 / 2,15 | — |
+
+En roulis, l’erreur diminue sur la série FF. Les deux sessions de `i_09` montrent aussi un écart important à réglages identiques. Avant d’attribuer une différence au gain, il faut comparer les manœuvres, l’amplitude des commandes et les événements extrêmes. Le [CSV historique AE](audit-bbl-ae/mesures.csv) conserve sa propre sélection de trames.
+
+Pour vérifier les profils, les conversions et le parcours Qt, exécuter `QT_QPA_PLATFORM=offscreen PIDCORE_CORPUS=1 .venv/bin/pytest -q tests/test_betaflight4.py tests/test_desktop.py -k betaflight4`.

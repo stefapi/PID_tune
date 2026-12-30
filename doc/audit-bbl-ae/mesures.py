@@ -25,7 +25,10 @@ def cases(lib):
             continue
         f = lib.import_file(p)
         for s, h in zip(f["sessions"], headers, strict=True):
-            if s["family"] != "unknown" or not s["capabilities"]["clock_valid"]:
+            if (
+                s["family"] not in ("unknown", "4.3.x", "4.5.x")
+                or not s["capabilities"]["clock_valid"]
+            ):
                 raise ValueError(
                     f"{p} · vérifier la version du décodeur et les échelles"
                 )
@@ -48,6 +51,9 @@ def cases(lib):
                 )
             ]
             t = Traces(lib.cache.path / s["arrow"], s, keys)
+            # Restore the original integer throttle counts used by the AE audit.
+            if s["fields"]["setpoint[3]"]["unit"] == "%":
+                t.values["setpoint[3]"] = np.rint(t.values["setpoint[3]"] * 10)
             yield (
                 p.stem + (":" + str(s["index"]) if len(f["sessions"]) > 1 else ""),
                 s,

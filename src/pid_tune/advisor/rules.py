@@ -6,6 +6,7 @@ from math import isfinite
 from pid_tune import i18n
 
 from ..analysis.evidence import Parameter
+from ..blackbox.firmware import ADVISOR_FAMILIES
 from ..blackbox.settings import AXES, SETTINGS
 
 PROFILE = "acro-advisor-v1"
@@ -283,7 +284,7 @@ def evaluate(rule, axis, family, settings, observation, objective=None):
     )
     if observation is None:
         status, reason = "pending", "analysis_pending"
-    elif family != FIRMWARE:
+    elif family not in ADVISOR_FAMILIES:
         reason = "unknown_firmware" if family == "unknown" else "unsupported_firmware"
     elif invalid:
         reason = f"{invalid.state}:{invalid.key}"

@@ -11,11 +11,12 @@ from ..analysis.before_after import NoMatchedStops, compare
 from ..analysis.chain import chain
 from ..analysis.configuration import settings
 from ..analysis.stop_audit import StopAudit, StopDetail
+from ..blackbox.firmware import advisor_supported
 from ..blackbox.settings import AXES
 from ..storage.profiles import live_flights
 from .filters import STAGES, envelope
 from .gains import KEYS, Trial, configuration
-from .rules import FIRMWARE, parameter
+from .rules import parameter
 
 
 @dataclass(frozen=True)
@@ -51,8 +52,8 @@ def recorded_step(a, b, key):
             not x.get(k) or x[k] != y.get(k)
             for k in ("firmware", "board", "nominal_hz")
         )
-        or x.get("family") != FIRMWARE
-        or y.get("family") != FIRMWARE
+        or not advisor_supported(x)
+        or not advisor_supported(y)
     ):
         return Step(value, "firmware")
     if value is None or parameter(x["parameters"], key).state != "present":

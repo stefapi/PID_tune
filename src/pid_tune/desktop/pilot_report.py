@@ -133,6 +133,11 @@ def overview(w, s):
         ((escape(r.title), escape(r.detail), tag(r.status, r.tone)) for r in h.rows),
     )
     warning = escape(w.notes.text())
+    mixed = (
+        w.dashboard.angle_summary()
+        if s.get("free_flight_ranges") and s.get("angle_tracking")
+        else ""
+    )
     stats = "".join(
         f"<article>{label}<strong>{escape(widget.text())}</strong></article>"
         for label, widget in zip(
@@ -150,6 +155,7 @@ def overview(w, s):
 <h1>{escape(s.get("craft") or i18n.text("Unidentified drone"))}</h1>
 <p>{escape(s["file"])} · {i18n.text("Session")} {int(s["index"])} · {escape(s.get("firmware") or i18n.text("Firmware unknown"))}</p>
 <div class="tiles">{stats}</div><p>{escape(w.coverage.text())}</p><p>{escape(w.dashboard.guidance())}</p>
+{f"<p>{escape(mixed)}</p>" if mixed else ""}
 <p class="notice">{warning}</p>
 <article class="hero"><small>{escape(h.kicker.text())}</small><h2>{escape(h.title.text())}</h2><p>{escape(h.description.text())}</p></article>
 {rows}</section>"""

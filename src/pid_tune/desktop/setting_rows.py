@@ -275,6 +275,12 @@ def gains(session, plan, axis):
                 )
         elif note := extension_note(r):
             why += " " + note
+        if key in ("D", "D Max") and session.get("parameters", {}).get("d_max", {}).get(
+            "derived_from"
+        ):
+            tip += " " + i18n.text(
+                "Betaflight 4.x · When D Min is active, D Min is the base and the logged PID D is the ceiling."
+            )
         yield Row(key, key, value(p), role, why, tip, decision, target, blockers)
 
 

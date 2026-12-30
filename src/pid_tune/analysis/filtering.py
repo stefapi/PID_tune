@@ -8,6 +8,7 @@ import numpy as np
 
 from pid_tune import i18n
 
+from ..blackbox.firmware import ADVISOR_FAMILIES
 from .noise import Noise
 from .response import estimate_transfer
 
@@ -40,7 +41,7 @@ class Marker:
 
 def markers(session: dict) -> tuple[Marker, ...]:
     """Only recorded gyro settings. A dynamic range is not a measured cutoff."""
-    if session.get("family") not in ("3.1.x", "2025.12.x"):
+    if session.get("family") not in ADVISOR_FAMILIES | {"3.1.x"}:
         return ()
     settings = session.get("parameters", {})
 

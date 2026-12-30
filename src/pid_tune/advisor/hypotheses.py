@@ -6,10 +6,11 @@ from math import isfinite
 import numpy as np
 
 from ..analysis.chain import chain
+from ..blackbox.firmware import advisor_supported
 from ..blackbox.settings import AXES
 from .advanced import tpa_trial
 from .filters import trial_domain
-from .rules import FIRMWARE, parameter
+from .rules import parameter
 
 
 def positive(readings, key):
@@ -95,7 +96,7 @@ def suggest(session, context, plan):
     for row in (*plan["gains"]["rows"], *plan["filters"]["stages"]):
         row.pop("hypothesis", None)
     if (
-        session.get("family") != FIRMWARE
+        not advisor_supported(session)
         or not session.get("capabilities", {}).get("clock_valid")
         or not session.get("free_flight_ranges")
         or plan["synthesis"]["conflicts"]

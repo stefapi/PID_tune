@@ -161,6 +161,20 @@ class Dashboard(QWidget):
         if self.worker:
             self.worker.requestInterruption()
 
+    def angle_summary(self):
+        session = self.host.explorer.session
+        if not session or not (angle := session.get("angle_tracking")):
+            return ""
+        values = angle["rms_dps"]
+        return i18n.text(
+            "ANGLE · RMS tracking error (roll / pitch / yaw) {0} °/s. Tuning advice requires Acro."
+        ).format(
+            " / ".join(
+                i18n.decimal(f"{values[k]:.1f}") if values[k] is not None else "—"
+                for k in AXES
+            )
+        )
+
     def guidance(self):
         session = self.host.explorer.session
         if not session:
@@ -169,6 +183,8 @@ class Dashboard(QWidget):
             return i18n.text(
                 "The rate of the log is invalid. Choose another flight to evaluate the tracking."
             )
+        if not session["free_flight_ranges"] and session.get("angle_tracking"):
+            return self.angle_summary()
         if not session["free_flight_ranges"]:
             return i18n.text(
                 "No passage in Free Acro mode outside CHIRP. Choose another flight to analyze the movements."
@@ -359,6 +375,10 @@ class Dashboard(QWidget):
                 else i18n.text("Not provided", context="dashboard")
             )
             self.cell(5, col, text, tip, ("settings", param))
+            if s.get("angle_tracking") and not s["free_flight_ranges"]:
+                rms = s["angle_tracking"]["rms_dps"][axis]
+                if rms is not None:
+                    self.cell(0, col, f"ANGLE · {rms:.2f}", self.guidance())
             if t := stages.get("tracking"):
                 a = t.axes[i]
                 m = a.metrics

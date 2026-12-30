@@ -1,10 +1,12 @@
 """Recorded software filters, scoped to reviewed Betaflight revisions."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import numpy as np
 
 from pid_tune import i18n
+
+from ..blackbox.firmware import BF4_REVISIONS, revision_key
 
 
 @dataclass(frozen=True)
@@ -28,6 +30,7 @@ LEGACY = Layout(
     ("PT1", "Biquad", "FIR"),
 )
 REVISIONS = {
+    **{key: replace(MODERN, family=family) for key, family in BF4_REVISIONS.items()},
     "Betaflight 2025.12.0-beta (9d3558c3f)": MODERN,
     "Betaflight 2025.12.3-alpha (db7df6e48)": MODERN,
     "Betaflight 3.1.5 (4646f9d)": LEGACY,
@@ -78,7 +81,7 @@ class Chain:
 
 def chain(session: dict) -> Chain:
     params = session.get("parameters", {})
-    revision = " ".join((session.get("firmware") or "").split()[:3])
+    revision = revision_key(session.get("firmware"))
     layout = REVISIONS.get(revision)
     if layout is None or layout.family != session.get("family"):
         raw = tuple(
@@ -98,7 +101,7 @@ def chain(session: dict) -> Chain:
     denom = value("pid_process_denom")
     sample = 1e6 / period if period and period > 0 else None
     pid = sample / denom if sample and denom else None
-    modern = layout is MODERN
+    modern = layout is not LEGACY
 
     def stage(key: str) -> Stage:
         keys: tuple[str, ...]
@@ -121,6 +124,9 @@ def chain(session: dict) -> Chain:
             active = None
             if count == 0 or bidir == 0:
                 active = False
+            elif count and count <= 3 and bidir and layout.family == "4.3.x":
+                # This revision has no per-harmonic weights in the log.
+                active = True
             elif count and count <= 3 and bidir and weights:
                 active = any(weights[str(i)] > 0 for i in range(1, count + 1))
             setting = f"{count} harm. · min. {minimum} Hz" if count and minimum else "—"

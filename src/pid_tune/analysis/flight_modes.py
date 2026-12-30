@@ -6,6 +6,7 @@ from collections import defaultdict
 import numpy as np
 import pyarrow as pa
 
+from ..blackbox.firmware import BF4
 from ..blackbox.headers import Session
 
 STATE_FIELDS = [
@@ -21,6 +22,8 @@ ARM, ANGLE, HORIZON, CHIRP = 1, 2, 4, 64
 # Betaflight rc_modes.h, low 32 bits logged in slow frames.
 # 3.1.5 predates the ANTIGRAVITY entry. In particular bit 6 is NOT CHIRP.
 MODERN_ASSIST = sum(1 << n for n in (3, 4, 5, 7, 8, 9, 10, 16, 24, 25, 30))
+# 4.3.1 / 4.5.1 rc_modes.h: bit 6 is FAILSAFE, bit 7 GPS rescue.
+BF4_ASSIST = sum(1 << n for n in (3, 4, 5, 6, 7, 9, 10, 13, 21, 22, 27, 31))
 LEGACY_ASSIST = sum(1 << n for n in (3, 4, 5, 6, 9, 10, 11, 16, 17, 20, 21, 26, 28, 29))
 
 
@@ -44,7 +47,9 @@ class FlightModes:
     def __init__(self, session: Session, events: list[dict]):
         self.family = session.family
         self.assist_mask = MODERN_ASSIST
-        if self.family == "3.1.x":
+        if self.family in BF4:
+            self.assist_mask = BF4_ASSIST
+        elif self.family == "3.1.x":
             self.assist_mask = LEGACY_ASSIST
             # ANTIGRAVITY was inserted after BARO starting with 3.1.7.
             patch = re.match(
@@ -78,6 +83,8 @@ class FlightModes:
             flags[:] = batch.column("flightModeFlags").fill_null(-1).to_numpy()
         unsafe = np.zeros(len(times), dtype=bool)
         for name in STATE_FIELDS[1:]:
+            if self.family in BF4 and name not in names:
+                unsafe[:] = True
             if name in names:
                 unsafe |= batch.column(name).fill_null(-1).to_numpy() != (
                     0 if name == "failsafePhase" else 1
@@ -164,8 +171,15 @@ class FlightModes:
                     segment["excluded"] = clock_error
                 else:
                     free.append([segment["start"], segment["end"]])
-        return {
+        report = {
             "flight_segments": self.segments,
             "free_flight_ranges": free,
             "free_flight_frames": sum(b - a for a, b in free),
         }
+        if self.family in BF4:
+            report["angle_ranges"] = [
+                [s["start"], s["end"]]
+                for s in self.segments
+                if s["excluded"] == "angle" and not clock_error
+            ]
+        return report

@@ -409,6 +409,7 @@ class ProfilesDialog(QDialog):
                     v.get("source") or "—",
                 ]
                 for k, v in f.log["parameters"].items()
+                if not v.get("derived_from")
             ],
         )
 

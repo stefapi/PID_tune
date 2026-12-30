@@ -3,6 +3,8 @@
 import re
 from dataclasses import dataclass
 
+from .firmware import BF4
+
 DICTIONARY_VERSION = 5
 # Live receiver estimates, not settings entered by the pilot.
 SESSION_READINGS = frozenset(
@@ -134,9 +136,83 @@ def parse_setting(key: str, spec: Setting, raw: str) -> tuple[str, int | dict | 
     ) if spec.labels else values[0]
 
 
+# Retain the native controls in addition to the effective PID values. Do not
+# change existing configuration signatures for 3.1 or 2025.12 profiles.
+BF4_SETTINGS = {
+    "d_min": Setting("raw", AXES),
+    **{
+        f"simplified_{key}": Setting("%")
+        for key in (
+            "master_multiplier",
+            "i_gain",
+            "d_gain",
+            "pi_gain",
+            "dmax_gain",
+            "feedforward_gain",
+            "pitch_d_gain",
+            "pitch_pi_gain",
+        )
+    },
+}
+
+
+def normalize_bf4(result):
+    # The 4.x FF / setpoint / throttle triple became a pair in 2025.12.
+    key = "rc_smoothing_active_cutoffs_ff_sp_thr"
+    smooth = result[key]
+    if smooth["raw"] is not None:
+        raw = smooth["raw"]
+        parts = raw.split(",")
+        if len(parts) == 3 and parts[0].strip().isdigit():
+            smooth["normalized_raw"] = ",".join(parts[1:])
+            smooth["state"], smooth["value"] = parse_setting(
+                key, SETTINGS[key], smooth["normalized_raw"]
+            )
+        else:
+            smooth.update(state="invalid", value=None)
+
+    # In 4.3/4.5 PID.D is the upper coefficient when 0 < d_min < PID.D.
+    # Expose the same base/ceiling semantics as 2025.12, retaining native data.
+    floor = result["d_min"]
+    ceiling = result["d_max"]
+    maxima = []
+    for axis in AXES:
+        key = axis + "PID"
+        item = result[key]
+        if item["value"] is None:
+            continue
+        d = item["value"]["D"]
+        low = floor["value"][axis] if floor["value"] else None
+        if (
+            low is None
+            or not 0 <= low <= 255
+            or not 0 <= d <= 255
+            or ceiling["raw"] is not None
+        ):
+            item.update(state="ambiguous", value=None)
+            continue
+        active = 0 < low < d
+        maxima.append(d if active else 0)
+        if active:
+            item["normalized_raw"] = item["raw"].rsplit(",", 1)[0] + "," + str(low)
+            item["value"]["D"] = low
+    if len(maxima) == len(AXES):
+        raw = ",".join(map(str, maxima))
+        state, value = parse_setting("d_max", SETTINGS["d_max"], raw)
+        ceiling.update(
+            raw=raw,
+            state=state,
+            value=value,
+            source="d_max",
+            derived_from=["rollPID", "pitchPID", "yawPID", "d_min"],
+        )
+    elif ceiling["raw"] is not None:
+        ceiling.update(state="ambiguous", value=None)
+
+
 def resolve(headers: dict[str, str], family: str) -> dict:
     result: dict[str, dict] = {}
-    definitions = SETTINGS
+    definitions = SETTINGS | BF4_SETTINGS if family in BF4 else SETTINGS
     if family == "unknown":
         # Preserve historical spellings as raw evidence, without decoding them.
         definitions = SETTINGS | {
@@ -180,4 +256,6 @@ def resolve(headers: dict[str, str], family: str) -> dict:
             "source": source if raw is not None else None,
             "value": value,
         }
+    if family in BF4:
+        normalize_bf4(result)
     return result

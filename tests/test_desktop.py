@@ -3563,3 +3563,30 @@ def test_successive_imports_keep_flights_for_comparison(two_flights, tmp_path):
     assert window.explorer.session["file"] == renamed.name
     assert window.explorer.session["cached"]
     assert {s["sha256"] for s in window.entries} == {first["sha256"], second["sha256"]}
+
+
+@pytest.mark.skipif(not os.getenv("PIDCORE_CORPUS"), reason="Real flights")
+def test_betaflight4_angle_and_mixed_overview(app, tmp_path, monkeypatch):
+    logs = Path(__file__).resolve().parents[1] / "data/blackbox"
+    window = Window(tmp_path)
+    window.show()
+    notices = []
+    monkeypatch.setattr(
+        widgets.QMessageBox,
+        "information",
+        lambda parent, title, body: notices.append(body),
+    )
+    wait_import(window, [logs / "pd_10.bbl"])
+    d = window.dashboard
+    assert not d.pending and not d.run.isEnabled()
+    assert d.health.title.text() == "ANGLE"
+    assert "43.3" in d.health.description.text()
+    assert "ANGLE" in d.grid.item(0, 1).text()
+    d.health.navigate(0)
+    assert "Tuning Advisor —" in notices[-1]
+    wait_import(window, [logs / "btfl_001.bbl"])
+    assert d.run.isEnabled()
+    d.health.navigate(0)
+    assert "ANGLE" in notices[-1] and "Tuning Advisor ✓" in notices[-1]
+    assert "109.3" in notices[-1]
+    window.close()

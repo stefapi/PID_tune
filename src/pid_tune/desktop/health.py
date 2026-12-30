@@ -192,6 +192,17 @@ class HealthView(QScrollArea):
         w = self.host
         if index == 0:
             s = w.explorer.session
+            info = s.get("capabilities", {}).get("compatibility", {})
+            status = "   ·   ".join(
+                f"{label} {'✓' if info[key] else '—'}"
+                for key, label in (
+                    ("decoded", i18n.text("Decoded log")),
+                    ("angular_units", "°/s"),
+                    ("mode_identified", i18n.text("Mode")),
+                    ("advisor_eligible", i18n.text("Tuning Advisor")),
+                )
+                if key in info
+            )
             QMessageBox.information(
                 self,
                 i18n.text("Flight data"),
@@ -204,7 +215,16 @@ class HealthView(QScrollArea):
                         f"{w.stats[0].text()}",
                         f"{w.stats[1].text()}",
                         f"{s['frames']}",
-                        f"{w.coverage.text()}",
+                        "\n".join(
+                            filter(
+                                None,
+                                (
+                                    w.coverage.text(),
+                                    status,
+                                    w.dashboard.angle_summary(),
+                                ),
+                            )
+                        ),
                         f"{w.notes.text() or i18n.text('No decoding warning.')}",
                     )
                 ),
@@ -264,6 +284,13 @@ class HealthView(QScrollArea):
                 f"{AXIS[axis]}",
             )
             action = i18n.text("Examine this check →")
+        elif not d.run.isEnabled() and session.get("angle_tracking"):
+            label, title, detail, action = (
+                i18n.text("Measured"),
+                "ANGLE",
+                d.guidance(),
+                i18n.text("Choose another flight"),
+            )
         elif not d.run.isEnabled():
             label, title, detail, action = (
                 i18n.text("Insufficient data"),

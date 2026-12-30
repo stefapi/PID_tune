@@ -5,8 +5,9 @@ from math import ceil, isfinite, log10, pi, sin
 
 from pid_tune import i18n
 
-from ..analysis.chain import MODERN, PT_CORRECTION, chain
+from ..analysis.chain import PT_CORRECTION, chain
 from ..analysis.trial import inlet
+from ..blackbox.firmware import advisor_supported
 from ..blackbox.settings import AXES
 from . import gains, synthesis
 from .rules import parameter
@@ -247,7 +248,7 @@ def analyze(session, context):
         "reason": None,
         "budgets": {"delay_ms": DEFAULT_DELAY_MS, "loss_db": DEFAULT_LOSS_DB},
     }
-    if model.layout is not MODERN:
+    if not advisor_supported(session) or model.layout is None:
         result["reason"] = "unsupported_firmware"
     elif not session.get("capabilities", {}).get("clock_valid"):
         result["reason"] = "invalid_clock"

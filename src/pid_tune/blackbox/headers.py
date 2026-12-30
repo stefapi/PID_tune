@@ -7,6 +7,7 @@ from datetime import datetime
 from fractions import Fraction
 from pathlib import Path
 
+from .firmware import ADVISOR_FAMILIES, BF4_REVISIONS, revision_key
 from .settings import resolve
 
 SIGNATURE = b"H Product:Blackbox flight data recorder by Nicholas Sherlock"
@@ -31,6 +32,8 @@ class Session:
     @property
     def family(self) -> str:
         revision = self.headers.get("Firmware revision", "")
+        if family := BF4_REVISIONS.get(revision_key(revision)):
+            return family
         for prefix in ("3.1.", "2025.12."):
             if revision.startswith("Betaflight " + prefix):
                 return prefix + "x"
@@ -93,6 +96,11 @@ def start_datetime(session: Session) -> str | None:
 
 
 def resolution(session: Session) -> str | None:
+    if session.family == "4.3.x":
+        # 4.3.1 writes integer rates without a high-resolution setting.
+        return (
+            "0" if session.headers.get("blackbox_high_resolution", "0") == "0" else None
+        )
     default = "0" if session.family == "3.1.x" else None
     return session.headers.get("blackbox_high_resolution", default)
 
@@ -102,7 +110,7 @@ def scale(name: str, session: Session) -> tuple[float, str]:
         return 1, "us"
     if session.family == "unknown":
         return 1, "raw"
-    if name == "setpoint[3]" and session.family == "2025.12.x":
+    if name == "setpoint[3]" and session.family in ADVISOR_FAMILIES:
         return 0.1, "%"
     if re.fullmatch(r"(gyroADC|gyroUnfilt|setpoint)\[[012]\]", name):
         mode = resolution(session)
