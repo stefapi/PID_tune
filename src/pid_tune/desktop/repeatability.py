@@ -22,6 +22,7 @@ from .navigation import caption
 from .plan_flights import PlanFlights
 from .sensitivity import Sensitivity
 from .stop_response import fill
+from .uncertainty import Uncertainty
 from .welcome import paragraph
 from .witnesses import AXIS_NAMES
 
@@ -113,6 +114,8 @@ class Balance(QDialog):
             self.finder,
             i18n.text("Find flights for this plan"),
         )
+        self.uncertainty = Uncertainty()
+        self.tabs.addTab(self.uncertainty, i18n.text("Confidence intervals"))
         self.grid = table(
             [
                 i18n.text("Axis"),
@@ -236,3 +239,4 @@ class Balance(QDialog):
             self.tabs.setCurrentIndex(0)
         self.next_step.setText(text)
         self.sensitivity.draw(trials, result, METRICS, LABELS)
+        self.uncertainty.draw(self.book, self.choice.currentData(), rows, METRICS)

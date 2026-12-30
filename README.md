@@ -4,7 +4,7 @@ PID Tune importe des journaux Blackbox Betaflight dans une application de bureau
 
 **1.0.0rc2 · Synthèse et validation (1.0-D)** — [Notes de version](HISTORY.md) · [Recette Linux hors ligne](doc/qualification.md#recette-linux-de-la-100rc2)
 
-## 1.1 en développement · Parcours guidé (1.1-A à 1.1-Y)
+## 1.1 en développement · Parcours guidé (1.1-A à 1.1-Z)
 
 Lancez `./run.sh` ou `./run.sh --gui data/blackbox/chirp/8.bbl`. Le **mode guidé** démarre par défaut. Importez un fichier avec **Ctrl+O** ou par glisser-déposer. Chaque import ajoute les vols à **Mes vols** tant que la fenêtre reste ouverte. Le nouveau vol devient actif. Réimporter la même session, même sous un autre nom, actualise sa ligne. Les erreurs et le rapport JSON concernent le dernier import. La barre latérale se réduit aux icônes sous 1 050 pixels de largeur.
 
@@ -200,6 +200,16 @@ Ouvrez **Réglages → Calibration personnelle → Bilan de calibration** et cho
 - **À compléter** indique qu’une étape manque. Ajoutez la paire demandée dans l’assistant. Une seule répétition A/A donne un repère fragile.
 
 Ce bilan descriptif ne détermine ni la meilleure valeur ni la signification statistique des écarts. Il ne modifie aucune cible de l’Advisor.
+
+### Intervalles de confiance multivols (1.1-Z · 1.1.0.dev27)
+
+Dans **Réglages → Calibration personnelle → Bilan de calibration → Intervalles de confiance**, choisissez une valeur B. Pour chaque axe et chaque mesure, la première ligne donne la médiane des écarts. La seconde donne son intervalle de confiance approximatif à 95 %. Le nombre de paires indépendantes figure en tête de colonne.
+
+- **Répétitions A/A** — La médiane des écarts absolus décrit la variation habituelle entre deux vols à réglages identiques. Le verdict continue d’utiliser le maximum observé.
+- **Calibration et validation A/B** — Chaque colonne conserve le signe de B − A. Par exemple, une médiane de −2 °/s pour le rebond indique un rebond généralement plus faible en B. Si l’intervalle contient zéro, les données restent compatibles avec une absence de variation.
+- **Tendances multivols → Fourchettes** — Pour les réglages identiques, l’étendue observée inclut le vol actif. Le calcul de l’incertitude sur le rebond médian utilise uniquement les autres fichiers comparables, sur les gestes communs. Le rebond y est exprimé en pourcentage de la consigne.
+
+Le calcul exige au moins **8 paires par colonne**, ou **8 fichiers de répétition hors vol actif** dans les tendances. Un tiret remplace les bornes si l’effectif est insuffisant ou si les deux limites coïncident. Multiplier les gestes dans un seul vol n’augmente pas cet effectif. Ces estimations exploratoires ne qualifient aucun réglage et ne modifient aucune suggestion. [Méthode et limites](doc/activation-conseils-v1.md#intervalles-de-confiance-multivols-11-z).
 
 ### Influence des vols (1.1-S)
 

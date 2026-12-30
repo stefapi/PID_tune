@@ -145,3 +145,37 @@ Les pas sont des choix exploratoires propres à PID Tune. Le [guide Betaflight s
 - Pour chaque gain actif à partir de 20, le pas vaut 3 % arrondi à l’entier, au minimum un cran. Ce plancher de gain limite la taille relative d’un cran à 5 %. Les hausses et le D Max ne sont pas extrapolés.
 - Pour un passe-bas PT statique, le pas vaut 5 % arrondi en Hz, limité à la borne basse du simulateur. La réponse discrète de l’étage isolé donne la variation d’atténuation au pic de plus fort relief dans la bande. La variation de retard à 0 Hz reste limitée à 0,1 ms. Un filtre D nécessite aussi une mesure de puissance D sur l’axe du pic. Un pic au gyro brut peut déjà être atténué en aval.
 - Une horloge invalide, l’absence d’Acro libre, un firmware non pris en charge ou un conflit de synthèse empêchent ces propositions. Une piste n’est pas une preuve de cause. Examiner la mécanique et les limites moteur avant de modifier un paramètre.
+
+### Intervalles de confiance multivols (1.1-Z)
+
+Le module `advisor/uncertainty.py` calcule un intervalle percentile bilatéral approximatif à 95 % sur la médiane. Les deux parcours ont des unités d’analyse différentes.
+
+| Parcours | Unité tirée avec remise | Statistique |
+|---|---|---|
+| Fourchettes | Un fichier à configuration inchangée, hors vol actif et fichiers à sessions multiples dans la sélection | Médiane des rebonds médians par fichier sur les gestes communs, en % de la consigne |
+| Répétitions | Une paire A/A entière | Médiane des valeurs absolues des écarts |
+| Calibration ou validation | Une paire A/B entière pour la seule valeur B choisie, dans une seule phase | Médiane des écarts signés B − A |
+
+Pour chaque paire, les mesures sont celles du dossier de calibration. Le rebond est exprimé en °/s, l’erreur RMS en °/s, la puissance D en unités D au carré et la marge moteur en points. Les écarts de marge portent sur les minima des gestes de chaque vol. Les autres écarts portent sur les médianes par vol. Les exclusions et les révisions de profil sont appliquées à la lecture du dossier. Les paires contenant la référence ou un fichier utilisé plusieurs fois sont écartées du calcul d’incertitude, y compris si le partage concerne deux phases ou deux valeurs B.
+
+Chaque unité a le même poids. Pour un groupe de taille n, chaque réplication tire n unités avec remise et conserve les axes et mesures associés. Les 10 000 réplications utilisent le générateur local NumPy initialisé à 11027 après tri par empreinte. Les quantiles empiriques à 2,5 % et 97,5 % utilisent la méthode `inverted_cdf`. Les tirages sont traités par blocs. Le calcul ne réécrit ni le dossier ni le registre de qualification.
+
+La limite de huit unités est une convention d’affichage exploratoire. Elle ne garantit pas la couverture nominale. Si les quantiles coïncident, la dispersion est mal résolue et les bornes restent absentes. Le modèle suppose des unités indépendantes et comparables. Deux fichiers distincts peuvent provenir du même vol découpé ou de conditions corrélées. En mode Fourchettes, l’intervalle est conditionnel aux gestes appariés avec la référence active et ne tient pas compte de l’incertitude de leur sélection. Les intervalles sont individuels, sans correction pour comparaisons multiples. Ils ne mesurent ni un effet causal ni une probabilité de réussite. Les seuils d’effet utile relèvent du lot 1.1-AA.
+
+#### Contrôles de la version de développement
+
+- Les deux journaux AOS Mini du 7 et du 18 septembre 2025 fournissent quatre arrêts communs. Cette comparaison ne suffit pas pour produire un intervalle multivol. Les neuf fichiers du corpus de référence ne forment pas huit paires indépendantes.
+- Sur des données normales centrées simulées, la médiane théorique zéro se trouve dans 468, 473, 477, 475 et 474 intervalles sur 500 pour respectivement 8, 12, 16, 24 et 32 observations. Ce contrôle numérique ne mesure pas la couverture en vol. Pour le reproduire, utiliser la commande suivante depuis le dépôt.
+
+```sh
+.venv/bin/python - <<'PY'
+import numpy as np
+from pid_tune.advisor.uncertainty import medians
+
+rng = np.random.default_rng(1284)
+for n in (8, 12, 16, 24, 32):
+    samples = [tuple(row) for row in rng.normal(size=(n, 500))]
+    estimates = medians(samples, 500)
+    print(n, sum(e.bounds[0] <= 0 <= e.bounds[1] for e in estimates))
+PY
+```

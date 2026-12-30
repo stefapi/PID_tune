@@ -8,6 +8,7 @@ from pid_tune import i18n
 from ..advisor.filters import STAGES, envelope
 from ..advisor.gains import KEYS
 from ..advisor.multivol import audit
+from ..advisor.uncertainty import MIN_UNITS, rebound_interval
 from ..analysis.chain import chain
 from .before_after import number
 from .maneuvers import table
@@ -118,6 +119,26 @@ class RangePanel(QWidget):
                     f"{number(min(spread))}", f"{number(max(spread))}", f"{len(spread)}"
                 )
             )
+            estimate = rebound_interval(self.steps, paired)
+            if estimate.bounds:
+                low, high = estimate.bounds
+                notes.append(
+                    i18n.text(
+                        "Excluding the active flight, median rebound on common maneuvers across {0} files is {1} % (approximate 95% bootstrap interval {2} to {3} %)."
+                    ).format(
+                        estimate.count,
+                        *(
+                            i18n.decimal(f"{v:.4g}")
+                            for v in (estimate.median, low, high)
+                        ),
+                    )
+                )
+            else:
+                notes.append(
+                    i18n.text(
+                        "Bootstrap interval unavailable. At least {0} repeat files besides the active flight and distinct limits are required (n = {1})."
+                    ).format(MIN_UNITS, estimate.count)
+                )
         else:
             notes.append(i18n.text("No repetition comparable to constant settings."))
         if self.key in STAGES:

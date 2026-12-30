@@ -82,3 +82,41 @@ if __name__ == "__main__":
                 col
             ) >= grid.horizontalHeader().fontMetrics().horizontalAdvance(text), text
     window.close()
+
+    from types import SimpleNamespace
+
+    from pid_tune.advisor.gains import GUARDS
+    from pid_tune.advisor.personal import ROLES, Book
+    from pid_tune.advisor.repeatability import review
+    from pid_tune.desktop.repeatability import METRICS
+    from pid_tune.desktop.uncertainty import Uncertainty
+
+    entries = tuple(
+        {
+            "files": [{"sha": f"{role}-{i}-{j}"} for j in range(2)],
+            "role": role,
+            "value": 27,
+            "results": {"roll": {"deltas": dict.fromkeys(GUARDS, i - 4.25)}},
+        }
+        for role in ROLES
+        for i in range(8)
+    )
+    ref = SimpleNamespace(key=("ref", 0))
+    book = Book("test", "rollPID.D", ("roll",), ref, entries, 0, frozenset(), 5)
+    panel = Uncertainty()
+    panel.resize(900, 340)
+    panel.draw(book, 27, review(book, 27).rows, METRICS)
+    panel.show()
+    app.processEvents()
+    grid = panel.grid
+    assert "…" in grid.item(0, 4).text()
+    assert (
+        grid.horizontalHeader().height()
+        >= 2 * grid.horizontalHeader().fontMetrics().height()
+    )
+    for col in range(grid.columnCount()):
+        for line in grid.item(0, col).text().splitlines():
+            assert grid.columnWidth(col) >= grid.fontMetrics().horizontalAdvance(line)
+    for label in panel.findChildren(QLabel):
+        assert label.height() >= label.heightForWidth(label.width())
+    panel.close()

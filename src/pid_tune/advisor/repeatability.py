@@ -41,6 +41,17 @@ def classify(spread, calibration, validation, metric):
     return "mixed" if max(gains) > spread else "within"
 
 
+def trial_groups(book: Book, value: int | None):
+    return [
+        [
+            e
+            for e in book.entries
+            if e["role"] == role and (role == "repeat" or e["value"] == value)
+        ]
+        for role in ROLES
+    ]
+
+
 def review(book: Book, value: int | None) -> Review:
     target = (
         "d_power"
@@ -51,14 +62,7 @@ def review(book: Book, value: int | None) -> Review:
             if KEYS[k].format(axis=book.axes[0]) == book.key
         )
     )
-    groups = [
-        [
-            e
-            for e in book.entries
-            if e["role"] == role and (role == "repeat" or e["value"] == value)
-        ]
-        for role in ROLES
-    ]
+    groups = trial_groups(book, value)
     rows = []
     for axis in book.axes:
         for metric in sorted(GUARDS, key=lambda k: k != target):

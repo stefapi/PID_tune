@@ -3081,6 +3081,8 @@ def test_guided_comparison_real_stops(tmp_path, app):
 
     balance = Balance(assistant)
     assert not balance.choice.isEnabled()
+    assert balance.uncertainty.grid.item(0, 2).text() == "—"
+    assert balance.uncertainty.grid.horizontalHeaderItem(3).text().endswith("n = 0")
     assert "Incomplete" in balance.verdict.text()
     assert "two flights" in balance.next_step.text()
     assert w.entries[0]["file"] in balance.plan.source
@@ -3109,6 +3111,10 @@ def test_guided_comparison_real_stops(tmp_path, app):
     assert dialog.ranges.grid.rowCount() == 2
     assert "No targets validated" in dialog.message.text()
     assert dialog.ranges.steps[dialog.active].status == "active"
+    from pid_tune.advisor.uncertainty import rebound_interval
+
+    estimate = rebound_interval(dialog.ranges.steps, dialog.worker.result[1])
+    assert estimate.count <= 1 and estimate.bounds is None
     dialog.mode.setCurrentIndex(0)
     assert dialog.ranges.isHidden() and not dialog.grid.isHidden()
     dialog.close()

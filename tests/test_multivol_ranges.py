@@ -323,11 +323,23 @@ def test_personal_dialog_progress(tmp_path, monkeypatch):
 
     assert dialog.balance.isEnabled()
     dialog.book = replace(
-        dialog.book, entries=(*dialog.book.entries, observation("calibration", 28))
+        dialog.book,
+        entries=(
+            *dialog.book.entries,
+            observation("calibration", 28) | {"files": [{"sha": "x"}, {"sha": "y"}]},
+        ),
     )
     balance = Balance(dialog)
     assert balance.choice.currentData() == 27
     assert balance.grid.rowCount() == 4
+    balance.tabs.setCurrentWidget(balance.uncertainty)
+    estimates = balance.uncertainty.grid
+    assert estimates.horizontalHeaderItem(4).text().endswith("n = 1")
+    assert estimates.item(0, 4).text() == "+1\n—"
+    balance.choice.setCurrentIndex(1)
+    assert estimates.horizontalHeaderItem(4).text().endswith("n = 0")
+    assert estimates.item(0, 4).text() == "—"
+    balance.choice.setCurrentIndex(0)
     assert "not reproduced" in balance.verdict.text()
     balance.tabs.setCurrentIndex(1)
     panel = balance.sensitivity
@@ -541,3 +553,64 @@ def test_coverage_reports_all_axes_and_preserves_guards(monkeypatch):
     assert pitch.count == 0 and yaw.count is None
     with pytest.raises(InterruptedError):
         multivol.coverage(None, [], AXES, 2, lambda: True)
+
+
+def test_bootstrap_whole_units_small_samples_and_ties():
+    from pid_tune.advisor.uncertainty import Estimate, medians
+
+    assert medians([], 1) == (Estimate(0),)
+    assert medians([(i,) for i in range(7)], 1) == (Estimate(7, 3.0),)
+    assert medians([(0.0,)] * 12, 1) == (Estimate(12, 0.0),)
+    with pytest.raises(ValueError):
+        medians([(float("nan"),)], 1)
+    # A signed, paired linear transformation preserves the bootstrap endpoints.
+    sample = [(i, 1 - 2 * i) for i in range(8)]
+    assert medians(sample, 2) == (
+        Estimate(8, 3.5, (1.0, 6.0)),
+        Estimate(8, -6.0, (-11.0, -1.0)),
+    )
+
+
+def test_pair_intervals_by_role_axis_and_setting(tmp_path):
+    from pid_tune.advisor.personal import ROLES, read_book
+    from pid_tune.advisor.uncertainty import Estimate, pair_intervals
+
+    book = read_book(tmp_path, personal_sessions(tmp_path)[0], "dterm_lpf2", "roll")
+    entries = []
+    for role, offset in zip(ROLES, (0, 10, 20), strict=True):
+        for i in range(8):
+            e = observation(role, 120 if role == "repeat" else 119, d_power=-offset - i)
+            e["files"] = [{"sha": f"{role}-{i}-{j}"} for j in range(2)]
+            e["results"]["yaw"]["deltas"]["d_power"] = i
+            e["results"]["roll"]["count"] = 1000 if not i else 5
+            entries.append(e)
+    book = replace(book, entries=tuple(entries))
+    result = pair_intervals(book, 119)
+    coord = ("roll", "d_power")
+    assert result["repeat"][coord] == Estimate(8, 3.5, (1, 6))
+    assert result["calibration"][coord] == Estimate(8, -13.5, (-16, -11))
+    assert result["validation"][coord] == Estimate(8, -23.5, (-26, -21))
+    assert result["validation"]["yaw", "d_power"].median == 3.5
+    assert pair_intervals(replace(book, entries=book.entries[::-1]), 119) == result
+    assert pair_intervals(book, 118)["validation"][coord] == Estimate(0)
+
+    # Overlap across phases and reuse of the reference invalidate whole pairs.
+    entries[8]["files"][0]["sha"] = entries[16]["files"][1]["sha"]
+    entries[0]["files"][0]["sha"] = book.reference.key[0]
+    for group in pair_intervals(book, 119).values():
+        assert group[coord].count == 7 and group[coord].bounds is None
+
+
+def test_rebound_bootstrap_excludes_anchor_and_shared_files():
+    from pid_tune.advisor.uncertainty import Estimate, rebound_interval
+    from pid_tune.analysis.trends import Summary
+
+    flights = [flight("a"), *(flight(str(i)) for i in range(8)), flight("changed", 27)]
+    extra = flight("same")
+    flights.extend([extra, replace(extra, key=("same", 123)), flight("empty")])
+    steps = multivol.audit(flights, flights[0].key, "rollPID.D")
+    paired = {f.key: Summary(100, (1000.0,)) for f in flights}
+    for i in range(8):
+        paired[str(i), 0] = Summary(5 + i, (float(i),))
+    paired["empty", 0] = Summary(0, (None,))
+    assert rebound_interval(steps, paired) == Estimate(8, 3.5, (1, 6))
