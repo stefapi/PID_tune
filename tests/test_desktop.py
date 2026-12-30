@@ -2675,6 +2675,8 @@ def test_welcome_automatic_example_analysis(app, tmp_path, monkeypatch):
     pid = list(gains(w.explorer.session, suggestions, "roll"))
     assert [r.target for r in pid[:3]] == ["32", "50", "—"]
     assert pid[0].tone == "warn" and pid[0].blockers
+    assert suggestions["effort"]["roll"]["focus"] == "residual"
+    assert "Most of the error remains" in pid[0].tip
     assert (
         "Low confidence"
         in setting_plan(w.explorer.session, "roll", 0, pid[0], None).decision
@@ -2683,6 +2685,7 @@ def test_welcome_automatic_example_analysis(app, tmp_path, monkeypatch):
     assert [r.target for r in stages[:4]] == ["—", "760 Hz", "—", "115 Hz"]
     assert "dB" in stages[3].why and stages[3].exploratory
     assert "115–117 Hz" in stages[3].why
+    assert "80–300 Hz" in stages[3].tip
     assert w.guided_settings.check == health.first
     assert w.guided_settings.target.text() == "Not determined"
     assert "3 possible rebounds out of 8" in health.entries[0].detail.text()
@@ -2711,6 +2714,8 @@ def test_welcome_automatic_example_analysis(app, tmp_path, monkeypatch):
     assert guided.picker.currentData() == "pid.stop/roll"
     assert guided.stops.count() == 8 and len(guided.plot.lines) == 2
     assert guided.total.text() == "3 out of 8"
+    assert guided.effort.isVisible()
+    assert "5.76 °/s" in guided.effort.text() and "5.73 °/s" in guided.effort.text()
     assert guided.plot.peak is not None
     assert "11.3 %" in guided.median.text() and guided.reading.isVisible()
     ms, speed, _ = guided.plot.peak
@@ -2727,6 +2732,7 @@ def test_welcome_automatic_example_analysis(app, tmp_path, monkeypatch):
     w.html_action.trigger()
     report = target.read_text(encoding="utf-8")
     assert "11.3 %" in report and "3 out of 8" in report
+    assert "Delay and effort" in report and "80–300 Hz" in report
     assert "data:image/png;base64," in report
     assert "No completed comparison" in report
     assert guided.plot.zoom.isChecked() and series.x[guided.plot.first] == 0

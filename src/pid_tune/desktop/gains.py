@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (
 from pid_tune import i18n
 
 from ..advisor.gains import GUARDS, TARGET
+from .effort import review_text
 from .events import NAMES
 from .evidence import LIMITS, METRICS
 from .maneuvers import table
@@ -190,6 +191,7 @@ class GainsPanel(QWidget):
             if not axis or row["axis"] == axis
         ]
         self.context = report["context"]
+        self.effort = report["plan"].get("effort", {})
         count = sum(bool(r["proposal"]) for r in self.rows)
         low = sum("hypothesis" in r for r in self.rows)
         self.title.setText(
@@ -252,6 +254,13 @@ class GainsPanel(QWidget):
             self.proofs.setCurrentIndex(self.proofs.count() - 1)
         self.open.setEnabled(bool(self.proofs.count()))
         details = [row["parameter"], REASONS[row["reason"]], GUIDE[gain]]
+        if review := self.effort.get(axis):
+            self.proofs.addItem(
+                i18n.text("Replay the longest Acro segment") + " ≥ 15 %",
+                review["reference"],
+            )
+            self.open.setEnabled(True)
+            details.append(review_text(review, details=gain in ("D", "D Max")))
         if h := row.get("hypothesis"):
             details.append(
                 i18n.text(

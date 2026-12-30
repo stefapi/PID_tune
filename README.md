@@ -4,7 +4,7 @@ PID Tune importe des journaux Blackbox Betaflight dans une application de bureau
 
 **1.0.0rc2 · Synthèse et validation (1.0-D)** — [Notes de version](HISTORY.md) · [Recette Linux hors ligne](doc/qualification.md#recette-linux-de-la-100rc2)
 
-## 1.1 en développement · Parcours guidé (1.1-A à 1.1-AI)
+## 1.1 en développement · Parcours guidé (1.1-A à 1.1-AJ)
 
 Lancez `./run.sh` ou `./run.sh --gui data/blackbox/chirp/8.bbl`. Le **mode guidé** démarre par défaut. Importez un fichier avec **Ctrl+O** ou par glisser-déposer. Chaque import ajoute les vols à **Mes vols** tant que la fenêtre reste ouverte. Le nouveau vol devient actif. Réimporter la même session, même sous un autre nom, actualise sa ligne. Les erreurs et le rapport JSON concernent le dernier import. La barre latérale se réduit aux icônes sous 1 050 pixels de largeur.
 
@@ -70,6 +70,12 @@ L’outil sépare les modes et signale les changements simultanés. Il suspend l
 Dans **Avant / Après → Balayages de réglage → Retard et effort**, sélectionnez une série et un axe. Chaque colonne décrit une session et un mode à partir de 15 % de gaz. Comparez **RMS avant alignement** et **RMS résiduelle** sur les mêmes trames. La première ligne d’erreur inclut aussi les fins de plage, où un incident peut peser lourd.
 
 Sur la série FF en roulis, le retard apparent passe de 16 à 4 ms entre les deux extrêmes. L’erreur résiduelle passe de 4,17 à 3,33 °/s. Pour interpréter cet écart, vérifiez aussi l’effort D, les vibrations entre 80 et 300 Hz, les rebonds possibles et les limites moteur. Le tableau reste descriptif. [Méthode et résultats par session](doc/activation-conseils-v1.md#retard-résidu-et-effort).
+
+### Retard et effort dans le Tuning Advisor (1.1-AJ · 1.1.0.dev37)
+
+Ouvrez **Diagnostic** et choisissez un contrôle des arrêts, du feedforward ou des filtres. Sur les passages Acro à partir de 15 % de gaz, l’Advisor compare l’erreur de suivi avant et après alignement temporel. Vous pouvez ainsi voir si le décalage explique une grande partie de l’écart ou si l’erreur persiste. Si les commandes varient trop peu, le conseiller invite à refaire la mesure.
+
+Dans **Réglages**, consultez les détails de D ou des filtres pour retrouver les niveaux de bruit, les rebonds et les limites moteur disponibles. En mode expert, le lien vers le plus long segment Acro admissible ouvre les courbes. Le rapport HTML reprend le bilan de l’axe choisi. Ces observations guident les vérifications et ne valident aucune nouvelle cible chiffrée. [Critères et résultats par firmware](doc/activation-conseils-v1.md#interprétation-du-suivi-dans-le-tuning-advisor).
 
 ### Premier vol
 

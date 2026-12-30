@@ -453,3 +453,40 @@ Le test de référence confronte les trois axes des 21 groupes au [CSV AE](audit
 En série automatique, le tableau compte les empreintes de fichiers distinctes par position du curseur. Deux sessions issues de `i_09` représentent un seul fichier. Aucun réglage des quatre séries ne dispose ici de répétitions indépendantes en ordre alterné. Pour vérifier une différence A/B, recueillir plusieurs fichiers par réglage avec le même drone, le même mode, des tensions et des manœuvres comparables. Alterner l’ordre, par exemple A puis B, puis B puis A, et vérifier la reproductibilité sur les classes communes avant de conclure.
 
 Exécuter `QT_QPA_PLATFORM=offscreen PIDCORE_CORPUS=1 .venv/bin/pytest -q tests/test_effort.py tests/test_sweeps.py tests/test_desktop.py -k 'effort or sweep'` pour reproduire les contrôles ciblés.
+
+## Interprétation du suivi dans le Tuning Advisor
+
+Le lot 1.1-AJ (1.1.0.dev37) réutilise les calculs du [lot AI](#retard-résidu-et-effort) pour guider le contrôle des gains et des filtres. Dans **Diagnostic**, l’interprétation apparaît avec les contrôles des arrêts, du feedforward, du retard et de l’atténuation des filtres. Dans **Réglages**, P et le feedforward affichent la lecture du suivi. D, D Max et les filtres actifs ajoutent les mesures d’effort disponibles.
+
+### Périmètre et preuves
+
+Le calcul porte sur les seuls segments Acro admissibles de la session ou de la sélection expert, avec gaz dans [15 %, 100 %]. Les coupures, les sorties de cette plage et les valeurs angulaires absentes interrompent le calcul. Les arrêts exclus par le pilote ne sont pas recomptés dans les rebonds. Leurs échantillons restent dans les mesures continues, comme dans le comparateur. Les limites moteur sont mesurées sur le régime de gaz retenu, indépendamment de l’axe.
+
+Le rapport JSON obtenu par `./run.sh --advisor data/blackbox/ff_0.bbl` contient `advisor.plan.effort`, indexé par axe. Le profil `acro-effort-v1` conserve les effectifs, le retard, les RMS, l’énergie de l’erreur retirée par alignement, les niveaux 80–300 Hz, les arrêts et les contacts aux bornes moteur. Le champ `reference` pointe sur le plus long intervalle continu avec les deux signaux angulaires disponibles. Cet extrait illustre une partie du calcul. Les mesures portent sur tous les intervalles admissibles. Une session hors périmètre laisse la section vide.
+
+### Interprétation exploratoire
+
+L’Advisor compare l’énergie retirée par l’alignement à celle qui reste après alignement, sur les mêmes instants de référence. Jauger la part du retard à partir de l’erreur complète pourrait confondre l’effet de l’alignement avec celui du retrait des fins de segments.
+
+| Champ `focus` | Condition | Vérification proposée |
+|---|---|---|
+| `delay` | Au moins deux tiers de l’énergie retirés | Vérifier le retard avant d’envisager une hausse de P ou du feedforward. |
+| `residual` | Au plus un tiers retiré | Comparer les arrêts et la marge moteur avant de modifier les gains. |
+| `mixed` | Entre ces bornes | Comparer les deux mesures sur des manœuvres analogues. |
+| `weak`, `limit`, `insufficient` | Commande trop peu variable, minimum à la borne haute, moins d’une seconde cumulée comparable ou calcul inexploitable | Recueillir davantage de commandes soutenues. |
+
+Le rapport de deux pour un et le minimum d’une seconde sont des choix exploratoires. Ils servent à orienter la lecture. Ils ne mesurent ni la gravité de l’erreur ni la confiance statistique. Le conseiller ne déduit pas de nouvelle variation de gain ou de fréquence de ces mesures. Les hypothèses à faible confiance, les contrôles prioritaires et les fourchettes qualifiées conservent leurs propres critères. Pour D et les filtres, surveiller simultanément le bruit, le retard et les rebonds permet de repérer un compromis sur le vol suivant.
+
+### Rejeu sur les vols réels
+
+| Corpus | Sessions Acro utilisables | Retard dominant | Résidu dominant | Mixte | Faible sollicitation |
+|---|---:|---:|---:|---:|---:|
+| 4.3.1 et 4.5.1 | 8 | 11 | 0 | 5 | 8 |
+| 2025.12.x | 7 | 0 | 17 | 4 | 0 |
+
+Les quatre dernières colonnes comptent des axes. Les douze sessions 4.x exclusivement ANGLE ne donnent aucun conseil Acro. Sur les huit autres, les huit cas de faible sollicitation concernent le lacet. Les six pistes numériques exploratoires 4.x du lot AF sont conservées.
+
+- Sur `ff_0` en roulis, le minimum à 16,00 ms ramène la RMS de 18,38 à 4,17 °/s sur 24 141 trames, soit 94,86 % de réduction d’énergie.
+- Sur `20250907_aosmini_00` en roulis, un décalage de 6,99 ms ne ramène la RMS que de 5,76 à 5,73 °/s. Une recherche directe sur les 141 339 trames communes confirme le minimum à 14 trames et la réduction de 1,01 %. Ces deux cas illustrent pourquoi la durée du retard seule ne permet pas de choisir un gain.
+
+Contrôles ciblés avec `QT_QPA_PLATFORM=offscreen PIDCORE_CORPUS=1 .venv/bin/pytest -q tests/test_effort.py tests/test_betaflight4.py tests/test_desktop.py -k 'effort or all_4x_sessions or welcome_automatic_example_analysis'`.

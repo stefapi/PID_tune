@@ -8,9 +8,8 @@ import numpy as np
 
 from ..blackbox.firmware import advisor_supported
 from ..blackbox.settings import AXES, SESSION_READINGS
-from .effort import Effort, motor_limits, summarize
+from .effort import Effort, motor_limits, summarize, throttle_ranges
 from .explorer import Traces
-from .timeline import intervals
 
 SLIDERS = {
     "FF": "simplified_feedforward_gain",
@@ -115,12 +114,7 @@ def collect(cache, flights, cancelled=lambda: False):
         for mode, key in (("acro", "free_flight_ranges"), ("angle", "angle_ranges")):
             if not s.get(key):
                 continue
-            ranges: list[tuple[int, int]] = []
-            for a, b in s[key]:
-                ranges.extend(
-                    (a + l, a + r)
-                    for l, r in intervals(np.isfinite(gas[a:b]) & (gas[a:b] >= 15))
-                )
+            ranges = throttle_ranges(gas, s[key])
             vbat = values.get("vbatLatest")
             voltage = None
             if vbat is not None and ranges:

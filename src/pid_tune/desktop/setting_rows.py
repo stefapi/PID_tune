@@ -11,6 +11,7 @@ from ..advisor.rules import parameter
 from ..analysis.chain import chain
 from ..blackbox.settings import AXES
 from .advanced import FAMILY, NOTES, STATUS, shared_trial, tpa_note
+from .effort import review_text
 from .filter_advisor import LABELS, TEXT, dynamic_note, filter_range
 from .gains import GUIDE, REASONS, extension_note
 from .guided_advisor import name
@@ -281,6 +282,8 @@ def gains(session, plan, axis):
             tip += " " + i18n.text(
                 "Betaflight 4.x · When D Min is active, D Min is the base and the logged PID D is the ceiling."
             )
+        if key != "I" and (review := plan.get("effort", {}).get(axis)):
+            tip += "\n" + review_text(review, details=key in ("D", "D Max"))
         yield Row(key, key, value(p), role, why, tip, decision, target, blockers)
 
 
@@ -404,6 +407,8 @@ def filters(session, plan, axis):
             tip = i18n.text(
                 "Check the mechanics, the RPM filter and the motor margin. Then compare the D-term noise and the tracking on the three axes."
             )
+        if stage and stage.enabled and (review := plan.get("effort", {}).get(axis)):
+            tip += "\n" + review_text(review, details=True)
         yield Row(
             key, label, current, role, why, tip, decision, target, dynamic=dynamic
         )

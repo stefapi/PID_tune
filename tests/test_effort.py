@@ -70,5 +70,26 @@ def test_stop_rebound_and_limits():
     assert motor_limits(v, ranges, None) is None
     e = summarize(time, v, 0, "roll", ranges, 1000, limits)
     assert e.stops == e.complete == e.rebounds == 1
+    excluded = summarize(
+        time, v, 0, "roll", ranges, 1000, limits, excluded={("roll", 200)}
+    )
+    assert excluded.rebounds == excluded.complete == 0
+    assert excluded.timing == e.timing
     e = summarize(time, v, 0, "roll", [(0, 300), (300, 800)], 1000, limits)
     assert e.complete == e.rebounds == 0
+
+
+def test_follow_up_depends_on_supported_energy_not_delay_alone():
+    from dataclasses import replace
+
+    from pid_tune.advisor.effort import focus
+    from pid_tune.analysis.effort import Timing
+
+    t = Timing(1200, 10, 7, 5, 75)
+    assert focus(t, 1000) == "delay"
+    assert focus(replace(t, reduction_pct=25), 1000) == "residual"
+    assert focus(replace(t, reduction_pct=50), 1000) == "mixed"
+    assert focus(replace(t, weak=True), 1000) == "weak"
+    assert focus(replace(t, at_limit=True), 1000) == "limit"
+    assert focus(replace(t, frames=999), 1000) == "insufficient"
+    assert focus(None, 1000) == "insufficient"

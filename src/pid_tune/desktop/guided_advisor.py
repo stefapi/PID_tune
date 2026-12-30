@@ -19,6 +19,8 @@ from pid_tune import i18n
 from ..analysis.diagnostics import filter_tests
 from ..analysis.health import PRIORITIES
 from .advisor import METRICS, RULE_NAMES, reason
+from .effort import RULES as EFFORT_RULES
+from .effort import review_text
 from .events import NAMES
 from .health import badge, card
 from .navigation import caption
@@ -505,6 +507,8 @@ class GuidedAdvisor(QScrollArea):
         self.risk = paragraph("")
         risk.addWidget(self.risk)
         risk.addStretch()
+        self.effort = paragraph("")
+        sections.addWidget(self.effort)
         self.panel.updated.connect(self.refresh)
 
     def resizeEvent(self, event):
@@ -638,6 +642,14 @@ class GuidedAdvisor(QScrollArea):
         self.parameter.setText(f"{title} · {p['key']}")
         self.value.setText(i18n.text("Current · ") + current(p))
         self.goal.setText(target(report["plan"], p, state))
+        review = (
+            report["plan"].get("effort", {}).get(check["scope"]["axis"])
+            if rule in EFFORT_RULES
+            else None
+        )
+        self.effort.setVisible(bool(review))
+        self.effort.setText(review_text(review))
+        self.effort.setToolTip(review_text(review, details=True))
         self.risk.setText(risk)
         blockers = report["plan"]["checks"][key]["blocked_by"]
         self.parent_key = next((k for k in blockers if k in d.checks), None)

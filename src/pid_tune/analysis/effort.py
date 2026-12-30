@@ -136,7 +136,29 @@ def motor_limits(values, ranges, limits):
     return (100 * bottom / count, 100 * top / count) if count else None
 
 
-def summarize(time, values, index, axis, ranges, hz, motors, cancelled=lambda: False):
+def throttle_ranges(gas, ranges):
+    """Split continuous mode ranges at the same throttle threshold in both views."""
+    return [
+        (a + left, a + right)
+        for a, b in ranges
+        for left, right in intervals(
+            np.isfinite(gas[a:b]) & (gas[a:b] >= 15) & (gas[a:b] <= 100)
+        )
+    ]
+
+
+def summarize(
+    time,
+    values,
+    index,
+    axis,
+    ranges,
+    hz,
+    motors,
+    cancelled=lambda: False,
+    *,
+    excluded=(),
+):
     target, gyro, d = (
         values.get(f"{k}[{index}]") for k in ("setpoint", "gyroADC", "axisD")
     )
@@ -160,7 +182,7 @@ def summarize(time, values, index, axis, ranges, hz, motors, cancelled=lambda: F
             effort = sqrt(sum(float(np.sum(d[a:b] ** 2)) for a, b in runs) / frames)
     stops = complete = rebounds = 0
     for event in detect(time, {axis: x}, {}, None, runs, cancelled).events:
-        if event.kind != "stop":
+        if event.kind != "stop" or (axis, event.anchor) in excluded:
             continue
         stops += 1
         a, b = event.view

@@ -14,6 +14,7 @@ from ..blackbox.settings import AXES
 from ..storage.exports import atomic_text
 from .advisor import RULE_NAMES
 from .before_after import METRICS
+from .effort import review_text
 from .events import NAMES
 from .guided_advisor import STATUS, name
 from .setting_rows import advanced, filters, gains
@@ -205,6 +206,10 @@ def settings(w, s):
     axis = view.axis.currentData()
     plan = w.dashboard.results.get("advisor", ({},))[0].get("plan", {})
     sections = []
+    if review := plan.get("effort", {}).get(axis):
+        sections.append(
+            f"<h3>{i18n.text('Delay and effort')}</h3><p>{escape(review_text(review, details=True))}</p>"
+        )
     for title, build in (
         (i18n.text("PID and Feedforward"), gains),
         (i18n.text("Filters and RPM"), filters),

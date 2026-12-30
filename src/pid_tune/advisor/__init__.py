@@ -14,7 +14,7 @@ from ..blackbox.firmware import advisor_supported
 from ..blackbox.settings import AXES, DICTIONARY_VERSION
 from ..storage.annotations import Identity, history
 from ..storage.profiles import rpm_view
-from . import advanced, filters, gains, hypotheses, plan, synthesis
+from . import advanced, effort, filters, gains, hypotheses, plan, synthesis
 from . import observations as obs
 from .controls import STOP_RULES, passages
 from .rules import FIRMWARE, PROFILE, RULES, Observation, evaluate
@@ -45,6 +45,7 @@ def snapshot(cache, s, cancelled, publish=None, context=None):
     fields = [f"axisI[{i}]" for i in range(3)]
     if context is not None:
         fields.extend(advanced.fields(s))
+        fields.extend(("motorMin", "motorMax"))
     data = Traces(cache / s["arrow"], s, fields)
     reference = Selection(
         int(data.x[0]), int(data.x[-1]) + 1, (), 0, "Advisor", ("gyroADC[0]",)
@@ -56,6 +57,12 @@ def snapshot(cache, s, cancelled, publish=None, context=None):
             return {}, 0, {}, {}
     if context is not None:
         context["advanced"] = advanced.analyze(data, analysis, items, cancelled)
+        excluded_stops = {
+            (e.axis, e.anchor)
+            for e in timeline.events
+            if e.kind == "stop" and not eligible(timeline.method, e)
+        }
+        context["effort"] = effort.assess(data, excluded_stops, cancelled)
     facts = {}
     for result in analysis.axes:
         axis = result.axis
@@ -248,7 +255,9 @@ def inspect_session(
                 json.dumps(payload, sort_keys=True, allow_nan=False).encode()
             ).hexdigest()
     advanced_rows = context.pop("advanced", [])
+    review = context.pop("effort", {})
     decisions = plan.build(cards, sources, context)
+    decisions["effort"] = review
     decisions["filters"] = filters.analyze(session, context)
     decisions["advanced"] = {
         "profile": advanced.PROFILE,

@@ -25,6 +25,8 @@ from ..analysis.chain import chain
 from ..blackbox.settings import AXES
 from ..storage.annotations import exclude_pair
 from .advanced import AdvancedPanel
+from .effort import RULES as EFFORT_RULES
+from .effort import review_text
 from .events import NAMES, EventWorker
 from .filter_advisor import FilterPanel
 from .gains import GainsPanel
@@ -762,6 +764,14 @@ class AdvisorDialog(QDialog):
                 )
             )
         context = self.report["context"].get(axis, {})
+        if c["rule_id"] in EFFORT_RULES and (
+            review := self.plan.get("effort", {}).get(axis)
+        ):
+            lines.append(review_text(review, details=True))
+            self.dependencies.addAction(
+                i18n.text("Replay the longest Acro segment") + " ≥ 15 %",
+                partial(self.jump, review["reference"]),
+            )
         if c["rule_id"] == "pid.stop":
             if power := context.get("d_power"):
                 lines.append(

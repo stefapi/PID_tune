@@ -195,6 +195,7 @@ def test_all_4x_sessions(tmp_path):
                 if not s["free_flight_ranges"]:
                     assert s["angle_tracking"]["frames"] > 10000
                     assert plan["filters"]["reason"] == "no_free_flight"
+                    assert not plan["effort"]
                     assert not any(r.get("hypothesis") for r in plan["gains"]["rows"])
                     continue
                 assert (
@@ -202,6 +203,13 @@ def test_all_4x_sessions(tmp_path):
                     > 0
                 )
                 assert plan["filters"]["reason"] is None
+                assert set(plan["effort"]) == {"roll", "pitch", "yaw"}
+                if name == "ff_0":
+                    review = plan["effort"]["roll"]
+                    assert review["focus"] == "delay"
+                    assert review["timing"]["lag_ms"] == pytest.approx(16, abs=0.01)
+                    assert review["timing"]["residual"] == pytest.approx(4.17, abs=0.01)
+                    assert plan["effort"]["yaw"]["focus"] == "weak"
                 if name in ("btfl_001", "ff_10"):
                     traces = Traces(
                         library.cache.path / s["arrow"],
@@ -221,3 +229,23 @@ def test_all_4x_sessions(tmp_path):
                         assert values["setpoint[3]"][3072] == pytest.approx(24.2)
                         assert "motorHz[0]" not in values
     assert (total, frames, acro, angle) == (20, 474061, 8, 13)
+
+
+@pytest.mark.skipif(not os.getenv("PIDCORE_CORPUS"), reason="Real flights")
+def test_effort_selection_excludes_angle_and_anchors_proof(tmp_path):
+    from pid_tune.analysis.navigation import Selection
+
+    with closing(Library(tmp_path)) as library:
+        f = library.import_file(DATA / "btfl_001.bbl")
+        s = dict(f["sessions"][0], sha256=f["sha256"], file=f["file"])
+        cache = library.cache.path
+        rep, _ = advisor.inspect_session(cache, s, frames=(1000, 18000))
+        review = rep["plan"]["effort"]["roll"]
+        assert 0 < review["frames"] <= 17000
+        traces = Traces(cache / s["arrow"], s, ["setpoint[3]"])
+        ref = Selection.decode(review["reference"], traces)
+        a, b = traces.interval(ref.start, ref.end)
+        assert 1000 <= a < b <= 18000
+        assert min(traces.values["setpoint[3]"][a:b]) >= 15
+        rep, _ = advisor.inspect_session(cache, s, frames=tuple(s["angle_ranges"][0]))
+        assert not rep["plan"]["effort"]

@@ -19,6 +19,7 @@ from pid_tune import i18n
 from ..advisor.filters import DEFAULT_DELAY_MS, DEFAULT_LOSS_DB, envelope
 from ..analysis.chain import chain
 from ..blackbox.settings import AXES
+from .effort import review_text
 from .events import NAMES
 from .maneuvers import table
 from .response import label
@@ -209,6 +210,7 @@ class FilterPanel(QWidget):
             )
         )
         self.context = report["context"]
+        self.effort = report["plan"].get("effort", {})
         self.axes = []
         self.rows = data["stages"]
         lines = []
@@ -346,6 +348,7 @@ class FilterPanel(QWidget):
     def choose(self, index, *_):
         self.stage = None
         self.detail.clear()
+        self.detail.setToolTip("")
         sim = self.ranges[index] if index >= 0 else None
         self.cutoff.setEnabled(bool(sim))
         self.cutoff.setVisible(bool(sim))
@@ -386,6 +389,9 @@ class FilterPanel(QWidget):
                     f"{sim['baseline_delay_ms']:.3f}",
                 )
             )
+        if index >= 0 and (review := self.effort.get(self.axis)):
+            self.detail.setText(self.detail.text() + "\n" + review_text(review))
+            self.detail.setToolTip(review_text(review, details=True))
         self.preview()
 
     def preview(self, *_):
