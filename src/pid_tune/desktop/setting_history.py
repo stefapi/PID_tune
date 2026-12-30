@@ -94,7 +94,7 @@ class SettingHistory(QDialog):
             state = (
                 i18n.text("Active flight")
                 if f is self.active
-                else i18n.text("Current import")
+                else i18n.text("My flights")
                 if f.key in self.live
                 else i18n.text("Library")
             )
@@ -119,9 +119,7 @@ class SettingHistory(QDialog):
         self.trends = QPushButton(i18n.text("Multi-flight trends"))
         self.trends.setEnabled(sum(f.key in self.live for f in flights) >= 2)
         self.trends.setToolTip(
-            i18n.text(
-                "Import together at least two flights associated with the same profile."
-            )
+            i18n.text("Import at least two flights associated with the same profile.")
         )
         self.trends.clicked.connect(self.show_trends)
         buttons.addWidget(self.trends)
@@ -162,7 +160,7 @@ class SettingHistory(QDialog):
             message = i18n.text("Choose another flight as reference A.")
         elif not self.compare.isEnabled():
             message = i18n.text(
-                "The settings remain searchable. To compare maneuvers, import both logs together with Ctrl+O."
+                "The settings remain searchable. To compare maneuvers, import both logs with Ctrl+O."
             )
         else:
             a, b = recorded(self.selected.log), recorded(self.active.log)

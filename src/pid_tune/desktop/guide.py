@@ -92,7 +92,7 @@ EXERCISES = (
         ),
         (
             i18n.text(
-                "Import A and B together. In a test library, create an AOS practice profile under Drones and link each flight to it. This association does not establish physical identity."
+                "Import A and B. In a test library, create an AOS practice profile under Drones and link each flight to it. This association does not establish physical identity."
             ),
             i18n.text(
                 "In Compare (Alt+8), select both flights, use A as the reference and open Settings. Check for missing values and compare sample rates."

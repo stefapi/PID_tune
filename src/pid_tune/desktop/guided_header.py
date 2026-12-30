@@ -156,7 +156,7 @@ class GuidedHelp(QDialog):
                 ),
                 w.before_after: (
                     i18n.text(
-                        "Import the two flights together. Choose A as a reference and B as a test, then check the drone and the axis. Variations on comparable maneuvers do not demonstrate the cause of the change."
+                        "Import the two flights. Choose A as a reference and B as a test, then check the drone and the axis. Variations on comparable maneuvers do not demonstrate the cause of the change."
                     ),
                     i18n.text("Plan a follow-up flight"),
                     w.before_after.prepare,

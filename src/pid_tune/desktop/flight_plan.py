@@ -124,7 +124,7 @@ def setting_plan(session, axis, group, row, check):
             " No numeric target has been validated for this setting."
         )
     tip = GUIDE.get(row.key, row.tip) if group == 0 else row.tip
-    after = i18n.text("Import both logs together with Ctrl+O. ") + tip
+    after = i18n.text("Import both logs with Ctrl+O. ") + tip
     return Plan(source, decision, before, gestures(axis, group, row.key), after, rule)
 
 
@@ -132,7 +132,7 @@ def comparison_plan(session, axis, result, other=None, changes=0):
     source = i18n.text("Reference A · ") + source_label(session, axis)
     before = i18n.text("Keep log A and record the conditions of the reference flight.")
     after = i18n.text(
-        "Import A and the new log together with Ctrl+O. Compare stops on the same axis."
+        "Import A and the new log with Ctrl+O. Compare stops on the same axis."
     )
     if result and other:
         source += i18n.text("\nTrial B · ") + source_label(other, axis)

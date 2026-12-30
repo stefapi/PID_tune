@@ -6,7 +6,7 @@ PID Tune importe des journaux Blackbox Betaflight dans une application de bureau
 
 ## 1.1 en développement · Parcours guidé (1.1-A à 1.1-Y)
 
-Lancez `./run.sh` ou `./run.sh --gui data/blackbox/chirp/8.bbl`. Le **mode guidé** démarre par défaut. Importez un fichier avec **Ctrl+O** ou par glisser-déposer. **Mes vols** permet de choisir une autre session du dernier import, y compris un fichier en erreur. La barre latérale se réduit aux icônes sous 1 050 pixels de largeur.
+Lancez `./run.sh` ou `./run.sh --gui data/blackbox/chirp/8.bbl`. Le **mode guidé** démarre par défaut. Importez un fichier avec **Ctrl+O** ou par glisser-déposer. Chaque import ajoute les vols à **Mes vols** tant que la fenêtre reste ouverte. Le nouveau vol devient actif. Réimporter la même session, même sous un autre nom, actualise sa ligne. Les erreurs et le rapport JSON concernent le dernier import. La barre latérale se réduit aux icônes sous 1 050 pixels de largeur.
 
 **Langue de l’interface** — PID Tune propose le français (`fr`), l’anglais (`en`), l’allemand (`de`), l’espagnol (`es`), le portugais du Brésil (`pt-BR`), le russe (`ru`), le polonais (`pl`), l’italien (`it`), le chinois simplifié (`zh-CN`), le japonais (`ja`) et le coréen (`ko`). Au premier lancement, l’application suit la langue du système. Elle utilise le portugais brésilien pour toutes les variantes du portugais, le chinois simplifié pour toutes les variantes du chinois et l’anglais pour les langues non prises en charge. Cliquez sur le code de langue dans la barre supérieure, choisissez votre langue puis relancez l’application. Le choix est enregistré dans `language.ini` dans le dossier du cache. Le guide et les rapports HTML suivent la langue de l’interface.
 
@@ -17,7 +17,7 @@ Pour une seule session, utilisez `./run.sh --gui --lang de` ou `./run.sh --gui -
 | Vue générale | Lire le bilan du vol et ouvrir le premier contrôle à examiner. |
 | Diagnostic | Parcourir les cartes du Tuning Advisor et les mesures de chaque contrôle. |
 | Réglages | Choisir un axe, comprendre chaque réglage et vérifier si un essai est justifié. |
-| Avant / Après | Préparer une fiche de référence ou comparer deux sessions exploitables du même import. |
+| Avant / Après | Préparer une fiche de référence ou comparer deux sessions exploitables ouvertes. |
 
 **Mode expert** affiche les onglets techniques et la liste des sessions. Une commande qui ouvre une vue technique, par exemple **Alt+2** pour les courbes, active également ce mode. **Revenir au mode guidé** conserve la session. Les raccourcis **F1** et **F2** ouvrent respectivement les accès rapides et le guide.
 
@@ -71,7 +71,7 @@ Choisissez **PID et Feedforward**, **Filtres et RPM** ou **Gaz et moteurs**, pui
 
 ### Avant / Après (1.1-F)
 
-Importez les deux journaux ensemble avec **Ctrl+O**. Choisissez A comme référence et B comme essai, puis l’axe à étudier. Si les profils ne suffisent pas à reconnaître le drone, vérifiez les fichiers avant de cocher la confirmation. Deux profils distincts empêchent la comparaison guidée. Le bouton des écarts ouvre le détail des réglages, y compris les champs non comparables.
+Importez les deux journaux avec **Ctrl+O**, en une ou deux fois. Avec deux imports successifs compatibles, le vol précédent sert de référence A et le nouveau de vol B, sauf si une autre référence est mémorisée. Choisissez A comme référence et B comme essai, puis l’axe à étudier. Si les profils ne suffisent pas à reconnaître le drone, vérifiez les fichiers avant de cocher la confirmation. Deux profils distincts empêchent la comparaison guidée. Le bouton des écarts ouvre le détail des réglages, y compris les champs non comparables.
 
 **Comparer A et B** rapproche les arrêts Acro libre dans le même sens et le même régime de gaz. Les limites sont de 20 % sur le pic de consigne, 30 ms sur la durée et 10 points sur les gaz. Le classement utilise les entrées avant l’arrêt. Les gestes et paires exclus sont écartés. Les paires admissibles sont retenues par distance croissante, sans réutiliser un arrêt.
 
@@ -87,9 +87,9 @@ Le sélecteur en haut à gauche indique le profil confirmé ou le nom du drone i
 
 **Mode guidé** et **?** expliquent la page en cours et proposent une action pour continuer. **Guide du pilote** ou **F2** ouvre les exemples et exercices hors ligne. Pour ouvrir les outils techniques, choisissez **Mode expert** en bas à gauche. En mode guidé, **Accès · F1** permet aussi d’exporter le rapport JSON.
 
-**Retrouver une référence** — importez le journal de référence et le nouveau vol ensemble. PID Tune identifie la référence par l’empreinte du fichier et la position de la session, même si le fichier a changé de nom. Le choix reste local dans `explorer.ini`, avec une référence par profil confirmé et une référence commune pour les vols sans profil. Aucun fichier de vol n’est copié.
+**Retrouver une référence** — importez le journal de référence et le nouveau vol. PID Tune identifie la référence par l’empreinte du fichier et la position de la session, même si le fichier a changé de nom. Le choix reste local dans `explorer.ini`, avec une référence par profil confirmé et une référence commune pour les vols sans profil. Aucun fichier de vol n’est copié.
 
-- Pour un profil confirmé, le vol mémorisé reprend la place A quand il figure dans l’import avec le même profil.
+- Pour un profil confirmé, le vol mémorisé reprend la place A quand il est ouvert avec le même profil.
 - Sans profil, la présélection utilise le nom du drone pour rapprocher les journaux. Vérifiez leur origine et confirmez le même drone à chaque nouvelle paire.
 - **Oublier la référence** retire cette préférence. Les journaux, les associations de profils et les fiches de contrôle restent intacts.
 
@@ -129,11 +129,11 @@ Dans **Réglages**, choisissez un axe et une ligne, puis ouvrez **Historique du 
 
 - Les dates proviennent des journaux. Les horodatages avec fuseau sont convertis en UTC. Les vols sans date apparaissent en dernier. Vérifiez l’horloge du drone avant de déduire un ordre de vol.
 - Sélectionnez une autre session puis **Comparer les réglages** pour examiner les écarts avec le vol actif, même sans les fichiers d’origine.
-- Si les deux sessions figurent dans l’import actuel, **Avant / Après** place la ligne sélectionnée en A et le vol actif en B, en conservant l’axe et le réglage. La référence mémorisée reste inchangée. Un changement de valeur ne suffit pas à démontrer une amélioration.
+- Si les deux sessions figurent dans **Mes vols**, **Avant / Après** place la ligne sélectionnée en A et le vol actif en B, en conservant l’axe et le réglage. La référence mémorisée reste inchangée. Un changement de valeur ne suffit pas à démontrer une amélioration.
 
 ### Tendances multivols (1.1-L)
 
-Importez ensemble au moins deux vols associés au même profil. Dans **Réglages**, sélectionnez une ligne et un axe, puis **Historique du réglage → Tendances multivols**. Seules les sessions de ce profil présentes dans l’import sont analysées. Les vols sans date apparaissent en dernier.
+Importez au moins deux vols associés au même profil. Dans **Réglages**, sélectionnez une ligne et un axe, puis **Historique du réglage → Tendances multivols**. Seules les sessions de ce profil présentes dans l’import sont analysées. Les vols sans date apparaissent en dernier.
 
 Chaque ligne rapproche la valeur enregistrée du réglage et les médianes de rebond, de stabilisation, d’erreur de suivi et de bruit D. Les unités et fenêtres de mesure sont celles de la page **Avant / Après**. Les barres ont une échelle propre à chaque colonne. Si une mesure manque sur un seul des arrêts retenus, la médiane correspondante reste indisponible.
 
@@ -172,7 +172,7 @@ La fiche **Réglages** conserve la mesure et la vérification proposée dans le 
 
 ### Fourchettes multivols (1.1-P)
 
-Dans **Réglages → Historique du réglage → Tendances multivols → Fourchettes**, sélectionnez un gain ou un filtre passe-bas. Importez ensemble au moins deux journaux associés au même profil. Le tableau affiche la valeur, l’écart au vol actif, le nombre de gestes communs et les éventuels changements simultanés. Survolez la dernière colonne pour identifier les paramètres modifiés.
+Dans **Réglages → Historique du réglage → Tendances multivols → Fourchettes**, sélectionnez un gain ou un filtre passe-bas. Importez au moins deux journaux associés au même profil. Le tableau affiche la valeur, l’écart au vol actif, le nombre de gestes communs et les éventuels changements simultanés. Survolez la dernière colonne pour identifier les paramètres modifiés.
 
 - Les répétitions à réglages enregistrés identiques permettent de lire le minimum et le maximum des rebonds médians par fichier sur les gestes communs. Cette étendue décrit les vols examinés. Les sessions du même fichier ne fournissent pas de répétitions indépendantes.
 - Une valeur isolée signifie que seul ce paramètre diffère parmi les réglages enregistrés et comparables. Le matériel non renseigné et les options absentes du journal restent à vérifier. Le vol actif sert de référence visuelle et ne participe pas aux essais de validation.
@@ -321,7 +321,7 @@ Afficher **Non comparables** pour vérifier les données absentes, les alias con
 
 ### Comparer deux à quatre vols
 
-Ouvrir les journaux ensemble puis cliquer sur **Comparer…**. Cocher les sessions, choisir la référence A et ajuster les bornes en secondes depuis le début de chaque session. Choisir l’axe et la bande du spectre puis lancer **Comparer**. Les plages restent disponibles à la réouverture de la fenêtre pour le même lot.
+Ouvrir les journaux puis cliquer sur **Comparer…**. Cocher les sessions, choisir la référence A et ajuster les bornes en secondes depuis le début de chaque session. Choisir l’axe et la bande du spectre puis lancer **Comparer**. Les plages restent disponibles à la réouverture de la fenêtre pour le même lot.
 
 Changer la référence pour relire les écarts ou ouvrir **Réglages…** pour vérifier les différences de configuration. **Fréquences communes** limite le transfert aux fréquences qualifiées dans tous les vols. Si une réponse manque, consulter la couverture et le motif de refus. [Méthode et exemple sur quatre vols](doc/qualification.md#comparaison-multivol).
 
@@ -330,7 +330,7 @@ Dans **Comparer… → Gestes…**, choisir un arrêt de la référence A. La re
 ### Vérifier une modification sur un second vol
 
 1. Depuis **Comparer… → Avant/après…**, **Fiches…** ou une carte évaluable de **Diagnostics → Preuves Advisor…**, choisir la session A, le contrôle, l’axe, le réglage examiné et le sens attendu de la mesure. Ajouter éventuellement une note. **Figer la référence A** enregistre les preuves avant de proposer B. Le contrôle utilise tout l’Acro libre, indépendamment des plages de la fenêtre multivol.
-2. Après modification externe, ouvrir A et B ensemble. Retrouver la référence dans **Fiches…** et choisir **Évaluer B**. Pour apparier des arrêts, associer les deux vols au même profil confirmé dans **Drones…** avant de figer A. Vérifier les changements lus dans **Réglages figés…** et examiner la cible avec ses contreparties. Sélectionner une preuve et cliquer sur **Ouvrir dans Courbes** pour retrouver les trames.
+2. Après modification externe, ouvrir A et B. Retrouver la référence dans **Fiches…** et choisir **Évaluer B**. Pour apparier des arrêts, associer les deux vols au même profil confirmé dans **Drones…** avant de figer A. Vérifier les changements lus dans **Réglages figés…** et examiner la cible avec ses contreparties. Sélectionner une preuve et cliquer sur **Ouvrir dans Courbes** pour retrouver les trames.
 3. **Réévaluer A** ajoute une révision avant de choisir de nouveau B. **Archiver** et **Rouvrir** conservent l’historique dans `checks.sqlite`. Les résultats restent lisibles sans les journaux ouverts. Les évolutions sont descriptives tant que les tolérances restent à qualifier.
 
 [Recette sur les AOS Mini et limites d’interprétation](doc/qualification.md#fiches-avantaprès).

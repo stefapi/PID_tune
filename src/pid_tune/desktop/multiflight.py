@@ -1,4 +1,4 @@
-"""Native comparison of independent selections in the current import batch."""
+"""Native comparison of independent selections across open flights."""
 
 import numpy as np
 from PySide6.QtCore import Qt, QThread, Signal

@@ -1,4 +1,4 @@
-"""Guided A/B comparison of two distinct sessions from one import."""
+"""Guided A/B comparison of two distinct sessions from the open flights."""
 
 import sqlite3
 
@@ -326,7 +326,7 @@ class BeforeAfter(QScrollArea):
             if self.host.explorer.settings.value(scope, "") == self.identity(i):
                 self.saved.add(i)
 
-    def bind(self):
+    def bind(self, previous=None):
         self.tracked = (0, "D")
         s = self.host.explorer.session
         unique = {source(f): f for f in self.host.entries if f.get("frames")}
@@ -346,7 +346,9 @@ class BeforeAfter(QScrollArea):
                     or (s.get("craft") and f.get("craft") == s["craft"])
                 )
             ]
-        reference = next((i for i in candidates if i in self.saved), index)
+        # On successive imports keep the preceding compatible flight on the A side.
+        prior = next((i for i in candidates if self.flights[i] is previous), index)
+        reference = next((i for i in candidates if i in self.saved), prior)
         other = index if reference != index else next(iter(candidates), -1)
         with QSignalBlocker(self.a), QSignalBlocker(self.b):
             for picker in (self.a, self.b):
@@ -455,7 +457,7 @@ class BeforeAfter(QScrollArea):
         if len(self.flights) < 2:
             self.note.setText(
                 i18n.text(
-                    "Save flight A as a reference. To compare, import A and B together with Ctrl+O."
+                    "Save flight A as a reference. Add flight B with Ctrl+O to compare them."
                 )
             )
             return

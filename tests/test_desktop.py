@@ -2988,11 +2988,13 @@ def test_guided_comparison_real_stops(tmp_path, app):
     w.set_guided(False)
     loop = QEventLoop()
     w.loaded.connect(loop.quit)
-    w.load([root / "20250907_aosmini_00.bbl", root / "20250918_aosmini_00.bbl"])
-    QTimer.singleShot(90000, loop.quit)
-    loop.exec()
-    assert not w.worker
+    for name in ("20250907_aosmini_00.bbl", "20250918_aosmini_00.bbl"):
+        w.load([root / name])
+        QTimer.singleShot(90000, loop.quit)
+        loop.exec()
+        assert not w.worker
     p = w.before_after
+    assert (p.a.currentIndex(), p.b.currentIndex()) == (0, 1)
     p.confirm.setChecked(True)
     p.run.click()
     assert p.worker.wait(30000)
@@ -3501,3 +3503,39 @@ def test_context_advice_routes_and_resets(two_flights, monkeypatch):
     assert bar.selection() is None
     assert not v.context and "5.5 s" not in v.current_plan().text()
     dialog.close()
+
+
+def test_successive_imports_keep_flights_for_comparison(two_flights, tmp_path):
+    from pid_tune.desktop.navigation import flight_actions
+
+    window, flights = two_flights
+    first = window.explorer.session
+    wait_import(window, [flights[1]])
+    assert window.sessions.count() == 2
+    assert window.explorer.session is window.entries[1]
+    assert window.entries[0] is first
+    second = window.entries[1]
+    assert window.compare.isEnabled()
+    assert window.before_after.flights == window.entries
+    assert window.before_after.a.count() == window.before_after.b.count() == 2
+    assert len(window.report["files"]) == 1
+    menu = widgets.QMenu()
+    flight_actions(window, menu)
+    assert len(menu.actions()) == 2
+    assert menu.actions()[1].isChecked()
+    menu.actions()[0].trigger()
+    assert window.explorer.session is first
+
+    wait_import(window, [tmp_path / "absent.bbl"])
+    assert window.explorer.session is first
+    assert window.compare.isEnabled()
+    assert len(window.before_after.flights) == 2
+    assert window.entries[-1]["status"] == "error"
+
+    renamed = tmp_path / "renamed.bbl"
+    renamed.write_bytes(flights[0].read_bytes())
+    wait_import(window, [renamed])
+    assert window.sessions.count() == 2
+    assert window.explorer.session["file"] == renamed.name
+    assert window.explorer.session["cached"]
+    assert {s["sha256"] for s in window.entries} == {first["sha256"], second["sha256"]}

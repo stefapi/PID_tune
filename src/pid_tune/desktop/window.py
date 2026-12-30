@@ -5,7 +5,7 @@ import sqlite3
 from contextlib import closing
 from pathlib import Path
 
-from PySide6.QtCore import Qt, QThread, Signal
+from PySide6.QtCore import QSignalBlocker, Qt, QThread, Signal
 from PySide6.QtGui import QIcon, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QAbstractItemView,
@@ -32,6 +32,7 @@ from PySide6.QtWidgets import (
 from pid_tune import i18n
 
 from .. import __version__
+from ..analysis.witnesses import source
 from ..importer import Library
 from ..storage.exports import atomic_text
 from ..storage.profiles import live_flights, register, rpm_view
@@ -260,7 +261,7 @@ class Window(QMainWindow):
         self.sessions = QListWidget()
         self.sessions.setMinimumWidth(210)
         split.setChildrenCollapsible(False)
-        self.sessions.setAccessibleName(i18n.text("Last import sessions"))
+        self.sessions.setAccessibleName(i18n.text("My flights"))
         self.sessions.currentRowChanged.connect(self.select)
         split.addWidget(self.sessions)
         details = QWidget()
@@ -915,34 +916,18 @@ class Window(QMainWindow):
             self.welcome.hide()
             self.split.show()
             self.report = worker.result
-            self.sessions.clear()
-            self.entries.clear()
-            for file in self.report["files"]:
-                for s in file.get("sessions") or [file]:
-                    self.entries.append(
-                        {**s, "file": file["file"], "sha256": file.get("sha256")}
-                    )
-                    name = file["file"]
-                    if "sessions" in file:
-                        name += f"   ·   {s['index']}"
-                    suffix = i18n.text("   · Cache") if s.get("cached") else ""
-                    self.sessions.addItem(f"{name}\n{STATES[s['status']]}{suffix}")
-            # Keep import order within each quality level.
-            selected = max(
-                range(len(self.entries)),
-                key=lambda i: (
-                    analysis_priority(self.entries[i])
-                    if self.guided
-                    else bool(self.entries[i].get("frames"))
-                ),
-            )
-            self.sessions.setCurrentRow(selected)
+            incoming = [
+                {**session, "file": file["file"], "sha256": file.get("sha256")}
+                for file in self.report["files"]
+                for session in file.get("sessions") or [file]
+            ]
+            self.merge_sessions(incoming)
             if self.guided:
                 self.tabs.setCurrentWidget(self.summary)
                 self.history.clear()
             count = len(self.report["files"])
-            usable = sum(bool(entry.get("frames")) for entry in self.entries)
-            discarded = len(self.entries) - usable
+            usable = sum(bool(entry.get("frames")) for entry in incoming)
+            discarded = len(incoming) - usable
             summary = (
                 i18n.text("Partial import")
                 if usable and self.report["status"] == "error"
@@ -965,7 +950,7 @@ class Window(QMainWindow):
                 )
             self.status.setText(message)
             try:
-                register(self.cache, self.entries)
+                register(self.cache, incoming)
             except (ValueError, OSError, sqlite3.Error) as exc:
                 self.status.setText(
                     i18n.text("Import retained · library unavailable · {0}").format(
@@ -981,13 +966,45 @@ class Window(QMainWindow):
         self.before_after.reset()
         self.loaded.emit()
 
+    def merge_sessions(self, incoming: list[dict]):
+        """Keep open flights and refresh reimports by file content and session offset."""
+        refreshed = {source(s) for s in incoming if s.get("frames")}
+        active = self.explorer.session
+        retained = [
+            s for s in self.entries if s.get("frames") and source(s) not in refreshed
+        ]
+        # Events and diagnostics share this list. Error rows describe only the last batch.
+        self.sessions.clear()
+        self.entries[:] = retained + incoming
+        for s in self.entries:
+            name = s["file"]
+            if "offset" in s:
+                name += f"   ·   {s['index']}"
+            suffix = i18n.text("   · Cache") if s.get("cached") else ""
+            self.sessions.addItem(f"{name}\n{STATES[s['status']]}{suffix}")
+
+        if retained and not refreshed:
+            selected = next((i for i, s in enumerate(retained) if s is active), 0)
+        else:
+            selected = len(retained) + max(
+                range(len(incoming)),
+                key=lambda i: (
+                    analysis_priority(incoming[i])
+                    if self.guided
+                    else bool(incoming[i].get("frames"))
+                ),
+            )
+        with QSignalBlocker(self.sessions):
+            self.sessions.setCurrentRow(selected)
+        self.select(selected, previous=active if refreshed else None)
+
     def select_witness_session(self, session):
         for index, item in enumerate(self.entries):
             if item is session:
                 self.sessions.setCurrentRow(index)
                 break
 
-    def select(self, index: int):
+    def select(self, index: int, *, previous=None):
         if index < 0:
             return
         self.history.clear()
@@ -997,7 +1014,7 @@ class Window(QMainWindow):
         self.overview.selection = None
         self.overview.drag = None
         self.explorer.bind(s if valid else {})
-        self.before_after.bind()
+        self.before_after.bind(previous)
         self.pid.bind()
         self.events_panel.bind()
         self.diagnostics.bind()
