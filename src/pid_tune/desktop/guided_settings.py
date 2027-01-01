@@ -21,6 +21,7 @@ from PySide6.QtWidgets import (
 from pid_tune import i18n
 
 from ..advisor.personal import parameter_key
+from .advisor import simulator_notice
 from .flight_plan import setting_plan, show_plan
 from .health import badge, card
 from .maneuvers import table
@@ -269,6 +270,8 @@ class GuidedSettings(QScrollArea):
             message = i18n.text(
                 "Keep your settings for now. No numeric targets are validated for this table."
             )
+        if notice := simulator_notice(session):
+            message = notice + "\n" + message
         self.default_message = message
         with QSignalBlocker(self.grid):
             for i in range(len(self.rows), self.grid.rowCount()):

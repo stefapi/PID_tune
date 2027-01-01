@@ -279,9 +279,9 @@ def gains(session, plan, axis):
             why += " " + note
         if target != "—" and (note := trial_note(plan, p.key)):
             why += " " + note
-        if key in ("D", "D Max") and session.get("parameters", {}).get("d_max", {}).get(
-            "derived_from"
-        ):
+        if key in ("D", "D Max") and "d_min" in session.get("parameters", {}).get(
+            "d_max", {}
+        ).get("derived_from", ()):
             tip += " " + i18n.text(
                 "Betaflight 4.x · When D Min is active, D Min is the base and the logged PID D is the ceiling."
             )

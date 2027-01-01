@@ -22,6 +22,7 @@ from pid_tune import i18n
 from ..advisor import inspect_session
 from ..advisor.plan import identity
 from ..analysis.chain import chain
+from ..blackbox.firmware import TRYP
 from ..blackbox.settings import AXES
 from ..storage.annotations import exclude_pair
 from .advanced import AdvancedPanel
@@ -137,6 +138,12 @@ REASONS = {
     ),
     "no_active_f_at_attack": i18n.text("Inactive advance on the front"),
 }
+
+
+def simulator_notice(session):
+    if session.get("family") == TRYP:
+        return i18n.text("TRYP FPV · Test these settings in the simulator only.")
+    return ""
 
 
 def reason(code):
@@ -418,6 +425,8 @@ class AdvisorDialog(QDialog):
         if trial := self.plan.get("advanced", {}).get("hypothesis"):
             hints.append(trial)
         if hints:
+            if notice := simulator_notice(self.session):
+                lines.append(notice)
             lines.append(
                 i18n.text(
                     "Low confidence · Review priority checks before testing these suggestions individually"

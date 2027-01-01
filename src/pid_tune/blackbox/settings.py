@@ -5,7 +5,7 @@ from dataclasses import dataclass
 
 from .firmware import BF4, TRYP
 
-DICTIONARY_VERSION = 6
+DICTIONARY_VERSION = 7
 # Live receiver estimates, not settings entered by the pilot.
 SESSION_READINGS = frozenset(
     {"rc_smoothing_active_cutoffs_ff_sp_thr", "rc_smoothing_rx_smoothed"}
@@ -156,7 +156,7 @@ BF4_SETTINGS = {
 }
 
 
-def normalize_bf4(result):
+def normalize_smoothing(result):
     # The 4.x FF / setpoint / throttle triple became a pair in 2025.12.
     key = "rc_smoothing_active_cutoffs_ff_sp_thr"
     smooth = result[key]
@@ -171,6 +171,9 @@ def normalize_bf4(result):
         else:
             smooth.update(state="invalid", value=None)
 
+
+def normalize_bf4(result):
+    normalize_smoothing(result)
     # In 4.3/4.5 PID.D is the upper coefficient when 0 < d_min < PID.D.
     # Expose the same base/ceiling semantics as 2025.12, retaining native data.
     floor = result["d_min"]
@@ -229,15 +232,7 @@ def resolve(headers: dict[str, str], family: str) -> dict:
         source = key
         raw = headers.get(key)
         value = None
-        if (
-            family == "unknown"
-            or (family == "3.1.x" and spec.legacy is None)
-            or (
-                family == TRYP
-                and key
-                not in {"looptime", "pid_process_denom", "motorOutput", "motor_poles"}
-            )
-        ):
+        if family == "unknown" or (family == "3.1.x" and spec.legacy is None):
             state = "unsupported"
         else:
             alias = spec.legacy if family == "3.1.x" else None
@@ -266,4 +261,80 @@ def resolve(headers: dict[str, str], family: str) -> dict:
         }
     if family in BF4:
         normalize_bf4(result)
+    elif family == TRYP:
+        normalize_tryp(headers, result)
     return result
+
+
+TRYP_ALIASES = {
+    "gyro_lpf1_static_hz": "gyro_lowpass_hz",
+    "gyro_lpf1_dyn_hz": "gyro_lowpass_dyn_hz",
+    "gyro_lpf1_dyn_expo": "gyro_lowpass_dyn_expo",
+    "gyro_lpf2_static_hz": "gyro_lowpass2_hz",
+    "gyro_lpf1_type": "gyro_soft_type",
+    "gyro_lpf2_type": "gyro_soft2_type",
+    "dterm_lpf1_static_hz": "dterm_lpf_hz",
+    "dterm_lpf1_dyn_hz": "dterm_lpf_dyn_hz",
+    "dterm_lpf2_static_hz": "dterm_lpf2_hz",
+    "dterm_lpf1_type": "dterm_filter_type",
+    "dterm_lpf2_type": "dterm_filter2_type",
+    "yaw_lowpass_hz": "yaw_lpf_hz",
+    "rpm_filter_harmonics": "gyro_rpm_notch_harmonics",
+    "rpm_filter_min_hz": "gyro_rpm_notch_min",
+    "rpm_filter_q": "gyro_rpm_notch_q",
+    "rpm_filter_lpf_hz": "rpm_notch_lpf",
+    "feedforward_boost": "ff_boost",
+    "feedforward_smooth_factor": "ff_smooth_factor",
+    "feedforward_jitter_factor": "ff_jitter_factor",
+    "dyn_idle_min_rpm": "dynamic_idle_min_rpm",
+    "rc_smoothing": "rc_smoothing_mode",
+    "rc_smoothing_setpoint_cutoff": "rc_smoothing_setpoint_hz",
+    "rc_smoothing_throttle_cutoff": "rc_smoothing_throttle_hz",
+}
+
+
+def normalize_tryp(headers, result):
+    """TRYP v3 packs P, I, base D, D Max and feedforward into each axis."""
+    normalize_smoothing(result)
+    for key, alias in TRYP_ALIASES.items():
+        if alias not in headers:
+            continue
+        item = result[key]
+        raw = headers[alias]
+        if item["raw"] not in (None, raw):
+            item.update(state="ambiguous", value=None, conflict={alias: raw})
+            continue
+        state, value = parse_setting(key, SETTINGS[key], raw)
+        item.update(raw=raw, source=key, native_source=alias, state=state, value=value)
+
+    keys = [axis + "PID" for axis in AXES]
+    vectors = []
+    for key in keys:
+        item = result[key]
+        raw = item["raw"]
+        if raw is None:
+            continue
+        parts = raw.split(",")
+        if len(parts) != 5 or any(not re.fullmatch(r"[0-9]{1,3}", p) for p in parts):
+            item.update(state="invalid", value=None)
+            continue
+        p, i, d, ceiling, ff = map(int, parts)
+        if max(p, i, d, ceiling, ff) > 255 or (ceiling and ceiling < d):
+            item.update(state="invalid", value=None)
+            continue
+        base = ",".join(parts[:3])
+        state, value = parse_setting(key, SETTINGS[key], base)
+        item.update(normalized_raw=base, state=state, value=value)
+        vectors.append((ceiling, ff))
+
+    for column, key in enumerate(("d_max", "ff_weight")):
+        item = result[key]
+        if len(vectors) != len(keys):
+            item.update(state="unsupported", value=None)
+            continue
+        raw = ",".join(str(pair[column]) for pair in vectors)
+        if item["raw"] not in (None, raw):
+            item.update(state="ambiguous", value=None, conflict={"packed": raw})
+            continue
+        state, value = parse_setting(key, SETTINGS[key], raw)
+        item.update(raw=raw, source=key, derived_from=keys, state=state, value=value)

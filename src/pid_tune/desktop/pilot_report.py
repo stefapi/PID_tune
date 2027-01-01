@@ -12,7 +12,7 @@ from .. import __version__
 from ..analysis.witnesses import source
 from ..blackbox.settings import AXES
 from ..storage.exports import atomic_text
-from .advisor import RULE_NAMES
+from .advisor import RULE_NAMES, simulator_notice
 from .before_after import METRICS
 from .effort import review_text
 from .events import NAMES
@@ -220,6 +220,8 @@ def settings(w, s):
         sections.append(
             f"<h3>{i18n.text('Delay and effort')}</h3><p>{escape(review_text(review, details=True))}</p>"
         )
+    if notice := simulator_notice(s):
+        sections.append(f"<p>{escape(notice)}</p>")
     for title, build in (
         (i18n.text("PID and Feedforward"), gains),
         (i18n.text("Filters and RPM"), filters),

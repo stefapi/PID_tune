@@ -1076,7 +1076,7 @@ class Window(QMainWindow):
         fill(
             self.raw_settings,
             [
-                (k, v["raw"], v["unit"], PARAMETERS[v["state"]])
+                (v.get("native_source", k), v["raw"], v["unit"], PARAMETERS[v["state"]])
                 for k, v in s["parameters"].items()
                 if not v.get("derived_from")
             ],

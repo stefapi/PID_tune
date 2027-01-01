@@ -6,7 +6,7 @@ from math import isfinite
 import numpy as np
 
 from ..analysis.chain import chain
-from ..blackbox.firmware import advisor_supported
+from ..blackbox.firmware import TRYP, advisor_supported
 from ..blackbox.settings import AXES
 from .advanced import tpa_trial
 from .filters import trial_domain
@@ -102,6 +102,18 @@ def suggest(session, context, plan):
         or plan["synthesis"]["conflicts"]
     ):
         return
+    if session.get("family") == TRYP:
+        # Only the reviewed 8 kHz / 500 Hz simulator profile is eligible.
+        params = session["parameters"]
+        if any(
+            params.get(k, {}).get("value") != v
+            for k, v in (
+                ("looptime", 125),
+                ("pid_process_denom", 1),
+                ("blackbox_high_resolution", 0),
+            )
+        ) or any(p["state"] in {"invalid", "ambiguous"} for p in params.values()):
+            return
     if (
         advanced.get("rows")
         and not advanced.get("reason")
@@ -118,7 +130,10 @@ def suggest(session, context, plan):
     for row in plan["gains"]["rows"]:
         gain, axis, current = row["gain"], row["axis"], row["current"]
         if (
-            row["proposal"]
+            # TRYP exports a ceiling even with d_max_gain=0. Activation
+            # cannot be inferred from that coefficient alone.
+            (session.get("family") == TRYP and gain == "D Max")
+            or row["proposal"]
             or row["reason"] not in ("blocked", "missing_guard", "no_calibration")
             or row["state"] != "present"
             or type(current) is not int

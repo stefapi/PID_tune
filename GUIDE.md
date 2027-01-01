@@ -296,6 +296,14 @@ In **Throttle and motors → TPA**, compare similar commands across the throttle
 
 Repeated increases on roll or pitch can generate one shared low-confidence suggestion. In a simulation starting at 50% with breakpoint 1400, the first trial is 51% within 51–52%. The breakpoint and Low TPA stay unchanged. Check mechanics and filtering first.
 
+### TRYP FPV simulator
+
+Open a [TRYP example](data/blackbox/tryp) and choose **Settings → PID and Feedforward**. Select Yaw for the file ending in `131950` or Roll for `132818`. The I row shows the exploratory target and its explanation gives the trial range. Check the priority warnings before testing one change in TRYP. Keep simulator experiments separate from real aircraft.
+
+The reviewed profile is TRYP v3 reporting Betaflight 2026.12.0 (TRYPSIM TrypFC) SIMULATOR with an 8 kHz PID loop, 500 Hz logging and standard resolution. PID Tune reads the packed P, I, D, D Max and feedforward values and translates the simulator's filter names. D Max remains display-only because the logged ceiling alone does not establish activation. Motor RPM conversion remains unavailable. At 500 Hz only frequencies below 250 Hz are observable without aliasing. A displayed filter cutoff can be higher because the control loop runs faster.
+
+The two recordings use the same settings. They exercise the analysis and cannot validate a change. Orange targets are low-confidence suggestions for the simulator only.
+
 ### Betaflight 4.3.1 and 4.5.1
 
 Reimport older logs for **4.3.1 (8d4f005)** and **4.5.1 (77d01ba3b)** profiles. Other 4.x revisions retain raw access. **Flight data** shows decoding, rates in °/s, mode detection, and Acro eligibility.

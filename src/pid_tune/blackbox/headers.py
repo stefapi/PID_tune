@@ -113,7 +113,7 @@ def scale(name: str, session: Session) -> tuple[float, str]:
         return 1, "us"
     if session.family == "unknown":
         return 1, "raw"
-    if name == "setpoint[3]" and session.family in ADVISOR_FAMILIES | {TRYP}:
+    if name == "setpoint[3]" and session.family in ADVISOR_FAMILIES:
         return 0.1, "%"
     if re.fullmatch(r"(gyroADC|gyroUnfilt|setpoint)\[[012]\]", name):
         mode = resolution(session)

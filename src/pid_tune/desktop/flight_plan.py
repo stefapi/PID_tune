@@ -16,7 +16,7 @@ from PySide6.QtWidgets import (
 from pid_tune import i18n
 
 from ..blackbox.settings import AXES
-from .advisor import RULE_NAMES
+from .advisor import RULE_NAMES, simulator_notice
 from .events import NAMES
 from .gains import GUIDE
 from .health import card
@@ -91,6 +91,8 @@ def setting_plan(session, axis, group, row, check):
         f"{source_label(session, axis)}", f"{row.label}", f"{row.current}"
     )
     rule = check.partition("/")[0] if check else None
+    if notice := simulator_notice(session):
+        source += "\n" + notice
     if row.exploratory:
         decision = i18n.text(
             "Low confidence · {0} · {1} → {2}. Hypothesis not validated."

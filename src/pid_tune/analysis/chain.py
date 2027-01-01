@@ -6,7 +6,7 @@ import numpy as np
 
 from pid_tune import i18n
 
-from ..blackbox.firmware import BF4_REVISIONS, revision_key
+from ..blackbox.firmware import BF4_REVISIONS, TRYP, TRYP_REVISION, revision_key
 
 
 @dataclass(frozen=True)
@@ -83,6 +83,8 @@ def chain(session: dict) -> Chain:
     params = session.get("parameters", {})
     revision = revision_key(session.get("firmware"))
     layout = REVISIONS.get(revision)
+    if session.get("firmware") == TRYP_REVISION:
+        layout = replace(MODERN, family=TRYP)
     if layout is None or layout.family != session.get("family"):
         raw = tuple(
             f"{p['source']} = {p['raw']}"

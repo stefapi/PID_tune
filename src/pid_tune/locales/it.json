@@ -2063,6 +2063,7 @@
   "TPA on {0}. ": "TPA su {0}. ",
   "TPA out of range": "TPA fuori portata",
   "TPA reduces some gains when the throttle exceeds the set threshold.": "TPA riduce alcuni guadagni quando l'acceleratore supera la soglia impostata.",
+  "TRYP FPV · Test these settings in the simulator only.": "TRYP FPV · Prova queste impostazioni solo nel simulatore.",
   "Take B as reference ✓": "Prendere B come riferimento ✓",
   "Target": "Obiettivo",
   "Target achieved": "Obiettivo raggiunto",

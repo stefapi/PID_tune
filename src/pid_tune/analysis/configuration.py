@@ -7,7 +7,7 @@ from math import isfinite
 
 from pid_tune import i18n
 
-from ..blackbox.firmware import ADVISOR_FAMILIES, BF4
+from ..blackbox.firmware import ADVISOR_FAMILIES, BF4, TRYP, advisor_supported
 from ..blackbox.headers import Session
 from ..blackbox.settings import (
     BF4_SETTINGS,
@@ -59,6 +59,8 @@ class Difference:
 
 def family(log):
     firmware = log.get("firmware")
+    if log.get("family") == TRYP:
+        return TRYP if advisor_supported(log) else "unknown"
     if firmware:
         actual = Session(0, 0, {"Firmware revision": firmware}, 0).family
         if log.get("family") and log["family"] != actual:
@@ -104,19 +106,25 @@ def read(log, key, spec):
         return invalid("ambiguous")
     if not isinstance(raw, str):
         return invalid("invalid")
-    if family_id in BF4 and key in (
-        "rollPID",
-        "pitchPID",
-        "yawPID",
-        "d_max",
-        "rc_smoothing_active_cutoffs_ff_sp_thr",
+    if family_id in BF4 | {TRYP} and (
+        key
+        in (
+            "rollPID",
+            "pitchPID",
+            "yawPID",
+            "d_max",
+            "rc_smoothing_active_cutoffs_ff_sp_thr",
+        )
+        or (family_id == TRYP and key == "ff_weight")
     ):
         # Reconstruct the effective coefficients from native headers. A cached
         # normalized value alone cannot establish the base and ceiling of D.
         native = {
             k: v["raw"]
             for k, v in log["parameters"].items()
-            if k != "d_max" and isinstance(v.get("raw"), str)
+            if k != "d_max"
+            and not (family_id == TRYP and k == "ff_weight")
+            and isinstance(v.get("raw"), str)
         }
         expected = resolve(native, family_id)[key]
         if any(

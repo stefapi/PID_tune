@@ -406,7 +406,7 @@ class ProfilesDialog(QDialog):
                     k,
                     str(v.get("raw") if v.get("raw") is not None else "—"),
                     v.get("unit") or "—",
-                    v.get("source") or "—",
+                    v.get("native_source") or v.get("source") or "—",
                 ]
                 for k, v in f.log["parameters"].items()
                 if not v.get("derived_from")
