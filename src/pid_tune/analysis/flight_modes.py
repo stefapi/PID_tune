@@ -6,7 +6,7 @@ from collections import defaultdict
 import numpy as np
 import pyarrow as pa
 
-from ..blackbox.firmware import BF4
+from ..blackbox.firmware import BF4, TRYP
 from ..blackbox.headers import Session
 
 STATE_FIELDS = [
@@ -29,6 +29,8 @@ LEGACY_ASSIST = sum(1 << n for n in (3, 4, 5, 6, 9, 10, 11, 16, 17, 20, 21, 26, 
 
 def classify(flags: int, family: str, assist_mask: int) -> tuple[str, bool]:
     if flags < 0 or family == "unknown":
+        return "unknown", False
+    if family == TRYP and flags not in (0, ARM):
         return "unknown", False
     modern = family == "2025.12.x"
     chirp = modern and bool(flags & CHIRP)
@@ -83,7 +85,7 @@ class FlightModes:
             flags[:] = batch.column("flightModeFlags").fill_null(-1).to_numpy()
         unsafe = np.zeros(len(times), dtype=bool)
         for name in STATE_FIELDS[1:]:
-            if self.family in BF4 and name not in names:
+            if self.family in BF4 | {TRYP} and name not in names:
                 unsafe[:] = True
             if name in names:
                 unsafe |= batch.column(name).fill_null(-1).to_numpy() != (

@@ -3,3 +3,5 @@
 *.cmd text eol=crlf
 *.sh text eol=lf
 *.ico binary
+*.bbl binary
+*.bfl binary

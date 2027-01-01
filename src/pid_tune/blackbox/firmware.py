@@ -1,5 +1,27 @@
 """Blackbox profiles. Only reviewed builds opt into the Betaflight 4.x mappings."""
 
+TRYP = "tryp-2026.12.0-v3"
+
+
+def tryp_stride(headers: dict[str, str]) -> int | None:
+    """TRYP v3 writes absolute FC ticks in I frames but predicts P counters by +1."""
+    expected = {
+        "Firmware revision": "Betaflight 2026.12.0 (TRYPSIM TrypFC) SIMULATOR",
+        "Board information": "TRYP SIMULATOR",
+        "tryp_bf_version": "3",
+        "I interval": "32",
+        "frameIntervalI": "32",
+        "P interval": "1/1",
+        "frameIntervalPNum": "1",
+        "frameIntervalPDenom": "16",
+    }
+    if any(headers.get(k) != v for k, v in expected.items()):
+        return None
+    if not headers.get("Field P predictor", "").startswith("6,"):
+        return None
+    return int(headers["frameIntervalPDenom"])
+
+
 BF4_REVISIONS = {
     "Betaflight 4.3.1 (8d4f005)": "4.3.x",
     "Betaflight 4.5.1 (77d01ba3b)": "4.5.x",

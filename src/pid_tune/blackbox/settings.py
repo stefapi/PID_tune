@@ -3,9 +3,9 @@
 import re
 from dataclasses import dataclass
 
-from .firmware import BF4
+from .firmware import BF4, TRYP
 
-DICTIONARY_VERSION = 5
+DICTIONARY_VERSION = 6
 # Live receiver estimates, not settings entered by the pilot.
 SESSION_READINGS = frozenset(
     {"rc_smoothing_active_cutoffs_ff_sp_thr", "rc_smoothing_rx_smoothed"}
@@ -229,7 +229,15 @@ def resolve(headers: dict[str, str], family: str) -> dict:
         source = key
         raw = headers.get(key)
         value = None
-        if family == "unknown" or (family == "3.1.x" and spec.legacy is None):
+        if (
+            family == "unknown"
+            or (family == "3.1.x" and spec.legacy is None)
+            or (
+                family == TRYP
+                and key
+                not in {"looptime", "pid_process_denom", "motorOutput", "motor_poles"}
+            )
+        ):
             state = "unsupported"
         else:
             alias = spec.legacy if family == "3.1.x" else None

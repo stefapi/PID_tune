@@ -7,7 +7,7 @@ from datetime import datetime
 from fractions import Fraction
 from pathlib import Path
 
-from .firmware import ADVISOR_FAMILIES, BF4_REVISIONS, revision_key
+from .firmware import ADVISOR_FAMILIES, BF4_REVISIONS, TRYP, revision_key, tryp_stride
 from .settings import resolve
 
 SIGNATURE = b"H Product:Blackbox flight data recorder by Nicholas Sherlock"
@@ -31,6 +31,8 @@ class Session:
 
     @property
     def family(self) -> str:
+        if tryp_stride(self.headers):
+            return TRYP
         revision = self.headers.get("Firmware revision", "")
         if family := BF4_REVISIONS.get(revision_key(revision)):
             return family
@@ -77,6 +79,7 @@ def nominal_hz(h: dict[str, str]) -> float | None:
     try:
         p = h["P interval"]
         divisor = 1 / Fraction(p) if "/" in p else int(p) or int(h["I interval"])
+        divisor = tryp_stride(h) or divisor
         period = int(h["looptime"]) * int(h.get("pid_process_denom", "1")) * divisor
         return float(1_000_000 / period) if period > 0 else None
     except KeyError, ValueError, ZeroDivisionError, OverflowError:
@@ -110,7 +113,7 @@ def scale(name: str, session: Session) -> tuple[float, str]:
         return 1, "us"
     if session.family == "unknown":
         return 1, "raw"
-    if name == "setpoint[3]" and session.family in ADVISOR_FAMILIES:
+    if name == "setpoint[3]" and session.family in ADVISOR_FAMILIES | {TRYP}:
         return 0.1, "%"
     if re.fullmatch(r"(gyroADC|gyroUnfilt|setpoint)\[[012]\]", name):
         mode = resolution(session)

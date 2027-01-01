@@ -6,6 +6,8 @@ from fractions import Fraction
 import numpy as np
 import pyarrow as pa
 
+from ..blackbox.firmware import tryp_stride
+
 
 @dataclass
 class Schedule:
@@ -17,6 +19,12 @@ class Schedule:
     def from_headers(cls, headers: dict[str, str]) -> Schedule | None:
         try:
             period = int(headers["I interval"])
+            if stride := tryp_stride(headers):
+                # Native counter sequence 0..31, 512..543, ... . Rank the
+                # recorded samples, preserving skips and unexpected counters.
+                cycle = period * stride
+                recorded = np.arange(cycle) < period
+                return cls(cycle, np.cumsum(recorded), recorded)
             p = headers["P interval"]
             if not 1 <= period <= 65535:
                 return None
