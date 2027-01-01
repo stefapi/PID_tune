@@ -5,7 +5,7 @@ from dataclasses import dataclass
 
 from .firmware import BF4, TRYP
 
-DICTIONARY_VERSION = 7
+DICTIONARY_VERSION = 8
 # Live receiver estimates, not settings entered by the pilot.
 SESSION_READINGS = frozenset(
     {"rc_smoothing_active_cutoffs_ff_sp_thr", "rc_smoothing_rx_smoothed"}
@@ -213,9 +213,18 @@ def normalize_bf4(result):
         ceiling.update(state="ambiguous", value=None)
 
 
+TRYP_SETTINGS = {
+    "d_max_gain": Setting("raw"),
+    "d_max_advance": Setting("raw"),
+    "tryp_electrical_schema": Setting("enum"),
+}
+
+
 def resolve(headers: dict[str, str], family: str) -> dict:
     result: dict[str, dict] = {}
     definitions = SETTINGS | BF4_SETTINGS if family in BF4 else SETTINGS
+    if family == TRYP:
+        definitions = SETTINGS | TRYP_SETTINGS
     if family == "unknown":
         # Preserve historical spellings as raw evidence, without decoding them.
         definitions = SETTINGS | {
@@ -296,6 +305,10 @@ TRYP_ALIASES = {
 def normalize_tryp(headers, result):
     """TRYP v3 packs P, I, base D, D Max and feedforward into each axis."""
     normalize_smoothing(result)
+    for key, limit in (("d_max_gain", 100), ("d_max_advance", 200)):
+        param = result[key]
+        if param["value"] is not None and not 0 <= param["value"] <= limit:
+            param.update(state="invalid", value=None)
     for key, alias in TRYP_ALIASES.items():
         if alias not in headers:
             continue

@@ -8,7 +8,7 @@ import numpy as np
 
 from pid_tune import i18n
 
-from .capabilities import ERPM_SCALE, pole_pairs
+from .capabilities import erpm_scale, pole_pairs
 from .noise import Noise
 
 
@@ -63,7 +63,7 @@ def conditions(
 ) -> Conditions:
     params = session.get("parameters", {})
     poles = session.get("rpm_poles") or params.get("motor_poles", {}).get("value")
-    scale = ERPM_SCALE.get(session.get("family", ""))
+    scale = erpm_scale(session.get("family"), session.get("parameters", {}))
     gas = None
     motors = {}
     reason = ""

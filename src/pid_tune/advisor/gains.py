@@ -6,7 +6,7 @@ from hashlib import sha256
 from math import isfinite
 from statistics import median
 
-from ..blackbox.firmware import advisor_supported
+from ..blackbox.firmware import TRYP, advisor_supported
 from ..blackbox.settings import AXES, DICTIONARY_VERSION, SESSION_READINGS
 from .observations import link
 from .rules import parameter
@@ -74,6 +74,14 @@ def measurements(data, result, events):
         }
     facts = {"readings": readings, "limits": limits}
     if result.contributions:
+        if data.session.get("family") == TRYP:
+            # F and D on the same transition are source evidence only.
+            # The logged D term also depends on filtering and TPA.
+            facts["d_max_stops"] = sum(
+                1
+                for g in result.contributions.gestures
+                if g.kind == "stop" and g.d_peak and g.f_peak and g.delta * g.f_peak > 0
+            )
         attacks = [g for g in result.contributions.gestures if g.kind == "attack"]
         usable = [g for g in attacks if g.hold is not None]
         if usable:
@@ -254,6 +262,31 @@ def validated_steps(rule, row, readings, source, target, unit):
     }
 
 
+def tryp_d_max(settings, axis, ceiling, facts):
+    """Classify configured boost paths without inferring instantaneous Kd."""
+    base = parameter(settings, f"{axis}PID.D").value
+    gyro = settings.get("d_max_gain", {}).get("value")
+    advance = settings.get("d_max_advance", {}).get("value")
+    paired = facts.get("d_max_stops", 0)
+    if base is None or ceiling is None:
+        source = "unknown"
+    elif base <= 0 or ceiling <= base:
+        source = "off"
+    elif gyro is None or advance is None:
+        source = "unknown"
+    elif gyro:
+        source = "both" if advance else "gyro"
+    else:
+        source = "setpoint" if advance else "off"
+    return {
+        "source": source,
+        "gyro_gain": gyro,
+        "advance": advance,
+        "paired_stops": paired,
+        "activation_measured": False,
+    }
+
+
 def decisions(session, context, checks):
     config = configuration(session)
     rows = []
@@ -302,6 +335,10 @@ def decisions(session, context, checks):
                 "proposal": None,
             }
             rows.append(row)
+            if gain == "D Max" and session.get("family") == TRYP:
+                row["dynamic_d"] = tryp_d_max(
+                    session["parameters"], axis, row["current"], facts
+                )
             if not advisor_supported(session):
                 reason = "unsupported_firmware"
             elif not session["capabilities"]["clock_valid"]:
@@ -310,7 +347,7 @@ def decisions(session, context, checks):
                 reason = "no_free_flight"
             elif row["current"] is None:
                 reason = "unknown_gain"
-            elif not p.value:
+            elif not p.value or row.get("dynamic_d", {}).get("source") == "off":
                 reason = "inactive"
             elif blockers:
                 reason = "blocked"

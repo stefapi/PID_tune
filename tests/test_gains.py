@@ -446,3 +446,46 @@ def test_recompute_drops_conflicting_hypotheses():
     plan["synthesis"]["conflicts"] = ["roll"]
     suggest(s, c, plan)
     assert "hypothesis" not in row
+
+
+@pytest.mark.parametrize(
+    ("gyro", "advance", "paired", "margin", "source", "allowed"),
+    [
+        (0, 35, 3, 10, "setpoint", True),
+        (0, 35, 2, 10, "setpoint", False),
+        (0, 35, 4, 0, "setpoint", False),
+        (0, 0, 4, 10, "off", False),
+        (12, 0, 0, 10, "gyro", True),
+        (12, 35, 0, 10, "both", True),
+        (None, 35, 3, 10, "unknown", False),
+        (101, 35, 3, 10, "unknown", False),
+        (0, 201, 3, 10, "unknown", False),
+    ],
+)
+def test_tryp_dynamic_d_paths(gyro, advance, paired, margin, source, allowed):
+    from pid_tune.blackbox.firmware import TRYP, TRYP_REVISION
+
+    s, c, checks = exploratory("D Max")
+    headers = {
+        "rollPID": "45,80,30,40,120",
+        "pitchPID": "47,84,34,46,125",
+        "yawPID": "45,80,0,0,120",
+        "looptime": "125",
+        "pid_process_denom": "1",
+        "blackbox_high_resolution": "0",
+        "d_max_advance": str(advance),
+    }
+    if gyro is not None:
+        headers["d_max_gain"] = str(gyro)
+    s.update(firmware=TRYP_REVISION, family=TRYP, parameters=resolve(headers, TRYP))
+    c["roll"]["peaks"] = [{"frequency_hz": 180}]
+    facts = c["roll"]["gains"]
+    facts["d_max_stops"] = paired
+    facts["readings"]["margin_percent"]["value"] = margin
+    row = explore(s, c, checks)["gains"]["rows"][3]
+    assert row["dynamic_d"]["source"] == source
+    assert row["dynamic_d"]["activation_measured"] is False
+    assert ("hypothesis" in row) == allowed
+    if allowed:
+        assert row["hypothesis"]["value"] == 39
+        assert row["hypothesis"]["confidence"] == "low"

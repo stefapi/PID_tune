@@ -62,6 +62,25 @@ def extension_note(row, h=None):
     ):
         return ""
     if row["gain"] == "D Max":
+        if not h and (info := row.get("dynamic_d")):
+            paths = {
+                "gyro": i18n.text("Gyro"),
+                "setpoint": i18n.text("Setpoint"),
+                "both": i18n.text("Gyro") + " + " + i18n.text("Setpoint"),
+            }
+            path = paths.get(info["source"], i18n.text("Unknown"))
+            return (
+                path
+                + " · "
+                + i18n.text(
+                    "TRYP · d_max_gain {0}, d_max_advance {1}. Stops with F and D peaks: {2}. Actual D Max activation is unconfirmed."
+                ).format(
+                    *(
+                        info[k] if info[k] is not None else "—"
+                        for k in ("gyro_gain", "advance", "paired_stops")
+                    )
+                )
+            )
         if not h:
             return i18n.text(
                 "Check D Max above D, vibration and three measured stops without a rebound alert."

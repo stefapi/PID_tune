@@ -15,6 +15,7 @@ from ..blackbox.settings import (
     LEGACY_RC,
     SESSION_READINGS,
     SETTINGS,
+    TRYP_SETTINGS,
     parse_setting,
     resolve,
 )
@@ -204,6 +205,8 @@ def group(key):
 def settings(a, b):
     fa, fb = family(a), family(b)
     specs = SETTINGS | LEGACY_RC if "3.1.x" in (fa, fb) else SETTINGS
+    if TRYP in (fa, fb):
+        specs = specs | TRYP_SETTINGS
     if fa in BF4 or fb in BF4:
         specs = specs | BF4_SETTINGS
     left = {k: read(a, k, s) for k, s in specs.items()}

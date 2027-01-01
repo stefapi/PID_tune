@@ -10,7 +10,7 @@ from uuid import uuid4
 
 from pid_tune import i18n
 
-from ..analysis.capabilities import ERPM_SCALE, pole_pairs
+from ..analysis.capabilities import erpm_scale, pole_pairs
 
 VERSION = 2
 
@@ -349,7 +349,7 @@ def rpm_view(cache, session):
     caps = session.get("capabilities", {})
     conversions = dict(caps.get("conversions", {}))
     unavailable = dict(caps.get("unavailable_conversions", {}))
-    scale = ERPM_SCALE.get(session.get("family"))
+    scale = erpm_scale(session.get("family"), session.get("parameters", {}))
     for name, field in session.get("fields", {}).items():
         if not (match := re.fullmatch(r"eRPM(\[\d+\])", name)):
             continue

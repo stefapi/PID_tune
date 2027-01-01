@@ -2064,6 +2064,7 @@
   "TPA out of range": "TPA 超出范围",
   "TPA reduces some gains when the throttle exceeds the set threshold.": "TPA 当油门超过设置的阈值时减少一些增益。",
   "TRYP FPV · Test these settings in the simulator only.": "TRYP FPV · 请仅在模拟器中测试这些设置。",
+  "TRYP · d_max_gain {0}, d_max_advance {1}. Stops with F and D peaks: {2}. Actual D Max activation is unconfirmed.": "TRYP · d_max_gain {0}, d_max_advance {1}. 同时出现 F 和 D 峰值的停止次数：{2}。尚未确认 D Max 是否实际生效。",
   "Take B as reference ✓": "以B作为参考",
   "Target": "目标",
   "Target achieved": "实现的目标",

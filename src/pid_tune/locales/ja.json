@@ -2064,6 +2064,7 @@
   "TPA out of range": "TPA 範囲外",
   "TPA reduces some gains when the throttle exceeds the set threshold.": "TPA スロットルが設定された限界を超えると、いくつかのゲインを削減します。",
   "TRYP FPV · Test these settings in the simulator only.": "TRYP FPV · これらの設定はシミュレーター内でのみ試してください。",
+  "TRYP · d_max_gain {0}, d_max_advance {1}. Stops with F and D peaks: {2}. Actual D Max activation is unconfirmed.": "TRYP · d_max_gain {0}, d_max_advance {1}. F と D の両方にピークがある停止回数：{2}。D Max の実際の作動は未確認です。",
   "Take B as reference ✓": "B を参考にしてください ✓",
   "Target": "目標",
   "Target achieved": "達成された目標",

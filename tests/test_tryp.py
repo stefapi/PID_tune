@@ -143,7 +143,12 @@ def test_tryp_advisor(tmp_path, suffix, axis, count):
     }.items():
         assert read(session, name, SETTINGS[name]).value == value
     report = advisor.analyze_session(tmp_path, session)
+    check_rotation_tone(tmp_path, session)
+    assert report["context"]["roll"]["spectrum"]["rpm"]
     plan = report["plan"]
+    rows = [r for r in plan["gains"]["rows"] if r["gain"] == "D Max"]
+    assert [r["dynamic_d"]["source"] for r in rows] == ["setpoint", "setpoint", "off"]
+    assert all("hypothesis" not in r for r in rows)
     assert not plan["synthesis"]["proposals"]
     assert {r["stage"]: r["current"] for r in plan["filters"]["stages"]} == {
         "gyro_lpf1": 500,
@@ -164,3 +169,73 @@ def test_tryp_advisor(tmp_path, suffix, axis, count):
     session["parameters"]["looptime"]["value"] = 250
     suggest(session, report["context"], plan)
     assert not any(r.get("hypothesis") for r in plan["gains"]["rows"])
+
+
+@pytest.mark.parametrize(
+    ("schema", "bidir", "poles", "expected"),
+    [
+        ("3", "1", "14", 100),
+        ("3", "1", "12", 100 * 7 / 6),
+        ("3", "1", "13", None),
+        ("2", "1", "14", None),
+        ("3", "0", "14", None),
+    ],
+)
+def test_tryp_rpm_units(schema, bidir, poles, expected):
+    from pid_tune.analysis.capabilities import capabilities, convert
+    from pid_tune.blackbox.settings import resolve
+
+    settings = resolve(
+        dict(
+            HEADERS, tryp_electrical_schema=schema, dshot_bidir=bidir, motor_poles=poles
+        ),
+        TRYP,
+    )
+    result = {
+        "fields": {"eRPM[0]": {"unit": "raw_eRPM"}},
+        "warnings": [],
+        "free_flight_ranges": [],
+        "chirp": None,
+    }
+    caps = capabilities(result, settings, TRYP)
+    spec = caps["conversions"].get("motorHz[0]")
+    if expected is None:
+        assert spec is None
+    else:
+        batch = pa.record_batch({"eRPM[0]": [420]})
+        assert convert(batch, spec).to_pylist() == pytest.approx([expected])
+
+
+def check_rotation_tone(path, session):
+    """Match the fundamental against detuned controls using native gyro samples."""
+    import numpy as np
+
+    table = pa.ipc.open_file(str(path / session["arrow"])).read_all()
+
+    def blocks(name):
+        x = table[name].to_numpy().astype(float)
+        return x[: len(x) // 128 * 128].reshape(-1, 128)
+
+    rates = []
+    for i in range(4):
+        spec = session["capabilities"]["conversions"][f"motorHz[{i}]"]
+        rates.append(blocks(spec["source"]) * spec["factor"])
+    hz = np.stack(rates, axis=1)
+    gyro = np.stack([blocks(f"gyroUnfilt[{i}]") for i in range(3)], axis=1)
+    g = np.diff(gyro, n=2, axis=2)
+    g = g / np.maximum(np.std(g, axis=2, keepdims=True), 0.1) * np.hanning(126)
+    phase = (
+        (np.cumsum(hz, axis=2) - 0.5 * hz)[:, :, 1:-1]
+        * 2j
+        * np.pi
+        / session["measured_hz"]
+    )
+    # Integrating the measured speed predicts the sampled phase even for
+    # aliased tones. This checks scale, not unique gyro peak attribution.
+    valid = (hz.min(axis=-1) > 45) & (hz.max(axis=-1) < 720)
+
+    def score(scale):
+        projected = np.exp(phase * scale) @ g.transpose(0, 2, 1)
+        return np.mean(np.sum(abs(projected) ** 2, axis=2)[valid])
+
+    assert score(1) > max(score(k) for k in (0.95, 0.99, 1.01, 1.05))

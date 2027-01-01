@@ -130,10 +130,7 @@ def suggest(session, context, plan):
     for row in plan["gains"]["rows"]:
         gain, axis, current = row["gain"], row["axis"], row["current"]
         if (
-            # TRYP exports a ceiling even with d_max_gain=0. Activation
-            # cannot be inferred from that coefficient alone.
-            (session.get("family") == TRYP and gain == "D Max")
-            or row["proposal"]
+            row["proposal"]
             or row["reason"] not in ("blocked", "missing_guard", "no_calibration")
             or row["state"] != "present"
             or type(current) is not int
@@ -162,6 +159,18 @@ def suggest(session, context, plan):
             if gain == "D":
                 attach(row, [axis], -step, "noise", d_power=data["d_power"]["value"])
             else:
+                if session.get("family") == TRYP:
+                    dynamic = row.get("dynamic_d", {})
+                    source = dynamic.get("source")
+                    if (
+                        source not in ("gyro", "setpoint", "both")
+                        or not positive(data, "margin_percent")
+                        or data["margin_percent"]["count"] < 3
+                        or data["margin_percent"]["count"]
+                        != data["margin_percent"]["eligible"]
+                        or (source == "setpoint" and dynamic["paired_stops"] < 3)
+                    ):
+                        continue
                 base = parameter(session["parameters"], f"{axis}PID.D")
                 if (
                     base.state != "present"

@@ -2064,6 +2064,7 @@
   "TPA out of range": "TPA außerhalb des Bereichs",
   "TPA reduces some gains when the throttle exceeds the set threshold.": "TPA reduziert bestimmte Verstärkungen oberhalb der eingestellten Gasschwelle.",
   "TRYP FPV · Test these settings in the simulator only.": "TRYP FPV · Teste diese Einstellungen nur im Simulator.",
+  "TRYP · d_max_gain {0}, d_max_advance {1}. Stops with F and D peaks: {2}. Actual D Max activation is unconfirmed.": "TRYP · d_max_gain {0}, d_max_advance {1}. Stopps mit F- und D-Spitzen: {2}. Die tatsächliche Aktivierung von D Max ist unbestätigt.",
   "Take B as reference ✓": "Nehmen Sie B als Referenz ✓",
   "Target": "Ziel",
   "Target achieved": "Ziel erreicht",
